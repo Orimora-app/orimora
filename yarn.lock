@@ -1572,10 +1572,10 @@
   resolved "https://registry.yarnpkg.com/@simplewebauthn/browser/-/browser-13.3.0.tgz#e12153e71f4a8f4f8f17f94ca9c5161115306239"
   integrity sha512-BE/UWv6FOToAdVk0EokzkqQQDOWtNydYlY6+OrmiZ5SCNmb41VehttboTetUM3T/fr6EAFYVXjz4My2wg230rQ==
 
-"@simplewebauthn/server@^13.3.0":
-  version "13.3.0"
-  resolved "https://registry.yarnpkg.com/@simplewebauthn/server/-/server-13.3.0.tgz#9e56f6586de076a301d01013d0963e05b21f4436"
-  integrity sha512-MLHYFrYG8/wK2i+86XMhiecK72nMaHKKt4bo+7Q1TbuG9iGjlSdfkPWKO5ZFE/BX+ygCJ7pr8H/AJeyAj1EaTQ==
+"@simplewebauthn/server@^13.3.1":
+  version "13.3.1"
+  resolved "https://registry.yarnpkg.com/@simplewebauthn/server/-/server-13.3.1.tgz#d378351a81a8d18e338845a21902eeb7de772c73"
+  integrity sha512-GV/oM/qeycWn8p42JZIMJBsXWQcNFg+nJFzeQTnMA4gN8mXg0+HZFWJerHg8ZN/zlveMS3iV1wzuFpOVWS/46w==
   dependencies:
     "@hexagon/base64" "^1.1.27"
     "@levischuck/tiny-cbor" "^0.2.2"

@@ -93,7 +93,7 @@
 		"@modelcontextprotocol/sdk": "^1.29.0",
 		"@node-saml/node-saml": "^5.1.0",
 		"@simplewebauthn/browser": "^13.3.0",
-		"@simplewebauthn/server": "^13.3.0",
+		"@simplewebauthn/server": "^13.3.1",
 		"@tiptap/core": "^3.23.4",
 		"@tiptap/extension-bubble-menu": "^3.23.4",
 		"@tiptap/extension-character-count": "^3.23.4",
