@@ -1,0 +1,117 @@
+---
+title: Editor
+description: Dokumente in Orimora schreiben und formatieren — Toolbar, Slash-Befehle, Callouts, Mathe, Diagramme und mehr.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Orimora nutzt einen **TipTap**-basierten Rich-Text-Editor. Inhalte werden als strukturiertes JSON gespeichert und können als Markdown exportiert werden. Dieser Guide behandelt das alltägliche Schreiben — keine Admin- oder API-Themen.
+
+## Dokument öffnen
+
+Klicke ein beliebiges Dokument in der Sidebar an oder lege mit **Neues Dokument** in einer Collection eines an. Der Editor öffnet sich im Hauptinhaltsbereich.
+
+Auf Mobilgeräten bleibt die Formatierungs-Toolbar oben am Bildschirmrand fixiert, damit sie sichtbar bleibt, wenn die Tastatur geöffnet wird.
+
+## Toolbar
+
+Die Toolbar über dem Editor bietet schnellen Zugriff auf:
+
+- **Überschriften** (H1–H3 in der Hauptleiste; H4–H6 über das Slash-Menü)
+- **Fett**, _kursiv_, `Inline-Code`, Links
+- **Listen** — Aufzählung, nummeriert, Aufgaben/Checkliste
+- **Callouts** — Info, Warnung, Gefahr, Erfolg, Notiz
+- **Codeblock**, Tabelle, Trennlinie
+- **Rückgängig / Wiederholen**
+
+Markiere Text, um das **Blasen-Menü** mit Formatierungs-Aktionen und **Kommentar hinzufügen** zu öffnen (siehe [Kollaboration](/de/guides/collaboration/)).
+
+## Slash-Befehle
+
+Tippe irgendwo im Dokument **`/`**, um die Befehlspalette zu öffnen. Filtere durch Tippen (z. B. `/table`, `/mermaid`).
+
+### KI-Befehle
+
+Erfordert einen konfigurierten LLM-Provider — siehe [KI-Assistent](/de/guides/ai/).
+
+| Befehl          | Zweck                               |
+| --------------- | ----------------------------------- |
+| KI fragen       | Freie Eingabe am Cursor             |
+| Zusammenfassen  | Kurze Zusammenfassung des Dokuments |
+| Text verbessern | Durchgang für Klarheit und Struktur |
+| Übersetzen      | Zielsprache im Prompt angeben       |
+| Weiterschreiben | Ab dem Textende fortsetzen          |
+| Bild generieren | KI-Bild aus einer Beschreibung      |
+
+### Struktur & Text
+
+| Befehl                                  | Fügt ein                |
+| --------------------------------------- | ----------------------- |
+| Überschrift 1–6                         | Abschnittsüberschriften |
+| Absatz                                  | Normaler Text           |
+| Aufzählung / Nummeriert / Aufgabenliste | Listen                  |
+| Zitat                                   | Blockzitat              |
+| Trennlinie                              | Horizontale Linie       |
+
+### Callouts
+
+| Befehl  | Stil                     |
+| ------- | ------------------------ |
+| Info    | Blaue Infobox            |
+| Warnung | Gelbe Warnung            |
+| Gefahr  | Roter kritischer Hinweis |
+| Erfolg  | Grüne Bestätigung        |
+| Notiz   | Neutrale Anmerkung       |
+
+### Rich-Blöcke
+
+| Befehl           | Zweck                           |
+| ---------------- | ------------------------------- |
+| Codeblock        | Code mit Syntax-Hervorhebung    |
+| Tabelle          | 3×3-Tabelle mit Kopfzeile       |
+| Fußnote          | Nummerierte Fußnoten-Referenz   |
+| Bild             | Hochladen oder einbetten        |
+| Embed            | YouTube-, Vimeo- oder Figma-URL |
+| Mermaid-Diagramm | Flowchart, Sequenz, Gantt usw.  |
+| Inline-Mathe     | LaTeX zwischen `$…$` (KaTeX)    |
+| Block-Mathe      | Abgesetzte Gleichung (KaTeX)    |
+
+<Aside type="tip">
+	Im Slash-Menü mit **Pfeiltasten** und **Enter** navigieren; **Escape** schließt es.
+</Aside>
+
+## Dokument-Panels
+
+Die Meta-Leiste über dem Editor öffnet Seitenpanels:
+
+| Panel          | Zweck                                                  |
+| -------------- | ------------------------------------------------------ |
+| **Inhalt**     | Inhaltsverzeichnis aus den Überschriften               |
+| **Verlauf**    | Revisions-Snapshots — vergleichen und wiederherstellen |
+| **Backlinks**  | Dokumente, die hierher verlinken                       |
+| **Kommentare** | Diskussion in Threads an Textmarkierungen              |
+
+Der Revisionsverlauf wird beim Bearbeiten automatisch gespeichert. Klicke eine Version an, um zu vergleichen; bei Bedarf wiederherstellen.
+
+## Tastenkürzel
+
+| Aktion                 | Mac           | Windows/Linux  |
+| ---------------------- | ------------- | -------------- |
+| Fett                   | `Cmd+B`       | `Ctrl+B`       |
+| Kursiv                 | `Cmd+I`       | `Ctrl+I`       |
+| Rückgängig             | `Cmd+Z`       | `Ctrl+Z`       |
+| KI-Panel               | `Cmd+Shift+K` | `Ctrl+Shift+K` |
+| Befehlspalette (Suche) | `Cmd+K`       | `Ctrl+K`       |
+
+## Tipps
+
+- H4–H6 erscheinen nicht im Inhaltsverzeichnis oder in der Haupt-Toolbar — nutze die Slash-Befehle.
+- Mermaid-Blöcke rendern live; bearbeite den Diagramm-Quelltext direkt im Block.
+- Bilder werden in den Team-Speicher hochgeladen; große Dateien zählen zum Speicherkontingent.
+- Für Automatisierung außerhalb des Editors nutze die [REST API](/de/guides/api-overview/) oder [MCP](/de/guides/mcp/).
+
+## Siehe auch
+
+- [KI-Assistent](/de/guides/ai/) — KI-Panel in der Toolbar und Auswahl-Blase
+- [Kollaboration](/de/guides/collaboration/) — Echtzeit-Bearbeitung und Kommentare
+- [Export](/de/guides/export/) — Markdown, JSON, ZIP, PDF

@@ -1,0 +1,68 @@
+---
+title: Git mirror
+description: Push a folder's published documents as Markdown to a Git repository on every publish.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A **Git mirror** connects a folder to a Git repository: Orimora commits and pushes that folder's **published** documents as Markdown to the repo on every publish. It is one of three outbound options — alongside [pulling a folder into a static site](/guides/static-sites-pull/) (no repo in between) and [sending a single document to a webhook/n8n endpoint](/guides/send-to/) — and is complementary to [Webhooks](/guides/webhooks/) (event notifications) and [Export](/guides/export/) (manual one-off downloads).
+
+<Aside type="tip">
+	Use a Git mirror when the consumer is a **Git-backed** pipeline (GitHub Pages, GitLab CI, a repo
+	someone else builds from). If you just want a static site to read from Orimora directly, the
+	lighter [Pull-API recipe](/guides/static-sites-pull/) needs no repository and no push
+	credentials.
+</Aside>
+
+## Prerequisites
+
+- Capability **Share folder** (`collection.share`) and **write** on the collection — admin-only by default
+- Server env: `GIT_MIRROR_ENCRYPTION_KEY` (the PAT is encrypted at rest — see [Installation](/guides/installation/))
+- For hosts other than the defaults: `GIT_MIRROR_ALLOWED_HOSTS`
+- A repository and a **Personal Access Token (PAT)** with push access to the target branch. SSH deploy keys are intentionally out of scope (HTTPS + PAT is supported by GitHub, GitLab, Bitbucket, Gitea and Codeberg)
+
+## Connect a repository
+
+<Steps>
+
+1. In the sidebar, open the folder's menu (kebab or right-click) and choose
+   **"Connect to a service…"**.
+2. Pick the service **Git mirror (push)**.
+3. Fill in:
+    - **Repository URL** — e.g. `https://github.com/acme/docs.git`
+    - **Branch** — defaults to `main`
+    - **Path in repo** — optional prefix, e.g. `content/docs`
+    - **Access token (PAT)** — stored encrypted, never shown again
+4. **Connect repository**. Orimora pushes the folder's already-published documents
+   immediately, then again on every later publish.
+
+</Steps>
+
+Orimora writes one Markdown file per published document (with frontmatter) under the path prefix. Drafts and unpublished documents are never pushed.
+
+## Manage mirrors
+
+The folder's connection dialog lists its Git mirrors. For each you can:
+
+- **Resync** — force a fresh push of the whole folder (e.g. after fixing repo permissions)
+- **Disconnect** — Orimora stops pushing; the repository itself is left untouched
+
+<Aside type="caution">
+	A mirror that keeps failing (bad credentials, branch protection, repo gone) is **auto-paused**
+	so a broken target can't generate an endless retry backlog. Tune the thresholds with
+	`PUBLISHING_GIT_MIRROR_FAILURE_*` (see [Configuration](/guides/configuration/)). Reconnect or
+	resync once the cause is fixed.
+</Aside>
+
+## Did it work?
+
+Each push is recorded as a **delivery**: status, HTTP code, duration and any error. A paused mirror shows the failure that tripped it. The honest end-to-end check is the repository itself — confirm the commits landed on the target branch.
+
+## See also
+
+- [Static sites via Pull-API](/guides/static-sites-pull/) — let a site pull a folder directly, no repo
+- [Send to (webhook / n8n)](/guides/send-to/) — push a single document to an endpoint
+- [Webhooks](/guides/webhooks/) — event-driven automation
+- [Export](/guides/export/) — manual download
+- [Configuration](/guides/configuration/) — `GIT_MIRROR_ENCRYPTION_KEY`, `GIT_MIRROR_ALLOWED_HOSTS`, `PUBLISHING_GIT_MIRROR_FAILURE_*`
+- [Permissions & groups](/guides/permissions/) — **Share folder** capability

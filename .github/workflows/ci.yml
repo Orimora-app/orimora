@@ -1,0 +1,338 @@
+name: CI
+
+on:
+    push:
+        branches: [main, dev]
+    pull_request:
+        branches: [main]
+
+# L-8: least-privilege default token. CI only reads the repo; any job that needs
+# more declares its own elevated `permissions:` block (see release.yml).
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    NODE_VERSION: '24'
+
+# Strategy:
+#   dev pushes   → lint + build + test-unit (~14 min, ~22 billed min)
+#                  E2E/security/licenses defer to main to keep dev iteration fast.
+#   main pushes  → full suite: lint, tests (unit + e2e), docker, security, licenses
+#   PRs → main   → full suite (same as main)
+#
+# Rationale (F-12-004): unit tests are the cheapest layer that catches a
+# broken commit BEFORE it accumulates on dev. Without them on dev, a
+# regression is invisible until the next PR — for a solo workflow that
+# can mean weeks. Adding them costs ~6 billed minutes per dev push,
+# which is well below the GitHub free-tier ceiling (2000 min/month).
+# E2E remains main-only because it costs ~5 min build + browser install
+# per push and has lower regression frequency than unit tests.
+
+jobs:
+    lint:
+        name: Lint & Typecheck
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            # docs/ is a nested project (separate package.json + yarn.lock, not
+            # a workspace member). `yarn lint` calls `lint:openapi` which
+            # spawns docs/scripts/generate-openapi.mjs — that script imports
+            # `@asteasolutions/zod-to-openapi`, which only lives in
+            # docs/package.json. Installing docs deps here is the minimal
+            # cross-project bridge that keeps the drift-check honest.
+            - run: yarn --cwd docs install --frozen-lockfile
+            - run: yarn --cwd docs build
+            - run: yarn paraglide:compile
+            - run: yarn svelte-kit sync
+            - run: yarn lint
+            # NOTE: `yarn check` (without `run`) invokes Yarn 1.x's built-in
+            # dependency integrity check, NOT our svelte-check script — silent
+            # bypass since the script was added (closed by F-12-016). Always
+            # use `yarn run check` to call the package.json script.
+            - run: yarn run check
+
+    build:
+        name: Production Build
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            - run: yarn paraglide:compile
+            - run: yarn svelte-kit sync
+            - run: yarn build
+            - uses: actions/upload-artifact@v7
+              if: github.ref == 'refs/heads/main'
+              with:
+                  name: build
+                  path: build/
+                  retention-days: 7
+
+    # ── The following jobs only run on main pushes or PRs to main ─────────────
+    # On dev pushes these are skipped to conserve Actions minutes.
+
+    test-unit:
+        name: Unit Tests
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_USER: kb
+                    POSTGRES_PASSWORD: kb_test
+                    POSTGRES_DB: knowledgebase_test
+                ports: ['5432:5432']
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+            redis:
+                image: redis:7-alpine
+                ports: ['6379:6379']
+                options: >-
+                    --health-cmd "redis-cli ping"
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+        env:
+            DATABASE_URL: postgresql://kb:kb_test@localhost:5432/knowledgebase_test
+            REDIS_URL: redis://localhost:6379
+            SESSION_SECRET: ci-session-secret-min-32-chars-long-for-testing
+            MAGIC_LINK_SECRET: ci-magic-link-secret-min-32-chars-long-for-test
+            APP_URL: http://localhost:5173
+            NODE_ENV: test
+            SMTP_HOST: localhost
+            SMTP_PORT: 1025
+            SMTP_FROM: test@localhost
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            - run: yarn paraglide:compile
+            - run: yarn svelte-kit sync
+            # Backup DR tests shell out to real tooling:
+            #   - pg_dump/pg_restore (DR-1/DR-2), pinned to 16 to match the
+            #     postgres:16-alpine service above
+            #   - age (DR-8 encryption), rclone (DR-4 off-site)
+            - name: Install backup tooling (pg16 client, age, rclone)
+              run: sudo apt-get update && sudo apt-get install -y postgresql-client-16 age rclone
+            - run: yarn db:migrate
+            - run: yarn test:coverage --reporter=verbose
+              env:
+                  CI: true
+            # Upload html + lcov reports so a failing PR can be investigated
+            # without re-running the suite locally. Retention deliberately
+            # short — coverage data ages out fast and is regenerated on every
+            # push.
+            - name: Upload coverage report
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: coverage-report
+                  path: coverage/
+                  retention-days: 7
+
+    # ──────────────────────────────────────────────────────────────────────
+    # A3-H-24: a MINIMAL deterministic smoke set is re-enabled (was globally
+    # `if: false`, leaving zero E2E coverage over the auth/session surface).
+    #
+    # Only specs tagged `@smoke` run (`yarn test:e2e:smoke` → `--grep @smoke`).
+    # Today that is the auth suite (e2e/auth.spec.ts): login happy-path → app
+    # shell, the unauthenticated API auth boundary (401 on tags.list +
+    # documents.update), magic-link single-use/replay rejection, and session
+    # logout. These are deterministic (stable testids + raw HTTP assertions).
+    #
+    # The brittle FEATURE specs (collections/documents/editor/groups/settings,
+    # guessy i18n selectors) stay OUT of the smoke set until hardened with
+    # stable data-testids — tracked in internal/backlog.md → "E2E hardening".
+    # GROW the gate by tagging a hardened spec `{ tag: '@smoke' }` (next:
+    # restricted-collection read denial + share, per the audit).
+    # ──────────────────────────────────────────────────────────────────────
+    test-e2e:
+        name: E2E Smoke (Playwright)
+        runs-on: ubuntu-latest
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        services:
+            postgres:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_USER: kb
+                    POSTGRES_PASSWORD: kb_test
+                    POSTGRES_DB: knowledgebase_test
+                ports: ['5432:5432']
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+            redis:
+                image: redis:7-alpine
+                ports: ['6379:6379']
+                options: >-
+                    --health-cmd "redis-cli ping"
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+            mailpit:
+                image: axllent/mailpit:latest
+                ports:
+                    - '1025:1025' # SMTP (app → mailpit)
+                    - '9025:8025' # HTTP API (e2e helper extracts magic-link token)
+                options: >-
+                    --health-cmd "wget -q -O - http://localhost:8025/api/v1/info || exit 1"
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+        # NODE_ENV deliberately NOT set at job level — `yarn install` would
+        # otherwise drop devDependencies (incl. @sveltejs/adapter-node), which
+        # makes svelte-kit sync and the production build fail. NODE_ENV is
+        # injected only on the build + server-start steps where it is actually
+        # needed for the production code path.
+        env:
+            DATABASE_URL: postgresql://kb:kb_test@localhost:5432/knowledgebase_test
+            REDIS_URL: redis://localhost:6379
+            SESSION_SECRET: ci-session-secret-min-32-chars-long-for-testing
+            MAGIC_LINK_SECRET: ci-magic-link-secret-min-32-chars-long-for-test
+            APP_URL: http://localhost:4000
+            # adapter-node uses ORIGIN for CSRF same-origin check on POST.
+            # Without it, every form submission (login, etc.) is rejected
+            # 403 BEFORE reaching the server action — no server-side log,
+            # just a silent client-side timeout. Must mirror APP_URL.
+            ORIGIN: http://localhost:4000
+            PORT: '4000'
+            HOST: '127.0.0.1'
+            SMTP_HOST: localhost
+            SMTP_PORT: '1025'
+            SMTP_FROM: test@localhost
+            E2E_BASE_URL: http://localhost:4000
+            MAILPIT_URL: http://localhost:9025
+            E2E_TEST_EMAIL: e2e@example.com
+            # Production-required encryption keys. These are CI-only synthetic
+            # values — they never touch real user data and only need to satisfy
+            # the `requireInProd` guard in src/lib/server/config.ts so the
+            # production server can boot.
+            LLM_ENCRYPTION_KEY: 91d2fc4f3ec51d478a7cdd6325f6244d93ddac5a8ab6d7a1a1ff0cc857b1d195
+            PUBLISHING_ENCRYPTION_KEY: e06e66abdd9528dc1d8b7bba1ef97bfc0759fc44225d65e8a5f6591031b7ad87
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            - run: yarn paraglide:compile
+            - run: yarn svelte-kit sync
+            - run: yarn db:migrate
+            - run: yarn build
+              env:
+                  NODE_ENV: production
+            - name: Install Playwright browsers
+              run: yarn playwright install --with-deps chromium
+            - name: Start production server
+              env:
+                  NODE_ENV: production
+              run: |
+                  node server.js > server.log 2>&1 &
+                  echo $! > server.pid
+                  for i in $(seq 1 30); do
+                      if curl -fsS http://localhost:4000/api/health > /dev/null 2>&1; then
+                          echo "Server ready after ${i}s"
+                          exit 0
+                      fi
+                      sleep 1
+                  done
+                  echo "::error::Server did not become ready within 30s"
+                  cat server.log
+                  exit 1
+            - name: Run Playwright smoke tests (@smoke)
+              run: yarn test:e2e:smoke
+            - name: Stop server
+              if: always()
+              run: kill "$(cat server.pid)" 2>/dev/null || true
+            - name: Upload Playwright report
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-report
+                  path: playwright-report/
+                  retention-days: 14
+            - name: Upload server log on failure
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: server-log
+                  path: server.log
+                  retention-days: 7
+
+    docker:
+        name: Docker Build
+        runs-on: ubuntu-latest
+        # A3-H-24: the E2E smoke job is gating again, so docker waits on it.
+        needs: [lint, test-unit, build, test-e2e]
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        steps:
+            - uses: actions/checkout@v6
+            - uses: docker/setup-buildx-action@v4
+            - uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  push: false
+                  tags: orimora:${{ github.sha }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+
+    security:
+        name: Security Audit
+        runs-on: ubuntu-latest
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            # Blocks merge on moderate+ vulnerabilities. Triage exceptions in
+            # internal/audit-2026-q2/cve-triage.md (create on first finding).
+            - run: yarn audit --level moderate
+
+    licenses:
+        name: License Compliance
+        runs-on: ubuntu-latest
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            - name: Install sub-package deps (multi-ecosystem license scan)
+              run: |
+                  for d in obsidian docs marketing; do (cd "$d" && yarn install --frozen-lockfile); done
+                  for d in kirby packages/n8n-nodes-orimora; do (cd "$d" && npm ci); done
+            - name: Verify dependency licenses against the allow-list (all ecosystems)
+              run: yarn licenses:check
+            - name: Generate third-party attribution
+              run: yarn licenses:notice "$(date -u +%Y-%m-%d)"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: third-party-notices
+                  path: THIRD_PARTY_NOTICES.md
+                  retention-days: 30

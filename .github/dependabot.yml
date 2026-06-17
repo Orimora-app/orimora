@@ -1,0 +1,159 @@
+version: 2
+updates:
+    # npm packages — weekly, Monday morning (low noise, batched)
+    - package-ecosystem: npm
+      directory: /
+      # PRs target `dev` (not `main`) so they follow the standard
+      # dev → main release flow (see .cursor/rules/git.mdc). main is
+      # the default branch but only accepts fast-forwards from dev.
+      target-branch: dev
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: Europe/Berlin
+      open-pull-requests-limit: 10
+      # Group minor + patch updates to reduce PR noise.
+      # Security updates always get their own PR regardless of groups.
+      groups:
+          svelte-ecosystem:
+              patterns:
+                  - 'svelte'
+                  - '@sveltejs/*'
+                  - 'vite'
+                  - '@vitejs/*'
+          drizzle:
+              patterns:
+                  - 'drizzle-*'
+          tiptap:
+              patterns:
+                  - '@tiptap/*'
+          hocuspocus:
+              patterns:
+                  - '@hocuspocus/*'
+          yjs:
+              patterns:
+                  - 'yjs'
+                  - 'y-*'
+          testing:
+              patterns:
+                  - 'vitest'
+                  - '@vitest/*'
+                  - 'playwright'
+                  - '@playwright/*'
+          lint-format:
+              patterns:
+                  - 'oxlint'
+                  - 'prettier'
+                  - 'lint-staged'
+                  - 'husky'
+      labels:
+          - 'dependencies'
+          - 'automated'
+      # Never auto-merge — always manual review for a security-sensitive app.
+      commit-message:
+          prefix: 'chore(deps)'
+          prefix-development: 'chore(dev-deps)'
+      # LTS guard: @types/node must track the Node.js runtime major (24
+      # LTS as of 2026-05). Bumping @types/node ahead of the runtime
+      # leaks new-API typings the runtime can't satisfy. Major bumps
+      # happen *manually* together with the Dockerfile runtime bump.
+      ignore:
+          - dependency-name: '@types/node'
+            update-types:
+                - 'version-update:semver-major'
+
+    # Starlight docs site — separate package.json + yarn.lock under docs/
+    - package-ecosystem: npm
+      directory: /docs
+      target-branch: dev
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:15'
+          timezone: Europe/Berlin
+      open-pull-requests-limit: 5
+      groups:
+          astro-docs:
+              patterns:
+                  - 'astro'
+                  - '@astrojs/*'
+                  - 'starlight-*'
+      labels:
+          - 'dependencies'
+          - 'docs'
+          - 'automated'
+      commit-message:
+          prefix: 'chore(docs-deps)'
+
+    # Marketing site — separate package.json + yarn.lock under marketing/
+    - package-ecosystem: npm
+      directory: /marketing
+      target-branch: dev
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:20'
+          timezone: Europe/Berlin
+      open-pull-requests-limit: 3
+      groups:
+          astro-marketing:
+              patterns:
+                  - 'astro'
+                  - '@astrojs/*'
+      labels:
+          - 'dependencies'
+          - 'marketing'
+          - 'automated'
+      commit-message:
+          prefix: 'chore(marketing-deps)'
+
+    # GitHub Actions — weekly, separate from npm
+    - package-ecosystem: github-actions
+      directory: /
+      target-branch: dev
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:30'
+          timezone: Europe/Berlin
+      open-pull-requests-limit: 5
+      groups:
+          actions-core:
+              patterns:
+                  - 'actions/*'
+          actions-docker:
+              patterns:
+                  - 'docker/*'
+      labels:
+          - 'dependencies'
+          - 'ci'
+          - 'automated'
+      commit-message:
+          prefix: 'chore(actions)'
+
+    # Docker base image — monthly. Major Node bumps are *intentional*:
+    # we only run Active LTS in production (Node 24 / Krypton as of
+    # 2026-05). Dependabot would otherwise propose every new Current
+    # release (e.g. node:26-alpine before v26 LTS in Oct 2026), so we
+    # block automatic majors and do them by hand together with the
+    # @types/node and CI NODE_VERSION bumps in a single coordinated PR.
+    - package-ecosystem: docker
+      directory: /
+      target-branch: dev
+      schedule:
+          interval: monthly
+          day: monday
+          time: '07:00'
+          timezone: Europe/Berlin
+      open-pull-requests-limit: 2
+      labels:
+          - 'dependencies'
+          - 'docker'
+          - 'automated'
+      commit-message:
+          prefix: 'chore(docker)'
+      ignore:
+          - dependency-name: 'node'
+            update-types:
+                - 'version-update:semver-major'

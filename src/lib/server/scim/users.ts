@@ -1,0 +1,335 @@
+import { and, eq, ilike, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import type { DbOrTx as Db } from '$lib/server/db';
+import { users, groups, groupMemberships } from '$lib/server/db/schema';
+import {
+	unsuspendUser,
+	revokeUserCredentials,
+	teamWouldLoseLastAdmin,
+} from '$lib/server/services/users';
+import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
+import { scimBaseUrl } from './discovery';
+import { SCIM_USER_SCHEMA, ScimError } from './http';
+
+/**
+ * SCIM User provisioning (E2.3 stage b), scoped to one team.
+ *
+ * Maps the SCIM User resource onto the existing `users` row + group membership.
+ * `active` ⇔ `suspendedAt IS NULL`. Deactivation is non-destructive (suspend),
+ * never a hard delete. New users default to the **Viewers** system group
+ * (principle of least privilege); richer membership comes via SCIM Groups.
+ */
+
+interface UserRow {
+	id: string;
+	email: string;
+	name: string;
+	externalId: string | null;
+	suspendedAt: Date | null;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+const userColumns = {
+	id: users.id,
+	email: users.email,
+	name: users.name,
+	externalId: users.externalId,
+	suspendedAt: users.suspendedAt,
+	createdAt: users.createdAt,
+	updatedAt: users.updatedAt,
+};
+
+/** ETag/version derived from the row's last modification. */
+export function userVersion(row: UserRow): string {
+	return `W/"${row.updatedAt.getTime()}"`;
+}
+
+/** Serializes a user row to a SCIM User resource. */
+export function serializeUser(row: UserRow): Record<string, unknown> {
+	return {
+		schemas: [SCIM_USER_SCHEMA],
+		id: row.id,
+		externalId: row.externalId ?? undefined,
+		userName: row.email,
+		displayName: row.name || undefined,
+		name: row.name ? { formatted: row.name } : undefined,
+		emails: [{ value: row.email, primary: true }],
+		active: row.suspendedAt === null,
+		meta: {
+			resourceType: 'User',
+			created: row.createdAt.toISOString(),
+			lastModified: row.updatedAt.toISOString(),
+			location: `${scimBaseUrl()}/Users/${row.id}`,
+			version: userVersion(row),
+		},
+	};
+}
+
+// --- input mapping ---------------------------------------------------------
+
+export interface ScimUserInput {
+	userName?: string;
+	externalId?: string;
+	displayName?: string;
+	name?: { givenName?: string; familyName?: string; formatted?: string };
+	emails?: Array<{ value?: string; primary?: boolean }>;
+	active?: boolean;
+}
+
+/** Email from `userName` or the primary/first `emails` entry. */
+export function mapEmail(input: ScimUserInput): string | null {
+	if (input.userName && input.userName.includes('@')) return input.userName.toLowerCase().trim();
+	const primary = input.emails?.find((e) => e.primary) ?? input.emails?.[0];
+	const v = primary?.value?.trim();
+	return v ? v.toLowerCase() : null;
+}
+
+/** Display name from `displayName`, `name.formatted`, or given+family. */
+export function mapName(input: ScimUserInput): string | undefined {
+	if (input.displayName?.trim()) return input.displayName.trim();
+	if (input.name?.formatted?.trim()) return input.name.formatted.trim();
+	const parts = [input.name?.givenName, input.name?.familyName].filter(Boolean);
+	return parts.length ? parts.join(' ') : undefined;
+}
+
+// --- filtering -------------------------------------------------------------
+
+export class ScimFilterError extends Error {}
+
+/** Maps a SCIM attribute name to its DB column (only filterable ones). */
+const FILTERABLE: Record<string, AnyPgColumn | undefined> = {
+	username: users.email,
+	email: users.email,
+	'emails.value': users.email,
+	externalid: users.externalId,
+};
+
+/**
+ * Parses a minimal SCIM filter (`attr op "value"`, ops `eq`/`co`/`sw`) into a
+ * Drizzle condition. Unsupported syntax throws `ScimFilterError` → `400`.
+ */
+export function parseUserFilter(filter: string) {
+	const m = filter.trim().match(/^(\S+)\s+(eq|co|sw)\s+"([^"]*)"$/i);
+	if (!m) throw new ScimFilterError(`Unsupported filter: ${filter}`);
+	const [, rawAttr, rawOp, value] = m;
+	const col = FILTERABLE[rawAttr!.toLowerCase()];
+	if (!col) throw new ScimFilterError(`Unsupported filter attribute: ${rawAttr}`);
+	const op = rawOp!.toLowerCase();
+	const v = value!.toLowerCase();
+	if (op === 'eq') return eq(sql`lower(${col})`, v);
+	if (op === 'co') return ilike(col, `%${v}%`);
+	return ilike(col, `${v}%`); // sw
+}
+
+// --- queries ---------------------------------------------------------------
+
+export async function listUsers(
+	db: Db,
+	teamId: string,
+	opts: { filter?: string | null; offset: number; limit: number }
+): Promise<{ rows: UserRow[]; total: number }> {
+	const conds = [eq(users.teamId, teamId)];
+	if (opts.filter) conds.push(parseUserFilter(opts.filter));
+	const where = and(...conds);
+
+	const [{ count } = { count: 0 }] = await db
+		.select({ count: sql<number>`count(*)::int` })
+		.from(users)
+		.where(where);
+	const rows = await db
+		.select(userColumns)
+		.from(users)
+		.where(where)
+		.orderBy(users.createdAt)
+		.limit(opts.limit)
+		.offset(opts.offset);
+	return { rows, total: count };
+}
+
+export async function getUser(db: Db, teamId: string, id: string): Promise<UserRow | null> {
+	const [row] = await db
+		.select(userColumns)
+		.from(users)
+		.where(and(eq(users.id, id), eq(users.teamId, teamId)))
+		.limit(1);
+	return row ?? null;
+}
+
+async function viewersGroupId(db: Db, teamId: string): Promise<string | null> {
+	const [g] = await db
+		.select({ id: groups.id })
+		.from(groups)
+		.where(
+			and(eq(groups.teamId, teamId), eq(groups.isSystem, true), eq(groups.name, 'Viewers'))
+		)
+		.limit(1);
+	return g?.id ?? null;
+}
+
+/**
+ * Idempotent create: an existing user with the same `externalId` (then email)
+ * in the team is updated in place rather than duplicated. New users are added to
+ * the Viewers system group.
+ */
+export async function provisionUser(
+	db: Db,
+	teamId: string,
+	input: ScimUserInput
+): Promise<{ row: UserRow; created: boolean }> {
+	const email = mapEmail(input);
+	if (!email) throw new ScimFilterError('userName or a primary email is required');
+	const name = mapName(input) ?? email.split('@')[0]!;
+	const externalId = input.externalId?.trim() || null;
+
+	// Match an existing user by externalId first, then by email (within the team).
+	let existing: UserRow | null = null;
+	if (externalId) {
+		const [byExt] = await db
+			.select(userColumns)
+			.from(users)
+			.where(and(eq(users.teamId, teamId), eq(users.externalId, externalId)))
+			.limit(1);
+		existing = byExt ?? null;
+	}
+	if (!existing) {
+		const [byEmail] = await db
+			.select(userColumns)
+			.from(users)
+			.where(and(eq(users.teamId, teamId), eq(sql`lower(${users.email})`, email)))
+			.limit(1);
+		existing = byEmail ?? null;
+	}
+
+	if (existing) {
+		// A3-M-13: SCIM-driven deactivation is the canonical off-boarding path —
+		// revoke credentials when a user transitions active → inactive.
+		const becomingSuspended = input.active === false && existing.suspendedAt === null;
+		const [row] = await db
+			.update(users)
+			.set({
+				name,
+				externalId: externalId ?? existing.externalId,
+				suspendedAt: input.active === false ? (existing.suspendedAt ?? new Date()) : null,
+				updatedAt: new Date(),
+			})
+			.where(eq(users.id, existing.id))
+			.returning(userColumns);
+		if (becomingSuspended) {
+			await revokeUserCredentials(db, existing.id);
+			// A3-M-12: kick any live collab sockets of the just-deactivated user.
+			terminateUserCollabConnections(existing.id);
+		}
+		return { row: row!, created: false };
+	}
+
+	const [row] = await db
+		.insert(users)
+		.values({
+			email,
+			name,
+			teamId,
+			externalId,
+			suspendedAt: input.active === false ? new Date() : null,
+		})
+		.returning(userColumns);
+	const gid = await viewersGroupId(db, teamId);
+	if (gid) {
+		await db
+			.insert(groupMemberships)
+			.values({ groupId: gid, userId: row!.id })
+			.onConflictDoNothing();
+	}
+	return { row: row!, created: true };
+}
+
+/** Deactivate (suspend) — non-destructive; no human actor for SCIM. */
+export async function deactivateUser(db: Db, teamId: string, id: string): Promise<UserRow | null> {
+	const row = await db.transaction(async (tx) => {
+		// A3-M-10: refuse to deactivate the last admin (tenant lockout).
+		if (await teamWouldLoseLastAdmin(tx, teamId, id)) {
+			throw new ScimError(409, 'Cannot deactivate the last admin of the team', 'mutability');
+		}
+		const [updated] = await tx
+			.update(users)
+			.set({ suspendedAt: new Date(), updatedAt: new Date() })
+			.where(and(eq(users.id, id), eq(users.teamId, teamId)))
+			.returning(userColumns);
+		if (!updated) return null;
+		// A3-M-13: SCIM deactivation must revoke credentials too, not just set the
+		// flag — this is the fired-employee off-boarding path.
+		await revokeUserCredentials(tx, id);
+		return updated;
+	});
+	// A3-M-12: post-commit, force-close the user's live collab sockets.
+	if (row) terminateUserCollabConnections(id);
+	return row;
+}
+
+export async function reactivateUser(db: Db, teamId: string, id: string): Promise<UserRow | null> {
+	await unsuspendUser(db, id, teamId);
+	return getUser(db, teamId, id);
+}
+
+export interface ScimPatchOp {
+	op?: string;
+	path?: string;
+	value?: unknown;
+}
+
+/**
+ * Maps a SCIM PATCH `Operations` array onto our whitelisted change set
+ * (`active`, name/displayName, externalId). Unknown paths are ignored — we never
+ * run an arbitrary path engine (RFC 6902/SCIM path parsing is bug-prone).
+ */
+export function mapPatchToChanges(operations: ScimPatchOp[]): {
+	name?: string;
+	externalId?: string | null;
+	active?: boolean;
+} {
+	const changes: { name?: string; externalId?: string | null; active?: boolean } = {};
+	for (const op of operations) {
+		const action = (op.op ?? '').toLowerCase();
+		if (action !== 'replace' && action !== 'add') continue;
+		const path = op.path?.toLowerCase();
+		if (path === 'active') {
+			changes.active = coerceBool(op.value);
+		} else if (path === 'displayname' || path === 'name.formatted') {
+			if (typeof op.value === 'string') changes.name = op.value.trim();
+		} else if (path === 'externalid') {
+			changes.externalId = typeof op.value === 'string' ? op.value.trim() : null;
+		} else if (!path && op.value && typeof op.value === 'object') {
+			// Pathless replace: a partial resource object.
+			const v = op.value as Record<string, unknown>;
+			if ('active' in v) changes.active = coerceBool(v.active);
+			if (typeof v.displayName === 'string') changes.name = v.displayName.trim();
+			if (typeof v.externalId === 'string') changes.externalId = v.externalId.trim();
+		}
+	}
+	return changes;
+}
+
+function coerceBool(v: unknown): boolean {
+	if (typeof v === 'boolean') return v;
+	if (typeof v === 'string') return v.toLowerCase() === 'true';
+	return Boolean(v);
+}
+
+/** Applies SCIM attribute changes (PUT replace or PATCH-mapped) to a user. */
+export async function updateUserAttributes(
+	db: Db,
+	teamId: string,
+	id: string,
+	changes: { name?: string; externalId?: string | null; active?: boolean }
+): Promise<UserRow | null> {
+	const set: Record<string, unknown> = { updatedAt: new Date() };
+	if (changes.name !== undefined) set.name = changes.name;
+	if (changes.externalId !== undefined) set.externalId = changes.externalId;
+	if (changes.active !== undefined) set.suspendedAt = changes.active ? null : new Date();
+	const [row] = await db
+		.update(users)
+		.set(set)
+		.where(and(eq(users.id, id), eq(users.teamId, teamId)))
+		.returning(userColumns);
+	return row ?? null;
+}

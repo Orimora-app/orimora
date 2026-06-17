@@ -1,0 +1,56 @@
+import { error } from '@sveltejs/kit';
+import type { PageServerLoad, Actions } from './$types';
+import { requirePageUser, toServiceActor, mapAccessDeniedError } from '$lib/server/api-helpers';
+import {
+	listDeletedDocuments,
+	restoreDocument,
+	permanentlyDeleteDocument,
+	emptyTrash,
+} from '$lib/server/services/documents';
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const user = requirePageUser(locals, url);
+	const docs = await listDeletedDocuments(locals.db, user.teamId);
+	return { documents: docs };
+};
+
+export const actions: Actions = {
+	// ADR 0003 § 7 — service-side authorization for restore. `permanentlyDeleteDocument`
+	// + `emptyTrash` keep their teamId-only signature until Welle 4.
+	restore: async (event) => {
+		const { request, locals } = event;
+		const data = await request.formData();
+		const id = data.get('id');
+		if (typeof id !== 'string') {
+			error(400, 'Missing document ID');
+		}
+		try {
+			const restored = await restoreDocument(locals.db, toServiceActor(event), id);
+			if (!restored) {
+				error(404, 'Document not found in trash');
+			}
+		} catch (err) {
+			const denied = mapAccessDeniedError(err, event);
+			if (denied) {
+				error(denied.status, denied.message);
+			}
+			throw err;
+		}
+		return { restored: true };
+	},
+
+	purge: async ({ request, locals }) => {
+		const data = await request.formData();
+		const id = data.get('id');
+		if (typeof id !== 'string') {
+			error(400, 'Missing document ID');
+		}
+		await permanentlyDeleteDocument(locals.db, id, locals.user!.teamId!);
+		return { purged: true };
+	},
+
+	emptyTrash: async ({ locals }) => {
+		const count = await emptyTrash(locals.db, locals.user!.teamId!);
+		return { emptied: count };
+	},
+};

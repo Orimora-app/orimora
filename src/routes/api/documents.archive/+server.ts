@@ -1,0 +1,46 @@
+import type { RequestHandler } from '@sveltejs/kit';
+import { z } from 'zod';
+import {
+	requireAuth,
+	parseBody,
+	ok,
+	fail,
+	buildGamificationMeta,
+	toServiceActor,
+	mapAccessDeniedError,
+} from '$lib/server/api-helpers';
+import { archiveDocument } from '$lib/server/services/documents';
+import { awardPoints } from '$lib/server/gamification/service';
+
+const Schema = z.object({ id: z.string().uuid() });
+
+export const POST: RequestHandler = async (event) => {
+	// ADR 0003 § 7 — `archiveDocument` enforces capability + ACL + owner-bypass
+	// inside the service via `assertResourceAccess` and an extra `_any`-cap gate
+	// for non-owners. No route-level cap-check needed.
+	const { user } = requireAuth(event);
+	const body = await parseBody(event);
+	const parsed = Schema.safeParse(body);
+	if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Validation error');
+
+	let result;
+	try {
+		result = await archiveDocument(event.locals.db, toServiceActor(event), parsed.data.id);
+	} catch (err) {
+		const denied = mapAccessDeniedError(err, event);
+		if (denied) return fail(denied.message, denied.status);
+		throw err;
+	}
+	if (!result) return fail('Document not found or already archived', 404);
+
+	const award = await awardPoints(
+		event.locals.db,
+		user.id,
+		user.teamId,
+		'document_archived',
+		parsed.data.id,
+		'document'
+	);
+
+	return ok(result, 200, buildGamificationMeta(award));
+};

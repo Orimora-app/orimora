@@ -1,0 +1,33 @@
+import { error } from '@sveltejs/kit';
+import type { RequestHandler } from '@sveltejs/kit';
+import { z } from 'zod';
+import { requireAuth, parseBody, ok, fail, buildGamificationMeta } from '$lib/server/api-helpers';
+import { createStar } from '$lib/server/services/stars';
+import { awardPoints } from '$lib/server/gamification/service';
+
+const Schema = z.object({ documentId: z.string().uuid() });
+
+export const POST: RequestHandler = async (event) => {
+	const { user } = requireAuth(event);
+	const body = await parseBody(event);
+	const parsed = Schema.safeParse(body);
+	if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Validation error');
+
+	const star = await createStar(
+		event.locals.db,
+		{ userId: user.id, teamId: user.teamId, isSystemAdmin: user.isSystemAdmin ?? false },
+		parsed.data.documentId
+	);
+	if (!star) throw error(404, 'Document not found');
+
+	const award = await awardPoints(
+		event.locals.db,
+		user.id,
+		user.teamId,
+		'document_starred',
+		parsed.data.documentId,
+		'document'
+	);
+
+	return ok(star, 201, buildGamificationMeta(award));
+};

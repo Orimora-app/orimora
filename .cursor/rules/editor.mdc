@@ -1,0 +1,49 @@
+---
+description: TipTap/ProseMirror Editor-Konventionen
+globs: "**/editor/**"
+alwaysApply: false
+---
+
+# Editor (TipTap + ProseMirror)
+
+## Architektur
+- TipTap als Wrapper um ProseMirror (reduziert Boilerplate)
+- Extensions einzeln importieren – nie das volle `StarterKit` blind nehmen
+- Svelte-Wrapper-Komponente: `$lib/editor/Editor.svelte`
+- Extensions in `$lib/editor/extensions/`
+
+## Extension-Struktur
+```typescript
+import { Extension } from '@tiptap/core';
+
+export const CustomExtension = Extension.create({
+	name: 'customExtension',
+	addOptions() {
+		return { /* typisierte Optionen */ };
+	},
+	addCommands() {
+		return { /* Commands */ };
+	},
+});
+```
+
+## Serialisierung
+- Internes Format: ProseMirror JSON (`content` JSONB in DB)
+- Export: Markdown (via prosemirror-markdown oder custom serializer)
+- Import: Markdown → ProseMirror-Dokument
+- Kein HTML als Speicherformat
+
+## Collaboration (Phase 4)
+- `y-prosemirror` für Yjs-Anbindung
+- Collaboration-Plugin als TipTap-Extension
+- Awareness über Yjs-Awareness-Protokoll
+
+## Performance
+- Lazy Loading für schwere Extensions (Mermaid, KaTeX)
+- Debounced Saves (300ms nach letztem Keystroke)
+- Große Dokumente: Virtualisierung prüfen
+
+## Tastenkürzel
+- Standard-ProseMirror-Keymaps beibehalten
+- Zusätzliche Shortcuts dokumentieren in `KeyboardShortcuts`-Komponente
+- Slash-Command (`/`) für Block-Einfügung

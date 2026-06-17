@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+/**
+ * Orimora MCP Server – stdio entrypoint
+ *
+ * Exposes team knowledge base as MCP tools + resources for
+ * Claude Desktop, Cursor, and other MCP-compatible clients.
+ *
+ * Auth: API key via ORIMORA_API_KEY env variable.
+ * Transport: stdio (spawned as child process by client).
+ *
+ * Usage:
+ *   ORIMORA_API_KEY=kb_... npx tsx --tsconfig tsconfig.mcp.json src/mcp-server/index.ts
+ */
+
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+
+import { getDb } from '$lib/server/db';
+import { validateApiKey } from '$lib/server/services/api-keys';
+import { createMcpServer } from '$lib/server/mcp/server';
+
+const ORIMORA_API_KEY = process.env.ORIMORA_API_KEY;
+if (!ORIMORA_API_KEY) {
+	process.stderr.write('ORIMORA_API_KEY environment variable is required\n');
+	process.exit(1);
+}
+
+async function main() {
+	const db = getDb();
+	const auth = await validateApiKey(db, ORIMORA_API_KEY!);
+	if (!auth) {
+		process.stderr.write('Invalid API key – check ORIMORA_API_KEY\n');
+		process.exit(1);
+	}
+
+	const { server, accessMap } = await createMcpServer(db, auth);
+
+	const modeLabel = accessMap.restrictedMode
+		? `restricted (${accessMap.collections.size} collections, ${accessMap.documents.size} doc overrides)`
+		: 'unrestricted (full team access)';
+	process.stderr.write(
+		`[orimora-mcp] Authenticated: team=${auth.teamId}, scopes=${auth.scopes.join(',')}, mode=${modeLabel}\n`
+	);
+
+	const transport = new StdioServerTransport();
+	await server.connect(transport);
+	process.stderr.write('[orimora-mcp] Server running on stdio\n');
+}
+
+main().catch((err) => {
+	process.stderr.write(
+		`[orimora-mcp] Fatal: ${err instanceof Error ? err.message : String(err)}\n`
+	);
+	process.exit(1);
+});

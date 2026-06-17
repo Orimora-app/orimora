@@ -1,0 +1,35 @@
+---
+title: Tags
+description: Organize documents with flat tags — applying, managing, favorites, and restricted (access-controlled) tags.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Tags are **flat labels** (no nesting) you attach to documents to organize and find content across collections. A document can carry any number of tags.
+
+## Applying tags
+
+Add or remove tags on a document from the document's tag control. Typing a new name creates the tag (reused by name within the team); existing tags autocomplete. Tags are normalized to lowercase for matching, so `Funktion` and `funktion` are the same tag.
+
+Tags also sync with the [Obsidian plugin](/reference/obsidian/) (the note's `tags:` frontmatter) and the [REST API](/guides/api-overview/#tags) (`tags: string[]`).
+
+## Managing tags
+
+**Settings → Tags** lists the team's tags with usage counts, where you can rename, recolor, or delete them. You can **favorite** (pin) tags you use often so they surface first in pickers and the sidebar.
+
+## Filtering by tag
+
+Use tags to filter the document list / sidebar.
+
+On the [**/search**](/guides/search/#filters) page you can stack **multiple tags with AND** semantics — only documents carrying _all_ the selected tags match. Add a tag in the filter panel, remove one via its chip; the state lives in the URL as repeated `?tag=` parameters and works the same over the [REST API](/guides/api-overview/). This makes tags a simple query language: tag a page once with every category it belongs to, then intersect (`A` **and** `B`) with one filter instead of building combined collections.
+
+## Restricted tags
+
+A tag can be made **restricted** by attaching an access-control list — only granted users/groups can see and apply it. Restricted tags are useful for sensitive classifications (e.g. an internal codename).
+
+<Aside type="caution">
+	Restricted tags are governed entirely in the UI: they are **never** exposed through the REST API
+	responses or written into synced Obsidian vault files, so a tag name like an internal codename
+	does not leak to read-scope API keys. See [Permissions & groups](/guides/permissions/) for the
+	tag ACL model.
+</Aside>

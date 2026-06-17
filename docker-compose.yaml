@@ -1,0 +1,141 @@
+###############################################################################
+# Orimora – Coolify Docker Compose
+#
+# Used by Coolify's "dockercompose" build pack.
+# Coolify detects ${VAR} references and exposes them in the UI.
+#
+# Database and Redis are managed as separate Coolify resources –
+# do NOT add them here.
+#
+# Setup in Coolify:
+#   1. Build Pack → Docker Compose
+#   2. Docker Compose Location → /docker-compose.yaml (Coolify default, no change needed)
+#   3. Assign domain (e.g. https://orimora.com) to the "orimora" service
+#   4. Fill in all required (marked :?) environment variables in the UI
+###############################################################################
+
+services:
+    orimora:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        environment:
+            # ── Required ─────────────────────────────────────────────────────
+            # All `:?` vars are validated at compose-time and surface in the
+            # Coolify UI as required fields. Adding a new `requireInProd`
+            # entry in `src/lib/server/config.ts` MUST be mirrored here, or
+            # a fresh deploy will crash at boot with no UI hint (F-15-003).
+            - DATABASE_URL=${DATABASE_URL:?}
+            - SESSION_SECRET=${SESSION_SECRET:?}
+            - MAGIC_LINK_SECRET=${MAGIC_LINK_SECRET:?}
+            - APP_URL=${APP_URL:?}
+            - REDIS_URL=${REDIS_URL:?}
+            - LLM_ENCRYPTION_KEY=${LLM_ENCRYPTION_KEY:?}
+            - PUBLISHING_ENCRYPTION_KEY=${PUBLISHING_ENCRYPTION_KEY:?}
+
+            # ── App ──────────────────────────────────────────────────────────
+            - NODE_ENV=production
+            - PORT=3000
+            - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
+            - COLLAB_SECRET=${COLLAB_SECRET}
+            - COLLAB_MAX_CONNECTIONS=${COLLAB_MAX_CONNECTIONS:-50}
+            - CRON_SECRET=${CRON_SECRET}
+
+            # ── Trust-Anchor for client-IP resolution (F-15-002) ────────────
+            # Coolify/Traefik terminates TLS and forwards via X-Forwarded-For.
+            # Without these two vars, SvelteKit's adapter-node falls back to
+            # `socket.remoteAddress`, which is always the Traefik peer-IP in
+            # this topology — collapsing every unauthenticated rate-limit
+            # bucket (login, magic-link, OAuth, passkey) to a single global
+            # bucket. A single brute-forcer would lock out every other user.
+            #
+            # XFF_DEPTH=1 picks the right-most IP in X-Forwarded-For, which
+            # is the IP the immediate trusted upstream observed — not
+            # spoofable, because the upstream appends after any client-set
+            # value. If Coolify ever inserts an additional internal proxy
+            # between Traefik and the app, raise XFF_DEPTH to 2 (verify by
+            # logging the raw X-Forwarded-For header in a debug request).
+            - ADDRESS_HEADER=${ADDRESS_HEADER:-X-Forwarded-For}
+            - XFF_DEPTH=${XFF_DEPTH:-1}
+
+            # ── SMTP ─────────────────────────────────────────────────────────
+            - SMTP_HOST=${SMTP_HOST}
+            - SMTP_PORT=${SMTP_PORT:-587}
+            - SMTP_USER=${SMTP_USER}
+            - SMTP_PASSWORD=${SMTP_PASSWORD}
+            - SMTP_FROM=${SMTP_FROM:-noreply@orimora.com}
+
+            # ── OAuth (all optional) ─────────────────────────────────────────
+            - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+            - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+            - MICROSOFT_TENANT_ID=${MICROSOFT_TENANT_ID:-common}
+            - MICROSOFT_CLIENT_ID=${MICROSOFT_CLIENT_ID}
+            - MICROSOFT_CLIENT_SECRET=${MICROSOFT_CLIENT_SECRET}
+            - OIDC_ISSUER=${OIDC_ISSUER}
+            - OIDC_CLIENT_ID=${OIDC_CLIENT_ID}
+            - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET}
+            - OIDC_SCOPE=${OIDC_SCOPE}
+
+            # ── MCP OAuth 2.1 (optional — Claude mobile / claude.ai Connectors) ─
+            # Lets external MCP clients authorize against /api/mcp via a browser
+            # OAuth flow. Default ON; the issuer is APP_URL, so APP_URL MUST be a
+            # public https origin. Set MCP_OAUTH_ENABLED=false to present
+            # /api/mcp as Bearer(API-key)-only. CORS origins matter only for the
+            # browser-based claude.ai connector (not the Claude Desktop app).
+            - MCP_OAUTH_ENABLED=${MCP_OAUTH_ENABLED:-true}
+            - MCP_OAUTH_ALLOWED_APP_SCHEMES=${MCP_OAUTH_ALLOWED_APP_SCHEMES:-claude://}
+            - MCP_OAUTH_CORS_ORIGINS=${MCP_OAUTH_CORS_ORIGINS:-https://claude.ai,https://www.claude.ai}
+            - MCP_OAUTH_ACCESS_TOKEN_TTL_SECONDS=${MCP_OAUTH_ACCESS_TOKEN_TTL_SECONDS:-3600}
+            - MCP_OAUTH_REFRESH_TOKEN_TTL_SECONDS=${MCP_OAUTH_REFRESH_TOKEN_TTL_SECONDS:-2592000}
+            - MCP_OAUTH_AUTH_CODE_TTL_SECONDS=${MCP_OAUTH_AUTH_CODE_TTL_SECONDS:-60}
+            - OAUTH_REGISTER_RATE_LIMIT_PER_HOUR=${OAUTH_REGISTER_RATE_LIMIT_PER_HOUR:-10}
+            # Optional dedicated HMAC secret for OAuth codes/tokens at rest.
+            # Falls back to API_KEY_SECRET → MAGIC_LINK_SECRET when empty.
+            - MCP_OAUTH_TOKEN_SECRET=${MCP_OAUTH_TOKEN_SECRET}
+
+            # ── Web Push / VAPID (optional, enables push notifications) ─────────
+            # Generate keys once: node scripts/generate-vapid-keys.mjs
+            # F-15-005: without these, push notifications are silently disabled.
+            - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}
+            - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}
+            - VAPID_SUBJECT=${VAPID_SUBJECT:-mailto:admin@orimora.com}
+
+            # ── S3 Storage (optional) ────────────────────────────────────────
+            - S3_BUCKET=${S3_BUCKET}
+            - S3_REGION=${S3_REGION}
+            - S3_ACCESS_KEY=${S3_ACCESS_KEY}
+            - S3_SECRET_KEY=${S3_SECRET_KEY}
+            - S3_ENDPOINT=${S3_ENDPOINT}
+
+            # ── Backup (optional) ────────────────────────────────────────────
+            - BACKUP_ENABLED=${BACKUP_ENABLED:-true}
+            - BACKUP_PATH=${BACKUP_PATH:-/backups/orimora}
+            - BACKUP_RETENTION_DAILY=${BACKUP_RETENTION_DAILY:-7}
+            - BACKUP_RETENTION_WEEKLY=${BACKUP_RETENTION_WEEKLY:-4}
+            - BACKUP_SCHEDULE=${BACKUP_SCHEDULE:-0 3 * * *}
+            - BACKUP_S3_BUCKET=${BACKUP_S3_BUCKET}
+        healthcheck:
+            test: ['CMD', 'curl', '-f', 'http://localhost:3000/']
+            interval: 10s
+            timeout: 5s
+            start_period: 30s
+            retries: 5
+        # F-22-001: stop_grace_period must be >= SHUTDOWN_TIMEOUT_MS in
+        # server.js (default 60s) so docker doesn't SIGKILL the container
+        # mid-drain. The drain finishes in-flight BullMQ jobs (emails,
+        # webhook deliveries, git-mirror sync, pg_dump) before exit —
+        # without this, every deploy leaves dangling `pending` delivery
+        # rows and risks half-sent emails / corrupt partial pg_dumps.
+        stop_grace_period: 70s
+        restart: unless-stopped
+        volumes:
+            - orimora-uploads:/app/uploads
+        networks:
+            - coolify
+
+networks:
+    coolify:
+        external: true
+
+volumes:
+    orimora-uploads:

@@ -1,0 +1,71 @@
+---
+description: Codequalitäts-Gates, Reviews und Metriken
+alwaysApply: true
+---
+
+# Codequalitäts-Gates
+
+## Gate 1: Vor jedem Commit (automatisch)
+- oxlint: keine Errors (Warnings akzeptabel in WIP)
+- Prettier: formatiert
+- TypeScript: kompiliert fehlerfrei (`strict: true`)
+- Betroffene Tests grün
+
+## Gate 2: Vor jedem Merge (CI)
+- **Alle** Unit + Integration Tests grün
+- Coverage ≥80% Statements für `$lib/server/` (DB, Auth, Services)
+- Coverage ≥60% für `$lib/` gesamt
+- `yarn audit` keine `high`/`critical` Vulnerabilities
+- `yarn licenses:check` grün – nur whitelistete Lizenzen (siehe `package.json`).
+  Neue Dep mit GPL/AGPL/SSPL/Custom blockt den Build.
+- Build erfolgreich (`vite build`)
+- Keine neuen `any`-Typen (TypeScript)
+- svelte-check: keine Errors
+
+## Gate 3: Pro Phase (manuell + automatisch)
+- E2E-Tests für neue User-Flows der Phase
+- Performance-Baseline: Lighthouse ≥90 (Performance-Score)
+- Bundle-Size-Check: kein unkontrolliertes Wachstum
+- Accessibility-Prüfung (axe-core in E2E oder manuell)
+
+## Gate 4: Pro Release
+- Vollständiger E2E-Lauf
+- Manueller Smoke-Test (Auth → Dokument erstellen → Suche → Tags)
+- `yarn audit` Clean auf `moderate+`
+- `yarn licenses:notice` ausführen → `THIRD_PARTY_NOTICES.json` ins
+  Build-Artefakt aufnehmen (im UI als „Open Source Acknowledgements" verlinkt)
+- CHANGELOG.md aktualisiert
+- Version in `package.json` + git tag
+
+## KI-Review-Checkliste (bei jedem Feature)
+Da Solo-Projekt: KI übernimmt Code-Review-Rolle.
+Vor dem Merge diese Punkte prüfen:
+
+- [ ] Keine ungenutzten Variablen/Imports
+- [ ] Kein toter Code / auskommentierter Code
+- [ ] Fehlerbehandlung: kein stilles Schlucken
+- [ ] Edge Cases: null, leere Eingaben, fehlende Rechte
+- [ ] Kein `console.log` in Produktion
+- [ ] Keine Magic Numbers
+- [ ] Keine n+1 Queries (DB-Zugriffe in Schleifen)
+- [ ] Keine ungefilterter User-Input in DOM/SQL
+- [ ] Keine exponierten Secrets
+- [ ] Tests vorhanden oder Abwesenheit begründet
+- [ ] Barrierefreiheit: Keyboard-Navigation, ARIA wo nötig
+- [ ] **Responsive: auf 375px getestet** (kein Feature fertig ohne Mobile-Check)
+- [ ] **Touch-Targets**: alle interaktiven Elemente ≥ 44×44px
+- [ ] **Kein Overflow-Hidden** der Inhalte auf Mobile verbirgt
+- [ ] **Modals/Dropdowns** auf kleinen Viewports bedienbar
+
+## Responsive-Pflicht ab Phase 2
+Jedes neue Svelte-Komponent und jede neue Route muss:
+1. Auf **375px** (iPhone SE) funktionieren – kein Horizontal-Scroll, keine abgeschnittenen Inhalte
+2. Auf **768px** (Tablet) korrekt layouten – Sidebar sichtbar, keine Überlappungen
+3. Die Sidebar-Drawer-Implementierung respektieren (kein direkter `display:none` auf Sidebar ohne Drawer-Fallback)
+4. `100dvh` statt `100vh` verwenden für Fullscreen-Container
+
+## Metriken (Tracking über Zeit)
+- Test-Coverage Trend (soll steigen, nie unter Schwelle fallen)
+- Build-Dauer (soll stabil bleiben, Alarm bei >2x)
+- Bundle-Size (Tracking pro Merge in Main)
+- Dependency-Count (bewusstes Wachstum, nicht unkontrolliert)

@@ -1,0 +1,327 @@
+import { json, error, redirect } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
+import type { SessionUser } from '$lib/server/auth/session';
+import { can, toCapabilityUser, type CapabilityUser } from '$lib/server/policies/index';
+import type { Capability } from '$lib/server/policies/capabilities';
+import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
+import type { ApiKeyScope } from '$lib/server/db/schema';
+import { AccessDeniedError, type ServiceActor } from '$lib/server/services/access-control';
+import { logAuditEvent } from '$lib/server/services/audit';
+import type { AuditOutcome, AuditSeverity } from '$lib/server/db/schema';
+import type { AuditAction } from '$lib/server/services/audit-actions';
+import { logger } from '$lib/server/logger';
+import type { ZodType } from 'zod';
+
+type AuthenticatedUser = SessionUser & { teamId: string };
+
+/**
+ * Asserts the request is authenticated and the user has a team.
+ * Throws 401 if not logged in, 403 if onboarding incomplete.
+ * Returns a narrowed type where teamId is guaranteed non-null.
+ */
+export function requireAuth(event: RequestEvent): {
+	user: AuthenticatedUser;
+	session: { id: string; userId: string };
+} {
+	const { user, session } = event.locals;
+	if (!user || !session) {
+		throw error(401, 'Unauthorized');
+	}
+	if (!user.teamId) {
+		throw error(403, 'No workspace – complete onboarding first');
+	}
+	return { user: user as AuthenticatedUser, session };
+}
+
+/**
+ * Page-load equivalent of `requireAuth`. Redirects (303) instead of throwing —
+ * an unauthenticated `+page.server.ts` should produce a navigation, not an
+ * error page.
+ *
+ * Closes F-13-001: a SvelteKit gotcha was producing 500s on `/home` for any
+ * unauthenticated request. `+layout.server.ts` and `+page.server.ts` run in
+ * parallel on the server — the layout's `redirect(303, '/login')` does not
+ * synchronously abort a sibling page load that crashes first with
+ * `Cannot read properties of undefined (reading 'teamId')`. Every page load
+ * therefore needs its own guard. Centralising the pattern here makes the
+ * contract explicit and prevents a future page from forgetting it.
+ *
+ *   - No session → `/login?next=<currentPath>` (preserves intent across login)
+ *   - Session but no teamId → `/onboarding`
+ *
+ * @example
+ *   export const load: PageServerLoad = async ({ locals, url }) => {
+ *     const user = requirePageUser(locals, url);
+ *     // user is AuthenticatedUser — teamId is non-null here
+ *   };
+ */
+export function requirePageUser(locals: App.Locals, url: URL): AuthenticatedUser {
+	if (!locals.user) {
+		redirect(303, `/login?next=${encodeURIComponent(url.pathname + url.search)}`);
+	}
+	if (!locals.user.teamId) {
+		redirect(303, '/onboarding');
+	}
+	return locals.user as AuthenticatedUser;
+}
+
+/**
+ * Authenticated user with a team (cookie session or API key). Use for routes that must work with Bearer tokens.
+ */
+export function requireUser(event: RequestEvent): { user: AuthenticatedUser } {
+	const { user } = event.locals;
+	if (!user?.teamId) {
+		throw error(401, 'Unauthorized');
+	}
+	return { user: user as AuthenticatedUser };
+}
+
+/**
+ * Returns the CapabilityUser for the current request.
+ * Requires an authenticated session (throws 401 otherwise).
+ * Capabilities are pre-loaded per-request by the auth hook.
+ */
+export function requireCapabilityUser(event: RequestEvent): {
+	user: AuthenticatedUser;
+	capabilityUser: CapabilityUser;
+} {
+	const { user, session, capabilities } = event.locals;
+	if (!user || !session) throw error(401, 'Unauthorized');
+	if (!user.teamId) throw error(403, 'No workspace – complete onboarding first');
+	return {
+		user: user as AuthenticatedUser,
+		capabilityUser: toCapabilityUser(user, capabilities),
+	};
+}
+
+/**
+ * Builds a CapabilityUser from SvelteKit `locals` (for use in +page.server.ts).
+ * Returns null for unauthenticated requests.
+ */
+export function capabilityUserFromLocals(locals: App.Locals): CapabilityUser | null {
+	if (!locals.user) return null;
+	return toCapabilityUser(locals.user, locals.capabilities);
+}
+
+/**
+ * Authorisation gate for `/api/v1/*` endpoints.
+ *
+ * Closes F-04-002: previously v1 routes used `requireUser` which authenticates
+ * cookie sessions and API keys identically. Cookie-session callers were then
+ * gated only by API-key scope checks (`hasScope(apiKey, ...)` is a no-op when
+ * `apiKey` is null) — so a cookie-authenticated viewer could perform writes
+ * via the v1 surface that the internal `/api/*` routes had locked down with
+ * capability checks.
+ *
+ * This helper enforces both halves of the contract in one call:
+ * - **API-key callers** must hold the requested coarse scope (`read` / `write`).
+ *   Per-resource limits (collection / document allow-lists) still happen
+ *   downstream via `loadAccessMap`.
+ * - **Cookie callers** must hold the requested capability, resolved from the
+ *   per-request `CapabilityUser` (groups + memberships).
+ *
+ * Throws 401 if not authenticated, 403 if the gate fails.
+ *
+ * Always pass BOTH `capability` and `scope` — there is no "trusted callers"
+ * carve-out. If a future endpoint legitimately should bypass the cookie check
+ * (none today), introduce an explicit `cookie: 'allow-without-capability'`
+ * option rather than passing `null` here.
+ */
+export function requireApiOrCapability(
+	event: RequestEvent,
+	options: { capability: Capability; scope: ApiKeyScope }
+): {
+	user: AuthenticatedUser;
+	apiKey: ValidatedApiKey | null;
+	capabilityUser: CapabilityUser | null;
+} {
+	const { user } = requireUser(event);
+	const apiKey = event.locals.apiKey ?? null;
+
+	if (apiKey) {
+		if (!hasScope(apiKey, options.scope)) {
+			throw error(403, `API key lacks ${options.scope} scope`);
+		}
+		return { user, apiKey, capabilityUser: null };
+	}
+
+	const capabilityUser = toCapabilityUser(user, event.locals.capabilities);
+	if (!can(capabilityUser, options.capability)) {
+		throw error(403, 'Insufficient permissions');
+	}
+	return { user, apiKey: null, capabilityUser };
+}
+
+/**
+ * Builds a `ServiceActor` for a `RequestEvent`. The actor is the request-scoped
+ * identity that mutating service functions take instead of raw `(teamId, userId)`
+ * pairs (ADR 0003). Throws 401 if not authenticated (consistent with `requireUser`).
+ *
+ * Capabilities are taken from `event.locals.capabilities` (loaded once per request
+ * by the auth hook). For API-key callers without a loaded set, an empty Set is
+ * used — capability gating happens at the route level via `requireApiOrCapability`,
+ * not inside `assertResourceAccess`. The service-layer pre-check enforces team
+ * isolation, owner bypass and per-resource ACL regardless.
+ */
+export function toServiceActor(event: RequestEvent): ServiceActor {
+	const { user, capabilities } = event.locals;
+	if (!user?.teamId) throw error(401, 'Unauthorized');
+	return {
+		userId: user.id,
+		teamId: user.teamId,
+		isSystemAdmin: user.isSystemAdmin ?? false,
+		capabilities: capabilities ?? new Set(),
+	};
+}
+
+/**
+ * Maps an `AccessDeniedError` thrown by `assertResourceAccess` to a deterministic
+ * HTTP status and writes a structured `access_denied` log entry for forensics
+ * (ADR 0003 Section 8). Returns `null` if `err` is not an `AccessDeniedError` —
+ * callers MUST rethrow in that case.
+ *
+ * Mapping (matches ADR 0003 Section 2):
+ *   - `NOT_FOUND`     → 404 ("Not found") — no cross-team enumeration
+ *   - `NO_PERMISSION` → 403 ("Access denied") — within-team ACL miss
+ *   - `NO_CAPABILITY` → 403 ("Insufficient permissions") — global cap miss
+ *
+ * The log entry contains code, resourceKind, resourceId, actorId, teamId,
+ * capability (if any), route, and HTTP method. PII (resource content, user
+ * mail) is intentionally excluded.
+ *
+ * @example
+ * try {
+ *   await renameDocument(db, toServiceActor(event), id, title);
+ * } catch (err) {
+ *   const denied = mapAccessDeniedError(err, event);
+ *   if (denied) return fail(denied.message, denied.status);
+ *   throw err;
+ * }
+ */
+export function mapAccessDeniedError(
+	err: unknown,
+	event?: RequestEvent
+): { status: 403 | 404; message: string } | null {
+	if (!(err instanceof AccessDeniedError)) return null;
+
+	const mapping = (() => {
+		if (err.code === 'NOT_FOUND') return { status: 404 as const, message: 'Not found' };
+		if (err.code === 'NO_CAPABILITY')
+			return { status: 403 as const, message: 'Insufficient permissions' };
+		return { status: 403 as const, message: 'Access denied' };
+	})();
+
+	logger.warn('access_denied', {
+		code: err.code,
+		resourceKind: err.resource.kind,
+		resourceId: err.resource.id,
+		actorId: event?.locals.user?.id ?? null,
+		teamId: event?.locals.user?.teamId ?? null,
+		capability: err.capability,
+		route: event?.route.id ?? null,
+		method: event?.request.method ?? null,
+		status: mapping.status,
+	});
+
+	return mapping;
+}
+
+/**
+ * Records an audit event derived from the request (E1.2). Fills actor/team from
+ * the authenticated user and ip/userAgent from the request; correlationId is
+ * auto-attached by `logAuditEvent`. Best-effort: never throws into the handler
+ * (a failed audit write must not fail the user's action). No-op for
+ * unauthenticated / team-less requests.
+ */
+export async function logAuditFromEvent(
+	event: RequestEvent,
+	params: {
+		action: AuditAction;
+		resourceType: string;
+		resourceId?: string;
+		metadata?: Record<string, unknown>;
+		outcome?: AuditOutcome;
+		severity?: AuditSeverity;
+	}
+): Promise<void> {
+	const user = event.locals.user;
+	if (!user?.teamId) return;
+	try {
+		await logAuditEvent(event.locals.db, {
+			teamId: user.teamId,
+			actorId: user.id,
+			action: params.action,
+			resourceType: params.resourceType,
+			resourceId: params.resourceId,
+			metadata: params.metadata,
+			ipAddress: event.getClientAddress(),
+			userAgent: event.request.headers.get('user-agent') ?? undefined,
+			outcome: params.outcome,
+			severity: params.severity,
+		});
+	} catch (err) {
+		logger.warn('audit log failed', { action: params.action, error: String(err) });
+	}
+}
+
+/** Parses and returns JSON body; throws 400 on invalid JSON. */
+export async function parseBody<T = Record<string, unknown>>(event: RequestEvent): Promise<T> {
+	try {
+		return (await event.request.json()) as T;
+	} catch {
+		throw error(400, 'Invalid JSON body');
+	}
+}
+
+export interface ApiMeta {
+	badgesEarned?: Array<{ id: string; name: string; emoji: string; bonusPoints: number }>;
+	streakDays?: number;
+	pointsAwarded?: number;
+	/**
+	 * F-03-021: surfaced exactly once per soft-limit breach window.
+	 * The route the user just hit (`attachments.upload`,
+	 * `users.uploadAvatar`, `teams.uploadLogo`) succeeded, but the
+	 * upload pushed the user above their personal soft limit. The
+	 * frontend shows a one-shot banner so the next attempt — which
+	 * will block with 413 — doesn't surprise them.
+	 */
+	storageNotice?: { scope: 'user'; state: 'warn' };
+}
+
+/** Builds API meta from an AwardResult (only included if something interesting happened). */
+export function buildGamificationMeta(award: {
+	pointsAwarded: number;
+	streakDays: number;
+	badgesEarned: Array<{ id: string; name: string; emoji: string; bonusPoints: number }>;
+}): ApiMeta | undefined {
+	if (award.pointsAwarded === 0 && award.badgesEarned.length === 0) return undefined;
+	return {
+		pointsAwarded: award.pointsAwarded,
+		streakDays: award.streakDays,
+		...(award.badgesEarned.length > 0 ? { badgesEarned: award.badgesEarned } : {}),
+	};
+}
+
+export const ok = (data: unknown, status = 200, meta?: ApiMeta) =>
+	json({ ok: true, data, ...(meta && Object.keys(meta).length > 0 ? { meta } : {}) }, { status });
+
+export const fail = (message: string, status = 400, details?: Record<string, unknown>) =>
+	json({ ok: false, error: message, ...(details ? { details } : {}) }, { status });
+
+/**
+ * Validates URL search params against a Zod schema.
+ * Converts searchParams to a plain object (empty strings → undefined for optional fields).
+ * Throws 400 with validation details on failure.
+ */
+export function parseQuery<T>(event: RequestEvent, schema: ZodType<T>): T {
+	const raw: Record<string, string> = {};
+	for (const [key, value] of event.url.searchParams.entries()) {
+		if (value !== '') raw[key] = value;
+	}
+	const result = schema.safeParse(raw);
+	if (!result.success) {
+		const msg = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+		throw error(400, `Invalid query parameters: ${msg}`);
+	}
+	return result.data;
+}

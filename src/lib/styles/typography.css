@@ -1,0 +1,132 @@
+/**
+ * Typography layer for Orimora reading areas.
+ *
+ * Applied via the .reading-typography class on .doc-page / .ProseMirror wrappers.
+ * All values are driven by CSS custom properties set on <html> from user preferences.
+ * This file is purely cosmetic – it never affects document content or export formats.
+ */
+
+@layer typography {
+	/* ── Base reading area ─────────────────────────────────────── */
+	.reading-typography {
+		font-family: var(--font-reading, var(--font-sans));
+		font-size: var(--font-base-size, 1rem);
+		line-height: var(--line-height-reading, 1.6);
+		letter-spacing: var(--letter-spacing-body, 0em);
+
+		/*
+		 * max-width (--measure) is NOT set on this class.
+		 * The measure is applied directly on .ProseMirror, .doc-header, and
+		 * .toolbar--centered via var(--measure) in their respective components.
+		 */
+
+		/* Rendering-Qualität */
+		text-rendering: optimizeLegibility;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		font-kerning: normal;
+
+		/* Ligaturen: common (fi, fl, ff), discretionary (st, ct), contextual */
+		font-variant-ligatures: common-ligatures discretionary-ligatures contextual;
+
+		/* Mediävalziffern im Fließtext – harmonieren mit Minuskeln */
+		font-variant-numeric: oldstyle-nums proportional-nums;
+
+		/* Silbentrennung */
+		hyphens: auto;
+		hyphenate-limit-chars: 6 3 3;
+		overflow-wrap: break-word;
+
+		/* Widow- und Waisenzeilenkontrolle */
+		orphans: 3;
+		widows: 3;
+
+		/* Hängende Interpunktion (wie Buchsatz) */
+		hanging-punctuation: first last;
+	}
+
+	/* ── Überschriften – modular scale ────────────────────────── */
+	.reading-typography h1 {
+		font-size: var(--text-reading-h1, 2.441em);
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+		font-variant-ligatures: common-ligatures;
+		font-variant-numeric: lining-nums;
+		font-variant-caps: normal;
+	}
+
+	.reading-typography h2 {
+		font-size: var(--text-reading-h2, 1.953em);
+		line-height: 1.2;
+		letter-spacing: -0.015em;
+		font-variant-numeric: lining-nums;
+	}
+
+	.reading-typography h3 {
+		font-size: var(--text-reading-h3, 1.563em);
+		line-height: 1.25;
+		letter-spacing: -0.01em;
+		font-variant-numeric: lining-nums;
+	}
+
+	/* H4–H6: Kapitälchen für elegante Hierarchie */
+	.reading-typography h4 {
+		font-size: var(--text-reading-h4, 1.25em);
+		font-variant-caps: small-caps;
+		letter-spacing: 0.02em;
+		font-variant-numeric: lining-nums;
+	}
+
+	.reading-typography h5 {
+		font-size: var(--text-reading-h5, 1em);
+		font-variant-caps: small-caps;
+		letter-spacing: 0.03em;
+		font-variant-numeric: lining-nums;
+	}
+
+	.reading-typography h6 {
+		font-size: 0.875em;
+		font-variant-caps: small-caps;
+		letter-spacing: 0.04em;
+		font-variant-numeric: lining-nums;
+	}
+
+	/* ── Blockquotes ───────────────────────────────────────────── */
+	.reading-typography blockquote {
+		font-style: italic;
+		font-variant-ligatures: common-ligatures contextual;
+		hanging-punctuation: first;
+	}
+
+	/* ── Tabellen: tabellarische Ziffern ──────────────────────── */
+	.reading-typography table td,
+	.reading-typography table th {
+		/* Tabellarische Lining-Ziffern: gleiche Breite, bündig untereinander */
+		font-variant-numeric: tabular-nums lining-nums;
+		/* Keine Ligaturen in Tabellenzellen */
+		font-variant-ligatures: no-common-ligatures;
+	}
+
+	/* ── Code-Blöcke: OpenType abschalten ─────────────────────── */
+	.reading-typography pre,
+	.reading-typography code,
+	.reading-typography kbd,
+	.reading-typography samp {
+		/* --font-reading-code follows the preset (e.g. IBM Plex Mono for IBM preset) */
+		font-family: var(--font-reading-code, var(--font-mono));
+		font-variant-ligatures: no-common-ligatures;
+		font-variant-numeric: normal;
+		font-kerning: none;
+		hyphens: none;
+		hanging-punctuation: none;
+		letter-spacing: 0em;
+	}
+
+	/* ── Dark-Mode-Kompensation ────────────────────────────────── */
+	/* Serifenschriften brauchen im Dunkeln etwas mehr Gewicht und Tracking */
+	[data-theme='dark'] .reading-typography p,
+	[data-theme='dark'] .reading-typography li,
+	[data-theme='dark'] .reading-typography blockquote {
+		letter-spacing: calc(var(--letter-spacing-body, 0em) + 0.01em);
+	}
+}

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+    - name: 💬 Questions, ideas & general feedback (Discussions)
+      url: https://github.com/orimora-app/orimora/discussions
+      about: Ask questions, share ideas, and give general beta feedback here — not every note needs to be a bug.
+    - name: 🔒 Report a security vulnerability (private)
+      url: https://github.com/orimora-app/orimora/security/policy
+      about: Do NOT open a public issue for security problems. Use the security policy / email security@orimora.com.
+    - name: 📚 Documentation
+      url: https://docs.orimora.com
+      about: Setup, configuration, and usage guides.

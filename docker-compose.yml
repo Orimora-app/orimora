@@ -1,0 +1,62 @@
+services:
+    postgres:
+        image: postgres:16-alpine
+        restart: unless-stopped
+        ports:
+            - '5433:5432'
+        environment:
+            POSTGRES_DB: knowledgebase
+            POSTGRES_USER: kb
+            POSTGRES_PASSWORD: kb_dev_password
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U kb -d knowledgebase']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        ports:
+            - '6379:6379'
+        volumes:
+            - redis_data:/data
+        command: redis-server --appendonly yes
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+    # Local SMTP catcher – alle gesendeten E-Mails erscheinen unter http://localhost:8025
+    mailpit:
+        image: axllent/mailpit:latest
+        restart: unless-stopped
+        ports:
+            - '1026:1025' # SMTP
+            - '9025:8025' # Web UI
+        healthcheck:
+            test: ['CMD', 'wget', '-qO-', 'http://localhost:8025/readyz']
+            interval: 5s
+            timeout: 3s
+            retries: 5
+
+    # Optional: Redis GUI
+    redis-commander:
+        image: rediscommander/redis-commander:latest
+        restart: unless-stopped
+        ports:
+            - '8081:8081'
+        environment:
+            REDIS_HOSTS: local:redis:6379
+        depends_on:
+            redis:
+                condition: service_healthy
+        profiles:
+            - tools
+
+volumes:
+    postgres_data:
+    redis_data:

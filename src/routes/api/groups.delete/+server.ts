@@ -1,0 +1,34 @@
+import type { RequestHandler } from '@sveltejs/kit';
+import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
+import { can } from '$lib/server/policies';
+import { deleteGroup } from '$lib/server/services/groups';
+import { logAuditEvent } from '$lib/server/services/audit';
+import { z } from 'zod';
+
+const schema = z.object({ id: z.string().uuid() });
+
+export const POST: RequestHandler = async (event) => {
+	const { user, capabilityUser } = requireCapabilityUser(event);
+	if (!can(capabilityUser, 'group.manage')) return fail('Insufficient permissions', 403);
+
+	const body = await parseBody(event);
+	const parsed = schema.safeParse(body);
+	if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Validation error');
+
+	const deleted = await deleteGroup(event.locals.db, parsed.data.id, user.teamId);
+	if (!deleted) return fail('Group not found', 404);
+
+	// F-06-001: audit trail for group deletion. CASCADE drops all memberships
+	// + capability rows — the audit log is the only post-hoc evidence of who
+	// had which access before deletion.
+	await logAuditEvent(event.locals.db, {
+		teamId: user.teamId,
+		actorId: user.id,
+		action: 'group.delete',
+		resourceType: 'group',
+		resourceId: parsed.data.id,
+		ipAddress: event.getClientAddress(),
+	}).catch(() => {});
+
+	return ok({ success: true });
+};

@@ -1,0 +1,24 @@
+---
+import pkg from '../../package.json';
+
+const isDe = Astro.currentLocale === 'de';
+---
+
+<span class="version-badge" title={isDe ? 'Dokumentations-Version' : 'Documentation version'}>
+	{isDe ? 'Docs' : 'Docs'} v{pkg.version}
+</span>
+
+<style>
+	.version-badge {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.2rem 0.55rem;
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		border-radius: 999px;
+		border: 1px solid var(--sl-color-hairline);
+		background: var(--sl-color-gray-7);
+		color: var(--sl-color-gray-2);
+	}
+</style>

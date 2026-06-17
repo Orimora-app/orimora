@@ -1,0 +1,59 @@
+---
+description: Git-Workflow, Branching, Commits und Versionierung
+alwaysApply: true
+---
+
+# Git & Versionierung
+
+## Commit Messages – Conventional Commits
+```
+feat: add tag filtering to sidebar
+fix: prevent duplicate document creation on rapid clicks
+refactor: extract search logic into dedicated service
+test: add unit tests for permission checks
+docs: update PROJECT_PLAN with Phase 1 progress
+chore: upgrade drizzle-orm to 0.35
+```
+
+Bei Breaking Changes:
+```
+feat!: change document API response format
+
+BREAKING CHANGE: `documents.list` now returns paginated response wrapper
+```
+
+## Branch-Namenskonvention
+- `feature/<kurzbeschreibung>` – neues Feature
+- `fix/<kurzbeschreibung>` – Bugfix
+- `chore/<kurzbeschreibung>` – Tooling, Dependencies
+- `refactor/<kurzbeschreibung>` – Code-Verbesserung
+
+## Workflow
+1. Alle Entwicklung findet auf `dev` statt – niemals direkt auf `main` committen
+2. Atomare Commits auf `dev` (eine Änderung pro Commit)
+3. Push immer auf `dev`: `git push origin dev`
+4. `main` wird **ausschließlich** via `git push origin dev:main` aktualisiert –
+   erst nachdem `dev` vollständig mit `origin/main` gemergt wurde:
+   ```bash
+   git fetch origin
+   git merge origin/main   # main in dev integrieren
+   git push origin dev     # dev aktualisieren
+   git push origin dev:main  # main fast-forward auf dev
+   ```
+5. Vor jedem `dev:main`-Push sicherstellen dass `dev` ahead (kein non-fast-forward):
+   `git log --oneline origin/main..origin/dev` muss Commits zeigen,
+   `git log --oneline origin/dev..origin/main` muss leer sein
+6. Keine Force-Pushes auf `main` – niemals
+
+## Versionierung (SemVer)
+- **MAJOR:** Breaking API-Änderungen
+- **MINOR:** Neue Features (rückwärtskompatibel)
+- **PATCH:** Bugfixes
+- Version in `package.json`, Tag bei Release: `v1.2.3`
+
+## Was NICHT committet wird
+- `.env` (nur `.env.example` mit leeren Werten)
+- `node_modules/`, `build/`, `.svelte-kit/`
+- Keine `console.log`-Reste
+- Kein auskommentierter Code
+- Keine generierten Dateien (außer Migrationen)

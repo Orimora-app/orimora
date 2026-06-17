@@ -1,0 +1,85 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { users } from '$lib/server/db/schema';
+import { verifyForLogin } from '$lib/server/services/mfa';
+import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
+import { MFA_PENDING_COOKIE, verifyMfaPending } from '$lib/server/auth/mfa-pending';
+import { checkRateLimit } from '$lib/server/rate-limit';
+import { logAuditEvent } from '$lib/server/services/audit';
+import { recordAuthAttempt } from '$lib/server/observability/metrics';
+import { isProd } from '$lib/server/config';
+import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
+import { logger } from '$lib/server/logger';
+import type { Actions, PageServerLoad } from './$types';
+
+const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
+const schema = z.object({ code: z.string().min(1).max(20) });
+
+export const load: PageServerLoad = async ({ cookies }) => {
+	// No valid pending cookie → restart sign-in.
+	if (!verifyMfaPending(cookies.get(MFA_PENDING_COOKIE))) redirect(303, '/login');
+	return {};
+};
+
+export const actions: Actions = {
+	default: async (event) => {
+		const { cookies, locals, getClientAddress } = event;
+		const userId = verifyMfaPending(cookies.get(MFA_PENDING_COOKIE));
+		if (!userId) redirect(303, '/login');
+
+		const parsed = schema.safeParse(Object.fromEntries(await event.request.formData()));
+		if (!parsed.success) return fail(400, { error: 'Enter your code.' });
+
+		// Brute-force gate on the second factor — fail-closed on Redis-down.
+		const { allowed } = await checkRateLimit(`mfa:verify:${userId}`, {
+			max: 5,
+			window: 60,
+			failClosed: true,
+		});
+		if (!allowed) {
+			return fail(429, { error: 'Too many attempts. Please wait a moment and try again.' });
+		}
+
+		const [user] = await locals.db
+			.select({ id: users.id, teamId: users.teamId, locale: users.locale })
+			.from(users)
+			.where(eq(users.id, userId))
+			.limit(1);
+		if (!user) redirect(303, '/login');
+
+		const method = await verifyForLogin(locals.db, userId, parsed.data.code);
+		if (!method) {
+			recordAuthAttempt('totp', 'failure');
+			if (user.teamId) {
+				await logAuditEvent(locals.db, {
+					teamId: user.teamId,
+					actorId: user.id,
+					action: 'mfa.verify_failed',
+					resourceType: 'user',
+					resourceId: user.id,
+					outcome: 'failure',
+					severity: 'warning',
+					ipAddress: getClientAddress(),
+				}).catch(() => {});
+			}
+			return fail(400, { error: 'Invalid code. Try again or use a backup code.' });
+		}
+
+		// Second factor passed — now create the real session.
+		recordAuthAttempt('totp', 'success');
+		const sessionId = await createLoginSession(locals.db, userId);
+		cookies.set(SESSION_COOKIE, sessionId, {
+			path: '/',
+			httpOnly: true,
+			secure: isProd,
+			sameSite: 'lax',
+			maxAge: SESSION_MAX_AGE,
+		});
+		cookies.delete(MFA_PENDING_COOKIE, { path: '/' });
+		if (user.locale) cookies.set(LOCALE_COOKIE_NAME, user.locale, LOCALE_COOKIE_OPTIONS);
+		logger.info('User completed TOTP second factor', { userId, method });
+
+		redirect(303, '/home');
+	},
+};

@@ -1,0 +1,66 @@
+name: 🐛 Bug report
+description: Something is broken or behaves unexpectedly
+labels: ['bug', 'beta']
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Thanks for helping improve Orimora during the beta!
+              **Please do not include secrets, tokens, API keys, or personal data** in this report.
+    - type: textarea
+      id: what-happened
+      attributes:
+          label: What happened?
+          description: A clear description of the bug, and what you expected instead.
+          placeholder: When I …, I expected … but instead …
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          placeholder: |
+              1. Go to …
+              2. Click …
+              3. See error
+      validations:
+          required: true
+    - type: input
+      id: version
+      attributes:
+          label: Orimora version
+          description: From the app footer or `package.json` (e.g. 0.1.0-beta.20).
+      validations:
+          required: true
+    - type: dropdown
+      id: deployment
+      attributes:
+          label: How are you running Orimora?
+          options:
+              - Local (Docker Compose, dev)
+              - Local (native Yarn, dev)
+              - Self-hosted on Coolify
+              - Self-hosted with Docker Compose (standalone)
+              - Other / not sure
+      validations:
+          required: true
+    - type: input
+      id: environment
+      attributes:
+          label: Browser & OS
+          placeholder: e.g. Firefox 140 on macOS 15, or Chrome on Android 14
+    - type: textarea
+      id: logs
+      attributes:
+          label: Relevant logs / screenshots
+          description: Server logs or console output help a lot. **Redact secrets, tokens and emails first.**
+          render: shell
+    - type: checkboxes
+      id: checks
+      attributes:
+          label: Before submitting
+          options:
+              - label: I searched existing issues and this is not a duplicate.
+                required: true
+              - label: I removed any secrets, tokens, or personal data from this report.
+                required: true

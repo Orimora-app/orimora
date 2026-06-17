@@ -1,0 +1,201 @@
+:root,
+[data-theme='light'] {
+	/* Colors – neutral palette */
+	--color-bg: #ffffff;
+	--color-bg-secondary: #f8f9fa;
+	--color-bg-tertiary: #f0f1f3;
+	--color-bg-overlay: rgba(0, 0, 0, 0.05);
+
+	--color-surface: #ffffff;
+	--color-surface-raised: #ffffff;
+	--color-surface-overlay: #ffffff;
+
+	--color-border: #e8ebed;
+	--color-border-strong: #c5cdd3;
+
+	/* Scrollbars — subtle neutral thumb on a transparent track; theme-aware. */
+	--color-scrollbar-thumb: rgba(0, 0, 0, 0.2);
+	--color-scrollbar-thumb-hover: rgba(0, 0, 0, 0.35);
+
+	--color-text: #1a1a1a;
+	--color-text-secondary: #4a5568;
+	--color-text-tertiary: #718096;
+	--color-text-disabled: #7c8a96;
+	--color-text-inverse: #ffffff;
+
+	--color-accent: #0069db;
+	--color-accent-hover: #0052b3;
+	--color-accent-subtle: #e8f0fe;
+	/* Text-selection tint — brand-derived, so it follows the accent per theme.
+	   Semi-transparent so the selected text keeps its own colour (and contrast)
+	   on any background. Defined once; `color-mix` resolves against the active
+	   `--color-accent` in dark mode too. */
+	--color-selection: color-mix(in srgb, var(--color-accent) 22%, transparent);
+
+	--color-sidebar-bg: #fbfbfb;
+	--color-sidebar-item-hover: #f0f1f3;
+	--color-sidebar-item-active: #e8ebed;
+	--color-sidebar-text: #374151;
+
+	--color-success: #0f9b6a;
+	--color-success-subtle: #e6f7f1;
+	--color-warning: #c77c0a;
+	--color-warning-subtle: #fef3dc;
+	--color-danger: #d83737;
+	--color-danger-subtle: #fde8e8;
+
+	/* Shadows */
+	--shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.06);
+	--shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+	--shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
+	--shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.06);
+
+	/* Layout */
+	--sidebar-width: 260px;
+	--topbar-height: 48px;
+
+	/* Spacing scale */
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-10: 40px;
+	--space-12: 48px;
+	--space-16: 64px;
+
+	/* Typography – UI fonts */
+	--font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: 'JetBrains Mono Variable', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
+
+	/* Typography – reading area (overridden by user preferences via inline style on <html>) */
+	--font-reading: var(--font-sans);
+	/* Code font inside reading area (can differ per preset, e.g. IBM Plex Mono for IBM preset) */
+	--font-reading-code: var(--font-mono);
+	--font-base-size: 16px;
+	--type-scale: 1.25;
+	--line-height-reading: 1.6;
+	--measure: 65ch;
+	--content-max-width: 616px; /* 65 × 16 × 0.5 + 96 */
+	--letter-spacing-body: 0em;
+	/* Heading sizes derived from scale (fallbacks; overridden by JS when prefs load) */
+	--text-reading-h1: 2.441em;
+	--text-reading-h2: 1.953em;
+	--text-reading-h3: 1.563em;
+	--text-reading-h4: 1.25em;
+	--text-reading-h5: 1em;
+
+	--text-xs: clamp(11px, 0.7rem, 12px);
+	--text-sm: clamp(13px, 0.85rem, 14px);
+	--text-base: clamp(14px, 0.9375rem, 15px);
+	--text-lg: clamp(16px, 1.05rem, 17px);
+	--text-xl: clamp(18px, 1.2rem, 20px);
+	--text-2xl: clamp(22px, 1.5rem, 24px);
+	--text-3xl: clamp(26px, 1.85rem, 30px);
+
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+
+	--line-height-tight: 1.3;
+	--line-height-normal: 1.5;
+	--line-height-relaxed: 1.7;
+
+	/* Border radius */
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 8px;
+	--radius-xl: 12px;
+	--radius-full: 9999px;
+
+	/* Transitions */
+	--transition-fast: 100ms ease;
+	--transition-base: 150ms ease;
+	--transition-slow: 250ms ease;
+
+	/* Z-index scale */
+	--z-base: 0;
+	--z-raised: 10;
+	--z-dropdown: 100;
+	--z-sticky: 200;
+	--z-overlay: 300;
+	--z-sidebar: 350;
+	--z-modal: 400;
+	--z-toast: 500;
+
+	/* Editor & legacy aliases (map to design tokens) */
+	--text-primary: var(--color-text);
+	--text-secondary: var(--color-text-secondary);
+	--text-placeholder: var(--color-text-tertiary);
+	--bg-surface: var(--color-surface);
+	--bg-elevated: var(--color-surface-raised);
+	--bg-hover: var(--color-bg-overlay);
+	--border: var(--color-border);
+	--accent: var(--color-accent);
+	--accent-tint: var(--color-accent-subtle);
+	--bg-code: rgba(0, 0, 0, 0.06);
+	--bg-code-block: #1e1e2e;
+	--text-code: #cdd6f4;
+	--color-surface-muted: var(--color-bg-secondary);
+}
+
+[data-theme='dark'] {
+	--color-bg: #16181d;
+	--color-bg-secondary: #1e2026;
+	--color-bg-tertiary: #252830;
+	--color-bg-overlay: rgba(255, 255, 255, 0.05);
+
+	--color-surface: #1e2026;
+	--color-surface-raised: #252830;
+	--color-surface-overlay: #2d3038;
+
+	--color-border: #2e3138;
+	--color-border-strong: #444a55;
+
+	/* Scrollbars — light thumb on a transparent track for dark surfaces. */
+	--color-scrollbar-thumb: rgba(255, 255, 255, 0.18);
+	--color-scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
+
+	--color-text: #e4e6ea;
+	--color-text-secondary: #9aa0ab;
+	--color-text-tertiary: #8b919c;
+	--color-text-disabled: #636b77;
+	--color-text-inverse: #16181d;
+
+	--color-accent: #4d9bf7;
+	--color-accent-hover: #6eb0ff;
+	--color-accent-subtle: #1a2d44;
+
+	--color-sidebar-bg: #1a1c21;
+	--color-sidebar-item-hover: #252830;
+	--color-sidebar-item-active: #2d3038;
+	--color-sidebar-text: #c8cdd5;
+
+	--color-success: #2dbb87;
+	--color-success-subtle: #0d2b1f;
+	--color-warning: #e8a820;
+	--color-warning-subtle: #2e2005;
+	--color-danger: #f06060;
+	--color-danger-subtle: #2e0e0e;
+
+	--shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+	--shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+	--shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.2);
+	--shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5), 0 4px 8px rgba(0, 0, 0, 0.3);
+
+	--text-primary: var(--color-text);
+	--text-secondary: var(--color-text-secondary);
+	--text-placeholder: var(--color-text-tertiary);
+	--bg-surface: var(--color-surface);
+	--bg-elevated: var(--color-surface-raised);
+	--bg-hover: rgba(255, 255, 255, 0.06);
+	--border: var(--color-border);
+	--accent: var(--color-accent);
+	--accent-tint: var(--color-accent-subtle);
+	--bg-code: rgba(255, 255, 255, 0.1);
+	--bg-code-block: #12121a;
+	--text-code: #e4e6ea;
+	--color-surface-muted: var(--color-bg-secondary);
+}

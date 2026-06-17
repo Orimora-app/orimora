@@ -1,0 +1,36 @@
+import type { RequestHandler } from './$types';
+import { requireAuth, ok, fail, buildGamificationMeta } from '$lib/server/api-helpers';
+import { z } from 'zod';
+import { completeRequiredDocument } from '$lib/server/services/required-documents';
+import { awardPoints } from '$lib/server/gamification/service';
+
+const CompleteSchema = z.object({
+	requiredDocumentId: z.string().uuid(),
+});
+
+export const POST: RequestHandler = async (event) => {
+	const { user } = requireAuth(event);
+
+	const body = await event.request.json();
+	const parsed = CompleteSchema.safeParse(body);
+	if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Validation error');
+
+	const success = await completeRequiredDocument(
+		event.locals.db,
+		parsed.data.requiredDocumentId,
+		user.id,
+		user.teamId
+	);
+	if (!success) return fail('Could not complete required document');
+
+	const award = await awardPoints(
+		event.locals.db,
+		user.id,
+		user.teamId,
+		'required_document_completed',
+		parsed.data.requiredDocumentId,
+		'required_document'
+	);
+
+	return ok({ completed: true }, 200, buildGamificationMeta(award));
+};

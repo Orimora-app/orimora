@@ -1,0 +1,87 @@
+FROM node:24-alpine AS base
+RUN corepack enable && corepack prepare yarn@1.22.22 --activate
+WORKDIR /app
+
+# ── Dependencies ──────────────────────────────────────────────────
+FROM base AS deps
+ENV NODE_ENV=development
+COPY package.json yarn.lock ./
+COPY project.inlang ./project.inlang/
+RUN yarn install --frozen-lockfile
+
+# ── Build ─────────────────────────────────────────────────────────
+FROM deps AS build
+ENV NODE_ENV=development
+COPY . .
+RUN npx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
+RUN ./node_modules/.bin/vite build
+
+# ── Production ────────────────────────────────────────────────────
+FROM node:24-alpine AS production
+# DR-0: postgresql16-client ships pg_dump/pg_restore — without them the backup
+# service (`runDatabaseBackup` shells out to pg_dump) fails with ENOENT in the
+# shipped image. Pinned to major 16 to match the PostgreSQL 16 server: pg_dump
+# refuses to dump a server newer than itself, and pg_restore must be ≥ the
+# dump's version. Bump this in lockstep with any server major upgrade.
+# DR-4/DR-8: `rclone` replicates verified backups off-site (S3-free: SFTP/B2/
+# WebDAV/…) and `age` encrypts everything that leaves the host (off-site +
+# download) to the operator's public key.
+RUN apk add --no-cache tini curl git postgresql16-client age rclone
+WORKDIR /app
+
+# Use the unprivileged `node` user (UID/GID 1000) shipped with node:*-alpine.
+# Hardening per audit F-11-001: avoid running as root in production.
+# COPYs use --chown so files are owned by the runtime user without an extra
+# `chown -R` layer (which would double image size for `node_modules`).
+
+COPY --from=build --chown=node:node /app/build ./build
+COPY --from=build --chown=node:node /app/package.json ./
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/server.js ./
+
+COPY --chown=node:node run-migrations.mjs ./
+COPY --chown=node:node scripts/drizzle-stamp-up-to-date.mjs ./scripts/
+# `run-migrations.mjs` imports `./scripts/lib/expected-tables.mjs` at startup
+# for the drift-detection pre/post checks. Without this directory the
+# container boots but the migration runner crashes with ERR_MODULE_NOT_FOUND
+# and the entrypoint silently falls through to starting the server unmigrated.
+COPY --chown=node:node scripts/lib ./scripts/lib/
+COPY --chown=node:node src/lib/server/db/migrations ./src/lib/server/db/migrations/
+# `expected-tables.mjs` parses the Drizzle pgTable() declarations directly
+# from the TS sources at runtime to derive the expected-table-set for
+# drift detection. The files are tiny (~140KB total) and ship-as-source is
+# intentional — we deliberately avoid shipping a precomputed JSON because
+# that file would be a separate source of truth that can silently drift
+# from the schema it claims to describe.
+COPY --chown=node:node src/lib/server/db/schema ./src/lib/server/db/schema/
+
+COPY --chown=node:node docker-entrypoint.sh ./
+RUN chmod +x docker-entrypoint.sh
+
+# Pre-create writable upload directories so the runtime user does not need
+# to create `/app/uploads` lazily on a read-only-by-default filesystem.
+RUN mkdir -p /app/uploads/attachments /app/uploads/avatars /app/uploads/logos \
+	&& chown -R node:node /app/uploads
+
+# Pre-create the default backup directory owned by `node`. The container runs
+# non-root (USER node, F-11-001), so it cannot chown a root-owned volume at
+# runtime. By shipping this dir in the image, a Docker NAMED VOLUME mounted here
+# inherits its node ownership (Docker seeds a fresh named volume from the image
+# dir's content + ownership) — so the default BACKUP_PATH "just works". A BIND
+# mount ignores this; bind-mounted host dirs must be chowned to UID 1000 by the
+# operator. A custom BACKUP_PATH must likewise be writable by UID 1000.
+RUN mkdir -p /backups/orimora && chown -R node:node /backups
+
+ENV NODE_ENV=production
+ENV PORT=3000
+EXPOSE 3000
+
+# E1.7: readiness probe — DB + Redis must be reachable (503 otherwise). Use
+# /api/live for a pure liveness check that ignores dependencies.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:3000/api/ready || exit 1
+
+USER node
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["./docker-entrypoint.sh"]

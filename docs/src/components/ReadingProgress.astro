@@ -1,0 +1,54 @@
+<div class="reading-progress" aria-hidden="true">
+	<div class="reading-progress__bar"></div>
+</div>
+
+<script>
+	function initReadingProgress() {
+		const bar = document.querySelector<HTMLElement>('.reading-progress__bar');
+		if (!bar) return;
+
+		const update = () => {
+			const scrollTop = window.scrollY;
+			const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+			const progress = docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0;
+			bar.style.width = `${progress}%`;
+		};
+
+		update();
+		window.addEventListener('scroll', update, { passive: true });
+		window.addEventListener('resize', update, { passive: true });
+	}
+
+	initReadingProgress();
+	document.addEventListener('astro:page-load', initReadingProgress);
+</script>
+
+<style>
+	.reading-progress {
+		position: fixed;
+		top: var(--sl-nav-height);
+		left: 0;
+		right: 0;
+		height: 3px;
+		z-index: calc(var(--sl-z-index-navbar) + 1);
+		background: var(--sl-color-hairline);
+		pointer-events: none;
+	}
+
+	.reading-progress__bar {
+		height: 100%;
+		width: 0;
+		background: linear-gradient(
+			90deg,
+			var(--orimora-accent),
+			var(--orimora-accent-high)
+		);
+		transition: width 0.12s ease-out;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.reading-progress__bar {
+			transition: none;
+		}
+	}
+</style>

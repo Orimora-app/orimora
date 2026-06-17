@@ -1,0 +1,79 @@
+---
+description: Vitest Testing-Konventionen und Patterns
+globs: "**/*.test.ts"
+alwaysApply: false
+---
+
+# Testing mit Vitest
+
+## Framework
+- **Unit/Integration:** Vitest (`vitest`)
+- **E2E:** Playwright (`@playwright/test`)
+- **Testdateien:** neben Quellcode: `foo.ts` → `foo.test.ts`
+
+## Struktur: Arrange – Act – Assert (AAA)
+```typescript
+import { describe, it, expect } from 'vitest';
+
+describe('createDocument', () => {
+	it('should create a document with title and tags', async () => {
+		// Arrange
+		const input = { title: 'Test', tags: ['wiki'] };
+
+		// Act
+		const result = await createDocument(db, input);
+
+		// Assert
+		expect(result.title).toBe('Test');
+		expect(result.tags).toContain('wiki');
+	});
+});
+```
+
+## Was testen
+- **Pflicht:** Auth-Logik, Permissions, DB-Commands, API-Endpunkte
+- **Soll:** Utility-Funktionen, Validierung, Editor-Transformer
+- **Optional:** Reine UI-Komponenten (E2E deckt ab)
+
+## Edge Cases explizit testen
+- `null`, `undefined`, leere Arrays, leere Strings
+- Fehlende Berechtigungen (403-Pfade)
+- Doppelte Operationen (Idempotenz)
+- Grenzwerte (max. Länge, 0, negative Zahlen)
+
+## Mocking
+- DB: In-Memory PostgreSQL (`pg-mem`) oder Test-DB mit Rollback
+- Redis: `ioredis-mock`
+- HTTP: `vi.fn()` oder `msw` für externe APIs
+- **Kein** Mocking interner Implementation-Details
+
+## Benennung
+- `describe`: Modulname oder Funktionsname
+- `it`: `should <erwartetes Verhalten>` (Englisch)
+
+## Ausführung
+```bash
+yarn test              # Alle Tests
+yarn test:unit         # Nur Unit
+yarn test:e2e          # Nur Playwright
+yarn test -- --watch   # Watch-Modus
+```
+
+## Coverage
+- `$lib/server/` (Auth, DB, Services): ≥80% Statements/Branches
+- `$lib/` gesamt: ≥60%
+- Kein 100%-Fetisch – kritische Pfade zählen
+- Coverage darf **nie sinken** bei Merge in Main
+
+## Wann welcher Test?
+- **Unit:** jede neue Funktion in `$lib/server/` → sofort
+- **Integration (API):** jeder neue API-Endpunkt → sofort
+- **E2E:** pro Phase für die neuen kritischen Flows
+- **Bugfix:** erst Failing Test schreiben, dann fixen (TDD für Bugs)
+- **Refactoring:** bestehende Tests müssen unverändert grün bleiben
+
+## Test-Isolation
+- Jeder Test ist unabhängig (kein shared state zwischen Tests)
+- DB-Tests: Transaktion + Rollback nach jedem Test
+- Keine Abhängigkeit von Ausführungsreihenfolge
+- `beforeEach`/`afterEach` für Setup/Teardown, nicht `beforeAll`

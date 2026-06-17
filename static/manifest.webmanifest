@@ -1,0 +1,43 @@
+{
+	"name": "Orimora",
+	"short_name": "Orimora",
+	"description": "Team knowledge base — collaborative editor with AI, comments, search and structured publishing.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#ffffff",
+	"theme_color": "#0069db",
+	"lang": "en",
+	"dir": "ltr",
+	"icons": [
+		{
+			"src": "/icons/icon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-maskable.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "maskable"
+		}
+	],
+	"shortcuts": [
+		{
+			"name": "New document",
+			"short_name": "New",
+			"description": "Create a new document in your default collection",
+			"url": "/?new=1"
+		},
+		{
+			"name": "Search",
+			"short_name": "Search",
+			"description": "Open the command palette",
+			"url": "/?search=1"
+		}
+	],
+	"categories": ["productivity", "business"],
+	"prefer_related_applications": false
+}

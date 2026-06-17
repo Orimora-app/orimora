@@ -1,0 +1,87 @@
+---
+title: Introduction
+description: What Orimora is, how the docs are organized, and where to start — by role.
+tableOfContents:
+    minHeadingLevel: 2
+    maxHeadingLevel: 3
+---
+
+**Orimora** is a self-hosted team knowledge base built with **SvelteKit**. It combines a collaborative rich-text editor (TipTap / ProseMirror, **Yjs**), structured **collections** and **tags**, **full-text search**, **comments**, **notifications** (in-app / email / web push), **passkey** login, group-based **permissions**, encrypted off-site **backups**, and a **versioned REST API** + **MCP** surface for tools and automation.
+
+## Choose your path
+
+| I am a…                          | Start here                                                                                            |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Developer** setting up locally | [Installation](/guides/installation/) → [Configuration](/guides/configuration/)                       |
+| **Ops** deploying to production  | [Coolify Setup](/guides/coolify/) or [Deployment](/guides/deployment/)                                |
+| **Team member** using the app    | [Editor](/guides/editor/) → [Collaboration](/guides/collaboration/) → [AI assistant](/guides/ai/)     |
+| **Integrations admin**           | [Webhooks](/guides/webhooks/) → [Git mirror](/guides/publishing/) → [REST API](/guides/api-overview/) |
+
+## How to use this documentation
+
+### Self-hosting & configuration
+
+| If you want to…                             | Start here                                                                    |
+| ------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Run locally with Docker** (recommended)   | [Installation — Path A](/guides/installation/#path-a)                         |
+| **Deploy on Coolify**                       | [Coolify Setup](/guides/coolify/)                                             |
+| **Deploy with Docker Compose** (standalone) | [Deployment](/guides/deployment/)                                             |
+| **Understand every env var**                | [Configuration](/guides/configuration/)                                       |
+| **Set up backups & recovery**               | [Backups](/guides/backups/) · [Disaster Recovery](/guides/disaster-recovery/) |
+
+### Using Orimora
+
+| If you want to…                | Start here                               |
+| ------------------------------ | ---------------------------------------- |
+| **Write and format documents** | [Editor](/guides/editor/)                |
+| **Edit together in real time** | [Collaboration](/guides/collaboration/)  |
+| **Find content**               | [Search](/guides/search/)                |
+| **Organize with tags**         | [Tags](/guides/tags/)                    |
+| **Start from a template**      | [Templates](/guides/templates/)          |
+| **Stay notified**              | [Notifications](/guides/notifications/)  |
+| **Secure your account**        | [Security & passkeys](/guides/security/) |
+| **Export or print**            | [Export](/guides/export/)                |
+| **Use the AI assistant**       | [AI assistant](/guides/ai/)              |
+
+### Integrations & API
+
+| If you want to…                   | Start here                                                        |
+| --------------------------------- | ----------------------------------------------------------------- |
+| **Call the HTTP API**             | [REST API overview](/guides/api-overview/)                        |
+| **Browse operations & schemas**   | [OpenAPI reference](/api/)                                        |
+| **Connect Cursor / MCP**          | [MCP & AI integrations](/guides/mcp/)                             |
+| **Sync with Obsidian**            | [Obsidian plugin](/reference/obsidian/)                           |
+| **Manage webhooks or publishing** | [Webhooks](/guides/webhooks/) · [Git mirror](/guides/publishing/) |
+
+## Key features
+
+- **Editor** — TipTap with real-time collaboration (Hocuspocus), revision history, slash commands
+- **Collections & tags** — Document tree with icons/ordering, plus flat tags (incl. access-controlled restricted tags)
+- **Search** — PostgreSQL full-text search plus fuzzy matching
+- **Comments** — Inline threads on selected text
+- **Notifications** — In-app, email, and **web push** (independent per-channel toggles)
+- **Templates** — Reusable document starting points
+- **Gamification** — Optional points, badges, streaks, and a team leaderboard
+- **Security** — Passwordless login with **WebAuthn passkeys**; idle-session timeouts
+- **Permissions** — Groups, fine-grained capabilities, collection + tag ACLs
+- **REST API** — `/api/v1/documents` with **Bearer `kb_` API keys** (tags, filters, incremental sync)
+- **MCP** — HTTP endpoint `/api/mcp` for Cursor and Claude Desktop, plus an **OAuth 2.1** flow for the Claude **mobile** app and claude.ai Custom Connectors
+- **AI assistant** — Bring-your-own LLM (encrypted at rest)
+- **Backups & DR** — Encrypted, off-site backups (age + rclone) with a restore runbook
+- **Integrations** — Webhooks, Git mirror, Pull-API folder shares, "Send to" endpoints, Obsidian sync
+
+## Architecture (short)
+
+| Layer          | Technology                                          |
+| -------------- | --------------------------------------------------- |
+| App            | SvelteKit, Svelte 5, **adapter-node**               |
+| Data           | **PostgreSQL 16+**, Drizzle ORM                     |
+| Cache / queues | **Redis**, BullMQ                                   |
+| Real-time      | **Yjs**, Hocuspocus WebSocket (`/collab`)           |
+| Auth           | HTTP-only sessions + OAuth; API keys for automation |
+
+More detail: [Architecture](/reference/architecture/) and [Database migrations](/reference/migrations/).
+
+## Licensing
+
+Source layout and license information are in the GitHub repository linked from the site header.

@@ -1,0 +1,256 @@
+import {
+	generateRegistrationOptions,
+	verifyRegistrationResponse,
+	generateAuthenticationOptions,
+	verifyAuthenticationResponse,
+	type VerifiedRegistrationResponse,
+	type VerifiedAuthenticationResponse,
+} from '@simplewebauthn/server';
+import { and, eq } from 'drizzle-orm';
+import { createHmac } from 'node:crypto';
+
+type AuthenticatorTransport =
+	| 'ble'
+	| 'cable'
+	| 'hybrid'
+	| 'internal'
+	| 'nfc'
+	| 'smart-card'
+	| 'usb';
+import { webauthnCredentials, users } from '$lib/server/db/schema';
+import { config } from '$lib/server/config';
+import type { DbOrTx } from '$lib/server/db';
+
+function getRpId(): string {
+	try {
+		return new URL(config.appUrl).hostname;
+	} catch {
+		return 'localhost';
+	}
+}
+
+function getRpName(): string {
+	return 'Orimora';
+}
+
+function getOrigin(): string {
+	return config.appUrl.replace(/\/$/, '');
+}
+
+export async function generatePasskeyRegistrationOptions(
+	db: DbOrTx,
+	userId: string,
+	userEmail: string
+) {
+	const existing = await db
+		.select({
+			credentialId: webauthnCredentials.credentialId,
+			transports: webauthnCredentials.transports,
+		})
+		.from(webauthnCredentials)
+		.where(eq(webauthnCredentials.userId, userId));
+
+	const excludeCredentials = existing.map((c) => ({
+		id: c.credentialId,
+		transports: (c.transports as AuthenticatorTransport[] | null) ?? undefined,
+	}));
+
+	return generateRegistrationOptions({
+		rpName: getRpName(),
+		rpID: getRpId(),
+		userName: userEmail,
+		attestationType: 'none',
+		excludeCredentials,
+		authenticatorSelection: {
+			residentKey: 'preferred',
+			userVerification: 'preferred',
+		},
+	});
+}
+
+export async function verifyAndSavePasskey(
+	db: DbOrTx,
+	userId: string,
+	expectedChallenge: string,
+	response: unknown,
+	name?: string
+): Promise<{ credentialId: string }> {
+	const verification: VerifiedRegistrationResponse = await verifyRegistrationResponse({
+		response: response as Parameters<typeof verifyRegistrationResponse>[0]['response'],
+		expectedChallenge,
+		expectedOrigin: getOrigin(),
+		expectedRPID: getRpId(),
+	});
+
+	if (!verification.verified || !verification.registrationInfo) {
+		throw new Error('Passkey verification failed');
+	}
+
+	const { credential, credentialDeviceType } = verification.registrationInfo;
+	const credentialId = credential.id;
+	const publicKey = Buffer.from(credential.publicKey).toString('base64url');
+
+	await db.insert(webauthnCredentials).values({
+		userId,
+		credentialId,
+		publicKey,
+		counter: credential.counter,
+		// F-05-016: jsonb column — store the array directly.
+		transports: credential.transports ?? null,
+		discoverable: credentialDeviceType === 'multiDevice',
+		name: name ?? 'Passkey',
+	});
+
+	return { credentialId };
+}
+
+/**
+ * A3-M-9: deterministic per-email decoy credential id. Returned when an email
+ * resolves to no account or no passkeys, so the `allowCredentials` shape is
+ * identical to a real account's — no user enumeration. The decoy never matches a
+ * real authenticator (auth fails as it would for any non-passkey user), and is
+ * HMAC-keyed so an attacker cannot recompute it to tell decoy from real.
+ */
+function decoyCredentialId(email: string): string {
+	return createHmac('sha256', config.sessionSecret)
+		.update(`passkey-decoy:${email.toLowerCase().trim()}`)
+		.digest('base64url');
+}
+
+export async function generatePasskeyAuthenticationOptions(db: DbOrTx, email?: string) {
+	let allowCredentials: { id: string; transports?: AuthenticatorTransport[] }[] | undefined;
+
+	if (email) {
+		const [user] = await db
+			.select({ id: users.id })
+			.from(users)
+			.where(eq(users.email, email.toLowerCase().trim()))
+			.limit(1);
+
+		if (user) {
+			const creds = await db
+				.select({
+					credentialId: webauthnCredentials.credentialId,
+					transports: webauthnCredentials.transports,
+				})
+				.from(webauthnCredentials)
+				.where(eq(webauthnCredentials.userId, user.id));
+
+			allowCredentials = creds.map((c) => ({
+				id: c.credentialId,
+				transports: (c.transports as AuthenticatorTransport[] | null) ?? undefined,
+			}));
+		}
+
+		// No account or no passkeys → return a decoy so the response shape does
+		// not reveal whether this email has a passkey.
+		if (!allowCredentials || allowCredentials.length === 0) {
+			allowCredentials = [{ id: decoyCredentialId(email) }];
+		}
+	}
+
+	return generateAuthenticationOptions({
+		rpID: getRpId(),
+		allowCredentials,
+		userVerification: 'preferred',
+	});
+}
+
+export async function verifyPasskeyAuthentication(
+	db: DbOrTx,
+	expectedChallenge: string,
+	response: unknown
+): Promise<{ userId: string }> {
+	const authResponse = response as Parameters<typeof verifyAuthenticationResponse>[0]['response'];
+	const credentialId = authResponse.id;
+
+	const [credential] = await db
+		.select()
+		.from(webauthnCredentials)
+		.where(eq(webauthnCredentials.credentialId, credentialId))
+		.limit(1);
+
+	if (!credential) {
+		throw new Error('Unknown credential');
+	}
+
+	const verification: VerifiedAuthenticationResponse = await verifyAuthenticationResponse({
+		response: authResponse,
+		expectedChallenge,
+		expectedOrigin: getOrigin(),
+		expectedRPID: getRpId(),
+		credential: {
+			id: credential.credentialId,
+			publicKey: Buffer.from(credential.publicKey, 'base64url'),
+			counter: credential.counter,
+			transports: (credential.transports as AuthenticatorTransport[] | null) ?? undefined,
+		},
+	});
+
+	if (!verification.verified) {
+		throw new Error('Authentication verification failed');
+	}
+
+	await db
+		.update(webauthnCredentials)
+		.set({
+			counter: verification.authenticationInfo.newCounter,
+			lastUsedAt: new Date(),
+		})
+		.where(eq(webauthnCredentials.id, credential.id));
+
+	return { userId: credential.userId };
+}
+
+export async function listUserPasskeys(db: DbOrTx, userId: string) {
+	return db
+		.select({
+			id: webauthnCredentials.id,
+			name: webauthnCredentials.name,
+			createdAt: webauthnCredentials.createdAt,
+			lastUsedAt: webauthnCredentials.lastUsedAt,
+		})
+		.from(webauthnCredentials)
+		.where(eq(webauthnCredentials.userId, userId));
+}
+
+/**
+ * Deletes a passkey owned by `userId`.
+ *
+ * SECURITY: The userId MUST be part of the WHERE clause (not a post-DELETE
+ * JS check) — otherwise any authenticated user could delete arbitrary
+ * passkeys by ID (IDOR). See audit finding F-01-001.
+ */
+export async function deletePasskey(
+	db: DbOrTx,
+	userId: string,
+	passkeyId: string
+): Promise<boolean> {
+	const result = await db
+		.delete(webauthnCredentials)
+		.where(and(eq(webauthnCredentials.id, passkeyId), eq(webauthnCredentials.userId, userId)))
+		.returning({ id: webauthnCredentials.id });
+
+	return result.length > 0;
+}
+
+/**
+ * Renames a passkey owned by `userId`.
+ *
+ * SECURITY: See note on deletePasskey — userId is enforced in the WHERE
+ * clause to prevent IDOR (audit finding F-01-002).
+ */
+export async function renamePasskey(
+	db: DbOrTx,
+	userId: string,
+	passkeyId: string,
+	name: string
+): Promise<boolean> {
+	const result = await db
+		.update(webauthnCredentials)
+		.set({ name })
+		.where(and(eq(webauthnCredentials.id, passkeyId), eq(webauthnCredentials.userId, userId)))
+		.returning({ id: webauthnCredentials.id });
+
+	return result.length > 0;
+}

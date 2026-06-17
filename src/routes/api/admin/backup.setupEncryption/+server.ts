@@ -1,0 +1,63 @@
+import type { RequestHandler } from '@sveltejs/kit';
+import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
+import { can } from '$lib/server/policies';
+import { logAuditEvent } from '$lib/server/services/audit';
+import {
+	generateAgeKeypair,
+	setBackupPublicKey,
+	getBackupEncryptionStatus,
+} from '$lib/server/services/backup-encryption';
+import { logger } from '$lib/server/logger';
+
+/**
+ * DR-8: generate the backup-encryption keypair. The PRIVATE key is returned to
+ * the operator EXACTLY ONCE as a recovery code and never persisted server-side;
+ * only the public key is stored. Re-running when already configured requires
+ * `{ rotate: true }` — rotating the key makes existing off-site backups (encrypted
+ * to the old key) unreadable, so it must be deliberate.
+ */
+export const POST: RequestHandler = async (event) => {
+	const { user, capabilityUser } = requireCapabilityUser(event);
+	if (!can(capabilityUser, 'settings.backup')) {
+		return fail('Insufficient permissions', 403);
+	}
+
+	const body = (await event.request.json().catch(() => ({}))) as { rotate?: boolean };
+	const status = await getBackupEncryptionStatus(event.locals.db);
+	if (status.configured && body.rotate !== true) {
+		return fail(
+			'Backup encryption is already configured. Pass { rotate: true } to replace the key — existing off-site backups encrypted to the old key will become unreadable.',
+			409
+		);
+	}
+
+	try {
+		const { publicKey, privateKey } = await generateAgeKeypair();
+		const rec = await setBackupPublicKey(event.locals.db, publicKey);
+
+		// Audit the configuration event — NEVER the private key, only its fingerprint.
+		await logAuditEvent(event.locals.db, {
+			teamId: user.teamId,
+			actorId: user.id,
+			action: status.configured
+				? 'settings.backup.encryption_rotate'
+				: 'settings.backup.encryption_setup',
+			resourceType: 'backup_encryption',
+			metadata: { fingerprint: rec.fingerprint },
+		});
+
+		// The private key is shown ONCE — the client must surface it as a recovery
+		// code with a "store it off-host" warning and never round-trip it back.
+		return ok({
+			privateKey,
+			publicKey,
+			fingerprint: rec.fingerprint,
+			configuredAt: rec.configuredAt,
+		});
+	} catch (err) {
+		logger.error('Backup encryption setup failed', {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return fail('Failed to generate encryption key', 500);
+	}
+};

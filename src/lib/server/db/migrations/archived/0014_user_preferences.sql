@@ -1,0 +1,3 @@
+ALTER TABLE "users"
+  ADD COLUMN IF NOT EXISTS "timezone" text NOT NULL DEFAULT 'UTC',
+  ADD COLUMN IF NOT EXISTS "locale"   text NOT NULL DEFAULT 'en';

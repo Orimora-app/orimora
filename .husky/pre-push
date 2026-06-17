@@ -1,0 +1,9 @@
+# F-12-018: defense-in-depth for F-12-016. Runs the full `svelte-check`
+# pass locally before any `git push` so a type regression that slipped
+# past `pre-commit` (lint-staged only checks staged files in isolation)
+# is caught before it leaves the developer's machine. Symmetric with the
+# CI Lint & Typecheck job.
+#
+# ~16-20 s overhead per push on this codebase. Skip with `git push --no-verify`
+# if you knowingly need to push WIP for a colleague to look at.
+yarn run check

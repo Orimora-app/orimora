@@ -1,0 +1,44 @@
+---
+import EditLink from 'virtual:starlight/components/EditLink';
+import LastUpdated from 'virtual:starlight/components/LastUpdated';
+import Pagination from 'virtual:starlight/components/Pagination';
+import DocFeedback from './DocFeedback.astro';
+import VersionBadge from './VersionBadge.astro';
+---
+
+<footer class="sl-flex">
+	<DocFeedback />
+	<div class="meta sl-flex">
+		<div class="meta-start sl-flex">
+			<VersionBadge />
+			<EditLink />
+		</div>
+		<LastUpdated />
+	</div>
+	<Pagination />
+</footer>
+
+<style>
+	@layer starlight.core {
+		footer {
+			flex-direction: column;
+			gap: 1.5rem;
+		}
+		.meta {
+			gap: 0.75rem 3rem;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			margin-top: 1rem;
+			font-size: var(--sl-text-sm);
+			color: var(--sl-color-gray-3);
+		}
+		.meta-start {
+			gap: 0.75rem 1rem;
+			flex-wrap: wrap;
+			align-items: center;
+		}
+		.meta > :global(p:only-child) {
+			margin-inline-start: auto;
+		}
+	}
+</style>

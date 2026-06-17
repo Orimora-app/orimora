@@ -1,0 +1,394 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { updateDocumentLinks, getBacklinks } from './backlinks';
+import { createDocument, saveDocumentContent, copyDocument } from './documents';
+import { createCollection } from './collections';
+import type { ServiceActor } from './access-control';
+import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
+
+/** Builds a TipTap doc whose only content is a link to `targetId`. */
+function docLinkingTo(targetId: string): Record<string, unknown> {
+	return {
+		type: 'doc',
+		content: [
+			{
+				type: 'paragraph',
+				content: [
+					{
+						type: 'text',
+						text: 'See it',
+						marks: [{ type: 'link', attrs: { href: `/doc/${targetId}` } }],
+					},
+				],
+			},
+		],
+	};
+}
+
+// ── Unit Tests: Link-Extraktion ───────────────────────────────────────────────
+
+describe('extractLinkedIds (über updateDocumentLinks)', () => {
+	// Wir testen die Extraktion indirekt über updateDocumentLinks + getBacklinks.
+	// Die Regex-Logik wird durch verschiedene Content-Formate abgedeckt.
+	const { getDb } = useTestTransaction();
+
+	let teamId: string;
+	let userId: string;
+	let collectionId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('bl-unit-' + Date.now(), db);
+		teamId = team.id;
+		userId = user.id;
+		const col = await createCollection(db, { name: 'BL-Unit', teamId, createdById: userId });
+		collectionId = col.id;
+	});
+
+	it('extrahiert einen einfachen /doc/<uuid> Link', async () => {
+		const db = getDb();
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Target',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Source',
+		});
+
+		const content = JSON.stringify({
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [
+						{
+							type: 'text',
+							text: 'See ',
+							marks: [{ type: 'link', attrs: { href: `/doc/${target.id}` } }],
+						},
+					],
+				},
+			],
+		});
+
+		await updateDocumentLinks(db, source.id, teamId, content);
+		const backlinks = await getBacklinks(db, target.id, teamId);
+
+		expect(backlinks.some((b) => b.id === source.id)).toBe(true);
+	});
+
+	it('extrahiert eine Dokument-@-Mention (doc:<uuid>)', async () => {
+		const db = getDb();
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Mention-Target',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Mention-Source',
+		});
+
+		// Editor serialises a document @-mention as a node whose `id` attribute is
+		// `doc:<uuid>` (see suggest.mentions). This must produce a backlink too.
+		const content = JSON.stringify({
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [
+						{ type: 'text', text: 'See ' },
+						{
+							type: 'mention',
+							attrs: {
+								id: `doc:${target.id}`,
+								label: 'Mention-Target',
+								mentionSuggestionChar: '@',
+							},
+						},
+					],
+				},
+			],
+		});
+
+		await updateDocumentLinks(db, source.id, teamId, content);
+		const backlinks = await getBacklinks(db, target.id, teamId);
+
+		expect(backlinks.some((b) => b.id === source.id)).toBe(true);
+	});
+
+	it('ignoriert User-Mentions (user:<uuid>)', async () => {
+		const db = getDb();
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'User-Mention-Source',
+		});
+
+		// A user mention (`user:<uuid>`) must NOT create a document backlink.
+		const content = JSON.stringify({
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [
+						{
+							type: 'mention',
+							attrs: { id: `user:${userId}`, label: 'Someone' },
+						},
+					],
+				},
+			],
+		});
+
+		await updateDocumentLinks(db, source.id, teamId, content);
+		const backlinks = await getBacklinks(db, userId, teamId);
+
+		expect(backlinks.some((b) => b.id === source.id)).toBe(false);
+	});
+
+	it('extrahiert mehrere Links in einem Dokument', async () => {
+		const db = getDb();
+		const t1 = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'T1',
+		});
+		const t2 = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'T2',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Multi-Source',
+		});
+
+		const content = `/doc/${t1.id} and /doc/${t2.id}`;
+		await updateDocumentLinks(db, source.id, teamId, content);
+
+		const bl1 = await getBacklinks(db, t1.id, teamId);
+		const bl2 = await getBacklinks(db, t2.id, teamId);
+
+		expect(bl1.some((b) => b.id === source.id)).toBe(true);
+		expect(bl2.some((b) => b.id === source.id)).toBe(true);
+	});
+
+	it('ignoriert Selbst-Links (source === target)', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Self-ref',
+		});
+
+		await updateDocumentLinks(db, doc.id, teamId, `/doc/${doc.id}`);
+		const backlinks = await getBacklinks(db, doc.id, teamId);
+
+		expect(backlinks.every((b) => b.id !== doc.id)).toBe(true);
+	});
+
+	it('ignoriert UUIDs von anderen Teams (Security)', async () => {
+		const db = getDb();
+		// Eine fremde UUID, die nicht in diesem Team existiert
+		const fakeId = '00000000-dead-beef-0000-000000000001';
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Hacker',
+		});
+
+		await updateDocumentLinks(db, source.id, teamId, `/doc/${fakeId}`);
+		const backlinks = await getBacklinks(db, fakeId, teamId);
+
+		expect(backlinks).toHaveLength(0);
+	});
+
+	it('löscht veraltete Links beim Update', async () => {
+		const db = getDb();
+		const old = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Old-Target',
+		});
+		const neu = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'New-Target',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Updater',
+		});
+
+		// Erst auf old linken
+		await updateDocumentLinks(db, source.id, teamId, `/doc/${old.id}`);
+		expect((await getBacklinks(db, old.id, teamId)).some((b) => b.id === source.id)).toBe(true);
+
+		// Dann auf neu wechseln
+		await updateDocumentLinks(db, source.id, teamId, `/doc/${neu.id}`);
+
+		const blOld = await getBacklinks(db, old.id, teamId);
+		const blNew = await getBacklinks(db, neu.id, teamId);
+
+		expect(blOld.some((b) => b.id === source.id)).toBe(false);
+		expect(blNew.some((b) => b.id === source.id)).toBe(true);
+	});
+
+	it('gibt leere Liste zurück wenn kein Dokument verlinkt', async () => {
+		const db = getDb();
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Unlinked',
+		});
+
+		const backlinks = await getBacklinks(db, target.id, teamId);
+		expect(backlinks).toHaveLength(0);
+	});
+
+	it('gibt korrekten Titel + Emoji im Ergebnis zurück', async () => {
+		const db = getDb();
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Emoji-Doc',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Emoji-Source',
+		});
+
+		// Emoji direkt setzen
+		const { eq } = await import('drizzle-orm');
+		const { documents } = await import('$lib/server/db/schema');
+		await db.update(documents).set({ emoji: '🔥' }).where(eq(documents.id, source.id));
+
+		await updateDocumentLinks(db, source.id, teamId, `/doc/${target.id}`);
+		const backlinks = await getBacklinks(db, target.id, teamId);
+		const bl = backlinks.find((b) => b.id === source.id);
+
+		expect(bl?.title).toBe('Emoji-Source');
+		expect(bl?.emoji).toBe('🔥');
+	});
+});
+
+// ── A3-H-20: link maintenance lives IN the service (every write surface inherits) ──
+
+describe('backlink index is maintained inside the document service (A3-H-20)', () => {
+	const { getDb } = useTestTransaction();
+
+	let teamId: string;
+	let userId: string;
+	let collectionId: string;
+	let actor: ServiceActor;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('bl-svc-' + Date.now(), db);
+		teamId = team.id;
+		userId = user.id;
+		actor = { userId, teamId, isSystemAdmin: true, capabilities: new Set() };
+		const col = await createCollection(db, { name: 'BL-Svc', teamId, createdById: userId });
+		collectionId = col.id;
+	});
+
+	it('createDocument records backlinks for links in its initial content — no route call', async () => {
+		const db = getDb();
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Svc-Target',
+		});
+		// The link is supplied at creation time; the service must index it itself.
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Svc-Source',
+			content: docLinkingTo(target.id),
+		});
+
+		const backlinks = await getBacklinks(db, target.id, teamId);
+		expect(backlinks.some((b) => b.id === source.id)).toBe(true);
+	});
+
+	it('saveDocumentContent updates backlinks atomically with the body', async () => {
+		const db = getDb();
+		const t1 = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Save-T1',
+		});
+		const t2 = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Save-T2',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Save-Source',
+			content: docLinkingTo(t1.id),
+		});
+		expect((await getBacklinks(db, t1.id, teamId)).some((b) => b.id === source.id)).toBe(true);
+
+		// Re-save pointing at t2 — the index must follow the new body.
+		const next = docLinkingTo(t2.id);
+		await saveDocumentContent(db, actor, source.id, next, 'See it');
+
+		expect((await getBacklinks(db, t1.id, teamId)).some((b) => b.id === source.id)).toBe(false);
+		expect((await getBacklinks(db, t2.id, teamId)).some((b) => b.id === source.id)).toBe(true);
+	});
+
+	it('copyDocument records backlinks for the copied body', async () => {
+		const db = getDb();
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Copy-Target',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Copy-Source',
+			content: docLinkingTo(target.id),
+		});
+
+		const copy = await copyDocument(db, actor, source.id, {});
+		expect(copy).not.toBeNull();
+
+		const backlinks = await getBacklinks(db, target.id, teamId);
+		// Both the original and the copy now link to the target.
+		expect(backlinks.some((b) => b.id === source.id)).toBe(true);
+		expect(backlinks.some((b) => b.id === copy!.id)).toBe(true);
+	});
+});

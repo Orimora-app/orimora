@@ -1,0 +1,87 @@
+---
+title: Einführung
+description: Was Orimora ist, wie die Docs aufgebaut sind und wo du je nach Rolle startest.
+tableOfContents:
+    minHeadingLevel: 2
+    maxHeadingLevel: 3
+---
+
+**Orimora** ist eine selbst gehostete Team-Wissensbasis, gebaut mit **SvelteKit**. Sie vereint einen kollaborativen Rich-Text-Editor (TipTap / ProseMirror, **Yjs**), strukturierte **Collections** und **Tags**, **Volltextsuche**, **Kommentare**, **Benachrichtigungen** (In-App / E-Mail / Web-Push), **Passkey**-Login, gruppenbasierte **Berechtigungen**, verschlüsselte Off-Site-**Backups** sowie eine **versionierte REST-API** + **MCP**-Oberfläche für Tools und Automatisierung.
+
+## Wähle deinen Einstieg
+
+| Ich bin…                          | Start                                                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Entwickler** beim lokalen Setup | [Installation](/de/guides/installation/) → [Konfiguration](/de/guides/configuration/)                          |
+| **Ops** beim Deploy in Produktion | [Coolify Setup](/de/guides/coolify/) oder [Deployment](/de/guides/deployment/)                                 |
+| **Team-Mitglied** in der App      | [Editor](/de/guides/editor/) → [Kollaboration](/de/guides/collaboration/) → [KI-Assistent](/de/guides/ai/)     |
+| **Integrations-Admin**            | [Webhooks](/de/guides/webhooks/) → [Git-Mirror](/de/guides/publishing/) → [REST-API](/de/guides/api-overview/) |
+
+## Diese Dokumentation nutzen
+
+### Self-Hosting & Konfiguration
+
+| Wenn du möchtest…                            | Start                                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Lokal mit Docker betreiben** (empfohlen)   | [Installation — Weg A](/de/guides/installation/#path-a)                                    |
+| **Auf Coolify deployen**                     | [Coolify Setup](/de/guides/coolify/)                                                       |
+| **Mit Docker Compose deployen** (standalone) | [Deployment](/de/guides/deployment/)                                                       |
+| **Jede Umgebungsvariable verstehen**         | [Konfiguration](/de/guides/configuration/)                                                 |
+| **Backups & Wiederherstellung einrichten**   | [Backups](/de/guides/backups/) · [Notfallwiederherstellung](/de/guides/disaster-recovery/) |
+
+### Orimora nutzen
+
+| Wenn du möchtest…                     | Start                                           |
+| ------------------------------------- | ----------------------------------------------- |
+| **Dokumente schreiben & formatieren** | [Editor](/de/guides/editor/)                    |
+| **In Echtzeit gemeinsam bearbeiten**  | [Kollaboration](/de/guides/collaboration/)      |
+| **Inhalte finden**                    | [Suche](/de/guides/search/)                     |
+| **Mit Tags organisieren**             | [Tags](/de/guides/tags/)                        |
+| **Aus einer Vorlage starten**         | [Vorlagen](/de/guides/templates/)               |
+| **Benachrichtigt bleiben**            | [Benachrichtigungen](/de/guides/notifications/) |
+| **Dein Konto absichern**              | [Sicherheit & Passkeys](/de/guides/security/)   |
+| **Exportieren oder drucken**          | [Export](/de/guides/export/)                    |
+| **Den KI-Assistenten nutzen**         | [KI-Assistent](/de/guides/ai/)                  |
+
+### Integrationen & API
+
+| Wenn du möchtest…                      | Start                                                                   |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| **Die HTTP-API aufrufen**              | [REST-API Überblick](/de/guides/api-overview/)                          |
+| **Operationen & Schemas durchstöbern** | [OpenAPI-Referenz](/api/)                                               |
+| **Cursor / MCP verbinden**             | [MCP & KI-Integrationen](/de/guides/mcp/)                               |
+| **Mit Obsidian synchronisieren**       | [Obsidian-Plugin](/de/reference/obsidian/)                              |
+| **Webhooks oder Publishing verwalten** | [Webhooks](/de/guides/webhooks/) · [Git-Mirror](/de/guides/publishing/) |
+
+## Kernfunktionen
+
+- **Editor** — TipTap mit Echtzeit-Kollaboration (Hocuspocus), Revisionsverlauf, Slash-Befehle
+- **Collections & Tags** — Dokumentbaum mit Icons/Sortierung, plus flache Tags (inkl. zugriffsgeschützter restricted Tags)
+- **Suche** — PostgreSQL-Volltextsuche plus Fuzzy-Matching
+- **Kommentare** — Inline-Threads an markiertem Text
+- **Benachrichtigungen** — In-App, E-Mail und **Web-Push** (unabhängige Schalter pro Kanal)
+- **Vorlagen** — Wiederverwendbare Dokument-Ausgangspunkte
+- **Gamification** — Optionale Punkte, Badges, Streaks und ein Team-Leaderboard
+- **Sicherheit** — Passwortloser Login mit **WebAuthn-Passkeys**; Idle-Session-Timeouts
+- **Berechtigungen** — Gruppen, feingranulare Capabilities, Collection- + Tag-ACLs
+- **REST-API** — `/api/v1/documents` mit **Bearer `kb_`-API-Schlüsseln** (Tags, Filter, inkrementeller Sync)
+- **MCP** — HTTP-Endpunkt `/api/mcp` für Cursor und Claude Desktop, plus ein **OAuth-2.1**-Flow für die Claude-**Mobile**-App und claude.ai Custom Connectors
+- **KI-Assistent** — Eigenes LLM mitbringen (verschlüsselt gespeichert)
+- **Backups & DR** — Verschlüsselte Off-Site-Backups (age + rclone) mit Restore-Runbook
+- **Integrationen** — Webhooks, Git-Mirror, Pull-API-Ordnerfreigaben, „Senden an"-Endpunkte, Obsidian-Sync
+
+## Architektur (kurz)
+
+| Schicht        | Technologie                                                   |
+| -------------- | ------------------------------------------------------------- |
+| App            | SvelteKit, Svelte 5, **adapter-node**                         |
+| Daten          | **PostgreSQL 16+**, Drizzle ORM                               |
+| Cache / Queues | **Redis**, BullMQ                                             |
+| Echtzeit       | **Yjs**, Hocuspocus-WebSocket (`/collab`)                     |
+| Auth           | HTTP-only-Sessions + OAuth; API-Schlüssel für Automatisierung |
+
+Mehr Details: [Architektur](/de/reference/architecture/) und [Datenbank-Migrationen](/de/reference/migrations/).
+
+## Lizenzierung
+
+Quellcode-Aufbau und Lizenzinformationen findest du im GitHub-Repository, das in der Kopfzeile der Seite verlinkt ist.

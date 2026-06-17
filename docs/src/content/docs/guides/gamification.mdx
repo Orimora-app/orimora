@@ -1,0 +1,35 @@
+---
+title: Gamification
+description: Points, badges, streaks, levels, and the team leaderboard — plus how to configure or opt out.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Orimora can reward consistent knowledge work with **points, badges, streaks, and levels**, surfaced on a team **leaderboard**. It's designed to encourage capture and curation, and it's fully optional per user and per team.
+
+## What earns points
+
+Activity such as creating and updating documents, capturing notes, and maintaining a daily streak grants **XP**. Accumulated XP raises your **level**, and **streaks** track consecutive active days. Reaching milestones unlocks **badges**.
+
+When you earn a badge, level up, or hit a streak milestone, you get a [notification](/guides/notifications/) (these event types can be muted like any other).
+
+## Leaderboard
+
+The **/leaderboard** page ranks teammates by XP, with streaks and earned badges. It's a team-wide view of activity, not a private metric.
+
+## Configuration (admin)
+
+Under **Settings → Admin → Gamification**:
+
+- **Enable / disable** gamification for the whole team.
+- **Badges:** create and edit custom badges (emoji + criteria).
+- **Points expiry:** optionally expire points after N days (default 365) so the leaderboard reflects _recent_ activity rather than all-time totals — or disable expiry entirely.
+
+## Opting out (per user)
+
+Each member can turn gamification off for themselves under **Settings → Profile** — points, levels, and leaderboard presence are then hidden for that account.
+
+<Aside type="note">
+	Disabling gamification team-wide hides all of the above. The feature has no effect on documents,
+	permissions, or sync — it is purely a motivation layer.
+</Aside>

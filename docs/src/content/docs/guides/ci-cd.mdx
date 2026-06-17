@@ -1,0 +1,119 @@
+---
+title: CI/CD & Releases
+description: GitHub Actions workflows, branching model, and release process for Orimora.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Orimora uses **GitHub Actions** for continuous integration and **Coolify** webhooks for continuous deployment. Releases follow [Semantic Versioning](https://semver.org/).
+
+## Branching Model
+
+```
+main  ← production-ready, tagged releases
+ ↑
+dev   ← integration branch, all feature work merges here first
+ ↑
+feature/*, fix/*, chore/*  ← short-lived branches from dev
+```
+
+| Branch           | Purpose                                 | Merges into                    |
+| ---------------- | --------------------------------------- | ------------------------------ |
+| `main`           | Stable releases, deployed to production | —                              |
+| `dev`            | Integration and testing                 | `main` (via PR)                |
+| `feature/<name>` | New features                            | `dev`                          |
+| `fix/<name>`     | Bug fixes                               | `dev` (or `main` for hotfixes) |
+| `chore/<name>`   | Tooling, dependency updates             | `dev`                          |
+| `hotfix/<name>`  | Critical production fixes               | `main` directly                |
+
+## CI Pipeline (`.github/workflows/ci.yml`)
+
+Runs on every push to `main`/`dev` and on every PR targeting `main`.
+
+| Job                    | What it does                                                       |
+| ---------------------- | ------------------------------------------------------------------ |
+| **Lint & Typecheck**   | `oxlint`, `prettier --check`, `svelte-check`, Starlight docs build |
+| **Unit Tests**         | `vitest run` with PostgreSQL + Redis services                      |
+| **E2E Smoke**          | Playwright smoke flow against a built app                          |
+| **Production Build**   | `vite build` — verifies the app compiles                           |
+| **Docker Build**       | Builds the Docker image (dry run, no push)                         |
+| **Security Audit**     | `yarn audit --level moderate`                                      |
+| **License Compliance** | `yarn licenses:check` + `licenses:notice` (blocks GPL/AGPL/SSPL)   |
+
+All jobs must pass before a PR can be merged.
+
+## Release Pipeline (`.github/workflows/release.yml`)
+
+Triggered by pushing a version tag (`v*`).
+
+| Step                  | What it does                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| Verify CI gate        | Polls the tagged commit's required checks; aborts unless CI is green                     |
+| Build Docker image    | Multi-arch (`linux/amd64` + `linux/arm64`)                                               |
+| Vulnerability scan    | Trivy scan of the image; fails on HIGH/CRITICAL                                          |
+| Push to GHCR          | `ghcr.io/orimora-app/orimora:<version>` (+ `:latest`/`:{major}.{minor}` for stable tags) |
+| Create GitHub Release | Auto-generated release notes                                                             |
+
+## Release Process
+
+```bash
+# 1. On dev branch, update version
+yarn version --new-version 0.2.0
+
+# 2. Update CHANGELOG.md
+
+# 3. Create PR: dev → main
+gh pr create --title "Release v0.2.0" --body "..."
+
+# 4. After merge, tag and push
+git checkout main && git pull
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The tag push triggers the release workflow automatically.
+
+## Versioning Scheme
+
+Orimora follows **Semantic Versioning** (`vMAJOR.MINOR.PATCH`):
+
+- **MAJOR** — breaking API or schema changes
+- **MINOR** — new features, backwards-compatible
+- **PATCH** — bug fixes
+
+Pre-release versions use suffixes: `v0.1.0-beta.1`, `v0.1.0-rc.1`.
+
+<Aside type="note">
+	The current version is `v0.1.0-beta.20`. The project is in active development and APIs may
+	change between minor versions.
+</Aside>
+
+## Coolify Auto-Deploy
+
+Coolify listens for GitHub webhooks and triggers a build+deploy when:
+
+- A push lands on the configured branch (`main`)
+- The changed files match the **Watch Paths** (if configured)
+
+No additional CI/CD configuration is needed for deployment — Coolify handles the Docker build and rolling restart.
+
+## Commit Conventions
+
+All commits follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+feat: add tag filtering to sidebar
+fix: prevent duplicate document creation
+refactor: extract search into dedicated service
+test: add permission check unit tests
+docs: update deployment guide
+chore: upgrade drizzle-orm
+```
+
+Breaking changes use `!` and a `BREAKING CHANGE:` footer:
+
+```
+feat!: change document API response format
+
+BREAKING CHANGE: documents.list now returns paginated wrapper
+```

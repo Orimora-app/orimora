@@ -1,0 +1,99 @@
+---
+title: Kirby
+description: Die veröffentlichten Dokumente einer Ordnerfreigabe mit dem Orimora-Sync-Kirby-Plugin in Kirby-Pages importieren — Panel, CLI oder Cron, nach demselben Browse-Import-Muster wie das WordPress-Plugin.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Das **Orimora-Sync**-Kirby-Plugin importiert die **veröffentlichten** Dokumente einer Ordnerfreigabe in Kirby-Pages — nach demselben **Browse-Import-(Pull-)Muster** wie das [WordPress-Plugin](/de/guides/wordpress/): ein nur-lesendes Ordnerfreigabe-Token authentifiziert nur-lesende Aufrufe an Orimora, und du mappst jede Orimora-Kollektion auf eine Kirby-Parent-Page + ein Template. Orimora bleibt die Quelle; das Kirby-spezifische Wissen (Feldformat, Escaping) lebt im Plugin.
+
+```
+Orimora ──Pull-API (Bearer kb_…)──▶ Kirby-Plugin ──▶ Kirby-Pages
+ (Quelle)                           (Adapter)
+```
+
+<Aside type="note">
+	Neu in **v0.1.0** — liegt im Orimora-Monorepo unter `kirby/` und wird aus dem Quellcode
+	installiert (siehe unten). Es baut auf derselben
+	[Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) auf wie das Rezept für statische Seiten
+	und braucht **keine PHP-Abhängigkeiten** (Kirby liefert HTTP, Pages und Kirbytext).
+</Aside>
+
+## So funktioniert es
+
+<Steps>
+
+1. Gib in **Orimora** eine Kollektion frei (Kollektions-Menü → **„Mit einem Dienst verbinden"**,
+   Ziel **CMS**), um ein nur-lesendes, nur-veröffentlichtes Token (`kb_…`) zu erzeugen.
+2. Trage in **Kirby** die Verbindung in `site/config/config.php` ein — das Token ist ein Secret und
+   bleibt daher in der Config, nie in Panel-editierbarem Content:
+    ```php
+    return [
+      'orimora.sync.url'      => 'https://wiki.example.com',
+      'orimora.sync.token'    => 'kb_…',
+      'orimora.sync.routeKey' => '…zufall…', // optional: aktiviert die Cron-Route
+    ];
+    ```
+3. Öffne im Panel **Orimora** im Menü: lade die freigegebenen Kollektionen, mappe jede auf eine
+   Kirby-**Parent-Page + Template + Status** und **speichere das Mapping**. Die Ziel-Parent-Pages
+   und -Templates müssen in deiner Kirby-Site bereits existieren.
+4. Klicke **Jetzt synchronisieren** — oder fahre es headless. Jedes veröffentlichte Dokument wird
+   eine Page unter seiner gemappten Parent-Page; ein Re-Sync überschreibt Titel + Body der Pages,
+   die das Plugin besitzt, und in Orimora entfernte/unveröffentlichte Dokumente werden auf
+   **unlisted** gesetzt (nie gelöscht).
+
+</Steps>
+
+## Headless-Sync (Cron)
+
+Entweder der Kirby-CLI-Command:
+
+```bash
+kirby orimora:sync
+```
+
+oder die secret-geschützte Route (nach Setzen von `orimora.sync.routeKey`):
+
+```bash
+curl -fsS "https://deine-site.example/orimora/sync?key=<routeKey>"
+```
+
+## Installation (aus dem Quellcode)
+
+Kopiere oder symlinke das Verzeichnis `kirby/` aus dem Monorepo nach
+`site/plugins/orimora-sync`. Das gebaute Panel-Asset ist mit-committet, es läuft also direkt — kein
+Build und kein `composer install` zum Betrieb nötig.
+
+## Sicherheit
+
+- **Das Token liegt in `config.php`**, nie in einer Panel-editierbaren Content-Datei — es bleibt
+  aus Backups und Versionskontrolle heraus. Die Panel-UI sieht nur, _ob_ eine Verbindung
+  konfiguriert ist.
+- Die Vertrauensgrenze ist **ausgehend**: das Plugin ruft Orimora nur mit dem nur-lesenden,
+  nur-veröffentlichten Token. Es kann weder nach Orimora schreiben noch Entwürfe offenlegen.
+- **Separator-Sicherheit.** Inhalte werden über die Kirby Page-API geschrieben, deren Serializer
+  den Feld-Separator `----` automatisch escaped — ein Markdown-Body mit `----` (Thematic Breaks,
+  Tabellen, Setext-Überschriften) kann keine fremden Kirby-Felder injizieren (Klasse der Advisory
+  GHSA-x5mr-p6v4-wp93).
+- Panel-API-Routen sind durch Kirbys Auth geschützt; die Cron-Route durch einen timing-sicheren
+  Schlüsselvergleich.
+
+## Quelle der Wahrheit (vs. WordPress)
+
+Anders als beim [WordPress-Plugin](/de/guides/wordpress/) — wo das CMS Slug/Status/SEO besitzt —
+besitzt hier **Orimora Titel + Body**, und ein Re-Sync überschreibt sie. Behandle importierte
+Kirby-Pages als nur-lesende Spiegel und kommuniziere das deinen Redakteuren.
+
+## v1-Grenzen (bewusst)
+
+- **Flacher Baum** — die Dokumente eines Ordners landen auf einer Ebene unter der Parent-Page
+  (Verschachtelung ist v2).
+- **Bilder** bleiben absolute URLs im Markdown (lokaler Sideload ist v2).
+- **Full-Pull** pro Sync (nicht inkrementell) — das hält die Orphan-Erkennung korrekt.
+- **Eine Ordnerfreigabe**, Verbindung in `config.php` konfiguriert (Panel-editierbare Verbindung ist v2).
+
+## Siehe auch
+
+- [WordPress](/de/guides/wordpress/) — dasselbe Browse-Import-Muster für WordPress
+- [Statische Seiten über die Pull-API](/de/guides/static-sites-pull/) — einen Ordner in jeden Markdown-SSG ziehen
+- [REST-API Überblick](/de/guides/api-overview/) — der Pull-API-Kontrakt

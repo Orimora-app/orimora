@@ -1,0 +1,9 @@
+dist/
+node_modules/
+.astro/
+.env
+# Generated at build time – committed so CI can use it without a build step
+# public/openapi.json
+# Pulled live from Orimora at build time (scripts/pull-orimora.mjs); the
+# committed index.mdx stays, the generated .md pages do not.
+src/content/docs/praxistipps/*.md

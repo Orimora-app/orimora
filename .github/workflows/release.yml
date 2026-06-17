@@ -1,0 +1,201 @@
+name: Release
+
+on:
+    push:
+        tags: ['v*']
+
+permissions:
+    contents: write
+    packages: write
+
+env:
+    REGISTRY: ghcr.io
+    IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+    # ── F-12-006: pre-flight CI gate ─────────────────────────────────────────
+    # A tag-push is otherwise a one-shot deploy. Without verifying that the
+    # tagged commit has a green CI history, a developer can `git tag v1.0.0`
+    # on a broken branch and the next 30 seconds publish that broken image
+    # as "latest" on GHCR.
+    #
+    # We use the GitHub Checks API (gh CLI) instead of `workflow_run`-trigger
+    # because:
+    #   - workflow_run only fires for main-branch CI runs; tagging arbitrary
+    #     commits would be brittle.
+    #   - gh CLI lets us require an EXPLICIT set of named jobs (lint,
+    #     test-unit, build) regardless of which workflow they came from.
+    #   - Failure mode is loud: the release job fails with a clear
+    #     "no successful CI run for this commit" error.
+    verify-ci:
+        name: Verify CI passed for tagged commit
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+
+            - name: Resolve tagged commit SHA
+              id: sha
+              run: |
+                  SHA=$(git rev-list -n 1 "$GITHUB_REF")
+                  echo "Tagged commit: $SHA"
+                  echo "value=$SHA" >> "$GITHUB_OUTPUT"
+
+            - name: Wait for required CI checks on tagged commit
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  COMMIT: ${{ steps.sha.outputs.value }}
+                  REQUIRED_CHECKS: 'Lint & Typecheck,Unit Tests,Production Build,Security Audit,License Compliance'
+              run: |
+                  set -euo pipefail
+
+                  # Required checks live in the CI workflow on `main`. If the
+                  # tagged commit is on a branch that hasn't been merged to
+                  # main yet, those checks will never appear — fail-fast with
+                  # a clear hint instead of polling forever.
+                  IFS=',' read -ra REQUIRED <<< "$REQUIRED_CHECKS"
+
+                  # Allow up to 30 minutes for in-progress CI to finish.
+                  # Polls every 30s; aborts with a non-zero exit otherwise.
+                  DEADLINE=$(( $(date +%s) + 1800 ))
+
+                  while true; do
+                      runs_json=$(gh api "repos/${{ github.repository }}/commits/${COMMIT}/check-runs?per_page=100")
+
+                      missing=()
+                      pending=()
+                      failed=()
+
+                      for name in "${REQUIRED[@]}"; do
+                          # Pick latest run for this check name (head of array
+                          # is the most recent attempt — gh sorts by completed_at).
+                          status=$(echo "$runs_json" | jq -r --arg n "$name" \
+                              '[.check_runs[] | select(.name == $n)] | sort_by(.started_at) | last | (.status + ":" + (.conclusion // "null"))' )
+                          case "$status" in
+                              completed:success)        ;;
+                              completed:neutral)        ;;
+                              completed:skipped)        ;;
+                              null:null)        missing+=("$name") ;;
+                              completed:*)      failed+=("$name=$status") ;;
+                              *)                pending+=("$name=$status") ;;
+                          esac
+                      done
+
+                      if [[ ${#failed[@]} -gt 0 ]]; then
+                          echo "::error::CI failed on tagged commit ${COMMIT}:"
+                          for f in "${failed[@]}"; do echo "  - $f"; done
+                          exit 1
+                      fi
+
+                      if [[ ${#missing[@]} -eq 0 && ${#pending[@]} -eq 0 ]]; then
+                          echo "All required CI checks succeeded for ${COMMIT}."
+                          exit 0
+                      fi
+
+                      now=$(date +%s)
+                      if [[ "$now" -ge "$DEADLINE" ]]; then
+                          echo "::error::Timed out after 30 min waiting for CI on ${COMMIT}."
+                          [[ ${#missing[@]} -gt 0 ]] && echo "  Missing: ${missing[*]}"
+                          [[ ${#pending[@]} -gt 0 ]] && echo "  Still running: ${pending[*]}"
+                          echo "Hint: tag a commit that has been merged into main and has a green CI."
+                          exit 1
+                      fi
+
+                      echo "Waiting for: missing=${#missing[@]}, pending=${#pending[@]}"
+                      sleep 30
+                  done
+
+    build-and-push:
+        name: Build & Push Docker Image
+        runs-on: ubuntu-latest
+        needs: [verify-ci]
+        steps:
+            - uses: actions/checkout@v6
+
+            - uses: docker/setup-qemu-action@v4
+            - uses: docker/setup-buildx-action@v4
+
+            - name: Login to GitHub Container Registry
+              uses: docker/login-action@v4
+              with:
+                  registry: ${{ env.REGISTRY }}
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            # ── F-12-007: semver-aware tagging ────────────────────────────
+            # Pre-fix tagged BOTH the version AND `latest` for every push.
+            # Result: a beta/rc/alpha tag (`v0.1.0-beta.18`) silently
+            # promoted to `latest` and pull-by-tag deploys would receive
+            # the pre-release.
+            #
+            # docker/metadata-action with the `semver` pattern emits
+            # `1.2.3` + `1.2` + `1` + `latest` ONLY for stable releases.
+            # Pre-releases get just the verbatim tag (e.g.
+            # `0.1.0-beta.18`), no auto-`latest`. The `pattern=...,enable={{!hasPrerelease}}`
+            # gate is the killer feature.
+            - name: Compute Docker image tags
+              id: meta
+              uses: docker/metadata-action@v6
+              with:
+                  images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+                  tags: |
+                      type=semver,pattern={{version}}
+                      type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref, '-') }}
+                      type=semver,pattern={{major}},enable=${{ !contains(github.ref, '-') && !startsWith(github.ref, 'refs/tags/v0.') }}
+                      type=raw,value=latest,enable=${{ !contains(github.ref, '-') }}
+
+            # ── F-12-008: vulnerability scan before publishing ────────────
+            # Build a single-arch image to a local tar, scan with Trivy,
+            # ONLY THEN re-build for multi-arch and push to GHCR. The
+            # double-build is intentional: scanning the multi-arch
+            # manifest after push would mean the bad image is already
+            # public and pull-able while we scan it.
+            #
+            # Trivy is configured to fail on HIGH/CRITICAL OS-package and
+            # library CVEs. CVEs without a fix yet (e.g. zero-days) are
+            # logged but do not block — those would deadlock the release
+            # pipeline indefinitely. Override per-CVE with
+            # `.trivyignore` if needed (committed; reviewed).
+            - name: Build local single-arch image for scanning
+              uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  push: false
+                  load: true
+                  tags: ${{ env.IMAGE_NAME }}:scan-${{ github.sha }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+
+            - name: Trivy vulnerability scan
+              uses: aquasecurity/trivy-action@v0.36.0
+              with:
+                  image-ref: ${{ env.IMAGE_NAME }}:scan-${{ github.sha }}
+                  severity: HIGH,CRITICAL
+                  ignore-unfixed: true
+                  exit-code: '1'
+                  vuln-type: os,library
+                  scanners: vuln
+                  format: table
+
+            - name: Build and push multi-arch image
+              uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  push: true
+                  platforms: linux/amd64,linux/arm64
+                  tags: ${{ steps.meta.outputs.tags }}
+                  labels: ${{ steps.meta.outputs.labels }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+
+            - name: Create GitHub Release
+              uses: softprops/action-gh-release@v3
+              with:
+                  generate_release_notes: true
+                  # Pre-releases (any tag containing `-`) get the GitHub
+                  # pre-release flag so they don't show as "Latest" on the
+                  # repo home page either. Mirror of the docker `latest`
+                  # gate above.
+                  prerelease: ${{ contains(github.ref, '-') }}
+                  draft: false

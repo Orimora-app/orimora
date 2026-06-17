@@ -1,0 +1,400 @@
+---
+title: Coolify Setup
+description: Orimora Schritt für Schritt auf Coolify deployen — Docker Compose erklärt, jede Umgebungsvariable für Einsteiger dokumentiert.
+tableOfContents:
+    minHeadingLevel: 2
+    maxHeadingLevel: 3
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Diese Anleitung führt dich Schritt für Schritt durch das Deployment von Orimora auf **[Coolify](https://coolify.io/)** — einer selbst gehosteten PaaS mit eingebautem Traefik, TLS und Datenbank-Verwaltung. Kein Kubernetes-Wissen nötig.
+
+Orimora läuft als **getrennte Coolify-Services** (App, Docs, Datenbank, Redis). Jeder kann unabhängig aktualisiert werden.
+
+```
+orimora.com          → orimora-app    (SvelteKit — docker-compose.yaml)
+docs.orimora.com     → orimora-docs   (Starlight Static Site — /docs Dockerfile)
+```
+
+Nur intern (keine öffentliche Domain):
+
+```
+orimora-db           → PostgreSQL 16
+orimora-redis        → Redis 7
+```
+
+---
+
+## Bevor du startest
+
+| Anforderung    | Hinweise                                                             |
+| -------------- | -------------------------------------------------------------------- |
+| Coolify-Server | Docker-basiert, HTTPS via Let's Encrypt                              |
+| Domains        | z. B. `orimora.com` und `docs.orimora.com` → A-Records auf Server-IP |
+| GitHub-Zugang  | Repo `orimora-app/orimora`, Branch `main` (oder dein Fork)           |
+
+<Aside type="caution">
+	Für die Haupt-App den **Docker Compose** Build-Pack wählen — **nicht** den reinen
+	„Dockerfile“-Pack. Der Dockerfile-Pack injiziert ENV-Variablen nur als Build-Args; sie sind
+	**zur Laufzeit nicht verfügbar**. Docker Compose liest `${VAR}` aus `docker-compose.yaml` und
+	injiziert sie korrekt.
+</Aside>
+
+---
+
+## Schritt-für-Schritt-Einrichtung
+
+<Steps>
+
+1. **Coolify-Projekt anlegen**, z. B. „Orimora“, Environment „production“.
+
+2. **PostgreSQL 16** im Projekt erstellen (Name: `orimora-db`). Nach dem Erstellen zeigt Coolify eine **interne Verbindungs-URL** wie diese:
+
+    ```
+    postgres://USER:PASSWORD@abc123def456:5432/orimora
+    ```
+
+    Diese kopieren — du brauchst sie für `DATABASE_URL`. Der Hostname (`abc123def456`) ist die **UUID** der Datenbank, kein menschenlesbarer Name.
+
+3. **Redis 7** erstellen (`orimora-redis`). Die interne URL kopieren, z. B.:
+
+    ```
+    redis://default:PASSWORD@xyz789:6379
+    ```
+
+    Diese für `REDIS_URL` verwenden.
+
+4. **App-Service erstellen:**
+    - Quelle: GitHub → `orimora-app/orimora`, Branch `main`
+    - Build-Pack: **Docker Compose**
+    - Docker Compose Location: `/docker-compose.yaml` (Standard — passt zum Repo)
+    - **Kein** Base-Directory-Override setzen
+
+5. **Domain zuweisen** — nachdem Coolify die Compose-Datei geparst hat, den Service `orimora` auswählen und `https://orimora.com` (oder deine Domain) zuweisen.
+
+6. **Umgebungsvariablen ausfüllen** — Coolify erkennt automatisch jede `${VAR}` aus der Compose-Datei. Mit `:?` im YAML markierte Variablen erscheinen als **Pflicht** (roter Rand). Siehe die Tabellen unten.
+
+7. **App deployen** — der erste Deploy baut das Docker-Image, führt die Migrationen beim Start aus und startet den Server auf Port 3000.
+
+8. **Docs-Service erstellen** (optional, aber empfohlen):
+    - Gleiches Repo und Branch
+    - Build-Pack: **Dockerfile**
+    - Base Directory: `/docs`
+    - Domain: `https://docs.orimora.com`
+    - Port: `80`
+    - Env: `PUBLIC_SITE_URL=https://docs.orimora.com` (falls angezeigt)
+
+9. **DNS** — beide Domains auf die IP deines Coolify-Servers zeigen lassen. Auf die TLS-Zertifikate warten (automatisch via Traefik).
+
+10. **Smoke-Test** — `https://orimora.com` öffnen, Onboarding abschließen, dann:
+
+    ```bash
+    curl -s https://orimora.com/api/health
+    ```
+
+</Steps>
+
+---
+
+## `docker-compose.yaml` verstehen
+
+Coolify nutzt die Datei im Repo-Root. Hier ist, was jeder Abschnitt tut — du musst diese Datei in Coolify **nicht** bearbeiten; konfiguriere alles über die UI-Umgebungsvariablen.
+
+### Service: `orimora`
+
+```yaml
+services:
+    orimora:
+        build:
+            context: .
+            dockerfile: Dockerfile
+```
+
+Baut das SvelteKit-Produktions-Image aus dem `Dockerfile` des Repos. Migrationen laufen automatisch in `docker-entrypoint.sh`, bevor der Server startet.
+
+<details class="env-details" open>
+<summary>Pflicht-Umgebung (`:?`) — 7 Variablen</summary>
+
+Diese **müssen** in Coolify gesetzt sein, sonst scheitert der Container beim Start:
+
+| Variable                    | Was eintragen                      | Erzeugen                                                                   |
+| --------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`              | Interne Postgres-URL aus Schritt 2 | Aus der Coolify-DB-Ressource kopieren                                      |
+| `REDIS_URL`                 | Interne Redis-URL aus Schritt 3    | Aus der Coolify-Redis-Ressource kopieren                                   |
+| `SESSION_SECRET`            | 64 Hex-Zeichen                     | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `MAGIC_LINK_SECRET`         | 64 Hex (anderer Wert)              | Befehl erneut ausführen                                                    |
+| `APP_URL`                   | Öffentliche App-URL                | `https://orimora.com` — **muss** zur zugewiesenen Domain passen            |
+| `LLM_ENCRYPTION_KEY`        | 64 Hex                             | Erneut ausführen — verschlüsselt LLM-API-Keys                              |
+| `PUBLISHING_ENCRYPTION_KEY` | 64 Hex                             | Erneut ausführen — verschlüsselt Webhook-/Publishing-Geheimnisse           |
+
+</details>
+
+<Aside type="tip">
+	**Sechs unabhängige Geheimnisse** erzeugen (Session, Magic Link, LLM-Key, Publishing-Key) und in
+	einem Passwort-Manager speichern. Niemals denselben Wert wiederverwenden.
+</Aside>
+
+<details class="env-details">
+<summary>App-Einstellungen (optionale Defaults)</summary>
+
+| Variable im YAML         | Default      | Bedeutung                                                  |
+| ------------------------ | ------------ | ---------------------------------------------------------- |
+| `NODE_ENV`               | `production` | In Compose fixiert — nicht ändern                          |
+| `PORT`                   | `3000`       | Interner Container-Port (Traefik routet hierhin)           |
+| `ALLOW_REGISTRATION`     | `false`      | Nur während der initialen Einrichtung ggf. auf `true`      |
+| `COLLAB_SECRET`          | —            | Optionales gemeinsames Geheimnis für `/collab`-WebSocket   |
+| `COLLAB_MAX_CONNECTIONS` | `50`         | Max. gleichzeitige Editoren                                |
+| `CRON_SECRET`            | —            | Schützt den Cleanup-Cron-Endpunkt — Zufallsstring erzeugen |
+
+</details>
+
+### Reverse Proxy / Rate Limiting (wichtig auf Coolify)
+
+```yaml
+- ADDRESS_HEADER=${ADDRESS_HEADER:-X-Forwarded-For}
+- XFF_DEPTH=${XFF_DEPTH:-1}
+```
+
+Coolify terminiert TLS an Traefik und leitet die echte Client-IP via `X-Forwarded-For` weiter. Diese Defaults sind **für Standard-Coolify korrekt** — belasse sie, es sei denn, du fügst eine weitere Proxy-Ebene hinzu.
+
+<details class="env-details">
+<summary>Reverse Proxy / Rate Limiting</summary>
+
+| Variable         | Default           | Warum es zählt                                            |
+| ---------------- | ----------------- | --------------------------------------------------------- |
+| `ADDRESS_HEADER` | `X-Forwarded-For` | Welcher Header die Client-IP enthält                      |
+| `XFF_DEPTH`      | `1`               | Welcher IP in der Kette vertrauen (1 = direkter Upstream) |
+
+Ohne diese Werte kollabieren die Login-Rate-Limits zu einem einzigen Bucket für alle Nutzer hinter Traefik.
+
+</details>
+
+<details class="env-details">
+<summary>SMTP, OAuth, VAPID, S3, Backup</summary>
+
+| Gruppe                          | Wichtige Variablen                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| SMTP                            | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`                          |
+| OAuth                           | `GOOGLE_*`, `MICROSOFT_*`, `OIDC_*`                                                          |
+| VAPID                           | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                                     |
+| S3 _(reserviert — nicht aktiv)_ | `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_ENDPOINT`                    |
+| Backup                          | `BACKUP_ENABLED`, `BACKUP_PATH`, `BACKUP_RETENTION_*`, `BACKUP_SCHEDULE`, `BACKUP_S3_BUCKET` |
+
+</details>
+
+### Health Check & Graceful Shutdown
+
+```yaml
+healthcheck:
+    test: ['CMD', 'curl', '-f', 'http://localhost:3000/']
+stop_grace_period: 70s
+```
+
+Coolify wartet, bis die App auf `/` antwortet, bevor sie als „healthy“ markiert wird. Beim Redeploy wartet Docker bis zu 70 Sekunden, damit laufende Jobs (E-Mails, Webhooks) abgeschlossen werden.
+
+### Netzwerk
+
+```yaml
+        networks:
+            - coolify
+
+networks:
+    coolify:
+        external: true
+```
+
+Die App **muss** dem externen `coolify`-Netzwerk von Coolify beitreten, um die verwalteten Postgres- und Redis-Instanzen über den UUID-Hostnamen zu erreichen. Das ist vorkonfiguriert — nicht entfernen.
+
+### Volume
+
+```yaml
+volumes:
+    - orimora-uploads:/app/uploads
+```
+
+Bewahrt hochgeladene Dateien (Bild-Anhänge, Avatare, Logos) über Redeploys hinweg auf.
+
+#### Volume-Ownership — Bild-/Avatar-Upload schlägt mit `EACCES` fehl
+
+Der Container läuft **non-root** (`USER node`, UID **1000**) und kann ein root-owned Volume zur
+Laufzeit nicht `chown`en. Das Image liefert `/app/uploads` als `node`-owned aus, also erbt ein
+**frisches, leeres** Named Volume diese Ownership und Uploads funktionieren einfach. Aber ein Volume,
+das **bevor** dieses Verzeichnis im Image existierte angelegt wurde (älterer Deploy) oder das
+Coolify als root vorab erstellt hat, bleibt **root-owned** — dann scheitern `upload_image` (MCP) und
+Attachment-Uploads mit `EACCES: permission denied, open '/app/uploads/attachments/…'`.
+
+**Fix (einmalig, vom Docker-Host oder einem Coolify-Terminal):**
+
+```bash
+# orimora-uploads ggf. durch den tatsächlichen Volume-Namen ersetzen, falls Coolify ihn präfixiert hat.
+docker run --rm -v orimora-uploads:/v alpine chown -R 1000:1000 /v
+```
+
+Danach neu deployen. Bei einem **Bind-Mount** statt eines Named Volume das Host-Verzeichnis
+`chown -R 1000:1000`. Prüfen mit `docker run --rm -v orimora-uploads:/v alpine ls -lan /v` — die
+Einträge sollten der UID `1000` gehören.
+
+<Aside type="note">
+	Eine **Neuinstallation mit frischem Named Volume braucht nichts davon** — Docker seedet das
+	leere Volume aus dem `node`-owned Verzeichnis des Images. Dieser `chown` ist nur für ein
+	**wiederverwendetes** (älteres / root-owned) Volume oder einen **Bind-Mount** nötig. Orimora
+	läuft bewusst **non-root** und chownt das Volume **nicht** über einen privilegierten Entrypoint
+	— daher bleibt dies ein einmaliger Betreiber-Schritt statt einer Aufweichung der
+	Runtime-Härtung.
+</Aside>
+
+---
+
+## Copy-Paste-Checkliste für die Coolify-ENV-UI
+
+Minimum für eine laufende Instanz:
+
+```bash
+DATABASE_URL=postgres://USER:PASS@DB_UUID:5432/DATABASE
+REDIS_URL=redis://default:PASS@REDIS_UUID:6379
+APP_URL=https://orimora.com
+SESSION_SECRET=<64 hex>
+MAGIC_LINK_SECRET=<64 hex>
+LLM_ENCRYPTION_KEY=<64 hex>
+PUBLISHING_ENCRYPTION_KEY=<64 hex>
+ALLOW_REGISTRATION=false
+CRON_SECRET=<Zufallsstring>
+```
+
+Empfohlene Ergänzungen:
+
+```bash
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=...
+SMTP_PASSWORD=...
+SMTP_FROM=noreply@orimora.com
+DOCS_URL=https://docs.orimora.com
+```
+
+Variablen, die **nicht** in `docker-compose.yaml` stehen, aber von der App genutzt werden (in Coolify setzen, falls nötig): `EXTRA_ALLOWED_ORIGINS`, `API_KEY_SECRET`, Webhook-/Publishing-Tuning — siehe [Konfiguration](/de/guides/configuration/).
+
+---
+
+## Docs-Service (`orimora-docs`)
+
+| Einstellung    | Wert                       |
+| -------------- | -------------------------- |
+| Build-Pack     | Dockerfile                 |
+| Base Directory | `/docs`                    |
+| Domain         | `https://docs.orimora.com` |
+| Port           | `80`                       |
+
+Die App leitet `/docs` auf `DOCS_URL` um — setze diese ENV-Variable auf dem **App**-Service passend dazu.
+
+---
+
+## Datenbank-Migrationen
+
+Migrationen laufen **automatisch bei jedem Container-Start** via `run-migrations.mjs`. Kein manueller Schritt bei Upgrades.
+
+Zum Debuggen im Container-Terminal:
+
+```bash
+node run-migrations.mjs
+```
+
+Jede Migration läuft in einer eigenen Transaktion — ein Fehler bei Migration 15 rollt 1–14 nicht zurück.
+
+---
+
+## Ablauf des ersten Deploys
+
+<Aside type="caution" title="ENV-Variablen VOR dem ersten Deploy setzen">
+	Coolify erkennt alle `${VAR}`-Platzhalter aus `docker-compose.yaml`, lässt sie aber **leer**,
+	bis du sie ausfüllst. Klickst du auf „Deploy“, bevor die sieben Pflicht-Variablen gesetzt sind,
+	startet der Container, trifft zur Laufzeit auf eine fehlende `:?`-Variable und crasht sofort —
+	ohne klare Fehlermeldung in der Coolify-UI.
+</Aside>
+
+**Richtige Reihenfolge beim ersten Deploy:**
+
+<Steps>
+
+1. Den Coolify-Service erstellen (Quelle: GitHub, Build-Pack: Docker Compose).
+2. **Noch nicht deployen.** Zum Tab **Environment Variables** wechseln.
+3. Alle sieben Pflicht-Variablen ausfüllen (siehe Tabelle oben) — mindestens `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY`, `PUBLISHING_ENCRYPTION_KEY`.
+4. `ALLOW_REGISTRATION=true` temporär setzen (Einrichtung des ersten Users).
+5. **Deploy** klicken. Der Build läuft, Migrationen werden ausgeführt, die App startet.
+6. Onboarding unter `https://orimora.com` abschließen, um den Admin-User anzulegen.
+7. `ALLOW_REGISTRATION=false` wieder setzen und neu deployen (oder gemäß deiner Policy belassen).
+
+</Steps>
+
+Crasht der Container beim ersten Deploy trotzdem, öffne **Coolify → Service → Logs** und suche nach `Missing required environment variable`. Der Fehler nennt die genaue Variable.
+
+---
+
+## Orimora upgraden
+
+Migrationen laufen automatisch beim Container-Start — kein manuelles `yarn db:migrate` nötig. Der Upgrade-Ablauf ist:
+
+<Steps>
+
+1. In Coolify auf **Redeploy** klicken (oder einen neuen Commit auf `main` pushen, falls der Webhook konfiguriert ist).
+2. Coolify zieht das neueste Image und startet den neuen Container neben dem alten (Rolling Update).
+3. `docker-entrypoint.sh` ruft `run-migrations.mjs` auf, bevor der Server startet — das neue Schema wird angewendet.
+4. Der alte Container wird entfernt, sobald der Health-Check beim neuen grün ist.
+
+</Steps>
+
+**Rollback:** Falls eine Migration Probleme verursacht, über **Coolify → Service → Deployments** auf das vorherige Image zurückrollen. Beachte, dass **Schema-Rollbacks ein manuelles SQL-Revert erfordern** — Migrationen sind nicht automatisch reversibel. Vor Major-Version-Upgrades immer einen DB-Snapshot erstellen (Coolify-Datenbank-Backup oder `pg_dump`).
+
+<Aside type="tip" title="Upgrades ohne Ausfallzeit">
+	Rolling Updates sind standardmäßig aktiviert. Das `stop_grace_period: 70s` in
+	`docker-compose.yaml` gibt laufenden Requests und Hintergrund-Jobs Zeit, sich abzuschließen,
+	bevor der alte Container beendet wird.
+</Aside>
+
+---
+
+## Bekannte Fallstricke
+
+| Problem                              | Ursache                                                                               | Lösung                                                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container crasht sofort              | Pflicht-`:?`-Var fehlt (siehe [Erster Deploy](#ablauf-des-ersten-deploys))            | Alle sieben Pflicht-Variablen **vor** dem ersten Deploy setzen                                                                                  |
+| Leere ENV-Duplikate                  | Coolify legt Vars aus `${VAR}` automatisch an **und** du hast sie manuell hinzugefügt | Leere Duplikate in der Coolify-UI löschen                                                                                                       |
+| `EAI_AGAIN` / DB-Timeout             | App nicht im `coolify`-Netzwerk oder falscher Hostname                                | Interne URL aus der Coolify-DB-Ressource verwenden; der Hostname ist die UUID                                                                   |
+| DB-Hostname geändert                 | Postgres-Ressource neu erstellt                                                       | `DATABASE_URL` mit neuer UUID aktualisieren                                                                                                     |
+| Boot-Crash, kein klarer Fehler       | Fehlende `:?`-Pflicht-Var                                                             | Alle sieben Pflicht-Variablen oben prüfen                                                                                                       |
+| Rate-Limit betrifft alle             | `XFF_DEPTH` falsch                                                                    | Default `1` für Standard-Coolify beibehalten                                                                                                    |
+| Uploads beim Redeploy verloren       | Volume nicht gemountet                                                                | Das `orimora-uploads`-Volume nicht entfernen                                                                                                    |
+| Bild-Upload schlägt fehl (`EACCES`)  | `orimora-uploads`-Volume ist root-owned (nicht UID 1000)                              | `docker run --rm -v orimora-uploads:/v alpine chown -R 1000:1000 /v` ([Details](#volume-ownership--bild-avatar-upload-schlägt-mit-eacces-fehl)) |
+| Webhook triggert bei Docs-Push nicht | Coolify baut bei jedem Push auf `main`                                                | In Coolify `watch_paths: docs/**` setzen, um Rebuilds einzugrenzen                                                                              |
+
+---
+
+## Wartungsmodus (Basic Auth)
+
+Coolify → App-Service → **General → HTTP Basic Auth** → aktivieren, Zugangsdaten setzen, neu deployen. Blockiert jeden Zugriff an Traefik, bis du es deaktivierst.
+
+---
+
+## Registrierungs-Sperre
+
+`ALLOW_REGISTRATION=false` (Default) blockiert die offene Registrierung via Magic Link oder OAuth. Der **erste User** (Onboarding) und **eingeladene User** können weiterhin beitreten.
+
+---
+
+## DNS-Referenz
+
+| Record             | Typ | Wert      |
+| ------------------ | --- | --------- |
+| `orimora.com`      | A   | Server-IP |
+| `docs.orimora.com` | A   | Server-IP |
+
+Ein Wildcard `*.orimora.com` vereinfacht künftige Subdomains.
+
+---
+
+## Weiterführend
+
+- [Installation](/de/guides/installation/) — lokale Entwicklung
+- [Konfiguration](/de/guides/configuration/) — vollständige ENV-Referenz inkl. Vars, die nicht in Compose stehen
+- [Datenbank-Migrationen](/de/reference/migrations/) — wie der Runner funktioniert

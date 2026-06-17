@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!--
+    Maskable icon: full-bleed background + content kept inside the
+    inner 80% safe zone (Android adaptive icon recommendation).
+    All visual elements live within (51, 51) .. (461, 461).
+  -->
+  <rect width="512" height="512" fill="#0069db"/>
+  <path
+    d="M150 186h212M150 270h146M150 354h178"
+    stroke="white"
+    stroke-width="32"
+    stroke-linecap="round"
+  />
+</svg>

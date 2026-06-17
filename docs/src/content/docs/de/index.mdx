@@ -1,0 +1,122 @@
+---
+title: Orimora Dokumentation
+description: Selbst gehostete Team-Wissensbasis mit kollaborativem Editor, strukturierten Sammlungen, Volltextsuche und REST API.
+template: splash
+hero:
+    tagline: Die Wissensbasis deines Teams — selbst gehostet, kollaborativ, schön.
+    image:
+        alt: Orimora Logo
+        dark: ../../../assets/logo-dark.svg
+        light: ../../../assets/logo-light.svg
+    actions:
+        - text: Loslegen
+          link: /de/guides/introduction/
+          icon: right-arrow
+          variant: primary
+        - text: Mit Docker installieren
+          link: /de/guides/installation/#path-a
+          icon: laptop
+          variant: secondary
+        - text: Auf Coolify deployen
+          link: /de/guides/coolify/
+          icon: rocket
+          variant: secondary
+        - text: API-Referenz
+          link: /api/
+          icon: external
+          variant: minimal
+---
+
+import { CardGrid, Card } from '@astrojs/starlight/components';
+
+## Wähle deinen Einstieg
+
+<div class="role-cards">
+	<div class="role-cards__grid">
+		<a class="role-card" href="/de/guides/installation/#path-a">
+			<span class="role-card__title">Entwickler / Self-Host</span>
+			<p class="role-card__desc">Lokal mit Docker Compose oder Yarn — inkl. ENV-Referenz.</p>
+			<span class="role-card__cta">Installations-Anleitung →</span>
+		</a>
+		<a class="role-card" href="/de/guides/coolify/">
+			<span class="role-card__title">Ops / Coolify</span>
+			<p class="role-card__desc">
+				Schritt-für-Schritt mit Traefik, Postgres, Redis und ENV-Checkliste.
+			</p>
+			<span class="role-card__cta">Coolify Setup →</span>
+		</a>
+		<a class="role-card" href="/de/guides/editor/">
+			<span class="role-card__title">Team-Nutzer</span>
+			<p class="role-card__desc">
+				Editor, Kollaboration, Suche, Tags, Benachrichtigungen, KI-Assistent — tägliche
+				Nutzung.
+			</p>
+			<span class="role-card__cta">Orimora nutzen →</span>
+		</a>
+	</div>
+</div>
+
+## Was du hier findest
+
+<CardGrid stagger>
+  <Card title="Lokal installieren" icon="laptop">
+    Docker Compose (empfohlen) oder Yarn — jede `.env`-Variable erklärt.
+
+    [Zur Installation →](/de/guides/installation/)
+
+  </Card>
+  <Card title="Coolify Deploy" icon="rocket">
+    YAML erklärt, Pflicht-Secrets, Traefik-Fallstricke.
+
+    [Coolify Setup →](/de/guides/coolify/)
+
+  </Card>
+  <Card title="Editor & Kollaboration" icon="document">
+    Slash-Befehle, Echtzeit-Bearbeitung, Kommentare, Revisionsverlauf.
+
+    [Editor →](/de/guides/editor/)
+
+  </Card>
+  <Card title="Konfiguration" icon="setting">
+    Auth-Secrets, SMTP, OAuth/OIDC, Redis, Kollaboration, S3, KI-Keys.
+
+    [Zur Konfiguration →](/de/guides/configuration/)
+
+  </Card>
+  <Card title="Administration" icon="setting">
+    Webhooks, Git-Mirror, Berechtigungen und Gruppen.
+
+    [Webhooks →](/de/guides/webhooks/)
+
+  </Card>
+  <Card title="Benachrichtigungen & Sicherheit" icon="approve-check">
+    In-App-/E-Mail-/Web-Push-Benachrichtigungen und passwortloser Passkey-Login.
+
+    [Benachrichtigungen →](/de/guides/notifications/) · [Sicherheit →](/de/guides/security/)
+
+  </Card>
+  <Card title="Backups & Notfallwiederherstellung" icon="warning">
+    Verschlüsselte Off-Site-Backups (age + rclone) und ein Schritt-für-Schritt-Restore-Runbook.
+
+    [Backups →](/de/guides/backups/) · [Notfallwiederherstellung →](/de/guides/disaster-recovery/)
+
+  </Card>
+  <Card title="REST-API" icon="document">
+    Bearer-Keys, Scopes, Ratenbegrenzung, Pagination, inkrementeller Sync.
+
+    [Zum API-Überblick →](/de/guides/api-overview/)
+
+  </Card>
+  <Card title="OpenAPI-Referenz" icon="open-book">
+    Interaktive Operationen unter `/api/v1/*`.
+
+    [Zur API-Referenz →](/api/)
+
+  </Card>
+  <Card title="Obsidian Plugin" icon="puzzle">
+    Vault-Sync, Selective Pull, Frontmatter.
+
+    [Zum Obsidian Plugin →](/de/reference/obsidian/)
+
+  </Card>
+</CardGrid>

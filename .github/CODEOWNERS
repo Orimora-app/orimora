@@ -1,0 +1,19 @@
+# Code owners — GitHub auto-requests review from these owners on matching paths.
+# See https://docs.github.com/articles/about-code-owners
+
+# Default owner for everything not matched below.
+*                                   @defcon1702
+
+# Security-critical surfaces — always reviewed by the maintainer.
+/src/lib/server/policies/           @defcon1702
+/src/lib/server/auth/               @defcon1702
+/src/lib/server/db/migrations/      @defcon1702
+/src/lib/server/crypto.ts           @defcon1702
+/src/lib/server/config.ts           @defcon1702
+
+# Governance, security policy, licensing, CI.
+/SECURITY.md                        @defcon1702
+/PRIVACY.md                         @defcon1702
+/LICENSE                            @defcon1702
+/.github/                           @defcon1702
+/scripts/check-licenses.mjs         @defcon1702

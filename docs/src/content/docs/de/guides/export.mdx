@@ -1,0 +1,95 @@
+---
+title: Export
+description: Dokumente und Collections als Markdown, JSON, ZIP oder PDF aus Orimora exportieren.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Orimora ermöglicht es dir, Inhalte aus der Plattform herauszuholen — für Backups, Migration, Druck oder Offline-Nutzung.
+
+## Einzeldokument-Export
+
+Öffne ein Dokument. Klicke auf das **⋯-Menü** (oder die Export-Aktionen) in der Dokument-Meta-Leiste:
+
+| Format                          | Was du bekommst                                              |
+| ------------------------------- | ------------------------------------------------------------ |
+| **Markdown exportieren**        | `.md`-Datei — Titel, Front Matter, Body als Markdown         |
+| **Markdown + Bilder (ZIP)**     | Markdown plus eingebettete Bilddateien                       |
+| **JSON exportieren**            | TipTap/ProseMirror-JSON — für fortgeschrittene Integrationen |
+| **Drucken / Als PDF speichern** | Browser-Druckdialog — „Als PDF speichern" als Ziel wählen    |
+
+<Aside type="tip">
+	Der PDF-Export nutzt die Druck-Engine deines Browsers. Für Batch- oder automatisierten Export
+	nutze die [REST-API](/de/guides/api-overview/) mit `format=markdown` oder einen
+	[Git-Mirror](/de/guides/publishing/).
+</Aside>
+
+## Collection-Export
+
+Öffne in der Sidebar ein **Collection-Menü** (⋯ in der Collection-Zeile):
+
+| Option                 | Inhalt                                          |
+| ---------------------- | ----------------------------------------------- |
+| **Als Markdown (ZIP)** | Alle Dokumente der Collection als `.md`-Dateien |
+| **Als HTML (ZIP)**     | Gerenderte HTML-Seiten                          |
+
+Große Collections können einige Sekunden dauern — warte, bis der Download startet.
+
+## Persönlicher Datenexport (DSGVO)
+
+Jedes Mitglied kann eine Kopie **seiner eigenen** Daten herunterladen — ein DSGVO-Selfservice
+nach Art. 15/20 (Auskunft / Datenübertragbarkeit). Gehe zu **Einstellungen → Konto → Meine Daten
+exportieren** und lade das ZIP herunter. Es enthält:
+
+| Element                       | Inhalt                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `profile.json`                | Dein Kontoprofil (Name, E-Mail, Rolle, Zeitstempel, SSO-`externalId`)             |
+| `documents/`                  | Die von **dir verfassten** Dokumente (Markdown + JSON)                            |
+| `comments.json`               | Die von **dir verfassten** Kommentare                                             |
+| `audit.json`                  | Die Audit-Ereignisse, bei denen **du der Akteur** warst                           |
+| `files/`                      | Die von **dir hochgeladenen** Dateien                                             |
+| `web_push_subscriptions.json` | Deine Browser-Push-Abonnements (Endpunkt-Metadaten, keine Keys)                   |
+| `mfa.json`                    | Dein MFA-Status — TOTP-Einrichtung + Backup-Code-Zähler (keine Geheimnisse)       |
+| `passkeys.json`               | Deine registrierten Passkeys (Labels, Zeitstempel — keine Credential-Geheimnisse) |
+| `notifications.json`          | Deine In-App-Benachrichtigungen                                                   |
+
+<Aside type="note">
+	Der Export umfasst ausschließlich **deine eigenen** Inhalte — nie die Dokumente, Kommentare oder
+	Dateien von Teamkolleg:innen. So kann ein Mitglied über den Export keine fremden Daten abziehen.
+	Jeder Download ist auf **einmal pro 24 Stunden** pro Nutzer:in begrenzt und wird selbst als
+	`account.export_downloaded`-[Audit-Ereignis](/de/reference/audit-actions/) protokolliert.
+</Aside>
+
+## Vollständiger Team-Export (Admins)
+
+Ein Team-Admin kann die Inhalte des **gesamten Teams** als ein ZIP unter **Einstellungen → Team
+→ Teamdaten exportieren** exportieren. Das ist über die **`settings.backup`**-Capability
+(nur Admins) abgesichert und respektiert Collection-Berechtigungen — eine Collection, die der
+Admin nicht lesen darf, wird übersprungen und die Anzahl der übersprungenen gemeldet. Nutze es für
+eine einmalige Migration oder ein Offline-Archiv; für geplante, verifizierbare Backups stattdessen
+[Backup &amp; Wiederherstellung](/de/guides/backups/) nutzen.
+
+## API-Export
+
+Für Skripte und das Obsidian-Plugin:
+
+```http
+GET /api/v1/documents?format=markdown
+Authorization: Bearer kb_your_key
+```
+
+Inkrementelle Synchronisation mit `updatedSince` (ISO 8601) liefert nur geänderte Dokumente. Siehe [REST-API Überblick](/de/guides/api-overview/).
+
+## Laufende Outbound-Synchronisation
+
+Für laufende Synchronisation zu externen Systemen statt manuellem Export nutze eine der Outbound-Optionen: einen [Git-Mirror](/de/guides/publishing/) (Ordner in ein Repo pushen), eine [Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) (eine statische Seite zieht einen Ordner) oder [Senden an](/de/guides/send-to/) (ein einzelnes Dokument an einen Webhook/n8n-Endpunkt pushen).
+
+## Berechtigungen
+
+Du benötigst **Lesezugriff** auf das Dokument oder die Collection. Der Export respektiert Collection- und Tag-Berechtigungen — du kannst keine Inhalte exportieren, die du nicht ansehen kannst.
+
+## Siehe auch
+
+- [REST-API Überblick](/de/guides/api-overview/) — programmatischer Zugriff
+- [Git-Mirror](/de/guides/publishing/) — automatisierte Outbound-Synchronisation in ein Repo
+- [Obsidian-Plugin](/de/reference/obsidian/) — selektiver Pull in Vaults

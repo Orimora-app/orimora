@@ -1,0 +1,68 @@
+---
+title: Git-Mirror
+description: Die veröffentlichten Dokumente eines Ordners bei jedem Veröffentlichen als Markdown in ein Git-Repository pushen.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Ein **Git-Mirror** verbindet einen Ordner mit einem Git-Repository: Orimora committet und pusht die **veröffentlichten** Dokumente dieses Ordners bei jedem Veröffentlichen als Markdown ins Repo. Es ist eine von drei Outbound-Optionen — neben [einen Ordner in eine statische Seite ziehen](/de/guides/static-sites-pull/) (ganz ohne Repo) und [ein einzelnes Dokument an einen Webhook/n8n-Endpunkt senden](/de/guides/send-to/) — und ergänzt [Webhooks](/de/guides/webhooks/) (Ereignis-Benachrichtigungen) und [Export](/de/guides/export/) (manuelle Einzeldownloads).
+
+<Aside type="tip">
+	Nutze einen Git-Mirror, wenn der Konsument eine **Git-gestützte** Pipeline ist (GitHub Pages,
+	GitLab CI, ein Repo, aus dem jemand anderes baut). Soll eine statische Seite einfach direkt aus
+	Orimora lesen, kommt das leichtere [Pull-API-Rezept](/de/guides/static-sites-pull/) ohne
+	Repository und ohne Push-Zugangsdaten aus.
+</Aside>
+
+## Voraussetzungen
+
+- Capability **Ordner freigeben** (`collection.share`) und **Schreibrecht** auf der Kollektion — standardmäßig nur Admins
+- Server-Env: `GIT_MIRROR_ENCRYPTION_KEY` (der PAT wird verschlüsselt gespeichert — siehe [Installation](/de/guides/installation/))
+- Für andere als die Standard-Hosts: `GIT_MIRROR_ALLOWED_HOSTS`
+- Ein Repository und ein **Personal Access Token (PAT)** mit Push-Recht auf den Ziel-Branch. SSH-Deploy-Keys sind bewusst nicht vorgesehen (HTTPS + PAT unterstützen GitHub, GitLab, Bitbucket, Gitea und Codeberg)
+
+## Repository verbinden
+
+<Steps>
+
+1. Öffne in der Seitenleiste das Menü des Ordners (Kebab oder Rechtsklick) und wähle
+   **„Mit einem Dienst verbinden…"**.
+2. Wähle den Dienst **Git-Mirror (Push)**.
+3. Trage ein:
+    - **Repository-URL** — z. B. `https://github.com/acme/docs.git`
+    - **Branch** — Standard `main`
+    - **Pfad im Repo** — optionaler Präfix, z. B. `content/docs`
+    - **Access-Token (PAT)** — verschlüsselt gespeichert, wird nicht erneut angezeigt
+4. **Repository verbinden**. Orimora pusht die bereits veröffentlichten Dokumente des
+   Ordners sofort und danach bei jedem weiteren Veröffentlichen.
+
+</Steps>
+
+Orimora schreibt eine Markdown-Datei pro veröffentlichtem Dokument (mit Frontmatter) unter dem Pfad-Präfix. Entwürfe und unveröffentlichte Dokumente werden nie gepusht.
+
+## Mirrors verwalten
+
+Der Verbindungs-Dialog des Ordners listet seine Git-Mirrors. Pro Eintrag kannst du:
+
+- **Resync** — den gesamten Ordner neu pushen (z. B. nach dem Reparieren von Repo-Rechten)
+- **Trennen** — Orimora hört auf zu pushen; das Repository selbst bleibt unangetastet
+
+<Aside type="caution">
+	Ein Mirror, der dauerhaft scheitert (falsche Zugangsdaten, Branch-Schutz, Repo weg), wird
+	**automatisch pausiert**, damit ein kaputtes Ziel keinen endlosen Retry-Backlog erzeugt. Die
+	Schwellwerte stellst du über `PUBLISHING_GIT_MIRROR_FAILURE_*` ein (siehe
+	[Konfiguration](/de/guides/configuration/)). Nach Behebung neu verbinden oder resyncen.
+</Aside>
+
+## Hat es geklappt?
+
+Jeder Push wird als **Delivery** protokolliert: Status, HTTP-Code, Dauer und etwaiger Fehler. Ein pausierter Mirror zeigt den auslösenden Fehler. Der ehrliche End-to-End-Check ist das Repository selbst — prüfe, ob die Commits auf dem Ziel-Branch angekommen sind.
+
+## Siehe auch
+
+- [Statische Seiten über die Pull-API](/de/guides/static-sites-pull/) — eine Seite zieht einen Ordner direkt, ohne Repo
+- [Senden an (Webhook / n8n)](/de/guides/send-to/) — ein einzelnes Dokument an einen Endpunkt pushen
+- [Webhooks](/de/guides/webhooks/) — ereignisgesteuerte Automatisierung
+- [Export](/de/guides/export/) — manueller Download
+- [Konfiguration](/de/guides/configuration/) — `GIT_MIRROR_ENCRYPTION_KEY`, `GIT_MIRROR_ALLOWED_HOSTS`, `PUBLISHING_GIT_MIRROR_FAILURE_*`
+- [Berechtigungen & Gruppen](/de/guides/permissions/) — Capability **Ordner freigeben**

@@ -1,0 +1,234 @@
+/**
+ * E2E tests for the TipTap document editor.
+ *
+ * These tests verify the core editing flow:
+ * - Editor renders and accepts input
+ * - Formatting toolbar works (bold, italic, headings)
+ * - Autosave indicator fires
+ * - Bubble menu appears on text selection
+ */
+
+import { test, expect, type Page } from '@playwright/test';
+import { AUTH_STATE_FILE } from './helpers/setup';
+
+test.use({ storageState: AUTH_STATE_FILE });
+
+// Helper: create a new document and wait for the editor to be ready
+async function openNewDocument(page: Page): Promise<void> {
+	await page.goto('/home');
+	// Click the first "New document" action button in the sidebar
+	const newDocBtn = page.locator('.action-btn').first();
+	await newDocBtn.click();
+	await expect(page).toHaveURL(/\/doc\//);
+	// Wait for ProseMirror editor to be ready
+	await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 8_000 });
+	// Click into the editor to ensure focus
+	await page.locator('.ProseMirror').click();
+}
+
+test.describe('Editor – Basic Input', () => {
+	test('editor loads and accepts text input', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Hello, Orimora!');
+
+		await expect(editor).toContainText('Hello, Orimora!');
+	});
+
+	test('newline creates a new paragraph', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Line one');
+		await editor.press('Enter');
+		await editor.pressSequentially('Line two');
+
+		await expect(editor).toContainText('Line one');
+		await expect(editor).toContainText('Line two');
+	});
+
+	test('autosave indicator appears after typing', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Triggering autosave...');
+
+		// Look for saving/saved indicator (implementation-specific text)
+		const savedIndicator = page.locator(
+			'text=/saving|saved/i, .save-indicator, [data-testid="save-status"]'
+		);
+		await expect(savedIndicator.first()).toBeVisible({ timeout: 6_000 });
+	});
+});
+
+test.describe('Editor – Document Title', () => {
+	test('title input is visible and editable', async ({ page }) => {
+		await openNewDocument(page);
+
+		const titleInput = page
+			.locator('input.doc-title-input, input[placeholder*="title" i]')
+			.first();
+		await expect(titleInput).toBeVisible();
+
+		await titleInput.fill('My E2E Document Title');
+		await page.waitForTimeout(500); // debounce
+
+		await expect(titleInput).toHaveValue('My E2E Document Title');
+	});
+});
+
+test.describe('Editor – Toolbar Formatting', () => {
+	test('bold button applies bold formatting', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Bold text');
+
+		// Select all text with keyboard shortcut
+		await editor.press('Control+a');
+
+		// Click bold button in toolbar
+		const boldBtn = page
+			.locator(
+				'.editor-toolbar button[title*="Bold" i], .editor-toolbar button[aria-label*="Bold" i]'
+			)
+			.first();
+		await boldBtn.click();
+
+		// Verify strong element exists in editor
+		await expect(editor.locator('strong')).toBeVisible();
+	});
+
+	test('italic button applies italic formatting', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Italic text');
+		await editor.press('Control+a');
+
+		const italicBtn = page
+			.locator(
+				'.editor-toolbar button[title*="Italic" i], .editor-toolbar button[aria-label*="Italic" i]'
+			)
+			.first();
+		await italicBtn.click();
+
+		await expect(editor.locator('em')).toBeVisible();
+	});
+
+	test('heading 1 button applies h1 formatting', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Heading text');
+		await editor.press('Control+a');
+
+		// Heading 1 button (may be in a dropdown or directly in toolbar)
+		const h1Btn = page
+			.locator(
+				'.editor-toolbar button[title*="H1" i], .editor-toolbar button[aria-label*="Heading 1" i]'
+			)
+			.first();
+		await h1Btn.click();
+
+		await expect(editor.locator('h1')).toBeVisible();
+	});
+});
+
+test.describe('Editor – Bubble Menu', () => {
+	test('bubble menu appears when text is selected', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Select this text to show bubble menu');
+
+		// Select all text in the editor
+		await editor.press('Control+a');
+
+		// Bubble menu should appear
+		const bubbleMenu = page.locator('.bubble-menu, [data-testid="bubble-menu"]');
+		await expect(bubbleMenu).toBeVisible({ timeout: 3_000 });
+	});
+
+	test('bubble menu disappears when selection is cleared', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Selectable text');
+
+		// Select text
+		await editor.press('Control+a');
+		const bubbleMenu = page.locator('.bubble-menu, [data-testid="bubble-menu"]');
+		await expect(bubbleMenu).toBeVisible({ timeout: 3_000 });
+
+		// Clear selection by pressing Escape or clicking elsewhere
+		await editor.press('Escape');
+		await expect(bubbleMenu).toBeHidden({ timeout: 3_000 });
+	});
+});
+
+test.describe('Editor – Keyboard Shortcuts', () => {
+	test('Ctrl+B applies bold', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await editor.press('Control+b');
+		await editor.pressSequentially('Bold via shortcut');
+		await editor.press('Control+b'); // turn off
+
+		await expect(editor.locator('strong')).toContainText('Bold via shortcut');
+	});
+
+	test('Ctrl+I applies italic', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+		await editor.press('Control+i');
+		await editor.pressSequentially('Italic via shortcut');
+		await editor.press('Control+i');
+
+		await expect(editor.locator('em')).toContainText('Italic via shortcut');
+	});
+
+	test('Tab/Shift+Tab indent list items', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.click();
+
+		// Create a bullet list
+		await editor.pressSequentially('- Item one');
+		await editor.press('Enter');
+		await editor.pressSequentially('Sub item');
+		await editor.press('Tab');
+
+		// The sub-item should be nested (ProseMirror creates a list-item child)
+		await expect(editor.locator('li li')).toBeVisible();
+	});
+});
+
+test.describe('Editor – View Mode', () => {
+	test('published document shows read-only editor with edit button', async ({ page }) => {
+		// Create a document first
+		await openNewDocument(page);
+		const url = page.url();
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Published content');
+
+		// Publish via the UI (if Publish button exists)
+		const publishBtn = page.locator('button:has-text("Publish")').first();
+		const hasPublish = await publishBtn.isVisible().catch(() => false);
+		if (hasPublish) {
+			await publishBtn.click();
+			// After publishing, editor should be in read-only / view mode
+			await expect(page.locator('button:has-text("Edit")')).toBeVisible({ timeout: 5_000 });
+		} else {
+			// Skip if no Publish button in current test state
+			test.skip();
+		}
+	});
+});

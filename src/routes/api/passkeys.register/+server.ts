@@ -1,0 +1,74 @@
+import type { RequestHandler } from '@sveltejs/kit';
+import { z } from 'zod';
+import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
+import { requireStepUp } from '$lib/server/auth/step-up';
+import { verifyAndSavePasskey } from '$lib/server/services/webauthn';
+import {
+	consumeChallenge,
+	WebAuthnStoreUnavailable,
+} from '$lib/server/services/webauthn-challenge-store';
+import { logger } from '$lib/server/logger';
+import { logAuditEvent } from '$lib/server/services/audit';
+
+const schema = z.object({
+	response: z.record(z.string(), z.unknown()),
+	name: z.string().max(100).optional(),
+});
+
+export const POST: RequestHandler = async (event) => {
+	const { user } = requireAuth(event);
+	// A3-M-6: gate factor enrollment (mirrors registrationOptions).
+	await requireStepUp(event);
+	const body = await parseBody(event);
+	const parsed = schema.safeParse(body);
+
+	if (!parsed.success) {
+		return fail(parsed.error.issues[0]?.message ?? 'Invalid input');
+	}
+
+	let challenge: string | null;
+	try {
+		challenge = await consumeChallenge(`reg:${user.id}`);
+	} catch (err) {
+		if (err instanceof WebAuthnStoreUnavailable) {
+			logger.error('Passkey registration aborted: challenge store down', {
+				userId: user.id,
+			});
+			return fail(
+				'Passkey registration temporarily unavailable. Please try again shortly.',
+				503
+			);
+		}
+		throw err;
+	}
+
+	if (!challenge) {
+		return fail('Registration challenge expired or not found. Please try again.', 400);
+	}
+
+	try {
+		const result = await verifyAndSavePasskey(
+			event.locals.db,
+			user.id,
+			challenge,
+			parsed.data.response,
+			parsed.data.name
+		);
+
+		// F-06-001: audit trail for passkey registration. Auth-material change
+		// (new credential bound to the account) — must be detectable in forensics.
+		await logAuditEvent(event.locals.db, {
+			teamId: user.teamId,
+			actorId: user.id,
+			action: 'passkey.register',
+			resourceType: 'passkey',
+			resourceId: result.credentialId,
+			metadata: { name: parsed.data.name ?? null },
+			ipAddress: event.getClientAddress(),
+		}).catch(() => {});
+
+		return ok({ credentialId: result.credentialId });
+	} catch (err) {
+		return fail(err instanceof Error ? err.message : 'Registration failed', 400);
+	}
+};

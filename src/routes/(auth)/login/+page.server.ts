@@ -1,0 +1,172 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { z } from 'zod';
+import { createMagicLink, buildMagicLinkUrl } from '$lib/server/auth/magic-link';
+import {
+	isGoogleOAuthConfigured,
+	isMicrosoftOAuthConfigured,
+	isOidcOAuthConfigured,
+} from '$lib/server/config';
+import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
+import {
+	resolveOidcLoginProviderByEmail,
+	resolveSamlLoginProviderByEmail,
+} from '$lib/server/services/identity-providers';
+import { identityProviders } from '$lib/server/db/schema';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { queueEmail } from '$lib/server/queues';
+import { renderMagicLinkEmail } from '$lib/server/email';
+import { checkRateLimit } from '$lib/server/rate-limit';
+import { LOCALE_COOKIE_NAME } from '$lib/i18n-config';
+import { logger } from '$lib/server/logger';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	if (locals.user) redirect(303, '/home');
+	const rawNext = url.searchParams.get('next');
+	const oauthNext = rawNext && isSafeOAuthRedirectPath(rawNext) ? rawNext : null;
+	const err = url.searchParams.get('error');
+	const oauthErrorMap: Record<string, string> = {
+		oauth_state: 'Your sign-in session expired. Please try again.',
+		oauth_denied: 'Sign-in was cancelled.',
+		oauth_failed: 'Sign-in failed. Please try again.',
+		oauth_email:
+			'We could not read an email address from that account. Try magic link or another sign-in method.',
+		oauth_domain:
+			'Your email domain is not permitted for that single sign-on provider. Contact your administrator.',
+		registration_disabled:
+			'Registration is currently closed. Please contact your administrator for an invitation.',
+	};
+	const oauthErrorMessage = err ? (oauthErrorMap[err] ?? null) : null;
+
+	// Surface the company-SSO (email-domain) entry point only when at least one
+	// team has an enabled per-team provider (OIDC or SAML) configured.
+	const [{ count } = { count: 0 }] = await locals.db
+		.select({ count: sql<number>`count(*)::int` })
+		.from(identityProviders)
+		.where(
+			and(
+				inArray(identityProviders.type, ['oidc', 'saml']),
+				eq(identityProviders.enabled, true)
+			)
+		);
+
+	return {
+		oauthGoogle: isGoogleOAuthConfigured(),
+		oauthMicrosoft: isMicrosoftOAuthConfigured(),
+		oauthOidc: isOidcOAuthConfigured(),
+		hasTeamSso: count > 0,
+		oauthNext,
+		oauthErrorMessage,
+	};
+};
+
+const loginSchema = z.object({
+	email: z.string().email('Please enter a valid email address').toLowerCase().trim(),
+});
+
+export const actions: Actions = {
+	// Per-team SSO discovery: map the typed email's domain to a team's enabled
+	// provider (SAML preferred, then OIDC) and redirect into the matching flow.
+	// Domain → provider is org config, not an account secret, so a hit/miss here
+	// reveals nothing about whether an account exists. Rate-limited all the same.
+	checkSso: async ({ request, locals, url, getClientAddress }) => {
+		const data = Object.fromEntries(await request.formData());
+		const parsed = loginSchema.safeParse(data);
+		if (!parsed.success) {
+			return fail(400, {
+				ssoError: parsed.error.issues[0]?.message ?? 'Invalid email',
+				email: String(data.email ?? ''),
+			});
+		}
+		const { email } = parsed.data;
+
+		const { allowed } = await checkRateLimit(`sso-discover:ip:${getClientAddress()}`, {
+			max: 10,
+			failClosed: true,
+		});
+		if (!allowed) {
+			return fail(429, {
+				ssoError: 'Too many requests. Please wait a moment before trying again.',
+				email,
+			});
+		}
+
+		const saml = await resolveSamlLoginProviderByEmail(locals.db, email);
+		const oidc = saml ? null : await resolveOidcLoginProviderByEmail(locals.db, email);
+		if (!saml && !oidc) {
+			return fail(404, {
+				ssoError:
+					'No single sign-on is configured for this email domain. Use the magic link below or another method.',
+				email,
+			});
+		}
+
+		const rawNext = url.searchParams.get('next');
+		const nextQs =
+			rawNext && isSafeOAuthRedirectPath(rawNext)
+				? `&next=${encodeURIComponent(rawNext)}`
+				: '';
+		const base = saml ? '/auth/saml/login' : '/auth/oidc';
+		redirect(303, `${base}?login_hint=${encodeURIComponent(email)}${nextQs}`);
+	},
+
+	// Named (not `default`) because this page also has the `checkSso` action —
+	// SvelteKit forbids mixing a default action with named ones.
+	magicLink: async ({ request, locals, cookies, getClientAddress }) => {
+		const data = Object.fromEntries(await request.formData());
+		const parsed = loginSchema.safeParse(data);
+
+		if (!parsed.success) {
+			return fail(400, {
+				error: parsed.error.issues[0]?.message ?? 'Invalid email',
+				email: String(data.email ?? ''),
+			});
+		}
+
+		const { email } = parsed.data;
+		const clientIp = getClientAddress();
+
+		// Rate limit: 5 magic links per IP per minute. Auth path → fail-closed
+		// on Redis-down (F-03-012) so a Redis blip cannot turn this into an
+		// unrate-limited magic-link spammer endpoint.
+		const { allowed } = await checkRateLimit(`magic-link:ip:${clientIp}`, {
+			max: 5,
+			failClosed: true,
+		});
+		if (!allowed) {
+			return fail(429, {
+				error: 'Too many requests. Please wait a moment before trying again.',
+				email,
+			});
+		}
+
+		// Rate limit: 3 per email per 10 minutes — same fail-closed policy as
+		// the IP bucket above.
+		const emailLimit = await checkRateLimit(`magic-link:email:${email}`, {
+			max: 3,
+			window: 600,
+			failClosed: true,
+		});
+		if (!emailLimit.allowed) {
+			return fail(429, {
+				error: 'A sign-in link was already sent. Please check your email or wait 10 minutes.',
+				email,
+			});
+		}
+
+		try {
+			const token = await createMagicLink(locals.db, email);
+			const link = buildMagicLinkUrl(token);
+			const locale = cookies.get(LOCALE_COOKIE_NAME) ?? 'en';
+			const { subject, html, text } = renderMagicLinkEmail(link, locale);
+			await queueEmail(email, subject, html, text);
+		} catch (err) {
+			logger.error('Magic link send failed', {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+
+		// Always return success to prevent email enumeration
+		return { success: true, email };
+	},
+};

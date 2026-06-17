@@ -1,0 +1,49 @@
+---
+const isDe = Astro.currentLocale === 'de';
+const pageTitle = Astro.locals.starlightRoute.entry.data.title;
+const pageUrl = Astro.url.href;
+
+const issueTitle = encodeURIComponent(`Docs feedback: ${pageTitle}`);
+const issueBody = encodeURIComponent(
+	`Page: ${pageUrl}\n\nWhat was unclear or missing?\n\n`
+);
+const issueUrl = `https://github.com/orimora-app/orimora/issues/new?title=${issueTitle}&body=${issueBody}`;
+---
+
+<div class="doc-feedback sl-flex">
+	<p class="doc-feedback__prompt">
+		{isDe ? 'War diese Seite hilfreich?' : 'Was this page helpful?'}
+	</p>
+	<a class="doc-feedback__link" href={issueUrl} target="_blank" rel="noopener noreferrer">
+		{isDe ? 'Feedback auf GitHub geben →' : 'Send feedback on GitHub →'}
+	</a>
+</div>
+
+<style>
+	.doc-feedback {
+		flex-direction: column;
+		gap: 0.5rem;
+		margin-top: 2rem;
+		padding: 1rem 1.1rem;
+		border-radius: 0.5rem;
+		border: 1px solid var(--sl-color-hairline);
+		background: var(--sl-color-gray-7);
+	}
+
+	.doc-feedback__prompt {
+		margin: 0;
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+		color: var(--sl-color-gray-1);
+	}
+
+	.doc-feedback__link {
+		color: var(--sl-color-accent);
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+
+	.doc-feedback__link:hover {
+		color: var(--sl-color-accent-high);
+	}
+</style>

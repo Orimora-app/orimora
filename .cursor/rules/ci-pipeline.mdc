@@ -1,0 +1,66 @@
+---
+description: CI/CD Pipeline, Pre-Commit Hooks und Automatisierung
+alwaysApply: true
+---
+
+# CI/CD & Automatisierung
+
+## Pre-Commit (lokal, via Husky + lint-staged)
+Bei jedem `git commit` automatisch:
+1. **oxlint** auf geänderte `.ts`/`.svelte` Dateien
+2. **Prettier** Format-Check auf geänderte Dateien
+3. **svelte-check** (TypeScript) auf geänderte `.svelte` Dateien
+4. **Vitest related** – nur Tests die von Änderungen betroffen sind
+
+Commit wird **blockiert** wenn einer der Schritte fehlschlägt.
+
+## GitHub Actions – Pull Request
+Trigger: jeder Push auf PR-Branches
+
+```yaml
+jobs:
+  lint:        # oxlint + prettier --check + svelte-check
+  typecheck:   # tsc --noEmit (strict)
+  test-unit:   # vitest run --coverage
+  test-e2e:    # playwright (gegen Test-DB)
+  security:    # yarn audit --level moderate
+  build:       # vite build (prüft ob Build durchläuft)
+```
+
+**Alle** Jobs müssen grün sein → Merge erlaubt.
+
+## GitHub Actions – Main Branch
+Trigger: Merge in `main`
+
+```yaml
+jobs:
+  test-full:   # Komplette Test-Suite
+  build:       # Production Build
+  # Optional: Deploy zu Staging
+```
+
+## Wöchentlicher Cron (GitHub Actions)
+```yaml
+schedule: '0 6 * * 1'  # Montag 06:00 UTC
+jobs:
+  dependency-audit:    # yarn audit --level moderate
+  outdated-check:      # yarn outdated → Issue erstellen wenn kritisch
+  license-check:       # Lizenz-Kompatibilität prüfen
+```
+
+## Testzyklus (wann wird was geschrieben?)
+
+| Zeitpunkt | Aktion |
+|-----------|--------|
+| **Neues Feature** | Unit-Tests für Services/Commands + API-Route-Tests |
+| **Bugfix** | Erst Failing Test → dann Fix (TDD für Bugs) |
+| **Refactoring** | Bestehende Tests müssen grün bleiben |
+| **Neue Phase** | E2E-Tests für die kritischen User-Flows der Phase |
+| **Pre-Release** | Vollständiger E2E-Lauf + manueller Smoke-Test |
+
+## Test-Pyramid
+```
+         /  E2E  \          ~10% – kritische User-Flows
+        / Integr. \         ~30% – API-Routes + DB
+       /   Unit    \        ~60% – Services, Utils, Validierung
+```

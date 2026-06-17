@@ -1,0 +1,88 @@
+###############################################################################
+# Orimora – Standalone Production Docker Compose
+#
+# Self-hosting without Coolify or any other PaaS.
+# Includes PostgreSQL, Redis, and the app in one stack.
+#
+# Quick start:
+#   1. Copy .env.example → .env and fill in all values
+#   2. docker compose -f docker-compose.prod.yml up -d
+#   3. Open your APP_URL (default: http://localhost:3000)
+#
+# Requirements: Docker Engine 24+ with Compose V2
+###############################################################################
+
+services:
+    # ─── App ────────────────────────────────────────────────────────────────────
+    orimora:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        ports:
+            - '${PORT:-3000}:3000'
+        env_file: .env
+        environment:
+            DATABASE_URL: postgresql://${POSTGRES_USER:-orimora}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-orimora}
+            REDIS_URL: redis://redis:6379
+            NODE_ENV: production
+            # Trust-anchor for client-IP resolution (F-15-002). Required
+            # whenever the app sits behind a reverse-proxy that terminates
+            # TLS and forwards via X-Forwarded-For. See docker-compose.yaml
+            # for the full rationale.
+            ADDRESS_HEADER: ${ADDRESS_HEADER:-X-Forwarded-For}
+            XFF_DEPTH: ${XFF_DEPTH:-1}
+        volumes:
+            - uploads:/app/uploads
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        healthcheck:
+            # E1.7: readiness gate — DB + Redis must be reachable (503 otherwise).
+            test: ['CMD', 'curl', '-f', 'http://localhost:3000/api/ready']
+            interval: 30s
+            timeout: 5s
+            start_period: 30s
+            retries: 3
+        # F-22-001: graceful-shutdown drain (BullMQ workers + nodemailer
+        # pool + Hocuspocus) must finish before docker SIGKILLs. Default
+        # docker-compose stop is 10 s — too short for an in-progress
+        # pg_dump or git-mirror push. Pair with SHUTDOWN_TIMEOUT_MS in
+        # server.js (default 60 s).
+        stop_grace_period: 70s
+
+    # ─── Database ───────────────────────────────────────────────────────────────
+    postgres:
+        image: postgres:16-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER:-orimora}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+            POSTGRES_DB: ${POSTGRES_DB:-orimora}
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-orimora}']
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    # ─── Cache / Sessions / Queues ──────────────────────────────────────────────
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+        volumes:
+            - redisdata:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+volumes:
+    pgdata:
+    redisdata:
+    uploads:

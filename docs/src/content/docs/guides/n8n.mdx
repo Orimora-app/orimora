@@ -1,0 +1,80 @@
+---
+title: n8n
+description: Automate Orimora with n8n — the official community node (trigger on changes, read/write documents) or receive single documents via a "Send to" push endpoint.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+There are two ways to connect Orimora and [n8n](https://n8n.io), depending on which side starts the flow:
+
+| You want to…                                                   | Use                                                                          |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Start a workflow when something changes, or read/write content | The **community node** `n8n-nodes-orimora` (Trigger + Action)                |
+| Push **one specific document** out on demand or on publish     | A **["Send to" push endpoint](/guides/send-to/)** pointing at an n8n Webhook |
+
+## Option A — the community node
+
+`n8n-nodes-orimora` ships an **Orimora Trigger** (start a workflow on a change event) and an **Orimora Action** (read/write documents and collections from any step). The trigger auto-registers and deregisters its webhook when you activate/deactivate the workflow.
+
+<Steps>
+
+1. In n8n, go to **Settings → Community Nodes** and install `n8n-nodes-orimora`.
+2. In Orimora, go to **Settings → Developers → API Keys** and create a key with `read` + `write`
+   scopes.
+3. In n8n, create an **Orimora API** credential with that API key and your Orimora base URL.
+4. Add an **Orimora Trigger** node (pick the events) or an **Orimora Action** node (pick the
+   operation) to your workflow.
+
+</Steps>
+
+**Trigger events:** `document.created`, `document.updated`, `document.deleted`,
+`document.published`, `collection.created`, `collection.updated`, `collection.deleted`,
+`notification.created`.
+
+**Action operations:** Document — Get, Get Many (filter by collection, parent, title, status,
+tags, trash, or `updatedSince`), Create, Update, Delete, Restore · Collection — Get, Get Many,
+Create, Export (ZIP) · Tag — Get Many, Create.
+
+<Aside type="note">
+	The trigger uses Orimora's [team-wide webhooks](/guides/webhooks/) under the hood — it
+	subscribes to events for the whole workspace, not a single folder. Scope what you act on inside
+	the workflow.
+</Aside>
+
+## Option B — a "Send to" push endpoint
+
+When you want to push **one chosen document** (manually or automatically on publish) rather than react to every workspace event, use a [Send-to endpoint](/guides/send-to/) that targets an n8n **Webhook** trigger node.
+
+<Steps>
+
+1. In n8n, add a **Webhook** node and copy its URL.
+2. In Orimora, **Settings → Send-to endpoints → New endpoint**, paste the n8n Webhook URL, and
+   store the generated signing secret.
+3. Send a document from its menu (**"Send to…"**), or toggle **"Auto on publish"** to send it on
+   every publish.
+
+</Steps>
+
+The payload is a `POST` with the document as Markdown plus an HMAC signature — see
+[Send to → Payload & signature](/guides/send-to/#payload--signature) for the exact body and
+verification.
+
+<Aside type="caution" title="Make auto-send idempotent">
+	Auto-on-publish fires on **every** `document.published` event, not only the first. In your n8n
+	workflow, deduplicate on the `X-Orimora-Delivery-Id` header (or the `delivery_id` field), or
+	compare the document's `updated_at`, so a re-publish doesn't create duplicate downstream
+	records.
+</Aside>
+
+## Which one?
+
+- **Community node** — bidirectional, reacts to any workspace change, and can also read/write back
+  into Orimora. Best for general automation.
+- **Send-to endpoint** — one-way, document-scoped, signed. Best for "publish this one document to
+  my pipeline" without subscribing to everything.
+
+## See also
+
+- [Webhooks](/guides/webhooks/) — the team-wide event model the trigger builds on
+- [Send to (webhook / n8n)](/guides/send-to/) — per-document push, payload + signature
+- [REST API overview](/guides/api-overview/) — the API the Action node calls

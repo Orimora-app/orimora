@@ -1,0 +1,48 @@
+---
+title: Search
+description: Full-text search across documents, with permission-aware results.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Orimora provides fast **full-text search** across your team's documents — titles and body content — from the **/search** page and the search box in the top bar.
+
+## How it works
+
+Search runs entirely inside PostgreSQL — there is no external search engine. Two mechanisms work together:
+
+- **Full-text search (the backbone):** title and body are indexed as **both an English and a German** `tsvector` (two GIN indexes) and matched against both, so content is found in either language with proper stemming and stop-word handling — e.g. searching `Vertrag` finds `Verträge`. Results are ranked with `ts_rank` (best of the two languages), and the matching snippet is highlighted with `ts_headline` in the language that matched.
+- **Fuzzy matching:** the `pg_trgm` extension adds trigram `word_similarity`, so partial words and minor misspellings still find results; an exact title match is boosted on top.
+
+Results deep-link straight to the document.
+
+<Aside type="note">
+	Search is **bilingual** — English and German are both indexed and queried, so a term matches
+	inflected forms in either language. A further language can be added the same way (one more
+	`tsvector` + GIN index).
+</Aside>
+
+## Permission-aware
+
+Results respect your access: documents in restricted collections you cannot read, and documents excluded by tag ACLs, do **not** appear in your results. An API key with a restricted access map is likewise bounded to what it may read.
+
+## Scope
+
+| Searched            | Notes                                       |
+| ------------------- | ------------------------------------------- |
+| Document **titles** | Indexed as full text; exact matches boosted |
+| Document **body**   | Indexed as full text (`tsvector`)           |
+| Archived / trashed  | Excluded by default                         |
+
+## Filters
+
+The **/search** page has a filter panel (the funnel icon) to narrow results by **collection**, **status** (published / draft), and **tags** — on top of (or instead of) the text query. Active filters show as removable chips.
+
+Tag filtering is **multi-tag with AND semantics**: add several tags and only documents carrying **all** of them match. Pick a tag in the panel to add it; remove one by clicking its chip. In the URL this is repeated `?tag=a&tag=b` parameters, so a filtered view is shareable and bookmarkable.
+
+<Aside type="tip">
+	This turns tags into a lightweight query language for matrix-shaped data. For a directory of
+	people who belong to several departments, keep a single flat _People_ collection with one page
+	per person, tag each page by department, then filter to `department-a` **and** `department-b` to
+	find everyone in both — no combined "A+B" collections to maintain. See [tags](/guides/tags/).
+</Aside>

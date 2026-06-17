@@ -1,0 +1,245 @@
+import { eq, and, isNull, isNotNull, asc, sql, or, inArray } from 'drizzle-orm';
+import { collections, collectionPermissions } from '$lib/server/db/schema';
+
+import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+export interface ListCollectionsOptions {
+	/** Current user's ID — used to filter restricted collections. */
+	userId?: string;
+	/** Group IDs the user belongs to — used to filter restricted collections. */
+	groupIds?: string[];
+	/** System admins bypass access filters. */
+	isSystemAdmin?: boolean;
+}
+
+export interface CreateCollectionInput {
+	name: string;
+	description?: string;
+	icon?: string;
+	color?: string;
+	teamId: string;
+	createdById: string;
+}
+
+export interface UpdateCollectionInput {
+	name?: string;
+	description?: string | null;
+	icon?: string | null;
+	color?: string | null;
+}
+
+/**
+ * Returns all non-deleted, non-archived collections for a team, ordered by sortOrder then name.
+ *
+ * Restricted collections are filtered out unless the user has an explicit permission entry
+ * (direct or via one of their groups) or is a system admin.
+ */
+export async function listCollections(db: Db, teamId: string, opts: ListCollectionsOptions = {}) {
+	const { userId, groupIds = [], isSystemAdmin = false } = opts;
+
+	if (userId && !isSystemAdmin) {
+		// Filter: unrestricted OR (restricted AND has permission)
+		const accessConditions = [eq(collectionPermissions.userId, userId)];
+		if (groupIds.length > 0) {
+			accessConditions.push(inArray(collectionPermissions.groupId, groupIds));
+		}
+
+		return db
+			.selectDistinct({
+				id: collections.id,
+				name: collections.name,
+				description: collections.description,
+				icon: collections.icon,
+				color: collections.color,
+				teamId: collections.teamId,
+				createdById: collections.createdById,
+				sortOrder: collections.sortOrder,
+				isRestricted: collections.isRestricted,
+				archivedAt: collections.archivedAt,
+				deletedAt: collections.deletedAt,
+				createdAt: collections.createdAt,
+				updatedAt: collections.updatedAt,
+			})
+			.from(collections)
+			.leftJoin(
+				collectionPermissions,
+				and(eq(collectionPermissions.collectionId, collections.id), or(...accessConditions))
+			)
+			.where(
+				and(
+					eq(collections.teamId, teamId),
+					isNull(collections.deletedAt),
+					isNull(collections.archivedAt),
+					or(
+						// Collection is open to everyone
+						sql`${collections.isRestricted} = false`,
+						// Collection is restricted but user has explicit access
+						sql`${collectionPermissions.id} IS NOT NULL`
+					)
+				)
+			)
+			.orderBy(asc(collections.sortOrder), asc(collections.name));
+	}
+
+	// No user context or system admin → return all (admin UIs, migration tasks, etc.)
+	return db
+		.select()
+		.from(collections)
+		.where(
+			and(
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt),
+				isNull(collections.archivedAt)
+			)
+		)
+		.orderBy(asc(collections.sortOrder), asc(collections.name));
+}
+
+/**
+ * Returns all archived (but non-deleted) collections for a team.
+ */
+export async function listArchivedCollections(db: Db, teamId: string) {
+	return db
+		.select()
+		.from(collections)
+		.where(
+			and(
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt),
+				isNotNull(collections.archivedAt)
+			)
+		)
+		.orderBy(asc(collections.name));
+}
+
+/**
+ * Finds a single collection by ID, scoped to a team.
+ */
+export async function findCollection(db: Db, id: string, teamId: string) {
+	const [collection] = await db
+		.select()
+		.from(collections)
+		.where(
+			and(
+				eq(collections.id, id),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt)
+			)
+		)
+		.limit(1);
+	return collection ?? null;
+}
+
+/**
+ * Creates a new collection for a team.
+ */
+export async function createCollection(db: Db, input: CreateCollectionInput) {
+	return firstRowOrThrow(
+		await db.insert(collections).values(input).returning(),
+		'createCollection'
+	);
+}
+
+/**
+ * Updates collection metadata. Returns null if not found.
+ */
+export async function updateCollection(
+	db: Db,
+	id: string,
+	teamId: string,
+	input: UpdateCollectionInput
+) {
+	const [updated] = await db
+		.update(collections)
+		.set({ ...input, updatedAt: new Date() })
+		.where(
+			and(
+				eq(collections.id, id),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt)
+			)
+		)
+		.returning();
+	return updated ?? null;
+}
+
+/**
+ * Soft-deletes a collection. Documents in the collection remain but lose their collectionId.
+ */
+export async function deleteCollection(db: Db, id: string, teamId: string) {
+	const [deleted] = await db
+		.update(collections)
+		.set({ deletedAt: new Date(), updatedAt: new Date() })
+		.where(
+			and(
+				eq(collections.id, id),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt)
+			)
+		)
+		.returning();
+	return deleted ?? null;
+}
+
+/**
+ * Archives a collection (hides from main sidebar without deleting).
+ */
+export async function archiveCollection(db: Db, id: string, teamId: string) {
+	const [archived] = await db
+		.update(collections)
+		.set({ archivedAt: new Date(), updatedAt: new Date() })
+		.where(
+			and(
+				eq(collections.id, id),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt),
+				isNull(collections.archivedAt)
+			)
+		)
+		.returning();
+	return archived ?? null;
+}
+
+/**
+ * Unarchives a collection.
+ */
+export async function unarchiveCollection(db: Db, id: string, teamId: string) {
+	const [unarchived] = await db
+		.update(collections)
+		.set({ archivedAt: null, updatedAt: new Date() })
+		.where(
+			and(
+				eq(collections.id, id),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt),
+				isNotNull(collections.archivedAt)
+			)
+		)
+		.returning();
+	return unarchived ?? null;
+}
+
+/**
+ * Updates sort orders for a list of collections in a single batch.
+ * Accepts an array of { id, sortOrder } pairs.
+ */
+export async function reorderCollections(
+	db: Db,
+	teamId: string,
+	items: Array<{ id: string; sortOrder: number }>
+): Promise<void> {
+	if (items.length === 0) return;
+
+	// Build a VALUES list and do a single UPDATE … FROM
+	await db.execute(sql`
+		UPDATE collections AS c
+		SET sort_order = v.sort_order,
+		    updated_at = now()
+		FROM (VALUES ${sql.join(
+			items.map((item) => sql`(${item.id}::uuid, ${item.sortOrder}::int)`),
+			sql`, `
+		)}) AS v(id, sort_order)
+		WHERE c.id = v.id
+		  AND c.team_id = ${teamId}
+		  AND c.deleted_at IS NULL
+	`);
+}

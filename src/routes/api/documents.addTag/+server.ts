@@ -1,0 +1,55 @@
+import type { RequestHandler } from '@sveltejs/kit';
+import {
+	requireCapabilityUser,
+	parseBody,
+	ok,
+	fail,
+	toServiceActor,
+	mapAccessDeniedError,
+	buildGamificationMeta,
+} from '$lib/server/api-helpers';
+import { can } from '$lib/server/policies';
+import { addTagToDocument } from '$lib/server/services/tags';
+import { AddDocumentTagSchema } from '$lib/server/schemas/tags';
+import { awardPoints } from '$lib/server/gamification/service';
+
+/**
+ * Tag-Welle migration: the tag-ACL + document-write checks now live in the
+ * service via `assertTagAccess` + `assertResourceAccess`. The pre-fix code
+ * inlined the ACL lookup here AND re-implemented `getUserGroupIds` against
+ * the wrong scope (no `teamId`); both are gone.
+ *
+ * Route-layer cap-check stays as fast-fail / defense-in-depth (ADR 0003 § 7).
+ */
+export const POST: RequestHandler = async (event) => {
+	const { user, capabilityUser } = requireCapabilityUser(event);
+	if (!can(capabilityUser, 'tag.use')) return fail('Insufficient permissions', 403);
+
+	const body = await parseBody(event);
+	const parsed = AddDocumentTagSchema.safeParse(body);
+	if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Validation error');
+
+	let result: { documentId: string; tagId: string };
+	try {
+		result = await addTagToDocument(
+			event.locals.db,
+			toServiceActor(event),
+			parsed.data.documentId,
+			parsed.data.tagId
+		);
+	} catch (err) {
+		const denied = mapAccessDeniedError(err, event);
+		if (denied) return fail(denied.message, denied.status);
+		throw err;
+	}
+
+	const award = await awardPoints(
+		event.locals.db,
+		user.id,
+		user.teamId,
+		'document_tagged',
+		parsed.data.documentId,
+		'document'
+	);
+	return ok(result, 200, buildGamificationMeta(award));
+};

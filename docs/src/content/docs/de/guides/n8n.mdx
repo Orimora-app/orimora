@@ -1,0 +1,81 @@
+---
+title: n8n
+description: Orimora mit n8n automatisieren — der offizielle Community-Node (auf Änderungen triggern, Dokumente lesen/schreiben) oder einzelne Dokumente über einen „Senden an"-Push-Endpunkt empfangen.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Es gibt zwei Wege, Orimora und [n8n](https://n8n.io) zu verbinden — je nachdem, welche Seite den Ablauf startet:
+
+| Du willst…                                                         | Nutze                                                                            |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Einen Workflow bei Änderungen starten oder Inhalte lesen/schreiben | Den **Community-Node** `n8n-nodes-orimora` (Trigger + Action)                    |
+| **Ein bestimmtes Dokument** bedarfsweise oder bei Publish pushen   | Einen **[„Senden an"-Push-Endpunkt](/de/guides/send-to/)** auf einen n8n-Webhook |
+
+## Option A — der Community-Node
+
+`n8n-nodes-orimora` liefert einen **Orimora Trigger** (Workflow bei einem Änderungs-Event starten) und eine **Orimora Action** (Dokumente und Kollektionen aus jedem Schritt lesen/schreiben). Der Trigger registriert seinen Webhook automatisch, wenn du den Workflow aktivierst/deaktivierst.
+
+<Steps>
+
+1. Gehe in n8n zu **Einstellungen → Community Nodes** und installiere `n8n-nodes-orimora`.
+2. Gehe in Orimora zu **Einstellungen → Developer → API-Schlüssel** und erstelle einen Schlüssel
+   mit den Scopes `read` + `write`.
+3. Lege in n8n eine **Orimora API**-Credential mit diesem API-Schlüssel und deiner
+   Orimora-Basis-URL an.
+4. Füge einen **Orimora-Trigger**-Node (Events auswählen) oder einen **Orimora-Action**-Node
+   (Operation auswählen) zu deinem Workflow hinzu.
+
+</Steps>
+
+**Trigger-Events:** `document.created`, `document.updated`, `document.deleted`,
+`document.published`, `collection.created`, `collection.updated`, `collection.deleted`,
+`notification.created`.
+
+**Action-Operationen:** Dokument — Get, Get Many (Filter nach Kollektion, Eltern-Dokument, Titel,
+Status, Tags, Papierkorb oder `updatedSince`), Create, Update, Delete, Restore · Kollektion — Get,
+Get Many, Create, Export (ZIP) · Tag — Get Many, Create.
+
+<Aside type="note">
+	Der Trigger nutzt intern Orimoras [team-weite Webhooks](/de/guides/webhooks/) — er abonniert
+	Events für den gesamten Workspace, nicht einen einzelnen Ordner. Schränke im Workflow ein,
+	worauf du reagierst.
+</Aside>
+
+## Option B — ein „Senden an"-Push-Endpunkt
+
+Wenn du **ein ausgewähltes Dokument** pushen willst (manuell oder automatisch bei Publish), statt auf jedes Workspace-Event zu reagieren, nutze einen [Senden-an-Endpunkt](/de/guides/send-to/), der auf einen n8n-**Webhook**-Trigger-Node zeigt.
+
+<Steps>
+
+1. Füge in n8n einen **Webhook**-Node hinzu und kopiere dessen URL.
+2. Gehe in Orimora zu **Einstellungen → Senden-an-Endpunkte → Neuer Endpunkt**, trage die
+   n8n-Webhook-URL ein und speichere das erzeugte Signatur-Secret.
+3. Sende ein Dokument aus seinem Menü (**„Senden an…"**), oder aktiviere **„Automatisch bei
+   Publish"**, um es bei jedem Veröffentlichen zu senden.
+
+</Steps>
+
+Der Payload ist ein `POST` mit dem Dokument als Markdown plus HMAC-Signatur — den genauen Body und
+die Verifikation findest du unter
+[Senden an → Payload & Signatur](/de/guides/send-to/#payload--signatur).
+
+<Aside type="caution" title="Auto-Send idempotent machen">
+	Auto-bei-Publish feuert bei **jedem** `document.published`-Event, nicht nur beim ersten.
+	Dedupliziere in deinem n8n-Workflow über den Header `X-Orimora-Delivery-Id` (oder das Feld
+	`delivery_id`), oder vergleiche den `updated_at` des Dokuments, damit ein erneutes Publizieren
+	keine doppelten Downstream-Datensätze erzeugt.
+</Aside>
+
+## Welche Option?
+
+- **Community-Node** — bidirektional, reagiert auf jede Workspace-Änderung und kann auch zurück
+  nach Orimora lesen/schreiben. Am besten für allgemeine Automatisierung.
+- **Senden-an-Endpunkt** — einseitig, dokumentbezogen, signiert. Am besten für „dieses eine
+  Dokument in meine Pipeline veröffentlichen", ohne alles zu abonnieren.
+
+## Siehe auch
+
+- [Webhooks](/de/guides/webhooks/) — das team-weite Event-Modell, auf dem der Trigger aufbaut
+- [Senden an (Webhook / n8n)](/de/guides/send-to/) — Push pro Dokument, Payload + Signatur
+- [REST-API Überblick](/de/guides/api-overview/) — die API, die der Action-Node aufruft

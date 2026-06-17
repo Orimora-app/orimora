@@ -1,0 +1,68 @@
+import type { PageServerLoad } from './$types';
+import { listDocuments } from '$lib/server/services/documents';
+import { getRecentDocuments } from '$lib/server/services/views';
+import { getUserXP, calculateStreak, getUserBadges } from '$lib/server/gamification/service';
+import { calculateKaizenScore, type KaizenScore } from '$lib/server/gamification/kaizen';
+import { getOpenRequiredDocuments } from '$lib/server/services/required-documents';
+import { requirePageUser } from '$lib/server/api-helpers';
+import { teams, users } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const user = requirePageUser(locals, url);
+	const teamId = user.teamId;
+
+	// H-2: restrict the "recent documents" feed to documents the user may read —
+	// documents in restricted collections the user lacks access to must not leak
+	// into the home feed.
+	const access = {
+		userId: user.id,
+		teamId,
+		isSystemAdmin: user.isSystemAdmin ?? false,
+	};
+
+	const [recentDocuments, recentlyViewed, requiredDocs] = await Promise.all([
+		listDocuments(locals.db, teamId, { recent: true, limit: 20, access }),
+		getRecentDocuments(locals.db, user.id, teamId, 8, access),
+		// Required reading is scoped by team / groups (Option A) — no role string.
+		getOpenRequiredDocuments(locals.db, user.id, teamId, user.isSystemAdmin ?? false),
+	]);
+
+	let gamification: {
+		xp: number;
+		streak: number;
+		badges: Array<{ id: string; name: string; emoji: string; earnedAt: Date }>;
+		kaizen: KaizenScore;
+	} | null = null;
+
+	const [teamRow] = await locals.db
+		.select({ gamificationEnabled: teams.gamificationEnabled })
+		.from(teams)
+		.where(eq(teams.id, teamId));
+	const [userRow] = await locals.db
+		.select({ optOut: users.gamificationOptOut })
+		.from(users)
+		.where(eq(users.id, user.id));
+
+	if (teamRow?.gamificationEnabled && !userRow?.optOut) {
+		const [xp, streak, earnedBadges, kaizen] = await Promise.all([
+			getUserXP(locals.db, user.id, teamId),
+			calculateStreak(locals.db, user.id, teamId),
+			getUserBadges(locals.db, user.id),
+			calculateKaizenScore(locals.db, user.id, teamId),
+		]);
+		gamification = {
+			xp,
+			streak,
+			badges: earnedBadges.map((b) => ({
+				id: b.badgeId,
+				name: b.name,
+				emoji: b.emoji,
+				earnedAt: b.earnedAt,
+			})),
+			kaizen,
+		};
+	}
+
+	return { user, recentDocuments, recentlyViewed, gamification, requiredDocs };
+};

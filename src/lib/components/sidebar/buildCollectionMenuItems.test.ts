@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from 'vitest';
+import { buildCollectionMenuItems, type CollectionMenuActions } from './buildCollectionMenuItems';
+
+const collection = { id: 'col-1', name: 'Engineering' };
+
+function actions(overrides: Partial<CollectionMenuActions> = {}): CollectionMenuActions {
+	return {
+		canWrite: true,
+		importLoading: false,
+		onArchive: vi.fn(),
+		onDelete: vi.fn(),
+		onImport: vi.fn(),
+		onExport: vi.fn(),
+		...overrides,
+	};
+}
+
+describe('buildCollectionMenuItems', () => {
+	it('always includes export + import items, in stable order', () => {
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: false }));
+		const ids = items.map((i) => i.id);
+		expect(ids).toEqual(['export-zip-md', 'export-zip-html', 'import-zip']);
+	});
+
+	it('appends archive + delete + separator when canWrite=true', () => {
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		const ids = items.map((i) => i.id);
+		expect(ids).toEqual([
+			'export-zip-md',
+			'export-zip-html',
+			'import-zip',
+			'sep-write',
+			'archive',
+			'delete',
+		]);
+	});
+
+	it('marks delete item as destructive', () => {
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		const del = items.find((i) => i.id === 'delete');
+		if (del?.type !== 'item') throw new Error('unreachable');
+		expect(del.destructive).toBe(true);
+	});
+
+	it('disables the import item when importLoading=true', () => {
+		const items = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: false, importLoading: true })
+		);
+		const imp = items.find((i) => i.id === 'import-zip');
+		if (imp?.type !== 'item') throw new Error('unreachable');
+		expect(imp.disabled).toBe(true);
+	});
+
+	it('keeps import item enabled when importLoading=false', () => {
+		const items = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: false, importLoading: false })
+		);
+		const imp = items.find((i) => i.id === 'import-zip');
+		if (imp?.type !== 'item') throw new Error('unreachable');
+		expect(imp.disabled).toBe(false);
+	});
+
+	it('forwards collection identity to action callbacks', () => {
+		const onArchive = vi.fn();
+		const onDelete = vi.fn();
+		const onImport = vi.fn();
+		const onExport = vi.fn();
+		const items = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: true, onArchive, onDelete, onImport, onExport })
+		);
+		for (const item of items) {
+			if (item.type === 'item') item.onSelect();
+		}
+		expect(onExport).toHaveBeenNthCalledWith(1, 'col-1', 'zip');
+		expect(onExport).toHaveBeenNthCalledWith(2, 'col-1', 'html');
+		expect(onImport).toHaveBeenCalledWith('col-1');
+		expect(onArchive).toHaveBeenCalledWith('col-1');
+		expect(onDelete).toHaveBeenCalledWith('col-1', 'Engineering');
+	});
+
+	it('every item has a stable testid', () => {
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		for (const item of items) {
+			if (item.type === 'item') {
+				expect(item.testid).toMatch(/^menu-collection-/);
+			}
+		}
+	});
+
+	it('separator only appears when canWrite=true', () => {
+		const writeable = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		const readonly = buildCollectionMenuItems(collection, actions({ canWrite: false }));
+		expect(writeable.some((i) => i.type === 'separator')).toBe(true);
+		expect(readonly.some((i) => i.type === 'separator')).toBe(false);
+	});
+
+	it('omits the share-folder item unless onShareFolder is provided', () => {
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		expect(items.some((i) => i.id === 'share-folder')).toBe(false);
+	});
+
+	it('adds the share-folder item (only with canWrite) and forwards id + name', () => {
+		const onShareFolder = vi.fn();
+		const items = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: true, onShareFolder })
+		);
+		const share = items.find((i) => i.id === 'share-folder');
+		if (share?.type !== 'item') throw new Error('unreachable');
+		expect(share.icon).toBe('link');
+		expect(share.testid).toBe('menu-collection-share-folder');
+		share.onSelect();
+		expect(onShareFolder).toHaveBeenCalledWith('col-1', 'Engineering');
+
+		// canWrite=false hides the whole write block, share included.
+		const readonly = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: false, onShareFolder })
+		);
+		expect(readonly.some((i) => i.id === 'share-folder')).toBe(false);
+	});
+});

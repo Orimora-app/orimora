@@ -1,0 +1,35 @@
+import type { RequestHandler } from '@sveltejs/kit';
+import { z } from 'zod';
+import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
+import { can } from '$lib/server/policies';
+import { revokeInvitation } from '$lib/server/services/invitations';
+import { logAuditEvent } from '$lib/server/services/audit';
+
+const Schema = z.object({ id: z.string().uuid() });
+
+export const POST: RequestHandler = async (event) => {
+	const { user, capabilityUser } = requireCapabilityUser(event);
+
+	if (!can(capabilityUser, 'member.invite')) {
+		return fail('Insufficient permissions', 403);
+	}
+
+	const body = await parseBody(event);
+	const parsed = Schema.safeParse(body);
+	if (!parsed.success) return fail('Invalid invitation ID');
+
+	const revoked = await revokeInvitation(event.locals.db, parsed.data.id, user.teamId);
+	if (!revoked) return fail('Invitation not found', 404);
+
+	// F-06-001: audit trail for invitation revocation.
+	await logAuditEvent(event.locals.db, {
+		teamId: user.teamId,
+		actorId: user.id,
+		action: 'invitation.revoke',
+		resourceType: 'invitation',
+		resourceId: parsed.data.id,
+		ipAddress: event.getClientAddress(),
+	}).catch(() => {});
+
+	return ok({ id: parsed.data.id });
+};

@@ -1,0 +1,35 @@
+---
+title: Tags
+description: Dokumente mit flachen Tags organisieren — anwenden, verwalten, Favoriten und restricted (zugriffsgeschützte) Tags.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Tags sind **flache Labels** (ohne Verschachtelung), die du Dokumenten anheftest, um Inhalte über Sammlungen hinweg zu organisieren und zu finden. Ein Dokument kann beliebig viele Tags tragen.
+
+## Tags anwenden
+
+Füge Tags an einem Dokument über das Tag-Control hinzu oder entferne sie. Tippst du einen neuen Namen, wird der Tag angelegt (per Name im Team wiederverwendet); bestehende Tags vervollständigen sich automatisch. Tags werden für den Abgleich auf Kleinschreibung normalisiert, `Funktion` und `funktion` sind also derselbe Tag.
+
+Tags synchronisieren auch mit dem [Obsidian-Plugin](/de/reference/obsidian/) (das `tags:`-Frontmatter der Notiz) und der [REST-API](/de/guides/api-overview/#tags) (`tags: string[]`).
+
+## Tags verwalten
+
+**Einstellungen → Tags** listet die Tags des Teams mit Nutzungszahlen, wo du sie umbenennen, umfärben oder löschen kannst. Du kannst häufig genutzte Tags **favorisieren** (anpinnen), damit sie in Pickern und der Seitenleiste zuerst erscheinen.
+
+## Nach Tags filtern
+
+Nutze Tags, um die Dokumentliste / Seitenleiste zu filtern.
+
+Auf der [**/search**](/de/guides/search/#filter)-Seite lassen sich **mehrere Tags mit UND**-Semantik stapeln — es passen nur Dokumente, die _alle_ gewählten Tags tragen. Einen Tag im Filter-Panel hinzufügen, per Chip wieder entfernen; der Zustand lebt in der URL als wiederholte `?tag=`-Parameter und funktioniert genauso über die [REST-API](/de/guides/api-overview/). Damit werden Tags zu einer einfachen Abfragesprache: eine Seite einmal mit jeder Kategorie taggen, der sie angehört, dann (`A` **und** `B`) mit einem Filter schneiden, statt kombinierte Sammlungen zu bauen.
+
+## Restricted Tags
+
+Ein Tag kann durch Anhängen einer Zugriffsliste **restricted** gemacht werden — nur berechtigte Nutzer/Gruppen sehen und vergeben ihn. Restricted Tags sind nützlich für sensible Klassifizierungen (z. B. ein interner Codename).
+
+<Aside type="caution">
+	Restricted Tags werden vollständig in der UI verwaltet: Sie werden in REST-API-Antworten **nie**
+	exponiert und nie in synchronisierte Obsidian-Vault-Dateien geschrieben — ein Tag-Name wie ein
+	interner Codename leakt also nicht an read-scope-API-Keys. Das Tag-ACL-Modell siehe
+	[Berechtigungen & Gruppen](/de/guides/permissions/).
+</Aside>

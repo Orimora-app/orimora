@@ -1,0 +1,208 @@
+import { redirect, error } from '@sveltejs/kit';
+import type { PageServerLoad, Actions } from './$types';
+import { can } from '$lib/server/policies';
+import {
+	capabilityUserFromLocals,
+	toServiceActor,
+	mapAccessDeniedError,
+} from '$lib/server/api-helpers';
+import {
+	listIdentityProviders,
+	createIdentityProvider,
+	updateIdentityProvider,
+	deleteIdentityProvider,
+	IdentityProviderError,
+	type OidcProviderConfig,
+	type SamlProviderConfig,
+} from '$lib/server/services/identity-providers';
+import { listScimTokens, createScimToken, revokeScimToken } from '$lib/server/services/scim-tokens';
+import { logAuditEvent } from '$lib/server/services/audit';
+import { scimBaseUrl } from '$lib/server/scim/discovery';
+import { stepUpSatisfied } from '$lib/server/auth/step-up';
+import type { RequestEvent } from './$types';
+
+/** E2.6: returns a form error when step-up is required, else null. */
+async function stepUpGuard(
+	event: RequestEvent
+): Promise<{ error: string; stepUpRequired: true } | null> {
+	if (await stepUpSatisfied(event)) return null;
+	return { error: 'Please re-verify your identity to continue.', stepUpRequired: true };
+}
+
+export const load: PageServerLoad = async ({ locals }) => {
+	if (!locals.user?.teamId) redirect(303, '/onboarding');
+	const cu = capabilityUserFromLocals(locals);
+	if (!can(cu, 'settings.team_edit')) error(403, 'Admin access required');
+
+	return {
+		providers: await listIdentityProviders(locals.db, locals.user.teamId),
+		scimTokens: await listScimTokens(locals.db, locals.user.teamId),
+		scimBaseUrl: scimBaseUrl(),
+	};
+};
+
+function parseDomains(raw: string | null): string[] | null {
+	if (!raw) return null;
+	const list = raw
+		.split(',')
+		.map((d) => d.trim().toLowerCase())
+		.filter(Boolean);
+	return list.length > 0 ? list : null;
+}
+
+export const actions: Actions = {
+	createOidc: async (event) => {
+		const { locals, request } = event;
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit')) return { error: 'Insufficient permissions' };
+		const stepUp = await stepUpGuard(event);
+		if (stepUp) return stepUp;
+		const form = await request.formData();
+		const config: OidcProviderConfig = {
+			issuer: (form.get('issuer') as string)?.trim() ?? '',
+			clientId: (form.get('clientId') as string)?.trim() ?? '',
+			clientSecret: (form.get('clientSecret') as string)?.trim() ?? '',
+			scope: (form.get('scope') as string)?.trim() || undefined,
+		};
+		try {
+			await createIdentityProvider(locals.db, toServiceActor(event), {
+				type: 'oidc',
+				displayName: (form.get('displayName') as string)?.trim() ?? '',
+				config,
+				enabled: form.get('enabled') === 'true',
+				allowedDomains: parseDomains(form.get('allowedDomains') as string | null),
+			});
+			return { created: true };
+		} catch (err) {
+			if (err instanceof IdentityProviderError) return { error: err.message };
+			const denied = mapAccessDeniedError(err, event);
+			if (denied) return { error: denied.message };
+			throw err;
+		}
+	},
+
+	createSaml: async (event) => {
+		const { locals, request } = event;
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit')) return { error: 'Insufficient permissions' };
+		const stepUp = await stepUpGuard(event);
+		if (stepUp) return stepUp;
+		const form = await request.formData();
+		const nameIdRaw = (form.get('nameIdFormat') as string)?.trim();
+		const config: SamlProviderConfig = {
+			idpEntityId: (form.get('idpEntityId') as string)?.trim() ?? '',
+			idpSsoUrl: (form.get('idpSsoUrl') as string)?.trim() ?? '',
+			idpCertPem: (form.get('idpCertPem') as string)?.trim() ?? '',
+			emailAttribute: (form.get('emailAttribute') as string)?.trim() || undefined,
+			nameIdFormat:
+				nameIdRaw === 'persistent' || nameIdRaw === 'unspecified'
+					? nameIdRaw
+					: 'emailAddress',
+		};
+		try {
+			await createIdentityProvider(locals.db, toServiceActor(event), {
+				type: 'saml',
+				displayName: (form.get('displayName') as string)?.trim() ?? '',
+				config,
+				enabled: form.get('enabled') === 'true',
+				allowedDomains: parseDomains(form.get('allowedDomains') as string | null),
+			});
+			return { created: true };
+		} catch (err) {
+			if (err instanceof IdentityProviderError) return { error: err.message };
+			const denied = mapAccessDeniedError(err, event);
+			if (denied) return { error: denied.message };
+			throw err;
+		}
+	},
+
+	toggle: async (event) => {
+		const { locals, request } = event;
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit')) return { error: 'Insufficient permissions' };
+		const stepUp = await stepUpGuard(event);
+		if (stepUp) return stepUp;
+		const form = await request.formData();
+		const id = form.get('id') as string;
+		if (!id) return { error: 'Missing provider id' };
+		try {
+			await updateIdentityProvider(locals.db, toServiceActor(event), id, {
+				enabled: form.get('enabled') === 'true',
+			});
+			return { toggled: true };
+		} catch (err) {
+			const denied = mapAccessDeniedError(err, event);
+			if (denied) return { error: denied.message };
+			throw err;
+		}
+	},
+
+	delete: async (event) => {
+		const { locals, request } = event;
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit')) return { error: 'Insufficient permissions' };
+		const stepUp = await stepUpGuard(event);
+		if (stepUp) return stepUp;
+		const form = await request.formData();
+		const id = form.get('id') as string;
+		if (!id) return { error: 'Missing provider id' };
+		try {
+			await deleteIdentityProvider(locals.db, toServiceActor(event), id);
+			return { deleted: true };
+		} catch (err) {
+			const denied = mapAccessDeniedError(err, event);
+			if (denied) return { error: denied.message };
+			throw err;
+		}
+	},
+
+	createScimToken: async (event) => {
+		const { locals, request } = event;
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit') || !locals.user?.teamId) {
+			return { error: 'Insufficient permissions' };
+		}
+		const stepUp = await stepUpGuard(event);
+		if (stepUp) return stepUp;
+		const form = await request.formData();
+		const name = ((form.get('name') as string) ?? '').trim() || 'SCIM token';
+		const created = await createScimToken(locals.db, locals.user.teamId, name, locals.user.id);
+		// A3-M-11: token lifecycle is a human admin action — record the real actor.
+		await logAuditEvent(locals.db, {
+			teamId: locals.user.teamId,
+			actorId: locals.user.id,
+			action: 'scim.token.create',
+			resourceType: 'scim_token',
+			resourceId: created.id,
+			metadata: { name: created.name, tokenPrefix: created.tokenPrefix },
+			ipAddress: event.getClientAddress(),
+			severity: 'warning',
+		});
+		// The raw token is returned ONCE for the admin to copy.
+		return { scimTokenCreated: { name: created.name, token: created.token } };
+	},
+
+	revokeScimToken: async (event) => {
+		const { locals, request } = event;
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit') || !locals.user?.teamId) {
+			return { error: 'Insufficient permissions' };
+		}
+		const stepUp = await stepUpGuard(event);
+		if (stepUp) return stepUp;
+		const form = await request.formData();
+		const id = form.get('id') as string;
+		if (!id) return { error: 'Missing token id' };
+		await revokeScimToken(locals.db, locals.user.teamId, id);
+		await logAuditEvent(locals.db, {
+			teamId: locals.user.teamId,
+			actorId: locals.user.id,
+			action: 'scim.token.revoke',
+			resourceType: 'scim_token',
+			resourceId: id,
+			ipAddress: event.getClientAddress(),
+			severity: 'warning',
+		});
+		return { scimTokenRevoked: true };
+	},
+};

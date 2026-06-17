@@ -1,0 +1,43 @@
+import type { RequestHandler } from '@sveltejs/kit';
+import { requireAuth, ok, fail } from '$lib/server/api-helpers';
+import { generatePasskeyAuthenticationOptions } from '$lib/server/services/webauthn';
+import {
+	setChallenge,
+	WebAuthnStoreUnavailable,
+} from '$lib/server/services/webauthn-challenge-store';
+import { checkRateLimit } from '$lib/server/rate-limit';
+import { logger } from '$lib/server/logger';
+
+/**
+ * Step-up via passkey (E2.6) — issue a WebAuthn assertion challenge scoped to
+ * the *current* user's credentials. The matching verify happens in
+ * `/api/auth.stepUp` ({ passkey, challenge }); unlike login it never rotates the
+ * session, it only stamps the step-up cookie. Challenge keyed `stepup:` so it
+ * can't be cross-used with the login (`auth:`) challenge namespace.
+ */
+export const POST: RequestHandler = async (event) => {
+	const { user } = requireAuth(event);
+
+	const { allowed } = await checkRateLimit(`stepup:options:${user.id}`, {
+		max: 10,
+		window: 60,
+		failClosed: true,
+	});
+	if (!allowed) return fail('Too many requests', 429);
+
+	try {
+		// Scope to this user's credentials (allowCredentials) so the browser
+		// only offers the signed-in user's passkeys.
+		const options = await generatePasskeyAuthenticationOptions(event.locals.db, user.email);
+		await setChallenge(`stepup:${options.challenge}`, options.challenge);
+		return ok({ options });
+	} catch (err) {
+		if (err instanceof WebAuthnStoreUnavailable) {
+			logger.error('Step-up passkey options aborted: challenge store down', {
+				userId: user.id,
+			});
+			return fail('Re-verification temporarily unavailable. Please try again shortly.', 503);
+		}
+		return fail(err instanceof Error ? err.message : 'Failed to generate options', 500);
+	}
+};

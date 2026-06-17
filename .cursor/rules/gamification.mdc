@@ -1,0 +1,46 @@
+---
+description: Gamification-Konventionen (Points, Badges, Streaks)
+globs: "**/gamification/**,**/points/**,**/badges/**"
+alwaysApply: false
+---
+
+# Gamification
+
+## Herkunft
+Migriert aus `gameability/` (eigenständige SvelteKit-App → integriert).
+Bestehende Logik in `gameability/lib/server/points.ts` und `badges.ts` als Referenz.
+
+## Architektur
+- Event-getrieben: Dokument-Events → Points-Berechnung (kein Webhook-Umweg)
+- YAML-Konfiguration für Points/Badges (`config/points.yaml`, `config/badges.yaml`)
+- Config-Cache mit TTL (5 Min)
+
+## Points-Regeln
+- Punkte pro Event-Typ (configurable)
+- Cooldown pro Event+Dokument (configurable)
+- Tageslimit (configurable, 0 = unbegrenzt)
+- Streak-Bonus (Tage → Zusatzpunkte)
+- Punkte haben Ablaufdatum (`expires_at`)
+
+## Badge-Conditions
+Drei Typen:
+```yaml
+# count: Anzahl eines Event-Typs
+condition: { type: count, event: documents.create, value: 10 }
+
+# streak: Aufeinanderfolgende Tage
+condition: { type: streak, days: 7 }
+
+# special: Benutzerdefinierte Prüfung
+condition: { type: special, check: night_docs, value: 10 }
+```
+
+## DB-Schema
+- `points`: user_id, event_type, points, metadata (JSONB), expires_at
+- `user_badges`: user_id, badge_id, earned_at (unique constraint)
+- `notifications`: type='badge' für Badge-Benachrichtigungen
+
+## Kein Betrug
+- Server-seitige Validierung (nie Client-vertrauen)
+- Cooldowns verhindern Spam
+- Tageslimit begrenzt Farming
