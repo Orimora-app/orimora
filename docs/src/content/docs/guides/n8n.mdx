@@ -18,7 +18,10 @@ There are two ways to connect Orimora and [n8n](https://n8n.io), depending on wh
 
 <Steps>
 
-1. In n8n, go to **Settings → Community Nodes** and install `n8n-nodes-orimora`.
+1. Install **[`n8n-nodes-orimora`](https://github.com/Orimora-app/n8n-nodes-orimora)**. The
+   npm-registry release follows in open beta; until then install from source from the
+   repository. Once published, this becomes **Settings → Community Nodes → install
+   `n8n-nodes-orimora`**.
 2. In Orimora, go to **Settings → Developers → API Keys** and create a key with `read` + `write`
    scopes.
 3. In n8n, create an **Orimora API** credential with that API key and your Orimora base URL.

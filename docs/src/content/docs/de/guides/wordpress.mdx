@@ -12,10 +12,12 @@ Orimora (Ordnerfreigabe) ──GET /api/v1/documents?format=markdown (Bearer kb_
 ```
 
 <Aside type="note">
-	Das Plugin liegt im Orimora-Monorepo unter `wordpress/` (Status **v0.2.0**) und ist noch nicht
-	im WordPress.org-Plugin-Verzeichnis — installiere es aus dem Quellcode (siehe unten). Es baut
-	auf derselben [Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) auf wie das Rezept für
-	statische Seiten.
+	Das Plugin hat ein eigenes Repository
+	[`orimora-wordpress-importer`](https://github.com/Orimora-app/orimora-wordpress-importer)
+	(Status **v0.2.0**) und ist noch nicht im WordPress.org-Plugin-Verzeichnis — installiere es aus
+	dem Quellcode (siehe unten). Es baut auf derselben
+	[Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) auf wie das Rezept für statische
+	Seiten.
 </Aside>
 
 ## So funktioniert es
@@ -53,7 +55,8 @@ Dieser Vertrag macht Re-Importe sicher:
 ## Installation (aus dem Quellcode)
 
 ```bash
-cd wordpress
+git clone https://github.com/Orimora-app/orimora-wordpress-importer
+cd orimora-wordpress-importer
 composer install            # league/commonmark + Dev-Tools (vendor/ ist gitignored)
 # dann dieses Verzeichnis nach wp-content/plugins/orimora-sync symlinken oder kopieren
 ```

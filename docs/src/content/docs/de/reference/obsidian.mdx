@@ -5,14 +5,15 @@ description: Bidirektionale Synchronisation zwischen Obsidian und Orimora.
 
 import { Aside } from '@astrojs/starlight/components';
 
-Das Orimora Obsidian Plugin (`obsidian/`) ermöglicht die Synchronisation zwischen deinem lokalen Obsidian-Vault und einer Orimora-Instanz.
+Das Orimora Obsidian Plugin ([`orimora-obsidian-plugin`](https://github.com/Orimora-app/orimora-obsidian-plugin)) ermöglicht die Synchronisation zwischen deinem lokalen Obsidian-Vault und einer Orimora-Instanz.
 
 ## Installation
 
 Das Plugin ist noch nicht im Obsidian Community Plugins-Verzeichnis veröffentlicht. Manuelle Installation:
 
 ```bash
-cd obsidian
+git clone https://github.com/Orimora-app/orimora-obsidian-plugin
+cd orimora-obsidian-plugin
 yarn install
 yarn build
 
@@ -84,8 +85,8 @@ Mit aktivierter Option **Frontmatter als Metadaten-Block synchronisieren** (Stan
 Für skriptbare/Headless-Pushes ohne die Obsidian-UI bringt das Paket einen Runner mit:
 
 ```bash
-cd obsidian
-yarn sync   # pusht einen Vault gemäß konfigurierter Env (siehe obsidian/.env.example)
+cd orimora-obsidian-plugin
+yarn sync   # pusht einen Vault gemäß konfigurierter Env (siehe .env.example)
 ```
 
 ## Pull

@@ -12,9 +12,11 @@ Orimora (folder share) ──GET /api/v1/documents?format=markdown (Bearer kb_�
 ```
 
 <Aside type="note">
-	The plugin lives in the Orimora monorepo under `wordpress/` (status **v0.2.0**) and is not yet
-	on the WordPress.org plugin directory — install it from source (below). It builds on the same
-	[Pull-API folder share](/guides/static-sites-pull/) as the static-site recipe.
+	The plugin has its own repository
+	[`orimora-wordpress-importer`](https://github.com/Orimora-app/orimora-wordpress-importer)
+	(status **v0.2.0**) and is not yet on the WordPress.org plugin directory — install it from
+	source (below). It builds on the same [Pull-API folder share](/guides/static-sites-pull/) as the
+	static-site recipe.
 </Aside>
 
 ## How it works
@@ -51,7 +53,8 @@ This is the contract that makes re-imports safe:
 ## Install (from source)
 
 ```bash
-cd wordpress
+git clone https://github.com/Orimora-app/orimora-wordpress-importer
+cd orimora-wordpress-importer
 composer install            # league/commonmark + dev tools (vendor/ is gitignored)
 # then symlink or copy this directory into wp-content/plugins/orimora-sync
 ```

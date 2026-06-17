@@ -13,8 +13,9 @@ Orimora ──Pull-API (Bearer kb_…)──▶ Kirby-Plugin ──▶ Kirby-Pag
 ```
 
 <Aside type="note">
-	Neu in **v0.1.0** — liegt im Orimora-Monorepo unter `kirby/` und wird aus dem Quellcode
-	installiert (siehe unten). Es baut auf derselben
+	Neu in **v0.1.0** — eigenes Repository
+	[`orimora-kirby-importer`](https://github.com/Orimora-app/orimora-kirby-importer), Installation
+	aus dem Quellcode (siehe unten). Es baut auf derselben
 	[Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) auf wie das Rezept für statische Seiten
 	und braucht **keine PHP-Abhängigkeiten** (Kirby liefert HTTP, Pages und Kirbytext).
 </Aside>
@@ -60,9 +61,14 @@ curl -fsS "https://deine-site.example/orimora/sync?key=<routeKey>"
 
 ## Installation (aus dem Quellcode)
 
-Kopiere oder symlinke das Verzeichnis `kirby/` aus dem Monorepo nach
-`site/plugins/orimora-sync`. Das gebaute Panel-Asset ist mit-committet, es läuft also direkt — kein
-Build und kein `composer install` zum Betrieb nötig.
+Klone das Repository [`orimora-kirby-importer`](https://github.com/Orimora-app/orimora-kirby-importer)
+nach `site/plugins/orimora-sync` (oder klone es woanders und symlinke es dorthin):
+
+```bash
+git clone https://github.com/Orimora-app/orimora-kirby-importer site/plugins/orimora-sync
+```
+
+Das gebaute Panel-Asset ist mit-committet, es läuft also direkt — kein Build und kein `composer install` zum Betrieb nötig.
 
 ## Sicherheit
 
