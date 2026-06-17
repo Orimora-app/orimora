@@ -329,3 +329,5 @@ export default defineConfig({
 	// Serve from /docs subpath when hosted alongside the app
 	base: process.env.BASE_URL ?? '/',
 });
+
+// Orimora-app/orimora — auto-deploy verified 2026-06-17
