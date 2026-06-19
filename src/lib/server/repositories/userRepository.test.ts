@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { userRepository } from './userRepository';
 import { users } from '../db/schema';
-import { useTestTransaction } from '../../../tests/helpers/db';
+import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 
 describe('userRepository (M-4, C1)', () => {
 	const { getDb } = useTestTransaction();
@@ -52,5 +52,41 @@ describe('userRepository (M-4, C1)', () => {
 			.where(eq(users.id, created!.id))
 			.limit(1);
 		expect(row!.name).toBe('Carol');
+	});
+});
+
+describe('userRepository.attachToTeam (guarded JIT bind)', () => {
+	const { getDb } = useTestTransaction();
+
+	async function teamIdOf(userId: string): Promise<string | null> {
+		const [row] = await getDb()
+			.select({ teamId: users.teamId })
+			.from(users)
+			.where(eq(users.id, userId))
+			.limit(1);
+		return row!.teamId;
+	}
+
+	it('binds a team-less user to the team', async () => {
+		const db = getDb();
+		const { team } = await seedTestTeam('attach-' + Date.now(), db);
+		const [u] = await db
+			.insert(users)
+			.values({ email: `att-${Date.now()}@example.com`, name: 'A' })
+			.returning({ id: users.id });
+
+		await userRepository.attachToTeam(db, u!.id, team.id);
+
+		expect(await teamIdOf(u!.id)).toBe(team.id);
+	});
+
+	it('does not reassign a user who already belongs to another team (IS NULL guard)', async () => {
+		const db = getDb();
+		const a = await seedTestTeam('attach-a-' + Date.now(), db);
+		const b = await seedTestTeam('attach-b-' + Date.now(), db);
+
+		await userRepository.attachToTeam(db, a.user.id, b.team.id);
+
+		expect(await teamIdOf(a.user.id)).toBe(a.team.id);
 	});
 });

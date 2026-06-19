@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { users } from '../db/schema';
 import { normalizeEmail } from '../utils/normalize-email';
 import type { DbOrTx } from '../db';
@@ -29,5 +29,19 @@ export const userRepository = {
 			.insert(users)
 			.values({ email, name })
 			.returning({ id: users.id, locale: users.locale });
+	},
+
+	/**
+	 * JIT-binds a user to a team — but ONLY when they are not already on one
+	 * (`teamId IS NULL` guard), so an existing member is never silently
+	 * reassigned. Idempotent. Callers that must reject a cross-tenant match
+	 * (A3-H-1) re-read the user's `teamId` afterwards; this owns just the guarded
+	 * write so the guard cannot be forgotten at a call site.
+	 */
+	async attachToTeam(db: DbOrTx, userId: string, teamId: string): Promise<void> {
+		await db
+			.update(users)
+			.set({ teamId, updatedAt: new Date() })
+			.where(and(eq(users.id, userId), isNull(users.teamId)));
 	},
 };

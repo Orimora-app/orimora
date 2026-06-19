@@ -6,6 +6,7 @@ import { config } from '$lib/server/config';
 import { logger } from '$lib/server/logger';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
 import { normalizeEmail } from '$lib/server/utils/normalize-email';
+import { userRepository } from '$lib/server/repositories/userRepository';
 import { getTeamPreferences } from './teams';
 import { emailDomainAllowed } from './identity-providers';
 
@@ -278,13 +279,7 @@ async function assignOrUpdateUserForInvite(
 		// group membership written below is the source of truth for
 		// authorisation. The legacy column will be dropped in v0.2.0.
 		// Bind teamId only when unassigned (idempotent no-op if already this team).
-		await db
-			.update(users)
-			.set({
-				teamId,
-				updatedAt: new Date(),
-			})
-			.where(and(eq(users.id, userId), isNull(users.teamId)));
+		await userRepository.attachToTeam(db, userId, teamId);
 	} else {
 		const name = email.split('@')[0] ?? email;
 		const result = await db

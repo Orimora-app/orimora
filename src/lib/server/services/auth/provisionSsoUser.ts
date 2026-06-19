@@ -1,6 +1,7 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { users } from '$lib/server/db/schema';
 import { findOrCreateUser } from '$lib/server/auth/magic-link';
+import { userRepository } from '$lib/server/repositories/userRepository';
 import { AuthzError } from '$lib/server/errors';
 import { logger } from '$lib/server/logger';
 import type { DbOrTx } from '$lib/server/db';
@@ -47,12 +48,9 @@ export async function provisionSsoUser(
 	// Team-less (e.g. global OIDC with no per-team provider): only find-or-create.
 	if (input.teamId === null) return user;
 
-	// E2.4 — JIT provisioning: bind a not-yet-assigned user to the SSO team.
-	// Guarded on teamId IS NULL so an existing member is never reassigned.
-	await db
-		.update(users)
-		.set({ teamId: input.teamId, updatedAt: new Date() })
-		.where(and(eq(users.id, user.id), isNull(users.teamId)));
+	// E2.4 — JIT provisioning: bind a not-yet-assigned user to the SSO team
+	// (guarded on teamId IS NULL inside the repository so a member is never reassigned).
+	await userRepository.attachToTeam(db, user.id, input.teamId);
 
 	// A3-H-1: the bind above is a no-op for a user who already belongs to ANOTHER
 	// team — refuse to mint a session for them (email-matched takeover defense).
