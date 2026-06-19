@@ -445,10 +445,21 @@ Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
 > das Phase-1-Fundament endlich adoptiert (Learning #1). Nicht-E-Mail-`.toLowerCase().trim()`
 > (Domains/Tags/Login-Zod-Schema) bleiben — andere Invariante.
 >
-> **Weiterhin offen (dokumentierte Schuld):** Fehler-Taxonomie-Rollout (26 Klassen +
-> `handleAppError` in fette Handler), Repo-Boundary-Gate + ggf. `userRepository`-Methoden für die
-> wenigen _echt geteilten_ Write-Muster (JIT-Team-Bind), M-5 Account-Dimension, einzelne
-> Route-**Reads** (z. B. deleteTeam-Vorabread), `documentRepository`.
+> **Fehler-Taxonomie-Rollout (Kern erledigt):** 9 Kern-Fehlerklassen unter die Taxonomie gehängt
+> (`RegistrationDisabledError`/`LastAdminError`/`QuotaExceededError`/`InvitationDomainError`/
+> `InviteAccountConflictError` → `DomainError`; `MalformedCursorError`/`AttachmentValidationError`
+> → `ValidationError`; `WebAuthnStoreUnavailable` → `InfrastructureError`; `AccessDeniedError` →
+> `AuthzError`). **Boundary live gemacht:** Da die API-Fläche `fail()` (eigener JSON-Vertrag)
+> statt `error()` nutzt, würde `handleAppError` (wirft `error()`) den Vertrag brechen — daher das
+> vertrags-korrekte Pendant **`mapAppError`** (subsumiert `mapAccessDeniedError` + Taxonomie +
+> **Infra-Eskalation zum Tracker**, gibt `{status,message}` für `fail()` zurück). Adoptiert in 3
+> repräsentativen Routen (`documents.delete/update`, `collections.create`) — Domain/Validation→4xx
+> statt 500, Infra→503+`fatal`. `handleAppError` bleibt für `error()`-Kontexte (Page-Loads).
+>
+> **Weiterhin offen (dokumentierte, opportunistische Schuld):** restliche ~17 Fehlerklassen (v. a.
+> OAuth/SCIM mit **eigenem** Protokoll-Mapping — geringer Nutzen), `mapAppError` in den übrigen ~40
+> Routen ausrollen (beim Anfassen), Repo-Boundary-Gate, M-5 Account-Dimension, einzelne
+> Route-**Reads**, `documentRepository`.
 
 ## 7. Restrisiken & offene Punkte
 
