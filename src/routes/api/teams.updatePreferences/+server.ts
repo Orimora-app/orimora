@@ -1,8 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
-import { teams } from '$lib/server/db/schema';
-import { eq } from 'drizzle-orm';
+import { updateTeamPreferences } from '$lib/server/services/teams';
 import { z } from 'zod';
 
 const MIN_REVISIONS = 5;
@@ -33,24 +32,8 @@ export const POST: RequestHandler = async (event) => {
 	const parsed = schema.safeParse(body);
 	if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Validation error');
 
-	const [row] = await event.locals.db
-		.select({ preferences: teams.preferences })
-		.from(teams)
-		.where(eq(teams.id, user.teamId))
-		.limit(1);
-	if (!row) return fail('Team not found', 404);
+	const preferences = await updateTeamPreferences(event.locals.db, user.teamId, parsed.data);
+	if (!preferences) return fail('Team not found', 404);
 
-	const base =
-		row.preferences && typeof row.preferences === 'object' && !Array.isArray(row.preferences)
-			? (row.preferences as Record<string, unknown>)
-			: {};
-	const next = { ...base, ...parsed.data };
-
-	const [updated] = await event.locals.db
-		.update(teams)
-		.set({ preferences: next, updatedAt: new Date() })
-		.where(eq(teams.id, user.teamId))
-		.returning({ preferences: teams.preferences });
-
-	return ok(updated);
+	return ok({ preferences });
 };

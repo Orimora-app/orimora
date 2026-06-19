@@ -1,6 +1,6 @@
 import { sql, eq } from 'drizzle-orm';
 import { describe, it, expect, beforeAll } from 'vitest';
-import { updateTeam, getTeamEmailBranding, deleteTeam } from './teams';
+import { updateTeam, getTeamEmailBranding, deleteTeam, updateTeamPreferences } from './teams';
 import { createCollection } from './collections';
 import { collections, sessions, teams, users } from '$lib/server/db/schema';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
@@ -144,5 +144,31 @@ describe('Teams service (integration)', () => {
 			const deleted = await deleteTeam(db, '00000000-0000-4000-8000-0000000000ff');
 			expect(deleted).toBe(false);
 		});
+	});
+});
+
+describe('updateTeamPreferences (route-layer write moved into the service)', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const { team } = await seedTestTeam('teamprefs-' + Date.now(), db);
+		teamId = team.id;
+	});
+
+	it('merges a partial patch into existing preferences (read-merge-write)', async () => {
+		const db = getDb();
+		await updateTeamPreferences(db, teamId, { defaultDocWidth: 'wide' });
+		const merged = await updateTeamPreferences(db, teamId, { defaultLanguage: 'de' });
+		expect(merged).toMatchObject({ defaultDocWidth: 'wide', defaultLanguage: 'de' });
+	});
+
+	it('returns null for a non-existent team', async () => {
+		const db = getDb();
+		const res = await updateTeamPreferences(db, '00000000-0000-4000-8000-0000000000ee', {
+			defaultLanguage: 'en',
+		});
+		expect(res).toBeNull();
 	});
 });

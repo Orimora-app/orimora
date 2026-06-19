@@ -220,6 +220,44 @@ export async function updateTeam(db: Db, teamId: string, input: UpdateTeamInput)
 	return updated ?? null;
 }
 
+export interface UpdateTeamPreferencesInput {
+	defaultDocWidth?: 'normal' | 'wide';
+	defaultLanguage?: string;
+	maxRevisionsPerDocument?: number;
+}
+
+/**
+ * Merges a partial preferences patch into the team's stored preferences JSON and
+ * persists it. Returns the updated preferences, or `null` if the team does not
+ * exist. Caller verifies `settings.team_edit`. Keeps the read-merge-write in the
+ * service so routes never touch the `teams` table directly (routes/CLAUDE.md).
+ */
+export async function updateTeamPreferences(
+	db: Db,
+	teamId: string,
+	input: UpdateTeamPreferencesInput
+): Promise<Record<string, unknown> | null> {
+	const [row] = await db
+		.select({ preferences: teams.preferences })
+		.from(teams)
+		.where(eq(teams.id, teamId))
+		.limit(1);
+	if (!row) return null;
+
+	const base =
+		row.preferences && typeof row.preferences === 'object' && !Array.isArray(row.preferences)
+			? (row.preferences as Record<string, unknown>)
+			: {};
+	const next = { ...base, ...input };
+
+	const [updated] = await db
+		.update(teams)
+		.set({ preferences: next, updatedAt: new Date() })
+		.where(eq(teams.id, teamId))
+		.returning({ preferences: teams.preferences });
+	return (updated?.preferences as Record<string, unknown> | undefined) ?? next;
+}
+
 /**
  * Permanently deletes a team and all its data (cascades via DB foreign keys).
  * Also clears teamId on all member accounts so they are not stranded.
