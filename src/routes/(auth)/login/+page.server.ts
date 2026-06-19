@@ -1,6 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { createMagicLink, buildMagicLinkUrl } from '$lib/server/auth/magic-link';
 import {
 	isGoogleOAuthConfigured,
 	isMicrosoftOAuthConfigured,
@@ -13,11 +12,12 @@ import {
 } from '$lib/server/services/identity-providers';
 import { identityProviders } from '$lib/server/db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { queueEmail } from '$lib/server/queues';
-import { renderMagicLinkEmail } from '$lib/server/email';
+import { sendMagicLink } from '$lib/server/services/auth/sendMagicLink';
+import { InfrastructureError } from '$lib/server/errors';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
+import { recordAuthAttempt } from '$lib/server/observability/metrics';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { LOCALE_COOKIE_NAME } from '$lib/i18n-config';
-import { logger } from '$lib/server/logger';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -154,19 +154,35 @@ export const actions: Actions = {
 			});
 		}
 
+		const locale = cookies.get(LOCALE_COOKIE_NAME) ?? 'en';
 		try {
-			const token = await createMagicLink(locals.db, email);
-			const link = buildMagicLinkUrl(token);
-			const locale = cookies.get(LOCALE_COOKIE_NAME) ?? 'en';
-			const { subject, html, text } = renderMagicLinkEmail(link, locale);
-			await queueEmail(email, subject, html, text);
+			await sendMagicLink({ db: locals.db }, { email, locale });
+			recordAuthAttempt('magic_link', 'success');
 		} catch (err) {
-			logger.error('Magic link send failed', {
-				error: err instanceof Error ? err.message : String(err),
+			recordAuthAttempt('magic_link', 'failure');
+			if (err instanceof InfrastructureError) {
+				// H-1: DB/Redis down — escalate to the tracker (fatal) instead of
+				// swallowing it, and answer honestly. A neutral 503 reveals nothing
+				// about account existence, so enumeration protection is preserved.
+				getErrorTracker().captureException(err, {
+					level: 'fatal',
+					transaction: 'auth.magicLink',
+					tags: { subsystem: err.subsystem },
+				});
+				return fail(503, {
+					error: 'Sign-in is temporarily unavailable. Please try again shortly.',
+					email,
+				});
+			}
+			// Non-infra (e.g. a template/i18n bug): track at error level, but keep
+			// enumeration protection by falling through to the generic success below.
+			getErrorTracker().captureException(err, {
+				level: 'error',
+				transaction: 'auth.magicLink',
 			});
 		}
 
-		// Always return success to prevent email enumeration
+		// Always return success to prevent email enumeration (non-infra cases only).
 		return { success: true, email };
 	},
 };
