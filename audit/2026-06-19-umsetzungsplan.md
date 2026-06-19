@@ -293,16 +293,16 @@ höherer Schwelle · `.env.example` kommentiert.
 > `ADDRESS_HEADER`/`XFF_DEPTH` (kommentierter Trusted-Proxy-Block). Das `lint:env`-Gate prüft
 > nur `config.ts`-Keys (diese werden in `server.js` via `process.env` gelesen) → unberührt.
 >
-> **M-5 begründet vertagt (dokumentierte Schuld):** Die Sondierung zeigt geringen Grenznutzen
-> für einen Quick-Fix. Reine IP-Buckets: `magic-link:ip:` hat **bereits** ein Email-Bucket
-> daneben (Audit: mitigiert); `verify:ip:` schützt vor **Token-Brute-Force** → IP-Keying ist
-> korrekt (kein Account/Email, nur der Token); `sso-discover:ip:` „verrät nichts über
-> Account-Existenz" (niedrigstes Risiko). Der Haupt-Missbrauchsvektor ist also bereits
-> abgesichert. Die volle M-5-Empfehlung (Account-primär **+ CAPTCHA/PoW-Eskalation** statt
-> harter Sperre) erfordert **neue Infrastruktur** → eigenes Projekt, kein sicherer Quick-Fix;
-> hastiges Umbauen von Auth-Rate-Limits widerspricht §0.1/§8. Optionaler Low-Risk-Einstieg
-> (nicht umgesetzt): `sso-discover` um Email-Primär + höhere IP-Schwelle ergänzen (mindert
-> CGNAT-Lockout am namentlich genannten Beispiel).
+> **M-5 — actionable Teil erledigt (2026-06-19):** `sso-discover` (das namentlich genannte
+> reine-IP-Beispiel, vorher 10/min IP-only) ist jetzt **Account-primär**: E-Mail-Bucket (5/min)
+> als Primärschlüssel + IP nur als **grober DoS-Guard (30/min)**, beide fail-closed, IP-Check
+> wird bei E-Mail-Block übersprungen. Mindert den CGNAT-Lockout (eine NAT sperrt nicht mehr ein
+> ganzes Büro aus), per-Identität-Schutz bleibt; Discovery verrät keine Account-Existenz → sicher.
+> Test deckt den E-Mail-Primär-Pfad ab. **Übrige IP-Buckets — bewusst belassen:** `magic-link`
+> ist bereits IP+Email; `verify:ip:` ist Token-Brute-Force (IP korrekt); OAuth/SSO-Init steht
+> schon bei coarse 30/min (CGNAT-tolerant). **Offen (eigenes Projekt, neue Infra):** PoW/CAPTCHA-
+> Eskalation für die identitätslosen Endpunkte (`passkey:authenticate`, `oauth/token`,
+> `oauth/register`) statt harter IP-Sperre — siehe Backlog §8.
 
 ---
 
@@ -486,3 +486,27 @@ Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
   ein bereits verbundener Editor-Socket bleibt nach dem Trashen offen (separate
   A3-M-12-Connection-Registry-Frage). P0-3 verhindert nur **neues** Laden. _Folgepunkt:_ beim
   Trash optional `registerCollabConnection`-Sockets des Dokuments schließen.
+
+---
+
+## 8. Offener Backlog (Stand 2026-06-19)
+
+Konsolidierte, bewusst vertagte Schuld nach Abschluss des Einstiegssprints. **Keine offenen
+HIGH/MEDIUM-Findings mehr** — alle Audit-Findings sind geschlossen oder begründet herabgestuft.
+Jeder Punkt mit Grund der Vertagung; Reihenfolge ≈ Wert/Aufwand.
+
+| #   | Punkt                                                                                                                                                           | Schwere | Warum offen / Grund                                                                                                                                                                                                                                           | Aufwand |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| B-1 | **PoW/CAPTCHA-Eskalation** für identitätslose unauth. Endpunkte (`passkey:authenticate`, `oauth/token`, `oauth/register`) statt harter IP-Sperre (Rest von M-5) | LOW–MED | Braucht **neue Infrastruktur** (PoW/CAPTCHA); eigenes Projekt. CGNAT-Hauptfälle (sso-discover/magic-link) sind bereits account-primär; OAuth-Init steht coarse.                                                                                               | L       |
+| B-2 | **`documentRepository`** (Soft-Delete by-default, koppelt Access-Predicate + `deletedAt`)                                                                       | LOW     | Grenznutzen niedrig: Reader sind nach Phase 0 korrekt, das **blockierende Soft-Delete-Gate** verhindert Drift. Voll-Repo wäre die in §0.1 abgelehnte anämische Boilerplate.                                                                                   | M–L     |
+| B-3 | **~17 spezialisierte Fehlerklassen** unter die Taxonomie hängen (v. a. OAuth/SCIM)                                                                              | LOW     | Diese haben **eigenes Protokoll-Mapping** (`scimErrorResponse`, OAuth-Error-Responses) → `kind` brächte aktuell keinen Nutzen. Opportunistisch beim Anfassen.                                                                                                 | M       |
+| B-4 | **`mapAppError` in weitere Nicht-AccessDenied-Catches** + `parseBody`/`parseQuery`/`guard` konsequent                                                           | LOW     | Cross-Cutting-Konsolidierung; die 43 AccessDenied-Routen sind durch. Opportunistisch.                                                                                                                                                                         | M       |
+| B-5 | **Repo-Boundary-Gate** (`users`/`teams`-Writes nur im Repo)                                                                                                     | LOW     | Wert gesunken: die **echt geteilten** Write-Muster (Identität/C1, JIT-Bind) sind bereits zentral; Domänen-Writes bleiben korrekt in ihren Services → ein Gate würde sie fälschlich flaggen. Erst sinnvoll nach `documentRepository`/breiterer Repo-Migration. | M       |
+| B-6 | **Migration-Runner-Härtung (§6a):** `ALTER TYPE … ADD VALUE` außerhalb TX/Savepoint                                                                             | LOW     | **Präventiv** — Prod-Enum verifiziert gesund; betrifft nur den seltenen Savepoint-Fallback-Repair-Pfad (laut, nicht still). Deploy-kritischer Code → mit Sorgfalt.                                                                                            | S–M     |
+| B-7 | **`api/v1/documents/*`-Handler entschlacken** (fette Handler → Use-Cases)                                                                                       | LOW     | Lesbarkeit/Wartbarkeit; keine Korrektheits-/Sicherheitslücke.                                                                                                                                                                                                 | M       |
+| B-8 | **Einzelne Route-Reads** im Handler (z. B. `deleteTeam`-Vorabread)                                                                                              | LOW     | Das Layering-Gate erfasst nur **Writes**; diese Reads sind harmlos. Beim Anfassen in Services ziehen.                                                                                                                                                         | S       |
+| B-9 | **Collab/Trash-Folgepunkte (§7):** `yjsDocuments`-Cache bei Soft-Delete abräumen · offene Editor-Sockets bei Trash zwangstrennen                                | LOW     | Lese-Guard (P0-3) greift bereits; rein hygienisch. Im Permanent-Delete/Restore-Pfad mitziehen.                                                                                                                                                                | S–M     |
+
+**Empfohlene Reihenfolge, falls fortgesetzt:** B-1 (einziger mit echtem Sicherheitswert, aber
+Infra-Projekt) → sonst rein opportunistisch beim nächsten Anfassen der jeweiligen Dateien. Nichts
+davon ist akut; die Patterns sind durch Gates dauerhaft erzwungen.
