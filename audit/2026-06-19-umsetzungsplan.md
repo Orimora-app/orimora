@@ -402,6 +402,12 @@ streak_milestone`. **Defekt** = diese 5 fehlen → Kommentar-/Gamification-Notif
 
 ## 6b. Learnings (2026-06-19, nach dem Reviewer-Feedback)
 
+> **⚠️ Teilweise überholt durch §9 (Nachtrag, später am 2026-06-19).** Dieser Abschnitt
+> wurde **mitten** im Sprint geschrieben. Drei Aussagen unten waren zu defensiv und sind in
+> §9 **revidiert + umgesetzt** worden — sie sind unten inline markiert (`→ §9`). Die
+> mittsessions-Haltung bleibt **bewusst** stehen, weil ihr Kippen selbst die Kernlehre ist
+> (Learning #2). Maßgeblich für den Endstand ist **§9**.
+
 Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
 
 1. **Fundament ≠ Adoption.** Wir bauten `errors.ts`/`handleAppError`/`userRepository`/Gates früh,
@@ -434,10 +440,17 @@ Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
 > scharf** (`lint:layering`). Je Use-Case Tests; svelte-check 0.
 >
 > **`users`-Write-Zentralisierung — bewusst invariantengetrieben, nicht anämisch (C1 erledigt):**
+> **→ §9: REVIDIERT + UMGESETZT.** Die hier vertretene Haltung („durch ein dünnes Repository zu
+> zwingen wäre anämische Boilerplate, sie bleiben in ihren Services") war zu defensiv. In §9 sind
+> **alle** `users`-Writes (12 Dateien) durch `userRepository` geführt — mit **semantischen +
+> generischen** Methoden (kein anämischer Setter-Wall) und einem **blockierenden Gate**. Der
+> Reviewer-Treiber war der Schema-Blast-Radius, nicht die Methodenform. Der C1-Teil unten bleibt
+> korrekt und gilt weiter.
+>
 > Die 14 `users`-Schreib-Dateien sind **heterogen**; viele sind kohärente Domänen-Operationen
 > (Anonymisierung in `account-deletion`, XP/Opt-out in `gamification`, Quota-Counter, Avatar,
-> SCIM-Provisionierung). Diese durch ein dünnes Repository zu zwingen wäre die in §0.1 abgelehnte
-> anämische Boilerplate — sie bleiben korrekt in ihren Services (echte SoC, keine Streuung). Der
+> SCIM-Provisionierung). ~~Diese durch ein dünnes Repository zu zwingen wäre die in §0.1 abgelehnte
+> anämische Boilerplate~~ (→ §9 widerlegt: semantische Methoden lösen genau das). Der
 > **tatsächlich zentralisierbare Schema-/Invarianten-Kern ist die E-Mail-Identitäts-Normalisierung
 > (C1)**: alle 8 E-Mail-Write/Lookup-Sites laufen jetzt über den Phase-1-`normalizeEmail`-Helper
 > (`log-pii`, `scim/mapEmail` **inkl. behobener Trim-Drift**, `email-change`, `invitations`,
@@ -454,7 +467,10 @@ Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
 > vertrags-korrekte Pendant **`mapAppError`** (subsumiert `mapAccessDeniedError` + Taxonomie +
 > **Infra-Eskalation zum Tracker**, gibt `{status,message}` für `fail()` zurück). Adoptiert in 3
 > repräsentativen Routen (`documents.delete/update`, `collections.create`) — Domain/Validation→4xx
-> statt 500, Infra→503+`fatal`. `handleAppError` bleibt für `error()`-Kontexte (Page-Loads).
+> statt 500, Infra→503+`fatal`. ~~`handleAppError` bleibt für `error()`-Kontexte (Page-Loads).~~
+> **→ §9: `handleAppError` ist gelöscht** — es hatte 0 echte Aufrufer und duplizierte
+> `mapAppError`; `error()`-Kontexte rufen `mapAppError` + `error(status, message)`. `mapAppError`
+> ist die **eine** Boundary.
 >
 > **`mapAppError` flächendeckend ausgerollt (2026-06-19):** alle **43** Routen mit
 > `mapAccessDeniedError`-Pattern nutzen jetzt `mapAppError` (Domain→400/Validation→422 statt 500,
@@ -464,9 +480,11 @@ Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
 > Dabei zwei **vorbestehende** Pipeline-Rotfärbungen behoben (v1/me-Link-Header-Test-Drift +
 > 2 useless-spread-Warnungen) — auf HEAD via Stash als unabhängig bestätigt.
 >
-> **Weiterhin offen (dokumentierte, opportunistische Schuld):** restliche ~17 Fehlerklassen (v. a.
-> OAuth/SCIM mit **eigenem** Protokoll-Mapping — geringer Nutzen), Repo-Boundary-Gate, M-5
-> Account-Dimension, einzelne Route-**Reads**, `documentRepository`.
+> **Weiterhin offen (Stand mittsessions — inzwischen überwiegend erledigt, → §9):**
+> ~~restliche ~17 Fehlerklassen~~ (→ §9 erledigt: klassifiziert oder bewusst als Protokoll-Boundary
+> ausgeschlossen, Registry in `errors.ts`), ~~Repo-Boundary-Gate~~ (→ §9 gebaut + blockierend),
+> ~~M-5 Account-Dimension~~ (→ erledigt, `6596e44`), einzelne Route-**Reads** (offen, B-8),
+> `documentRepository` (offen, B-2 — jetzt natürliche Fortsetzung). Aktueller Backlog: §8.
 
 ## 7. Restrisiken & offene Punkte
 
