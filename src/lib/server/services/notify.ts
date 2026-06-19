@@ -13,6 +13,7 @@ import { config, isWebPushConfigured } from '$lib/server/config';
 import { listTeamUserIdsExcluding } from './users';
 import { listDocumentReaderIds } from './access-control';
 import { comments, documents } from '$lib/server/db/schema';
+import { notificationRepository } from '$lib/server/repositories/notificationRepository';
 import { sendPush } from './web-push';
 import { bus } from '$lib/server/event-bus';
 import type { DbOrTx as Db } from '$lib/server/db';
@@ -99,9 +100,8 @@ export async function notify(db: Db, input: NotifyInput): Promise<void> {
 		// ── Channel 1: in-app bell row ──────────────────────────────────────
 		let notifId: string | null = null;
 		if (prefs.inApp) {
-			const [row] = await db
-				.insert(notifications)
-				.values({
+			const [row] = await notificationRepository
+				.insert(db, {
 					userId: input.userId,
 					teamId: input.teamId,
 					type,
@@ -297,9 +297,9 @@ export async function notifyMany(
 		const inAppRecipients = eligible.filter((e) => e.inApp);
 		const notifIdByUser = new Map<string, string>();
 		if (inAppRecipients.length > 0) {
-			const inserted = await db
-				.insert(notifications)
-				.values(
+			const inserted = await notificationRepository
+				.insert(
+					db,
 					inAppRecipients.map(({ r, body }) => ({
 						userId: r.id,
 						teamId: base.teamId,
@@ -370,10 +370,9 @@ export async function notifyMany(
 		}
 
 		if (emailedIds.length > 0) {
-			await db
-				.update(notifications)
-				.set({ emailSent: true })
-				.where(inArray(notifications.id, emailedIds));
+			await notificationRepository.updateWhere(db, inArray(notifications.id, emailedIds), {
+				emailSent: true,
+			});
 		}
 	} catch (err) {
 		// Notifications are non-critical — log and continue (mirrors notify()).

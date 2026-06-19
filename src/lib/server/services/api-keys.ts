@@ -5,6 +5,7 @@ import { logger } from '$lib/server/logger';
 import { config } from '$lib/server/config';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { apiKeyRepository } from '$lib/server/repositories/apiKeyRepository';
 import {
 	shouldRecordLastUsed,
 	__resetLastUsedThrottleForTests,
@@ -62,9 +63,8 @@ export async function createApiKey(
 	const keyPrefix = raw.slice(0, 10);
 
 	const key = firstRowOrThrow(
-		await db
-			.insert(apiKeys)
-			.values({
+		await apiKeyRepository
+			.insert(db, {
 				userId,
 				teamId,
 				name,
@@ -118,10 +118,12 @@ export async function revokeApiKey(
 	userId: string,
 	teamId: string
 ): Promise<boolean> {
-	const result = await db
-		.update(apiKeys)
-		.set({ revokedAt: new Date() })
-		.where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId), eq(apiKeys.teamId, teamId)))
+	const result = await apiKeyRepository
+		.updateWhere(
+			db,
+			and(eq(apiKeys.id, id), eq(apiKeys.userId, userId), eq(apiKeys.teamId, teamId)),
+			{ revokedAt: new Date() }
+		)
 		.returning({ id: apiKeys.id });
 	return result.length > 0;
 }
@@ -138,10 +140,8 @@ export async function setApiKeyRestrictedMode(
 	userId: string,
 	restrictedMode: boolean
 ): Promise<boolean> {
-	const result = await db
-		.update(apiKeys)
-		.set({ restrictedMode })
-		.where(and(eq(apiKeys.id, keyId), eq(apiKeys.userId, userId)))
+	const result = await apiKeyRepository
+		.updateWhere(db, and(eq(apiKeys.id, keyId), eq(apiKeys.userId, userId)), { restrictedMode })
 		.returning({ id: apiKeys.id });
 	return result.length > 0;
 }
@@ -223,10 +223,8 @@ export async function validateApiKey(db: Db, rawToken: string): Promise<Validate
 	if (row.suspendedAt) return null;
 
 	if (shouldRecordLastUsedAt(row.id, Date.now())) {
-		void db
-			.update(apiKeys)
-			.set({ lastUsedAt: new Date() })
-			.where(eq(apiKeys.id, row.id))
+		void apiKeyRepository
+			.updateWhere(db, eq(apiKeys.id, row.id), { lastUsedAt: new Date() })
 			.catch((err) =>
 				logger.warn('Failed to update API key lastUsedAt', { error: String(err) })
 			);

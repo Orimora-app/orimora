@@ -9,6 +9,7 @@ import {
 import { logger } from '$lib/server/logger';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { notificationRepository } from '$lib/server/repositories/notificationRepository';
 
 /**
  * Defensive guard for `notification_preferences.muted_types`. Since F-21-004 the
@@ -136,9 +137,8 @@ export async function createNotification(
 	if (muted.includes(input.type)) return null;
 
 	const row = firstRowOrThrow(
-		await db
-			.insert(notifications)
-			.values({
+		await notificationRepository
+			.insert(db, {
 				userId: input.userId,
 				teamId: input.teamId,
 				type: input.type,
@@ -159,26 +159,25 @@ export async function createNotification(
  * Marks one notification as read. Only allowed for the owning user.
  */
 export async function markRead(db: Db, id: string, userId: string): Promise<boolean> {
-	const result = await db
-		.update(notifications)
-		.set({ read: true })
-		.where(and(eq(notifications.id, id), eq(notifications.userId, userId)))
+	const result = await notificationRepository
+		.updateWhere(db, and(eq(notifications.id, id), eq(notifications.userId, userId)), {
+			read: true,
+		})
 		.returning({ id: notifications.id });
 	return result.length > 0;
 }
 
 /** Marks all notifications for a user as read. */
 export async function markAllRead(db: Db, userId: string, teamId: string): Promise<void> {
-	await db
-		.update(notifications)
-		.set({ read: true })
-		.where(
-			and(
-				eq(notifications.userId, userId),
-				eq(notifications.teamId, teamId),
-				eq(notifications.read, false)
-			)
-		);
+	await notificationRepository.updateWhere(
+		db,
+		and(
+			eq(notifications.userId, userId),
+			eq(notifications.teamId, teamId),
+			eq(notifications.read, false)
+		),
+		{ read: true }
+	);
 }
 
 // ── Preferences ───────────────────────────────────────────────────────────────
@@ -263,9 +262,9 @@ export async function pruneOldNotifications(db: Db): Promise<number> {
 	const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
 	let total = 0;
 	for (;;) {
-		const batch = await db
-			.delete(notifications)
-			.where(
+		const batch = await notificationRepository
+			.deleteWhere(
+				db,
 				inArray(
 					notifications.id,
 					db
@@ -304,9 +303,9 @@ export async function pruneOldNotifications(db: Db): Promise<number> {
  * orphan set is sparse, so a `LIMIT`ed batch loop would just re-scan the table.
  */
 export async function pruneOrphanedNotifications(db: Db): Promise<number> {
-	const deleted = await db
-		.delete(notifications)
-		.where(
+	const deleted = await notificationRepository
+		.deleteWhere(
+			db,
 			and(
 				isNotNull(notifications.entityId),
 				or(
@@ -342,8 +341,7 @@ export async function pruneOrphanedNotifications(db: Db): Promise<number> {
 
 /** Marks a notification as email-sent. */
 export async function markEmailSent(db: Db, notificationId: string): Promise<void> {
-	await db
-		.update(notifications)
-		.set({ emailSent: true })
-		.where(eq(notifications.id, notificationId));
+	await notificationRepository.updateWhere(db, eq(notifications.id, notificationId), {
+		emailSent: true,
+	});
 }

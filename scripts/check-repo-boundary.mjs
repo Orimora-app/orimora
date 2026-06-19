@@ -32,6 +32,8 @@ const SCAN_DIR = 'src';
 export const TABLE_REPOS = {
 	users: 'src/lib/server/repositories/userRepository.ts',
 	teams: 'src/lib/server/repositories/teamRepository.ts',
+	notifications: 'src/lib/server/repositories/notificationRepository.ts',
+	apiKeys: 'src/lib/server/repositories/apiKeyRepository.ts',
 };
 
 const WRITE_RE =

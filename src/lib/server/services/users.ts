@@ -21,6 +21,8 @@ import { deleteAllSessionsForUser } from '$lib/server/auth/session';
 import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
 import { countTeamAdmins } from './groups';
 import { userRepository } from '../repositories/userRepository';
+import { apiKeyRepository } from '../repositories/apiKeyRepository';
+import { notificationRepository } from '../repositories/notificationRepository';
 
 import type { DbOrTx as Db } from '$lib/server/db';
 
@@ -354,10 +356,13 @@ export async function mergeUserPreferences(db: Db, userId: string, teamId: strin
 export async function revokeUserCredentials(tx: Db, userId: string): Promise<void> {
 	const now = new Date();
 	await deleteAllSessionsForUser(tx, userId);
-	await tx
-		.update(apiKeys)
-		.set({ revokedAt: now })
-		.where(and(eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt)));
+	await apiKeyRepository.updateWhere(
+		tx,
+		and(eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt)),
+		{
+			revokedAt: now,
+		}
+	);
 	await tx
 		.update(oauthAccessTokens)
 		.set({ revokedAt: now })
@@ -443,7 +448,7 @@ export async function deleteUserAccount(db: Db, userId: string, teamId: string) 
 		await tx.delete(mfaTotp).where(eq(mfaTotp.userId, userId));
 		await tx.delete(webauthnCredentials).where(eq(webauthnCredentials.userId, userId));
 		await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.userId, userId));
-		await tx.delete(notifications).where(eq(notifications.userId, userId));
+		await notificationRepository.deleteWhere(tx, eq(notifications.userId, userId));
 		await tx.delete(documentViews).where(eq(documentViews.userId, userId));
 
 		return true;

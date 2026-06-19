@@ -19,13 +19,13 @@ import {
 	users,
 	groups,
 	groupMemberships,
-	notifications,
 } from '$lib/server/db/schema';
 import type { NewRequiredDocument } from '$lib/server/db/schema/required-documents';
 import { canReadDocument } from '$lib/server/services/access-control';
 import { logger } from '$lib/server/logger';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { notificationRepository } from '$lib/server/repositories/notificationRepository';
 
 // ─── Target-group helpers (Option A: scope='group' targets the join table) ────
 
@@ -1037,7 +1037,7 @@ export async function notifyAffectedUsers(
 	}));
 
 	try {
-		await db.insert(notifications).values(rows);
+		await notificationRepository.insert(db, rows);
 	} catch (err) {
 		logger.error('notifyAffectedUsers failed', {
 			requiredDocumentId: reqDoc.id,

@@ -9,6 +9,7 @@ import {
 } from '$lib/server/db/schema';
 import { assertResourceAccess, AccessDeniedError, type ServiceActor } from './access-control';
 import { createApiKey } from './api-keys';
+import { apiKeyRepository } from '$lib/server/repositories/apiKeyRepository';
 import { setCollectionScopes } from './api-key-access';
 import { logAuditEvent } from './audit';
 
@@ -204,10 +205,11 @@ export async function revokeFolderShare(
 		// Revoke the backing read credential (pull shares only — git_mirror has no
 		// api_key_id). Team-scoped; any collection admin who manages the share may revoke.
 		if (conn.apiKeyId !== null) {
-			await tx
-				.update(apiKeys)
-				.set({ revokedAt: new Date() })
-				.where(and(eq(apiKeys.id, conn.apiKeyId), eq(apiKeys.teamId, actor.teamId)));
+			await apiKeyRepository.updateWhere(
+				tx,
+				and(eq(apiKeys.id, conn.apiKeyId), eq(apiKeys.teamId, actor.teamId)),
+				{ revokedAt: new Date() }
+			);
 		}
 		await tx.delete(folderConnections).where(eq(folderConnections.id, conn.id));
 
