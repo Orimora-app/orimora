@@ -1,4 +1,5 @@
 import { and, isNull, lt, inArray } from 'drizzle-orm';
+import { ValidationError } from '../errors';
 import { extname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { attachments } from '$lib/server/db/schema';
@@ -93,12 +94,11 @@ const EXT_TO_MIME: Record<string, string> = {
  * maps it directly; the MCP tool surfaces `.message` as a tool error. Distinct
  * from `QuotaExceededError`, which callers handle separately.
  */
-export class AttachmentValidationError extends Error {
+export class AttachmentValidationError extends ValidationError {
 	readonly code: 'empty' | 'too_large' | 'unsupported_type' | 'magic_mismatch';
 	readonly httpStatus: number;
 	constructor(code: AttachmentValidationError['code'], message: string, httpStatus: number) {
 		super(message);
-		this.name = 'AttachmentValidationError';
 		this.code = code;
 		this.httpStatus = httpStatus;
 	}

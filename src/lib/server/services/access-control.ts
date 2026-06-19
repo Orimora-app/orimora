@@ -34,6 +34,7 @@ import {
 	type PermissionLevel,
 } from '$lib/server/db/schema';
 import type { Capability } from '$lib/server/policies/capabilities';
+import { AuthzError } from '$lib/server/errors';
 import {
 	getEffectiveCollectionPermission,
 	getEffectiveCollectionPermissionsBulk,
@@ -74,7 +75,7 @@ export type RequiredLevel = 'read' | 'write' | 'admin';
 /** Structured error codes for deterministic 4xx mapping. */
 export type AccessDeniedCode = 'NOT_FOUND' | 'NO_PERMISSION' | 'NO_CAPABILITY';
 
-export class AccessDeniedError extends Error {
+export class AccessDeniedError extends AuthzError {
 	readonly code: AccessDeniedCode;
 	readonly resource: ResourceSpec;
 	readonly capability: Capability | null;

@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { storageObjects, users, teams } from '$lib/server/db/schema';
 import { firstRowOrThrow } from '$lib/server/db';
 import { config } from '$lib/server/config';
+import { DomainError } from '$lib/server/errors';
 import type { DbOrTx as Db } from '$lib/server/db';
 import type { StorageObjectKind } from '$lib/server/db/schema/storage-objects';
 
@@ -54,7 +55,7 @@ import type { StorageObjectKind } from '$lib/server/db/schema/storage-objects';
  * this and translate to HTTP 413 with a structured payload so the
  * frontend can show a specific banner per scope.
  */
-export class QuotaExceededError extends Error {
+export class QuotaExceededError extends DomainError {
 	constructor(
 		public readonly scope: 'team' | 'user',
 		public readonly status: {
@@ -66,7 +67,6 @@ export class QuotaExceededError extends Error {
 		}
 	) {
 		super(`Storage quota exceeded (${scope})`);
-		this.name = 'QuotaExceededError';
 	}
 }
 

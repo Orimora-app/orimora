@@ -6,16 +6,16 @@ import { config } from '../config';
 import { logger } from '../logger';
 import { normalizeEmail } from '../utils/normalize-email';
 import { userRepository } from '../repositories/userRepository';
+import { DomainError } from '../errors';
 import { pseudonymiseEmailForLogs } from './log-pii';
 
 /**
  * Thrown when a new user tries to register but registration is disabled.
  * Callers should catch this to show a user-friendly message.
  */
-export class RegistrationDisabledError extends Error {
+export class RegistrationDisabledError extends DomainError {
 	constructor() {
 		super('Registration is currently disabled');
-		this.name = 'RegistrationDisabledError';
 	}
 }
 

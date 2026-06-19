@@ -53,6 +53,7 @@
 
 import { getRedis } from '$lib/server/redis';
 import { logger } from '$lib/server/logger';
+import { InfrastructureError } from '$lib/server/errors';
 
 const CHALLENGE_TTL_SECONDS = 5 * 60;
 const KEY_PREFIX = 'webauthn:';
@@ -62,11 +63,9 @@ const KEY_PREFIX = 'webauthn:';
  * surface this as a server error and refuse the WebAuthn flow — never
  * fall back to "treat as missing challenge".
  */
-export class WebAuthnStoreUnavailable extends Error {
+export class WebAuthnStoreUnavailable extends InfrastructureError {
 	constructor(cause: unknown) {
-		super('WebAuthn challenge store is unavailable');
-		this.name = 'WebAuthnStoreUnavailable';
-		this.cause = cause;
+		super('redis', { cause, message: 'WebAuthn challenge store is unavailable' });
 	}
 }
 

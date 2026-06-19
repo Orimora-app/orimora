@@ -7,14 +7,14 @@ import { logger } from '$lib/server/logger';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
 import { normalizeEmail } from '$lib/server/utils/normalize-email';
 import { userRepository } from '$lib/server/repositories/userRepository';
+import { DomainError } from '$lib/server/errors';
 import { getTeamPreferences } from './teams';
 import { emailDomainAllowed } from './identity-providers';
 
 /** Raised when an invite targets an email outside the team's allowed domains. */
-export class InvitationDomainError extends Error {
+export class InvitationDomainError extends DomainError {
 	constructor() {
 		super("This email domain is not permitted for this team's allowed-domains policy.");
-		this.name = 'InvitationDomainError';
 	}
 }
 
@@ -24,10 +24,9 @@ export class InvitationDomainError extends Error {
  * across tenants (it would strip the victim of their original team and hand
  * their account to the inviting team's admin).
  */
-export class InviteAccountConflictError extends Error {
+export class InviteAccountConflictError extends DomainError {
 	constructor() {
 		super('This account already belongs to another team and cannot be moved by an invite.');
-		this.name = 'InviteAccountConflictError';
 	}
 }
 

@@ -1,4 +1,5 @@
 import { eq, and, asc, ne, inArray, isNull, count } from 'drizzle-orm';
+import { DomainError } from '../errors';
 import {
 	users,
 	groups,
@@ -26,10 +27,9 @@ import type { DbOrTx as Db } from '$lib/server/db';
  * A3-M-10: thrown when suspending/deactivating a user would leave the team with
  * zero administrators (tenant lockout).
  */
-export class LastAdminError extends Error {
+export class LastAdminError extends DomainError {
 	constructor() {
 		super('Cannot suspend the last administrator of the team.');
-		this.name = 'LastAdminError';
 	}
 }
 

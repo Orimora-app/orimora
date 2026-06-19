@@ -41,6 +41,7 @@
  */
 
 import { z } from 'zod';
+import { ValidationError } from '../errors';
 
 /** Default page size when the caller passes no `limit`. */
 export const DEFAULT_LIMIT = 50;
@@ -76,13 +77,11 @@ export const paginationQueryShape = {
  * public error message — both look identical to a caller and exposing
  * the difference would help cursor-fuzzing.
  */
-export class MalformedCursorError extends Error {
+export class MalformedCursorError extends ValidationError {
 	constructor(reason?: string) {
-		super('Invalid pagination cursor.');
-		this.name = 'MalformedCursorError';
 		// `cause` keeps the underlying reason for server-side logs without
 		// leaking it through `error.message` to the API consumer.
-		if (reason) this.cause = new Error(reason);
+		super('Invalid pagination cursor.', reason ? { cause: new Error(reason) } : undefined);
 	}
 }
 
