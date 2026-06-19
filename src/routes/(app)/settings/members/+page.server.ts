@@ -14,7 +14,8 @@ import { and, eq, gt } from 'drizzle-orm';
 import { invitations, groupMemberships, groups } from '$lib/server/db/schema';
 import { getTeamEmailBranding } from '$lib/server/services/teams';
 import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
+import { capabilityUserFromLocals, mapAppError } from '$lib/server/api-helpers';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import {
 	listGroups,
 	updateUserSystemGroup,
@@ -110,9 +111,15 @@ export const actions: Actions = {
 			await queueEmail(parsed.data.email, subject, html, text);
 			return { inviteSuccess: true, invitedEmail: parsed.data.email };
 		} catch (err) {
-			return {
-				inviteError: err instanceof Error ? err.message : 'Could not send invitation',
-			};
+			// H-1 + no raw-error leak: surface classified domain messages; escalate
+			// anything unclassified (DB/queue infra) and answer generically.
+			const mapped = mapAppError(err);
+			if (!mapped)
+				getErrorTracker().captureException(err, {
+					level: 'error',
+					transaction: 'members.invite',
+				});
+			return { inviteError: mapped?.message ?? 'Could not send invitation' };
 		}
 	},
 
@@ -171,9 +178,14 @@ export const actions: Actions = {
 			await queueEmail(inv.email, subject, html, text);
 			return { resendSuccess: true, resentEmail: inv.email };
 		} catch (err) {
-			return {
-				inviteError: err instanceof Error ? err.message : 'Could not resend invitation',
-			};
+			// H-1 + no raw-error leak (see magicLink action / invite above).
+			const mapped = mapAppError(err);
+			if (!mapped)
+				getErrorTracker().captureException(err, {
+					level: 'error',
+					transaction: 'members.resendInvite',
+				});
+			return { inviteError: mapped?.message ?? 'Could not resend invitation' };
 		}
 	},
 

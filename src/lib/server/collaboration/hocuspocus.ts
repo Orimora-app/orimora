@@ -8,6 +8,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { config } from '../config';
 import { logger } from '../logger';
+import { getErrorTracker } from '../observability/error-tracker';
 import { getDb, type DbOrTx } from '../db';
 import { yjsDocuments, documents, users, sessions, teams } from '../db/schema';
 import { getEditorSchema } from '$lib/editor-schema';
@@ -194,9 +195,17 @@ export async function loadCollabInitialState(
 
 		return state;
 	} catch (err) {
+		// H-1: returning null makes Hocuspocus treat the doc as empty — a later store
+		// could then overwrite real content. Escalate at `fatal` (data-loss risk) so
+		// a DB fault during lazy migration is never silently swallowed.
 		logger.error('Failed to convert document content to Yjs state', {
 			documentId,
 			error: err instanceof Error ? err.message : String(err),
+		});
+		getErrorTracker().captureException(err, {
+			level: 'fatal',
+			transaction: 'collab.loadInitialState',
+			tags: { subsystem: 'db' },
 		});
 		return null;
 	}

@@ -9,6 +9,7 @@ import {
 	SESSION_COOKIE_MAX_AGE_SEC,
 } from '$lib/server/auth/session';
 import { logger } from '$lib/server/logger';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
 import {
 	appBaseUrl,
@@ -150,7 +151,14 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, '/login?error=registration_disabled');
 		}
+		// H-1: RegistrationDisabledError handled above; anything left is an
+		// unexpected (most likely DB) failure — escalate so a sign-in outage is
+		// visible instead of every user seeing a generic oauth_failed.
 		logger.error('Microsoft OAuth session creation failed', { error: err });
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'auth.microsoft.session',
+		});
 		throw redirect(303, '/login?error=oauth_failed');
 	}
 

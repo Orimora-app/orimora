@@ -302,7 +302,14 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, '/login?error=registration_disabled');
 		}
+		// H-1: the known business outcomes are handled above; anything left is an
+		// unexpected (most likely DB) failure — escalate so an outage during sign-in
+		// is visible instead of every user just seeing a generic oauth_failed.
 		logger.error('OIDC session creation failed', { error: err });
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'auth.oidc.session',
+		});
 		throw redirect(303, '/login?error=oauth_failed');
 	}
 

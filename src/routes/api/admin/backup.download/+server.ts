@@ -8,6 +8,7 @@ import { getBackupPublicKey, encryptFileToAge } from '$lib/server/services/backu
 import { safeResolveInside } from '$lib/server/utils/path-containment';
 import { config } from '$lib/server/config';
 import { logger } from '$lib/server/logger';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -70,8 +71,15 @@ export const GET: RequestHandler = async (event) => {
 			},
 		});
 	} catch (err) {
+		// H-1: reading/encrypting the backup artifact from disk failed — escalate so
+		// a storage fault is visible to ops, not just logged.
 		logger.error('Backup download failed', {
 			error: err instanceof Error ? err.message : String(err),
+		});
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'admin.backup.download',
+			tags: { subsystem: 'storage' },
 		});
 		return fail('Failed to prepare backup download', 500);
 	} finally {

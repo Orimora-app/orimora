@@ -2,6 +2,8 @@ import type { RequestHandler } from '@sveltejs/kit';
 import type { Queue } from 'bullmq';
 import { ok, fail, requireCapabilityUser } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
+import { logger } from '$lib/server/logger';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import {
 	backupQueue,
 	emailQueue,
@@ -86,7 +88,17 @@ export const GET: RequestHandler = async (event) => {
 			queues: Object.fromEntries(results),
 			checkedAt: new Date().toISOString(),
 		});
-	} catch {
+	} catch (err) {
+		// H-1: the Redis/queue backend is unreachable — escalate (it was previously
+		// a bare catch that returned 503 with no log at all).
+		logger.error('Queue health check failed', {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'admin.queue.health',
+			tags: { subsystem: 'redis' },
+		});
 		return fail('Could not connect to queue backend', 503);
 	}
 };

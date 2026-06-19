@@ -23,6 +23,7 @@ import {
 import type { NewRequiredDocument } from '$lib/server/db/schema/required-documents';
 import { canReadDocument } from '$lib/server/services/access-control';
 import { logger } from '$lib/server/logger';
+import { InfrastructureError } from '$lib/server/errors';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
 import { notificationRepository } from '$lib/server/repositories/notificationRepository';
@@ -208,13 +209,17 @@ export async function completeRequiredDocument(
 			.onConflictDoNothing();
 		return true;
 	} catch (err) {
+		// H-1: `false` here is overloaded with the legitimate "not in scope" outcome
+		// above — swallowing a DB failure into `false` made an outage look like a
+		// business no-op (generic 4xx). Rethrow as a classified infrastructure error
+		// so it surfaces as a tracked 5xx instead (mirrors sendMagicLink.ts).
 		logger.error('completeRequiredDocument failed', {
 			requiredDocumentId,
 			userId,
 			teamId,
 			error: err instanceof Error ? err.message : String(err),
 		});
-		return false;
+		throw new InfrastructureError('db', { cause: err });
 	}
 }
 

@@ -3,6 +3,7 @@ import { requireAuth, ok, fail, parseQuery } from '$lib/server/api-helpers';
 import { searchDocuments } from '$lib/server/services/search';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { logger } from '$lib/server/logger';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { z } from 'zod';
 
 const SEARCH_RESULTS_LIMIT = 10;
@@ -50,7 +51,14 @@ export const GET: RequestHandler = async (event) => {
 		});
 		return ok(results);
 	} catch (err) {
+		// H-1: search is a hot DB path with no mapAppError boundary — escalate so a
+		// Postgres FTS outage is visible to ops instead of only logged.
 		logger.error('Search failed', { error: err instanceof Error ? err.message : String(err) });
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'search',
+			tags: { subsystem: 'db' },
+		});
 		return fail('Search failed', 500);
 	}
 };

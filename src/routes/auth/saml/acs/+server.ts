@@ -138,7 +138,13 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, '/login?error=registration_disabled');
 		}
+		// H-1: known business outcomes handled above; anything left is an unexpected
+		// (most likely DB) failure — escalate so a sign-in outage is visible.
 		logger.error('SAML ACS: session creation failed', { error: err });
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'auth.saml.session',
+		});
 		throw redirect(303, '/login?error=oauth_failed');
 	}
 

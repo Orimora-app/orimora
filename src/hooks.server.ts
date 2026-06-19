@@ -298,7 +298,15 @@ const authHandle: Handle = async ({ event, resolve }) => {
 				event.cookies.delete(SESSION_COOKIE, { path: '/' });
 			}
 		} catch (err) {
+			// H-1: validateSession returns null for an invalid token — reaching here
+			// means an unexpected (most likely DB) failure. Escalate so a DB outage
+			// is visible instead of silently logging every request out, while still
+			// failing closed (clear the cookie).
 			logger.error('Session validation error', { error: err });
+			getErrorTracker().captureException(err, {
+				level: 'error',
+				transaction: 'auth.session.validate',
+			});
 			event.cookies.delete(SESSION_COOKIE, { path: '/' });
 		}
 		return resolve(event);
@@ -391,8 +399,14 @@ const authHandle: Handle = async ({ event, resolve }) => {
 				});
 			}
 		} catch (err) {
+			// H-1: an invalid key returns null; reaching here is an unexpected (most
+			// likely DB) failure → escalate, but still fail closed (record the hit).
 			await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
 			logger.error('API key validation error', { clientIp, error: err });
+			getErrorTracker().captureException(err, {
+				level: 'error',
+				transaction: 'auth.apiKey.validate',
+			});
 		}
 	}
 
@@ -425,8 +439,13 @@ const authHandle: Handle = async ({ event, resolve }) => {
 				});
 			}
 		} catch (err) {
+			// H-1: as above — escalate the unexpected (DB) failure, fail closed.
 			await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
 			logger.error('SCIM token validation error', { clientIp, error: err });
+			getErrorTracker().captureException(err, {
+				level: 'error',
+				transaction: 'auth.scimToken.validate',
+			});
 		}
 	}
 

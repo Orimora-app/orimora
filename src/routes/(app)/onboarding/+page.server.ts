@@ -4,6 +4,8 @@ import type { Actions, PageServerLoad } from './$types';
 import { renderWelcomeEmail, renderInviteEmail } from '$lib/server/email';
 import { logger } from '$lib/server/logger';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
+import { mapAppError } from '$lib/server/api-helpers';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { queueEmail } from '$lib/server/queues';
 import { createInvitation, buildInviteUrl } from '$lib/server/services/invitations';
 import { getTeamEmailBranding, updateTeam } from '$lib/server/services/teams';
@@ -153,6 +155,14 @@ export const actions: Actions = {
 					emailHash: pseudonymiseEmailForLogs(email),
 					error: msg,
 				});
+				// H-1: a per-invite domain error (e.g. already a member) is expected
+				// in this best-effort batch; anything unclassified (DB/queue infra)
+				// must still escalate rather than vanish into a warn-and-continue.
+				if (!mapAppError(err))
+					getErrorTracker().captureException(err, {
+						level: 'error',
+						transaction: 'onboarding.invite',
+					});
 			}
 		}
 

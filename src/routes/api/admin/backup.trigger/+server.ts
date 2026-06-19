@@ -3,6 +3,7 @@ import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { backupQueue } from '$lib/server/queues';
 import { logger } from '$lib/server/logger';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 
 export const POST: RequestHandler = async (event) => {
 	const { capabilityUser } = requireCapabilityUser(event);
@@ -14,8 +15,15 @@ export const POST: RequestHandler = async (event) => {
 		await backupQueue.add('manual', {}, { jobId: `manual-${Date.now()}` });
 		return ok({ queued: true });
 	} catch (err) {
+		// H-1: a failed enqueue means the backup silently never runs — escalate so
+		// the gap is visible to ops, not just logged.
 		logger.error('Failed to queue backup', {
 			error: err instanceof Error ? err.message : String(err),
+		});
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'admin.backup.trigger',
+			tags: { subsystem: 'redis' },
 		});
 		return fail('Failed to queue backup', 500);
 	}

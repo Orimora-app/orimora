@@ -96,7 +96,9 @@ export async function createInvitation(
 		.limit(1);
 
 	if (existing.length > 0) {
-		throw new Error('This email is already a member of the team.');
+		// Domain rule (M-1 taxonomy) so the route surfaces the message cleanly via
+		// mapAppError without treating it as an unexpected error to escalate.
+		throw new DomainError('This email is already a member of the team.');
 	}
 
 	// E1.1: enforce the team's allowed-domains policy at the authoritative point.
