@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
-import { requireApiOrCapability } from './api-helpers';
+import { requireApiOrCapability, mapAppError } from './api-helpers';
+import { DomainError, ValidationError, InfrastructureError } from './errors';
+import { AccessDeniedError } from './services/access-control';
 import type { Capability } from './policies/capabilities';
 
 // ── Test fixtures ──────────────────────────────────────────────────────────
@@ -246,5 +248,60 @@ describe('requireApiOrCapability — cookie path (F-04-002 regression)', () => {
 		});
 		expect(result.apiKey).toBeNull();
 		expect(result.capabilityUser?.isSystemAdmin).toBe(true);
+	});
+});
+
+describe('mapAppError (taxonomy → fail() contract)', () => {
+	const TRACKER_KEY = Symbol.for('orimora.observability.errorTracker');
+
+	it('maps DomainError to 400 with its message', () => {
+		expect(mapAppError(new DomainError('over quota'))).toEqual({
+			status: 400,
+			message: 'over quota',
+		});
+	});
+
+	it('maps ValidationError to 422 with its message', () => {
+		expect(mapAppError(new ValidationError('bad cursor'))).toEqual({
+			status: 422,
+			message: 'bad cursor',
+		});
+	});
+
+	it('delegates AccessDeniedError NOT_FOUND to 404 (no enumeration)', () => {
+		expect(
+			mapAppError(new AccessDeniedError('NOT_FOUND', { kind: 'document', id: 'x' }))
+		).toEqual({
+			status: 404,
+			message: 'Not found',
+		});
+	});
+
+	it('returns null for an unknown error so the caller rethrows (→ 500)', () => {
+		expect(mapAppError(new Error('boom'))).toBeNull();
+	});
+
+	it('escalates InfrastructureError to the tracker (fatal) and returns 503', () => {
+		const captured: Array<Record<string, unknown>> = [];
+		const g = globalThis as Record<symbol, unknown>;
+		const prev = g[TRACKER_KEY];
+		g[TRACKER_KEY] = {
+			enabled: true,
+			captureException: (_e: unknown, ctx?: Record<string, unknown>) =>
+				captured.push(ctx ?? {}),
+			captureMessage: () => {},
+		};
+		try {
+			expect(mapAppError(new InfrastructureError('db'))).toEqual({
+				status: 503,
+				message: 'Service temporarily unavailable',
+			});
+			expect(captured[0]?.level).toBe('fatal');
+			expect((captured[0]?.tags as Record<string, unknown> | undefined)?.subsystem).toBe(
+				'db'
+			);
+		} finally {
+			g[TRACKER_KEY] = prev;
+		}
 	});
 });

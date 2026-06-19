@@ -6,7 +6,7 @@ import {
 	fail,
 	buildGamificationMeta,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { UpdateDocumentSchema } from '$lib/server/schemas/documents';
@@ -58,8 +58,8 @@ export const POST: RequestHandler = async (event) => {
 		try {
 			updated = await saveDocumentContent(db, toServiceActor(event), id, content, text ?? '');
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
-			if (denied) return fail(denied.message, denied.status);
+			const mapped = mapAppError(err, event);
+			if (mapped) return fail(mapped.message, mapped.status);
 			throw err;
 		}
 		if (!updated) return fail('Document not found', 404);
@@ -86,8 +86,8 @@ export const POST: RequestHandler = async (event) => {
 			const updated = await renameDocument(db, toServiceActor(event), id, title);
 			if (!updated) return fail('Document not found', 404);
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
-			if (denied) return fail(denied.message, denied.status);
+			const mapped = mapAppError(err, event);
+			if (mapped) return fail(mapped.message, mapped.status);
 			throw err;
 		}
 		emitDocumentContentUpdated(db, user.teamId, user.id, id);
@@ -99,8 +99,8 @@ export const POST: RequestHandler = async (event) => {
 			const updated = await updateDocument(db, toServiceActor(event), id, { fullWidth });
 			if (!updated) return fail('Document not found', 404);
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
-			if (denied) return fail(denied.message, denied.status);
+			const mapped = mapAppError(err, event);
+			if (mapped) return fail(mapped.message, mapped.status);
 			throw err;
 		}
 	}
@@ -110,8 +110,8 @@ export const POST: RequestHandler = async (event) => {
 			const updated = await updateDocument(db, toServiceActor(event), id, { emoji });
 			if (!updated) return fail('Document not found', 404);
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
-			if (denied) return fail(denied.message, denied.status);
+			const mapped = mapAppError(err, event);
+			if (mapped) return fail(mapped.message, mapped.status);
 			throw err;
 		}
 	}

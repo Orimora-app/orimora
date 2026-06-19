@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 	logAuditFromEvent,
 } from '$lib/server/api-helpers';
 import { DeleteDocumentSchema } from '$lib/server/schemas/documents';
@@ -32,8 +32,8 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		deleted = await deleteDocument(event.locals.db, toServiceActor(event), parsed.data.id);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
-		if (denied) return fail(denied.message, denied.status);
+		const mapped = mapAppError(err, event);
+		if (mapped) return fail(mapped.message, mapped.status);
 		throw err;
 	}
 

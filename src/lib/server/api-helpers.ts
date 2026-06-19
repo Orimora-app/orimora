@@ -6,6 +6,8 @@ import type { Capability } from '$lib/server/policies/capabilities';
 import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
 import type { ApiKeyScope } from '$lib/server/db/schema';
 import { AccessDeniedError, type ServiceActor } from '$lib/server/services/access-control';
+import { AppError, InfrastructureError } from '$lib/server/errors';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { logAuditEvent } from '$lib/server/services/audit';
 import type { AuditOutcome, AuditSeverity } from '$lib/server/db/schema';
 import type { AuditAction } from '$lib/server/services/audit-actions';
@@ -224,6 +226,47 @@ export function mapAccessDeniedError(
 	});
 
 	return mapping;
+}
+
+/**
+ * Maps any classified {@link AppError} to an HTTP `{ status, message }` for the
+ * api-helpers `fail()` contract — the API-surface counterpart of
+ * `handleAppError` (which throws SvelteKit `error()` and is for page/load
+ * contexts). A superset of {@link mapAccessDeniedError}: it also escalates
+ * infrastructure failures to the error tracker at `fatal` (H-1) and maps
+ * domain/validation/authz errors by their `kind`. Returns `null` for unknown
+ * errors — the caller MUST rethrow so `handleError` turns it into a tracked 500.
+ *
+ * @example
+ *   catch (err) {
+ *     const mapped = mapAppError(err, event);
+ *     if (mapped) return fail(mapped.message, mapped.status);
+ *     throw err;
+ *   }
+ */
+export function mapAppError(
+	err: unknown,
+	event?: RequestEvent
+): { status: number; message: string } | null {
+	// AccessDeniedError keeps its structured-code mapping + forensic audit log.
+	const denied = mapAccessDeniedError(err, event);
+	if (denied) return denied;
+
+	if (!(err instanceof AppError)) return null;
+
+	if (err.kind === 'infrastructure') {
+		// Never swallow infra failures — escalate so a DB/Redis outage is visible (H-1).
+		getErrorTracker().captureException(err, {
+			level: 'fatal',
+			transaction: event?.route.id ?? undefined,
+			tags: err instanceof InfrastructureError ? { subsystem: err.subsystem } : undefined,
+		});
+		return { status: 503, message: 'Service temporarily unavailable' };
+	}
+	if (err.kind === 'validation') return { status: 422, message: err.message };
+	if (err.kind === 'domain') return { status: 400, message: err.message };
+	if (err.kind === 'authz') return { status: 403, message: 'Forbidden' };
+	return null;
 }
 
 /**

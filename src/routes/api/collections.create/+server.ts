@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 	logAuditFromEvent,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
@@ -39,8 +39,8 @@ export const POST: RequestHandler = async (event) => {
 		try {
 			await setCollectionTags(event.locals.db, toServiceActor(event), collection.id, tags);
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
-			if (denied) return fail(denied.message, denied.status);
+			const mapped = mapAppError(err, event);
+			if (mapped) return fail(mapped.message, mapped.status);
 			throw err;
 		}
 	}
