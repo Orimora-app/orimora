@@ -126,6 +126,26 @@ export async function revokeApiKey(
 	return result.length > 0;
 }
 
+/**
+ * Flips an API key's restrictedMode (team-wide vs per-collection data access).
+ * Scoped to the owning user so a caller can only change their own keys. Returns
+ * false when no matching key exists. The audit trail (transport-level: actor IP)
+ * stays in the route; this owns only the DB write.
+ */
+export async function setApiKeyRestrictedMode(
+	db: Db,
+	keyId: string,
+	userId: string,
+	restrictedMode: boolean
+): Promise<boolean> {
+	const result = await db
+		.update(apiKeys)
+		.set({ restrictedMode })
+		.where(and(eq(apiKeys.id, keyId), eq(apiKeys.userId, userId)))
+		.returning({ id: apiKeys.id });
+	return result.length > 0;
+}
+
 export interface ValidatedApiKey {
 	/** The api_keys row ID */
 	id: string;

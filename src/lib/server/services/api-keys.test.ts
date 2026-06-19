@@ -4,6 +4,7 @@ import {
 	createApiKey,
 	listApiKeys,
 	revokeApiKey,
+	setApiKeyRestrictedMode,
 	validateApiKey,
 	validateScopes,
 	hasScope,
@@ -264,5 +265,41 @@ describe('API Keys Service (Integration)', () => {
 				cfg.apiKeySecretPrevious = origPrevious;
 			}
 		});
+	});
+});
+
+describe('setApiKeyRestrictedMode (route-layer write moved into the service)', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+	let userId: string;
+
+	beforeAll(async () => {
+		const { team, user } = await seedTestTeam('apikeys-rm-' + Date.now(), getDb());
+		teamId = team.id;
+		userId = user.id;
+	});
+
+	it('flips restrictedMode for the owning user', async () => {
+		const db = getDb();
+		const key = await createApiKey(db, userId, teamId, 'RM Key');
+		const flipped = await setApiKeyRestrictedMode(db, key.id, userId, true);
+		expect(flipped).toBe(true);
+		const [row] = await db
+			.select({ restrictedMode: apiKeys.restrictedMode })
+			.from(apiKeys)
+			.where(eq(apiKeys.id, key.id))
+			.limit(1);
+		expect(row?.restrictedMode).toBe(true);
+	});
+
+	it('returns false for an unknown key id', async () => {
+		const db = getDb();
+		const res = await setApiKeyRestrictedMode(
+			db,
+			'00000000-0000-4000-8000-0000000000dd',
+			userId,
+			true
+		);
+		expect(res).toBe(false);
 	});
 });
