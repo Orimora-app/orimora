@@ -1,17 +1,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
-import { teams, users, collections } from '$lib/server/db/schema';
-import { firstRowOrThrow } from '$lib/server/db';
 import type { Actions, PageServerLoad } from './$types';
 import { renderWelcomeEmail, renderInviteEmail } from '$lib/server/email';
 import { logger } from '$lib/server/logger';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
 import { queueEmail } from '$lib/server/queues';
 import { createInvitation, buildInviteUrl } from '$lib/server/services/invitations';
-import { updateUserSystemGroup } from '$lib/server/services/groups';
-import { getTeamEmailBranding } from '$lib/server/services/teams';
-import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
+import { getTeamEmailBranding, updateTeam } from '$lib/server/services/teams';
+import { createCollection } from '$lib/server/services/collections';
+import { provisionTeamForOwner } from '$lib/server/services/provision-team';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user?.teamId) {
@@ -19,13 +16,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	}
 	return {};
 };
-
-const slugify = (name: string): string =>
-	name
-		.toLowerCase()
-		.trim()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-|-$/g, '');
 
 const teamSchema = z.object({
 	teamName: z
@@ -62,78 +52,28 @@ export const actions: Actions = {
 		}
 
 		const { teamName } = parsed.data;
-		const baseSlug = slugify(teamName);
 
-		let slug = baseSlug;
-		let attempt = 0;
-		while (true) {
-			const existing = await locals.db
-				.select({ id: teams.id })
-				.from(teams)
-				.where(eq(teams.slug, slug))
-				.limit(1);
-			if (existing.length === 0) break;
-			attempt++;
-			slug = `${baseSlug}-${attempt}`;
-		}
+		// Team + system groups + owner-as-admin are provisioned atomically in the
+		// use-case (no partial team on failure); the route only orchestrates the
+		// HTTP shape and the post-commit welcome email.
+		const { teamId, ownerEmail, ownerName } = await provisionTeamForOwner(locals.db, {
+			ownerId: user.id,
+			teamName,
+		});
 
-		const team = firstRowOrThrow(
-			await locals.db
-				.insert(teams)
-				.values({ name: teamName, slug })
-				.returning({ id: teams.id }),
-			'onboarding:createTeam'
-		);
-
-		// F-03-018c / ADR 0004 Phase 1.3+: do NOT write the deprecated
-		// `users.role` column. The system-group membership written below
-		// is the source of truth for authorisation. Order matters:
-		//   1. Bootstrap system groups so `Admins` exists in the new team
-		//      (`migrateUserRoles` is a no-op because the creating user
-		//      isn't on the team yet — `teamId` is set in step 2).
-		//   2. Attach the user to the new team and flip the
-		//      `is_system_admin` lockout-protection flag (independent of
-		//      group memberships, can never be lost via group ops).
-		//   3. Pivot the user into the `Admins` system group via the
-		//      shared service so we get the last-admin guard, transactional
-		//      semantics and identical behaviour to the Members UI.
-		await bootstrapTeamGroups(locals.db, team.id);
-
-		await locals.db
-			.update(users)
-			.set({ teamId: team.id, isSystemAdmin: true, updatedAt: new Date() })
-			.where(eq(users.id, user.id));
-
-		const adminAssignment = await updateUserSystemGroup(locals.db, user.id, team.id, 'Admins');
-		if (!adminAssignment.success) {
-			logger.error('Onboarding failed to attach creating user to Admins group', {
-				userId: user.id,
-				teamId: team.id,
-				reason: adminAssignment.reason,
-			});
-		}
-
-		const [updatedUser] = await locals.db
-			.select({ email: users.email, name: users.name })
-			.from(users)
-			.where(eq(users.id, user.id))
-			.limit(1);
-
-		if (updatedUser?.email) {
-			const userName = updatedUser.name?.trim() || updatedUser.email.split('@')[0] || 'there';
+		if (ownerEmail) {
+			const userName = ownerName?.trim() || ownerEmail.split('@')[0] || 'there';
 			const locale = user.locale ?? 'en';
 			const { subject, html, text } = renderWelcomeEmail({ userName, teamName, locale });
 			try {
-				await queueEmail(updatedUser.email, subject, html, text);
+				await queueEmail(ownerEmail, subject, html, text);
 			} catch (err) {
-				logger.error('Welcome email queue failed after onboarding', {
-					err,
-					email: updatedUser.email,
-				});
+				// No PII in the logger (M-7): the email address is omitted.
+				logger.error('Welcome email queue failed after onboarding', { err });
 			}
 		}
 
-		return { step: 'team' as const, success: true, teamId: team.id };
+		return { step: 'team' as const, success: true, teamId };
 	},
 
 	createCollection: async ({ request, locals }) => {
@@ -152,22 +92,12 @@ export const actions: Actions = {
 			});
 		}
 
-		const collection = firstRowOrThrow(
-			await locals.db
-				.insert(collections)
-				.values({
-					name: parsed.data.collectionName,
-					teamId: locals.user.teamId,
-					createdById: locals.user.id,
-				})
-				.returning({ id: collections.id }),
-			'onboarding:createCollection'
-		);
-
-		await locals.db
-			.update(teams)
-			.set({ defaultCollectionId: collection.id, updatedAt: new Date() })
-			.where(eq(teams.id, locals.user.teamId));
+		const collection = await createCollection(locals.db, {
+			name: parsed.data.collectionName,
+			teamId: locals.user.teamId,
+			createdById: locals.user.id,
+		});
+		await updateTeam(locals.db, locals.user.teamId, { defaultCollectionId: collection.id });
 
 		return { step: 'collection' as const, success: true };
 	},
