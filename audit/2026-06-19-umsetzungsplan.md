@@ -280,6 +280,21 @@ _DoD:_ je Gate `exit 1` aktiv · ein bewusster Verstoß im CI rot gestellt (Gate
 _DoD:_ `sso-discover`/Passkey-Routen mit Account-/Eskalations-Dimension · IP nur sekundär mit
 höherer Schwelle · `.env.example` kommentiert.
 
+> **Umsetzungsstand 2026-06-19:** **L-3 erledigt** — `.env.example` dokumentiert jetzt
+> `ADDRESS_HEADER`/`XFF_DEPTH` (kommentierter Trusted-Proxy-Block). Das `lint:env`-Gate prüft
+> nur `config.ts`-Keys (diese werden in `server.js` via `process.env` gelesen) → unberührt.
+>
+> **M-5 begründet vertagt (dokumentierte Schuld):** Die Sondierung zeigt geringen Grenznutzen
+> für einen Quick-Fix. Reine IP-Buckets: `magic-link:ip:` hat **bereits** ein Email-Bucket
+> daneben (Audit: mitigiert); `verify:ip:` schützt vor **Token-Brute-Force** → IP-Keying ist
+> korrekt (kein Account/Email, nur der Token); `sso-discover:ip:` „verrät nichts über
+> Account-Existenz" (niedrigstes Risiko). Der Haupt-Missbrauchsvektor ist also bereits
+> abgesichert. Die volle M-5-Empfehlung (Account-primär **+ CAPTCHA/PoW-Eskalation** statt
+> harter Sperre) erfordert **neue Infrastruktur** → eigenes Projekt, kein sicherer Quick-Fix;
+> hastiges Umbauen von Auth-Rate-Limits widerspricht §0.1/§8. Optionaler Low-Risk-Einstieg
+> (nicht umgesetzt): `sso-discover` um Email-Primär + höhere IP-Schwelle ergänzen (mindert
+> CGNAT-Lockout am namentlich genannten Beispiel).
+
 ---
 
 ## 5. Sicherheits-Checkliste pro PR (Phase 0 ff.)
