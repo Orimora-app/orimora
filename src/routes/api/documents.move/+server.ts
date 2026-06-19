@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { moveDocument } from '$lib/server/services/documents';
@@ -40,7 +40,7 @@ export const POST: RequestHandler = async (event) => {
 		if (!result) return fail('Document not found or move would be invalid', 400);
 		return ok(result);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

@@ -3,7 +3,7 @@ import {
 	requireUser,
 	parseQuery,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 	fail,
 } from '$lib/server/api-helpers';
 import {
@@ -24,7 +24,7 @@ const querySchema = z.object({
  * `assertResourceAccess('read')` — no separate `findCollection`
  * pre-check is needed (and would in fact be incorrect: it would leak
  * existence of restricted collections via `404 Not found` vs.
- * `403 Access denied`, which the central `mapAccessDeniedError` mapper
+ * `403 Access denied`, which the central `mapAppError` mapper
  * normalises consistently to `404` for the NOT_FOUND class to prevent
  * cross-team enumeration).
  */
@@ -46,7 +46,7 @@ export const GET: RequestHandler = async (event) => {
 			},
 		});
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

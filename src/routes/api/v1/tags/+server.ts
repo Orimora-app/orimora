@@ -9,7 +9,7 @@ import {
 	requireUser,
 	requireApiOrCapability,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { listVisibleTags, createTag } from '$lib/server/services/tags';
 import { hasScope } from '$lib/server/services/api-keys';
@@ -64,7 +64,7 @@ export const POST: RequestHandler = async (event) => {
 		);
 		return json({ data: { id: tag.id, name: tag.name, color: tag.color } }, { status: 201 });
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return restError(denied.message, denied.status);
 		throw err;
 	}

@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { RestoreDocumentSchema } from '$lib/server/schemas/documents';
 import { restoreDocument, restoreDocumentFromRevision } from '$lib/server/services/documents';
@@ -42,7 +42,7 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		restored = await restoreDocument(event.locals.db, toServiceActor(event), id);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

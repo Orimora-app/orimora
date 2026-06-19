@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { assertResourceAccess } from '$lib/server/services/access-control';
 import { UpdateCollectionSchema } from '$lib/server/schemas/collections';
@@ -42,7 +42,7 @@ export const POST: RequestHandler = async (event) => {
 			}
 		);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}
@@ -57,7 +57,7 @@ export const POST: RequestHandler = async (event) => {
 		try {
 			await setCollectionTags(event.locals.db, toServiceActor(event), id, tags);
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return fail(denied.message, denied.status);
 			throw err;
 		}

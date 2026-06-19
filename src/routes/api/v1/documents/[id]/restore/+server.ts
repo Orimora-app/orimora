@@ -5,11 +5,7 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
-import {
-	requireApiOrCapability,
-	toServiceActor,
-	mapAccessDeniedError,
-} from '$lib/server/api-helpers';
+import { requireApiOrCapability, toServiceActor, mapAppError } from '$lib/server/api-helpers';
 import { findDocument, restoreDocument } from '$lib/server/services/documents';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';
@@ -48,7 +44,7 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		restored = await restoreDocument(db, toServiceActor(event), id);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return restError(denied.message, denied.status);
 		throw err;
 	}

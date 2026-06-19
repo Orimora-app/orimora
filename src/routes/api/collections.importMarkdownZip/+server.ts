@@ -22,7 +22,7 @@ const fieldSchema = z.object({
  *   - 4xx body-validation / preconditions / quota → `fail(msg, status)`
  *     (canonical `{ ok: false, error }` shape from `api-helpers.ts`).
  *   - 4xx resource-level (`403` not allowed, `404` not found) →
- *     `throw error(...)` — consistent with `mapAccessDeniedError`
+ *     `throw error(...)` — consistent with `mapAppError`
  *     and every other migrated route in the package. SvelteKit
  *     renders the standard error response; clients that branch on
  *     `response.ok` already handle both shapes.

@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { listFolderShares } from '$lib/server/services/folder-connections';
 
@@ -29,7 +29,7 @@ export const POST: RequestHandler = async (event) => {
 		);
 		return ok({ shares });
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

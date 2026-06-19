@@ -1,11 +1,7 @@
 import { redirect, error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { can } from '$lib/server/policies';
-import {
-	capabilityUserFromLocals,
-	toServiceActor,
-	mapAccessDeniedError,
-} from '$lib/server/api-helpers';
+import { capabilityUserFromLocals, toServiceActor, mapAppError } from '$lib/server/api-helpers';
 import {
 	listIdentityProviders,
 	createIdentityProvider,
@@ -75,7 +71,7 @@ export const actions: Actions = {
 			return { created: true };
 		} catch (err) {
 			if (err instanceof IdentityProviderError) return { error: err.message };
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
 			throw err;
 		}
@@ -110,7 +106,7 @@ export const actions: Actions = {
 			return { created: true };
 		} catch (err) {
 			if (err instanceof IdentityProviderError) return { error: err.message };
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
 			throw err;
 		}
@@ -131,7 +127,7 @@ export const actions: Actions = {
 			});
 			return { toggled: true };
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
 			throw err;
 		}
@@ -150,7 +146,7 @@ export const actions: Actions = {
 			await deleteIdentityProvider(locals.db, toServiceActor(event), id);
 			return { deleted: true };
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
 			throw err;
 		}

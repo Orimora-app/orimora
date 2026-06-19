@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { updateComment, updateCommentSchema } from '$lib/server/services/comments';
 
@@ -25,7 +25,7 @@ export const POST: RequestHandler = async (event) => {
 		if (!comment) return fail('Comment not found or not yours', 404);
 		return ok(comment);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

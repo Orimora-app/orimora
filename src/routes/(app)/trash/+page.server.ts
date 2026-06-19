@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { requirePageUser, toServiceActor, mapAccessDeniedError } from '$lib/server/api-helpers';
+import { requirePageUser, toServiceActor, mapAppError } from '$lib/server/api-helpers';
 import {
 	listDeletedDocuments,
 	restoreDocument,
@@ -30,7 +30,7 @@ export const actions: Actions = {
 				error(404, 'Document not found in trash');
 			}
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) {
 				error(denied.status, denied.message);
 			}

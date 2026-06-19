@@ -4,7 +4,7 @@ import { getEditorBlockFocusHighlight, getNestedDocsPosition } from '$lib/utils/
 import {
 	requirePageUser,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 	capabilityUserFromLocals,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
@@ -123,7 +123,7 @@ export const actions: Actions = {
 				error(404, 'Document not found');
 			}
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) {
 				error(denied.status, denied.message);
 			}

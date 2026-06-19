@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { toggleAutoSend } from '$lib/server/services/push-endpoints';
 
@@ -35,7 +35,7 @@ export const POST: RequestHandler = async (event) => {
 		);
 		return ok({ enabled: parsed.data.enabled });
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

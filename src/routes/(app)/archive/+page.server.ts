@@ -6,7 +6,7 @@ import {
 	capabilityUserFromLocals,
 	requirePageUser,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -34,7 +34,7 @@ export const actions: Actions = {
 				error(404, 'Document not found or not archived');
 			}
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) {
 				error(denied.status, denied.message);
 			}

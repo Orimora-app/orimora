@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { listVisibleTags, createTag, updateTag, deleteTag } from '$lib/server/services/tags';
-import { mapAccessDeniedError, toServiceActor } from '$lib/server/api-helpers';
+import { mapAppError, toServiceActor } from '$lib/server/api-helpers';
 import { z } from 'zod';
 import { TAG_COLOR_PRESETS } from '$lib/utils/tag-presets';
 
@@ -67,7 +67,7 @@ export const actions: Actions = {
 			if (!tag) return { error: 'Could not create tag' };
 			return { success: true, action: 'create' };
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
 			throw err;
 		}
@@ -90,7 +90,7 @@ export const actions: Actions = {
 			if (result === 'duplicate') return { error: 'A tag with this name already exists' };
 			return { success: true, action: 'update' };
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
 			throw err;
 		}
@@ -109,7 +109,7 @@ export const actions: Actions = {
 			await deleteTag(event.locals.db, toServiceActor(event), parsed.data.id);
 			return { success: true, action: 'delete' };
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
 			throw err;
 		}

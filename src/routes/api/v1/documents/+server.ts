@@ -9,7 +9,7 @@ import {
 	requireUser,
 	requireApiOrCapability,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import {
 	listDocuments,
@@ -263,7 +263,7 @@ export const POST: RequestHandler = async (event) => {
 		try {
 			await togglePublish(event.locals.db, toServiceActor(event), doc.id);
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return restError(denied.message, denied.status);
 			throw err;
 		}

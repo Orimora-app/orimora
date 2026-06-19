@@ -10,7 +10,7 @@ import {
 	requireUser,
 	requireApiOrCapability,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import {
 	findDocument,
@@ -129,7 +129,7 @@ export const PATCH: RequestHandler = async (event) => {
 			bodyUpdated = true;
 			// A3-H-20: backlink maintenance moved into saveDocumentContent.
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return restError(denied.message, denied.status);
 			throw err;
 		}
@@ -141,7 +141,7 @@ export const PATCH: RequestHandler = async (event) => {
 			bodyUpdated = true;
 			// A3-H-20: backlink maintenance moved into saveDocumentContent.
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return restError(denied.message, denied.status);
 			throw err;
 		}
@@ -152,7 +152,7 @@ export const PATCH: RequestHandler = async (event) => {
 			if (!updated) return restError('Document not found', 404);
 			bodyUpdated = true;
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return restError(denied.message, denied.status);
 			throw err;
 		}
@@ -165,7 +165,7 @@ export const PATCH: RequestHandler = async (event) => {
 			});
 			if (!updated) return restError('Document not found', 404);
 		} catch (err) {
-			const denied = mapAccessDeniedError(err, event);
+			const denied = mapAppError(err, event);
 			if (denied) return restError(denied.message, denied.status);
 			throw err;
 		}
@@ -188,7 +188,7 @@ export const PATCH: RequestHandler = async (event) => {
 					}
 				);
 			} catch (err) {
-				const denied = mapAccessDeniedError(err, event);
+				const denied = mapAppError(err, event);
 				if (denied) return restError(denied.message, denied.status);
 				throw err;
 			}
@@ -280,7 +280,7 @@ export const DELETE: RequestHandler = async (event) => {
 	try {
 		deleted = await deleteDocument(event.locals.db, toServiceActor(event), event.params.id!);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return restError(denied.message, denied.status);
 		throw err;
 	}

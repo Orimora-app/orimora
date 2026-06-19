@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { requestGitMirrorResync } from '$lib/server/services/folder-git-mirror';
 
@@ -30,7 +30,7 @@ export const POST: RequestHandler = async (event) => {
 		);
 		return ok({ queued: true });
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

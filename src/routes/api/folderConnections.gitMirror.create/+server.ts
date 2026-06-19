@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { createGitMirrorConnection } from '$lib/server/services/folder-git-mirror';
 import { GitMirrorError } from '$lib/server/services/git-mirror-core';
@@ -39,7 +39,7 @@ export const POST: RequestHandler = async (event) => {
 		return ok(conn, 201);
 	} catch (err) {
 		if (err instanceof GitMirrorError) return fail(err.message, 400);
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

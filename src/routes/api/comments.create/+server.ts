@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 	logAuditFromEvent,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
@@ -48,7 +48,7 @@ export const POST: RequestHandler = async (event) => {
 
 		return ok(comment, 201);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

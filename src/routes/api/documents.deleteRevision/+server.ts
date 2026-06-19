@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { deleteRevision } from '$lib/server/services/documents';
 import { z } from 'zod';
@@ -37,7 +37,7 @@ export const POST: RequestHandler = async (event) => {
 			documentId
 		);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { removeTagFromDocument } from '$lib/server/services/tags';
@@ -41,7 +41,7 @@ export const POST: RequestHandler = async (event) => {
 		if (!result) throw error(404, 'Tag assignment not found');
 		return ok({ removed: true });
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

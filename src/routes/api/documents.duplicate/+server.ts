@@ -7,7 +7,7 @@ import {
 	fail,
 	buildGamificationMeta,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { duplicateDocument } from '$lib/server/services/documents';
 import { awardPoints } from '$lib/server/gamification/service';
@@ -26,7 +26,7 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		copy = await duplicateDocument(event.locals.db, toServiceActor(event), parsed.data.id);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

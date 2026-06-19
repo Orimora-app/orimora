@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 	buildGamificationMeta,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
@@ -38,7 +38,7 @@ export const POST: RequestHandler = async (event) => {
 			parsed.data.tagId
 		);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

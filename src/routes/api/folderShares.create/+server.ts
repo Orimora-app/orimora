@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { createFolderShare } from '$lib/server/services/folder-connections';
 import { FOLDER_CONNECTION_SERVICE_TYPES } from '$lib/server/db/schema';
@@ -31,7 +31,7 @@ export const POST: RequestHandler = async (event) => {
 		const share = await createFolderShare(event.locals.db, toServiceActor(event), parsed.data);
 		return ok(share, 201);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

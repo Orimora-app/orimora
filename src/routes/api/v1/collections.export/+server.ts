@@ -1,11 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from '@sveltejs/kit';
-import {
-	requireUser,
-	parseQuery,
-	toServiceActor,
-	mapAccessDeniedError,
-} from '$lib/server/api-helpers';
+import { requireUser, parseQuery, toServiceActor, mapAppError } from '$lib/server/api-helpers';
 import {
 	buildCollectionMarkdownZip,
 	buildCollectionHtmlZip,
@@ -55,7 +50,7 @@ const restError = (message: string, status: number) => json({ error: message }, 
  *      viewers can no longer download Restricted Collections via this
  *      route.
  *
- * `mapAccessDeniedError` collapses NOT_FOUND/NO_PERMISSION/NO_CAPABILITY
+ * `mapAppError` collapses NOT_FOUND/NO_PERMISSION/NO_CAPABILITY
  * into deterministic 404/403 with structured logging (PII-free) — so
  * the route's response shape is uniform regardless of WHY access was
  * denied (no enumeration leak through differential error codes).
@@ -103,7 +98,7 @@ export const GET: RequestHandler = async (event) => {
 			},
 		});
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return restError(denied.message, denied.status);
 		throw err;
 	}

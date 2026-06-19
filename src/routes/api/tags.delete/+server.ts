@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { deleteTag } from '$lib/server/services/tags';
@@ -37,7 +37,7 @@ export const POST: RequestHandler = async (event) => {
 		await deleteTag(event.locals.db, toServiceActor(event), parsed.data.id);
 		return ok({ id: parsed.data.id });
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

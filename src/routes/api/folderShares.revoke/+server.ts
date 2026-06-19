@@ -6,7 +6,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { revokeFolderShare } from '$lib/server/services/folder-connections';
 
@@ -25,7 +25,7 @@ export const POST: RequestHandler = async (event) => {
 		await revokeFolderShare(event.locals.db, toServiceActor(event), parsed.data.id);
 		return ok({ id: parsed.data.id });
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}

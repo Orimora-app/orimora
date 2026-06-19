@@ -5,7 +5,7 @@ import {
 	ok,
 	fail,
 	toServiceActor,
-	mapAccessDeniedError,
+	mapAppError,
 } from '$lib/server/api-helpers';
 import { resolveThread, unresolveThread } from '$lib/server/services/comments';
 import { z } from 'zod';
@@ -30,7 +30,7 @@ export const POST: RequestHandler = async (event) => {
 		if (!comment) return fail('Root comment not found', 404);
 		return ok(comment);
 	} catch (err) {
-		const denied = mapAccessDeniedError(err, event);
+		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);
 		throw err;
 	}
