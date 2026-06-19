@@ -275,6 +275,15 @@ _(Ehrlich: kein eigener Sprint — beim nächsten Anfassen, §8 Ziel-Architektur
 **Phase 5 — Gates scharf.** Soft-Delete-/Layering-/Repo-Gates warn→block für migrierte Pfade.
 _DoD:_ je Gate `exit 1` aktiv · ein bewusster Verstoß im CI rot gestellt (Gate-Test).
 
+> **Umsetzungsstand 2026-06-19:** **Soft-Delete-Gate scharf geschaltet** — der Reader-Pfad ist
+> vollständig migriert (Phase 0 + Allowlist → 0 Violations), also blockiert das Gate jetzt
+> (`exit 1` bei neuem ungefiltertem Reader **oder** veralteter Allowlist-Zeile). Scanner in eine
+> testbare `scanSoftDeleteReaders()`-Funktion extrahiert (CLI-Guard via `import.meta.url`) +
+> 3 Gate-Tests (`src/tests/check-soft-delete-readers.test.ts`: Verstoß wird geflaggt,
+> camelCase/raw-SQL/Test-Dateien nicht, stale-Allowlist erkannt). CI-grün (aktuell 0 Violations).
+> **Layering-/Repo-Gates bleiben offen** — ihre Pfade sind noch nicht migriert (hängen an dem
+> vertagten `documentRepository`/Transport-Layering), daher hier noch nichts scharfzuschalten.
+
 **Phase 6 — Rate-Limit & Config.** Account-primäre Buckets auf unauth. Endpunkten (M-5),
 `.env.example` + Deployment-Doku um `ADDRESS_HEADER`/`XFF_DEPTH` (L-3, trivial).
 _DoD:_ `sso-discover`/Passkey-Routen mit Account-/Eskalations-Dimension · IP nur sekundär mit
