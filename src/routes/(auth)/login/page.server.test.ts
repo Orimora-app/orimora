@@ -21,6 +21,7 @@ vi.mock('$lib/server/rate-limit', () => ({
 }));
 
 import { actions } from './+page.server';
+import { checkRateLimit } from '$lib/server/rate-limit';
 
 const TRACKER_KEY = Symbol.for('orimora.observability.errorTracker');
 
@@ -96,5 +97,39 @@ describe('login magicLink action — H-1 infrastructure escalation', () => {
 
 		expect(res.status).toBe(400);
 		expect(captured).toHaveLength(0);
+	});
+});
+
+describe('login checkSso action — M-5 account-primary rate limit', () => {
+	function ssoEvent(opts: { email: string; ip: string }) {
+		const form = new FormData();
+		form.set('email', opts.email);
+		const request = new Request('http://localhost/login?/checkSso', {
+			method: 'POST',
+			body: form,
+		});
+		return {
+			request,
+			locals: { db: {} },
+			url: new URL('http://localhost/login'),
+			getClientAddress: () => opts.ip,
+		} as unknown as Parameters<NonNullable<typeof actions.checkSso>>[0];
+	}
+
+	it('rejects with 429 when the per-email bucket is exhausted, before any IP/DB work', async () => {
+		// The first checkRateLimit call is the sso-discover:email bucket — block it.
+		vi.mocked(checkRateLimit).mockImplementationOnce(async () => ({
+			allowed: false,
+			remaining: 0,
+		}));
+
+		const res = (await actions.checkSso!(ssoEvent({ email: 'a@b.co', ip: '10.0.0.1' }))) as {
+			status: number;
+			data: { ssoError: string };
+		};
+
+		// 429 proves it returned at the email bucket (locals.db is {} — a DB touch would throw).
+		expect(res.status).toBe(429);
+		expect(res.data.ssoError).toMatch(/too many/i);
 	});
 });

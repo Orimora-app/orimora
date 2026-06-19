@@ -80,11 +80,23 @@ export const actions: Actions = {
 		}
 		const { email } = parsed.data;
 
-		const { allowed } = await checkRateLimit(`sso-discover:ip:${getClientAddress()}`, {
-			max: 10,
+		// M-5: email is the PRIMARY rate-limit key so a shared NAT (CGNAT — up to
+		// hundreds of households per IPv4) cannot lock a whole office out of SSO
+		// discovery; the IP bucket is only a coarse DoS guard at a higher threshold.
+		// Both fail-closed (the IP check is skipped — and not incremented — once the
+		// email bucket already blocks). Discovery leaks no account existence
+		// (domain→provider is org config), so per-email limiting is safe.
+		const emailLimit = await checkRateLimit(`sso-discover:email:${email}`, {
+			max: 5,
 			failClosed: true,
 		});
-		if (!allowed) {
+		const ipLimit = emailLimit.allowed
+			? await checkRateLimit(`sso-discover:ip:${getClientAddress()}`, {
+					max: 30,
+					failClosed: true,
+				})
+			: emailLimit;
+		if (!emailLimit.allowed || !ipLimit.allowed) {
 			return fail(429, {
 				ssoError: 'Too many requests. Please wait a moment before trying again.',
 				email,
