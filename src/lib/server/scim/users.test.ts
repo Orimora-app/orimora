@@ -11,6 +11,7 @@ import {
 	serializeUser,
 	parseUserFilter,
 	mapPatchToChanges,
+	mapEmail,
 	ScimFilterError,
 } from './users';
 
@@ -136,5 +137,24 @@ describe('SCIM users service (E2.3 stage b)', () => {
 		).toEqual({ active: true, externalId: 'e2' });
 		// Unknown path ignored.
 		expect(mapPatchToChanges([{ op: 'replace', path: 'roles', value: 'x' }])).toEqual({});
+	});
+});
+
+describe('mapEmail (C1 identity normalization)', () => {
+	it('normalizes an email userName (trim + lowercase)', () => {
+		expect(mapEmail({ userName: '  Alice@Example.COM ' })).toBe('alice@example.com');
+	});
+
+	it('normalizes the primary emails[] value incl. trimming whitespace (C1 drift fix)', () => {
+		expect(
+			mapEmail({
+				userName: 'svc-account',
+				emails: [{ value: '  Bob@Example.COM ', primary: true }],
+			})
+		).toBe('bob@example.com');
+	});
+
+	it('returns null when no email is derivable', () => {
+		expect(mapEmail({ userName: 'svc-account' })).toBeNull();
 	});
 });

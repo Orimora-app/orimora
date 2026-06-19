@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { config } from '$lib/server/config';
+import { normalizeEmail } from '$lib/server/utils/normalize-email';
 
 /**
  * Pseudonymise an email address for structured logs.
@@ -40,7 +41,7 @@ import { config } from '$lib/server/config';
  */
 export function pseudonymiseEmailForLogs(email: string): string {
 	if (!email) return '<empty>';
-	const trimmed = email.trim().toLowerCase();
+	const trimmed = normalizeEmail(email);
 	const atIdx = trimmed.lastIndexOf('@');
 	const localPart = atIdx === -1 ? trimmed : trimmed.slice(0, atIdx);
 	const domain = atIdx === -1 ? '' : trimmed.slice(atIdx + 1);

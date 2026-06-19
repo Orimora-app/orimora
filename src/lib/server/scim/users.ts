@@ -2,6 +2,7 @@ import { and, eq, ilike, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { DbOrTx as Db } from '$lib/server/db';
 import { users, groups, groupMemberships } from '$lib/server/db/schema';
+import { normalizeEmail } from '$lib/server/utils/normalize-email';
 import {
 	unsuspendUser,
 	revokeUserCredentials,
@@ -79,10 +80,10 @@ export interface ScimUserInput {
 
 /** Email from `userName` or the primary/first `emails` entry. */
 export function mapEmail(input: ScimUserInput): string | null {
-	if (input.userName && input.userName.includes('@')) return input.userName.toLowerCase().trim();
+	if (input.userName && input.userName.includes('@')) return normalizeEmail(input.userName);
 	const primary = input.emails?.find((e) => e.primary) ?? input.emails?.[0];
-	const v = primary?.value?.trim();
-	return v ? v.toLowerCase() : null;
+	const v = primary?.value;
+	return v ? normalizeEmail(v) : null;
 }
 
 /** Display name from `displayName`, `name.formatted`, or given+family. */

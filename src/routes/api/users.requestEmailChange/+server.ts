@@ -2,6 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireUser, parseBody, ok, fail } from '$lib/server/api-helpers';
 import { requireStepUp } from '$lib/server/auth/step-up';
 import { requestEmailChange, buildEmailChangeUrl } from '$lib/server/services/email-change';
+import { normalizeEmail } from '$lib/server/utils/normalize-email';
 import { renderEmailChangeEmail } from '$lib/server/email';
 import { queueEmail } from '$lib/server/queues';
 import { logAuditEvent } from '$lib/server/services/audit';
@@ -22,7 +23,7 @@ export const POST: RequestHandler = async (event) => {
 
 	const { email } = parsed.data;
 
-	if (email.toLowerCase().trim() === user.email.toLowerCase()) {
+	if (normalizeEmail(email) === normalizeEmail(user.email)) {
 		return fail('This is already your current email address.');
 	}
 

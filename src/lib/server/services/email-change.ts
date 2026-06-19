@@ -5,6 +5,7 @@ import { users, teams } from '../db/schema';
 import { config } from '../config';
 import { logger } from '../logger';
 import { pseudonymiseEmailForLogs } from '../auth/log-pii';
+import { normalizeEmail } from '../utils/normalize-email';
 import { emailDomainAllowed } from './identity-providers';
 
 const TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -23,7 +24,7 @@ export async function requestEmailChange(
 	userId: string,
 	newEmail: string
 ): Promise<{ token: string } | { error: string }> {
-	const normalised = newEmail.trim().toLowerCase();
+	const normalised = normalizeEmail(newEmail);
 
 	const [existing] = await db
 		.select({ id: users.id })

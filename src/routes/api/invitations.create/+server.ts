@@ -8,6 +8,7 @@ import {
 	logAuditFromEvent,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
+import { normalizeEmail } from '$lib/server/utils/normalize-email';
 import {
 	createInvitation,
 	buildInviteUrl,
@@ -61,7 +62,7 @@ export const POST: RequestHandler = async (event) => {
 	// same bucket. (We intentionally only lower-case + trim; no Gmail
 	// dot-stripping, since that would over-bucket distinct corporate
 	// inboxes.)
-	const normalisedEmail = email.trim().toLowerCase();
+	const normalisedEmail = normalizeEmail(email);
 	const db = event.locals.db;
 
 	// Per-team throttle. Auth + cost-bound (sends real email + creates DB

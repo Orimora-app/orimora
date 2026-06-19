@@ -8,6 +8,7 @@ import {
 } from '@simplewebauthn/server';
 import { and, eq } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
+import { normalizeEmail } from '$lib/server/utils/normalize-email';
 
 type AuthenticatorTransport =
 	| 'ble'
@@ -113,7 +114,7 @@ export async function verifyAndSavePasskey(
  */
 function decoyCredentialId(email: string): string {
 	return createHmac('sha256', config.sessionSecret)
-		.update(`passkey-decoy:${email.toLowerCase().trim()}`)
+		.update(`passkey-decoy:${normalizeEmail(email)}`)
 		.digest('base64url');
 }
 
@@ -124,7 +125,7 @@ export async function generatePasskeyAuthenticationOptions(db: DbOrTx, email?: s
 		const [user] = await db
 			.select({ id: users.id })
 			.from(users)
-			.where(eq(users.email, email.toLowerCase().trim()))
+			.where(eq(users.email, normalizeEmail(email)))
 			.limit(1);
 
 		if (user) {

@@ -5,6 +5,7 @@ import { invitations, users, teams, groups, groupMemberships } from '$lib/server
 import { config } from '$lib/server/config';
 import { logger } from '$lib/server/logger';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
+import { normalizeEmail } from '$lib/server/utils/normalize-email';
 import { getTeamPreferences } from './teams';
 import { emailDomainAllowed } from './identity-providers';
 
@@ -85,7 +86,7 @@ export async function createInvitation(
 	/** BCP 47 locale for reminder emails (F-20-006). Defaults to 'en'. */
 	locale = 'en'
 ): Promise<CreatedInvitation> {
-	const normalizedEmail = email.toLowerCase().trim();
+	const normalizedEmail = normalizeEmail(email);
 
 	// Check if already a member
 	const existing = await db

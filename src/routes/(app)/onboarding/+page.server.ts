@@ -9,6 +9,7 @@ import { createInvitation, buildInviteUrl } from '$lib/server/services/invitatio
 import { getTeamEmailBranding, updateTeam } from '$lib/server/services/teams';
 import { createCollection } from '$lib/server/services/collections';
 import { provisionTeamForOwner } from '$lib/server/services/provision-team';
+import { normalizeEmail } from '$lib/server/utils/normalize-email';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user?.teamId) {
@@ -116,7 +117,7 @@ export const actions: Actions = {
 
 		const rawEmails = parsed.data.emails
 			.split(/[,;\n]+/)
-			.map((e) => e.trim().toLowerCase())
+			.map((e) => normalizeEmail(e))
 			.filter((e) => e.length > 0);
 
 		const emailSchema = z.string().email();
