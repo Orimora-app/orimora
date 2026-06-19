@@ -97,6 +97,29 @@ describe('buildCollectionMenuItems', () => {
 		expect(readonly.some((i) => i.type === 'separator')).toBe(false);
 	});
 
+	it('omits the rename item unless onRename is provided', () => {
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		expect(items.some((i) => i.id === 'rename')).toBe(false);
+	});
+
+	it('adds the rename item (only with canWrite) and forwards id + current name', () => {
+		const onRename = vi.fn();
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: true, onRename }));
+		const rename = items.find((i) => i.id === 'rename');
+		if (rename?.type !== 'item') throw new Error('unreachable');
+		expect(rename.icon).toBe('edit');
+		expect(rename.testid).toBe('menu-collection-rename');
+		rename.onSelect();
+		expect(onRename).toHaveBeenCalledWith('col-1', 'Engineering');
+
+		// canWrite=false hides the whole write block, rename included.
+		const readonly = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: false, onRename })
+		);
+		expect(readonly.some((i) => i.id === 'rename')).toBe(false);
+	});
+
 	it('omits the share-folder item unless onShareFolder is provided', () => {
 		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
 		expect(items.some((i) => i.id === 'share-folder')).toBe(false);

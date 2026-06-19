@@ -7,6 +7,8 @@ export interface CollectionMenuActions {
 	onArchive: (id: string) => void | Promise<void>;
 	onDelete: (id: string, name: string) => void | Promise<void>;
 	onImport: (id: string) => void;
+	/** Opens the rename dialog seeded with the current name. Only shown when canWrite is true. */
+	onRename?: (id: string, currentName: string) => void;
 	/** Opens the collection access management modal. Only shown when canWrite is true. */
 	onManageAccess?: (id: string) => void;
 	/** Defaults to triggering a download anchor for `/api/collections.export`. */
@@ -76,6 +78,17 @@ export function buildCollectionMenuItems(
 
 	if (actions.canWrite) {
 		items.push({ type: 'separator', id: 'sep-write' });
+
+		if (actions.onRename) {
+			items.push({
+				type: 'item',
+				id: 'rename',
+				label: m.sidebar_rename(),
+				icon: 'edit',
+				testid: 'menu-collection-rename',
+				onSelect: () => actions.onRename!(collection.id, collection.name),
+			});
+		}
 
 		if (actions.onManageAccess) {
 			items.push({

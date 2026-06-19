@@ -10,6 +10,7 @@
 /** Stable identifier mapped to an SVG glyph by `MenuIcon.svelte`. */
 export type IconName =
 	| 'duplicate'
+	| 'edit'
 	| 'archive'
 	| 'trash'
 	| 'open-new-tab'

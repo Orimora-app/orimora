@@ -72,6 +72,25 @@ export async function duplicateDocument(id: string): Promise<void> {
 	}
 }
 
+/**
+ * Renames a collection via `POST /api/collections.update`. The whole backend
+ * chain (schema, service, per-collection write gate) already supports this — the
+ * UI was the only missing link. Returns whether the rename succeeded so the
+ * caller (rename modal) can keep the dialog open on failure.
+ */
+export async function renameCollection(id: string, name: string): Promise<boolean> {
+	try {
+		const res = await postJson('/api/collections.update', { id, name });
+		if (!res.ok) throw new Error('Failed');
+		toast.success(m.sidebar_toast_collection_renamed());
+		await invalidate('app:collections');
+		return true;
+	} catch {
+		toast.error(m.sidebar_toast_collection_rename_failed());
+		return false;
+	}
+}
+
 export async function archiveCollection(id: string): Promise<void> {
 	try {
 		const res = await postJson('/api/collections.archive', { id, archive: true });

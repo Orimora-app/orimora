@@ -32,6 +32,7 @@
 		onArchive,
 		onDelete,
 		onImport,
+		onRename,
 		onManageAccess,
 		onShareFolder,
 		trigger,
@@ -46,6 +47,7 @@
 				onArchive,
 				onDelete,
 				onImport,
+				onRename,
 				onManageAccess,
 				onShareFolder,
 			}

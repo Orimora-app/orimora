@@ -12,6 +12,7 @@
 	import CollectionContextMenu from './CollectionContextMenu.svelte';
 	import CollectionDropdownMenu from './CollectionDropdownMenu.svelte';
 	import CollectionAccessModal from './CollectionAccessModal.svelte';
+	import CollectionRenameModal from './CollectionRenameModal.svelte';
 	import FolderShareModal from './FolderShareModal.svelte';
 	import SendToModal from './SendToModal.svelte';
 	import DocTreeNode from './DocTreeNode.svelte';
@@ -647,6 +648,13 @@
 		}
 	}
 
+	// ── Collection rename ────────────────────────────────────────────
+	let renameModalCollection = $state<CollectionItem | null>(null);
+
+	function doRenameCollection(collectionId: string): void {
+		renameModalCollection = collections.find((c) => c.id === collectionId) ?? null;
+	}
+
 	// ── Collection access management ─────────────────────────────────
 	let accessModalCollection = $state<CollectionItem | null>(null);
 
@@ -875,6 +883,7 @@
 						onArchive={doArchiveCollection}
 						onDelete={doDeleteCollection}
 						onImport={triggerImport}
+						onRename={canWrite ? doRenameCollection : undefined}
 						onManageAccess={canWrite ? doManageAccess : undefined}
 						onShareFolder={canShareFolder ? doShareFolder : undefined}
 					>
@@ -1049,6 +1058,7 @@
 											onArchive={doArchiveCollection}
 											onDelete={doDeleteCollection}
 											onImport={triggerImport}
+											onRename={canWrite ? doRenameCollection : undefined}
 											onManageAccess={canWrite ? doManageAccess : undefined}
 											onShareFolder={canShareFolder
 												? doShareFolder
@@ -1198,6 +1208,15 @@
 		</div>
 	{/if}
 </aside>
+
+{#if renameModalCollection}
+	<CollectionRenameModal
+		collectionId={renameModalCollection.id}
+		currentName={renameModalCollection.name}
+		open={true}
+		onclose={() => (renameModalCollection = null)}
+	/>
+{/if}
 
 {#if accessModalCollection}
 	<CollectionAccessModal
