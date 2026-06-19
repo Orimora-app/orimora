@@ -21,6 +21,8 @@ package-lock.json
 .DS_Store
 *.log
 .lean-ctx/
+# Local tooling config (gitignored; not part of the formatted source tree)
+.claude/
 
 # OpenAPI YAML — Prettier YAML-Parser stolpert über inline-Backticks mit Sonderzeichen.
 # Eigener Sweep notwendig (Description-Werte in Quotes wrappen).
