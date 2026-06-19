@@ -4,6 +4,7 @@ import * as OTPAuth from 'otpauth';
 import { mfaTotp, mfaBackupCodes } from '$lib/server/db/schema';
 import { encrypt, decrypt } from '$lib/server/crypto';
 import { config } from '$lib/server/config';
+import { DomainError } from '$lib/server/errors';
 import type { DbOrTx as Db } from '$lib/server/db';
 
 /**
@@ -21,7 +22,8 @@ const ALGORITHM = 'SHA1';
 const WINDOW = 1; // ±1 step (±30 s) clock-skew tolerance
 const BACKUP_CODE_COUNT = 10;
 
-export class MfaError extends Error {}
+/** A business-rule violation in the MFA flow (M-1 taxonomy: domain → 400/409). */
+export class MfaError extends DomainError {}
 
 // --- pure crypto helpers ---------------------------------------------------
 

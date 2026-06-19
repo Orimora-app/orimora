@@ -11,6 +11,7 @@ import { encrypt, decrypt } from '$lib/server/crypto';
 import { config } from '$lib/server/config';
 import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
 import { AccessDeniedError, type ServiceActor } from './access-control';
+import { DomainError } from '$lib/server/errors';
 
 /**
  * Per-team identity-provider configuration service (E2.1).
@@ -73,12 +74,8 @@ export interface IdentityProviderSummary {
 	updatedAt: Date;
 }
 
-export class IdentityProviderError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = 'IdentityProviderError';
-	}
-}
+/** A business-rule violation configuring an identity provider (M-1: domain → 400). */
+export class IdentityProviderError extends DomainError {}
 
 function requireAdmin(actor: ServiceActor): void {
 	if (!actor.isSystemAdmin && !actor.capabilities.has('settings.team_edit')) {

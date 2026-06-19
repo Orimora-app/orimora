@@ -1,19 +1,22 @@
 import { extname } from 'node:path';
 import { logger } from '$lib/server/logger';
 import { verifyImageMagicBytes } from '$lib/server/utils/image-magic-bytes';
+import { ValidationError } from '$lib/server/errors';
 
 /**
  * Client-correctable image-upload validation failure, carrying the HTTP status
- * the route should return. Mirrors `AttachmentValidationError` in
- * `attachments.ts`; shared by the avatar and team-logo services.
+ * the route should return. A {@link ValidationError} in the shared taxonomy
+ * (M-1) — the routes catch it directly and use its precise `httpStatus`; the
+ * `kind` makes it classifiable at the generic boundary too. Mirrors
+ * `AttachmentValidationError` in `attachments.ts`; shared by the avatar and
+ * team-logo services.
  */
-export class ImageUploadError extends Error {
+export class ImageUploadError extends ValidationError {
 	constructor(
 		readonly httpStatus: number,
 		message: string
 	) {
 		super(message);
-		this.name = 'ImageUploadError';
 	}
 }
 

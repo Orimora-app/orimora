@@ -6,9 +6,28 @@
  * derive HTTP status and alerting from the class alone instead of a 26-way
  * `instanceof` cascade.
  *
- * This module introduces ONLY the base classes. The existing domain-specific
- * error classes (`AccessDeniedError`, `RegistrationDisabledError`, …) are
- * rehomed under these bases incrementally (Phase 4), not in this change.
+ * Taxonomy registry (Phase 4 — every custom error class is placed or
+ * deliberately excluded; an unclassified error reaching `mapAppError` returns
+ * `null` and bubbles to `handleError` as a tracked 500):
+ *
+ *   Under the taxonomy (classified by `kind`, flow through `mapAppError`):
+ *     - InfrastructureError      → infrastructure
+ *     - DomainError              ← MfaError, IdentityProviderError
+ *     - ValidationError          ← ImageUploadError, AttachmentValidationError
+ *     - AuthzError, AccessDeniedError (own structured-code mapping) → authz
+ *
+ *   Deliberately NOT under the taxonomy (each has a dedicated boundary that
+ *   formats its own response — routing them through `mapAppError` would be
+ *   wrong, not an omission):
+ *     - OAuth: ClientRegistrationError / AuthorizeError / InvalidClientError /
+ *       TokenError — RFC 6749/7591 error bodies, formatted by the OAuth endpoints.
+ *     - SCIM: ScimError / ScimFilterError — RFC 7644 §3.12 error bodies
+ *       (`scimErrorResponse`), carry their own HTTP status.
+ *     - SsrfError / UnfurlError — outbound-request guards, caught by their
+ *       callers and mapped to caller-specific results, never the request boundary.
+ *     - GitMirrorError — background-queue internal (logged/retried), no request.
+ *     - RowExpectedError — internal data-consistency invariant; SHOULD surface
+ *       as a tracked 500 (it signals a bug, not a client-correctable condition).
  */
 
 /** Criticality class of an error — drives both HTTP mapping and alerting. */
