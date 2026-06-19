@@ -3,7 +3,7 @@
  * Creates an in-app notification and optionally queues an email.
  * Import this instead of createNotification directly.
  */
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { users, notifications, notificationPreferences } from '$lib/server/db/schema';
 import { getPreferences, markEmailSent } from './notifications';
 import { renderNotificationEmail } from '$lib/server/email';
@@ -430,7 +430,14 @@ export async function dispatchCommentNotifications(
 				createdById: documents.createdById,
 			})
 			.from(documents)
-			.where(and(eq(documents.id, input.documentId), eq(documents.teamId, input.teamId)))
+			// Do not notify about a trashed document (P0-4).
+			.where(
+				and(
+					eq(documents.id, input.documentId),
+					eq(documents.teamId, input.teamId),
+					isNull(documents.deletedAt)
+				)
+			)
 			.limit(1);
 		if (!doc) return;
 
@@ -526,7 +533,14 @@ async function dispatchDocumentReaderFanout(
 				createdById: documents.createdById,
 			})
 			.from(documents)
-			.where(and(eq(documents.id, input.documentId), eq(documents.teamId, input.teamId)))
+			// Do not fan out notifications for a trashed document (P0-4).
+			.where(
+				and(
+					eq(documents.id, input.documentId),
+					eq(documents.teamId, input.teamId),
+					isNull(documents.deletedAt)
+				)
+			)
 			.limit(1);
 		if (!doc) return;
 
