@@ -131,7 +131,7 @@ describe('GET /api/v1/me — ADR 0004 Phase 1.2', () => {
 		expect(parsed.getTime()).toBeGreaterThan(Date.now());
 	});
 
-	it('Link header references the ADR migration guide', async () => {
+	it('Link header references the deprecation/migration guide', async () => {
 		const event = createApiRequestEvent({
 			db: getDb(),
 			user: sysAdminUser,
@@ -141,7 +141,9 @@ describe('GET /api/v1/me — ADR 0004 Phase 1.2', () => {
 
 		const res = await GET(event);
 		const link = res.headers.get('Link');
-		expect(link).toContain('0004-role-to-capabilities-migration.md');
+		// Matches the shipped ROLE_FIELD_DEPRECATION_DOC_URL in the route — the
+		// public docs guide, not the internal ADR file path (test was stale).
+		expect(link).toContain('docs.orimora.com/guides/api-overview');
 		expect(link).toContain('rel="deprecation"');
 		expect(link).toContain('type="text/html"');
 	});

@@ -24,7 +24,7 @@ function event(opts: EvtOpts) {
 		url: new URL(opts.url ?? 'http://localhost/scim/v2/'),
 		request: new Request('http://localhost/scim/v2/', {
 			method,
-			headers: { 'content-type': 'application/json', ...(opts.headers ?? {}) },
+			headers: { 'content-type': 'application/json', ...opts.headers },
 			...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
 		}),
 		params: { id: opts.id ?? '' },

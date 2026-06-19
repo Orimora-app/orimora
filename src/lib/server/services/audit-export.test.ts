@@ -97,9 +97,7 @@ describe('audit-export (E3.2)', () => {
 
 			const rows = await readBatch(db, start, 100, 10);
 			expect(rows.length).toBe(3);
-			expect(rows.map((r) => r.seq)).toEqual(
-				[...rows.map((r) => r.seq)].sort((a, b) => a - b)
-			);
+			expect(rows.map((r) => r.seq)).toEqual(rows.map((r) => r.seq).sort((a, b) => a - b));
 		});
 	});
 
