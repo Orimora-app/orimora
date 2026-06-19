@@ -13,7 +13,7 @@
 		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"lint": "oxlint src && prettier --check . && yarn lint:migrations && yarn lint:env && yarn lint:openapi && yarn lint:soft-delete && yarn lint:layering",
+		"lint": "oxlint --max-warnings 0 src && prettier --check . && yarn lint:migrations && yarn lint:env && yarn lint:openapi && yarn lint:soft-delete && yarn lint:layering",
 		"lint:migrations": "node scripts/check-migration-journal.mjs --quiet",
 		"lint:env": "node scripts/check-env-example.mjs --quiet",
 		"lint:openapi": "node docs/scripts/check-openapi-drift.mjs",
@@ -162,7 +162,7 @@
 	},
 	"lint-staged": {
 		"*.{ts,svelte}": [
-			"oxlint",
+			"oxlint --max-warnings 0",
 			"prettier --write"
 		],
 		"*.{js,mjs,cjs,json,md,mdx,css,yml,yaml}": [
