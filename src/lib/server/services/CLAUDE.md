@@ -56,6 +56,10 @@ const { permission, isOwner } = await assertResourceAccess(
 
 ## Weitere Pflichten
 
+- **Writes über Repositories (M-4):** schreibende Zugriffe auf bewachte Tabellen (`users`,
+  `teams`, `notifications`, `apiKeys`) laufen über das jeweilige Repository
+  (`src/lib/server/repositories/`), nie roh `db.insert/update/delete(...)` im Service.
+  Blockierendes Gate `lint:repo-boundary`. Details: `src/lib/server/repositories/CLAUDE.md`.
 - **Atomicity:** Multi-Table-Writes in einer Transaktion, Upserts via `ON CONFLICT` — der
   Service nimmt `tx` entgegen, damit der Aufrufer mehrere Services atomar bündeln kann.
 - **Events:** nach schreibenden Operationen Event in den Bus/Queue (siehe `routes/CLAUDE.md`,

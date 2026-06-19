@@ -64,6 +64,13 @@ aus dem Journal entfernen (drizzle generiert kein `IF NOT EXISTS`).
 `DO $$ ... EXCEPTION WHEN insufficient_privilege` gewickelt, damit die App auch ohne
 Fuzzy-Search startet.
 
+## Writes über Repositories (M-4)
+
+- **Schreibende Zugriffe (`db.insert/update/delete`) auf bewachte Tabellen** (`users`, `teams`,
+  `notifications`, `apiKeys`) gehören **ausschließlich** ins jeweilige Repository unter
+  `src/lib/server/repositories/`, **nicht** direkt in Service/Route/Job. Blockierendes Gate:
+  `lint:repo-boundary`. Regeln + „neue Tabelle bewachen": `src/lib/server/repositories/CLAUDE.md`.
+
 ## Queries
 
 - Drizzle Query-Builder für CRUD; Raw `sql\`\``nur für komplexe Queries (tsvector, Window

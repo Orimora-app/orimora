@@ -4,22 +4,23 @@
 > alle **immer geltenden** und **dateiweiten** Regeln. Verzeichnis-spezifische Regeln
 > liegen als verschachtelte `CLAUDE.md` und werden geladen, sobald du dort arbeitest:
 >
-> | Bereich                              | Datei                                    |
-> | ------------------------------------ | ---------------------------------------- |
-> | **Autorisierung (Capabilities/ACL)** | `src/lib/server/policies/CLAUDE.md`      |
-> | Server-Core (Config & Crypto)        | `src/lib/server/CLAUDE.md`               |
-> | Service-Schicht (Geschäftslogik)     | `src/lib/server/services/CLAUDE.md`      |
-> | Datenbank (Drizzle/PostgreSQL)       | `src/lib/server/db/CLAUDE.md`            |
-> | SvelteKit Server Routes              | `src/routes/CLAUDE.md`                   |
-> | API-Design                           | `src/routes/api/CLAUDE.md`               |
-> | Logging / Metriken / Error-Tracking  | `src/lib/server/observability/CLAUDE.md` |
-> | AI-Provider & SSRF-Outbound          | `src/lib/server/ai/CLAUDE.md`            |
-> | Hintergrund-Jobs (BullMQ)            | `src/lib/server/queues/CLAUDE.md`        |
-> | Echtzeit-Kollaboration (Yjs)         | `src/lib/server/collaboration/CLAUDE.md` |
-> | E-Mail                               | `src/lib/server/email/CLAUDE.md`         |
-> | Editor (TipTap/ProseMirror)          | `src/lib/editor/CLAUDE.md`               |
-> | Gamification                         | `src/lib/gamification/CLAUDE.md`         |
-> | Obsidian-Plugin                      | `obsidian/CLAUDE.md`                     |
+> | Bereich                                | Datei                                    |
+> | -------------------------------------- | ---------------------------------------- |
+> | **Autorisierung (Capabilities/ACL)**   | `src/lib/server/policies/CLAUDE.md`      |
+> | Server-Core (Config & Crypto)          | `src/lib/server/CLAUDE.md`               |
+> | Service-Schicht (Geschäftslogik)       | `src/lib/server/services/CLAUDE.md`      |
+> | Datenbank (Drizzle/PostgreSQL)         | `src/lib/server/db/CLAUDE.md`            |
+> | Repositories (Write-Punkt pro Tabelle) | `src/lib/server/repositories/CLAUDE.md`  |
+> | SvelteKit Server Routes                | `src/routes/CLAUDE.md`                   |
+> | API-Design                             | `src/routes/api/CLAUDE.md`               |
+> | Logging / Metriken / Error-Tracking    | `src/lib/server/observability/CLAUDE.md` |
+> | AI-Provider & SSRF-Outbound            | `src/lib/server/ai/CLAUDE.md`            |
+> | Hintergrund-Jobs (BullMQ)              | `src/lib/server/queues/CLAUDE.md`        |
+> | Echtzeit-Kollaboration (Yjs)           | `src/lib/server/collaboration/CLAUDE.md` |
+> | E-Mail                                 | `src/lib/server/email/CLAUDE.md`         |
+> | Editor (TipTap/ProseMirror)            | `src/lib/editor/CLAUDE.md`               |
+> | Gamification                           | `src/lib/gamification/CLAUDE.md`         |
+> | Obsidian-Plugin                        | `obsidian/CLAUDE.md`                     |
 
 ---
 
@@ -144,6 +145,14 @@ oxlint (keine Errors), Prettier, TypeScript kompiliert (`strict: true`), betroff
 - **Alle** Unit + Integration Tests grün
 - Coverage ≥80 % Statements für `$lib/server/` · ≥60 % für `$lib/` gesamt
 - `yarn audit` ohne `high`/`critical`
+- **Architektur-Gates grün (`yarn lint`, alle blockierend):**
+    - `lint:repo-boundary` (`scripts/check-repo-boundary.mjs`) — DB-Writes auf bewachte
+      Tabellen (`users`, `teams`, `notifications`, `apiKeys`) nur im jeweiligen Repository
+      (`src/lib/server/repositories/`). Details: `src/lib/server/repositories/CLAUDE.md`.
+    - `lint:layering` (`scripts/check-no-db-in-routes.mjs`) — kein direkter DB-Write in
+      `src/routes/**` (Transport-Schicht bleibt DB-frei).
+    - `lint:soft-delete` (`scripts/check-soft-delete-readers.mjs`) — kein ungefilterter
+      Dokument-Reader (Soft-Delete-`deletedAt`-Filter erzwungen; versionierte Allow-Liste).
 - `yarn licenses:check` grün – `scripts/check-licenses.mjs` prüft **alle** npm-Ökosysteme (App,
   obsidian, kirby, docs, marketing, n8n-node) gegen die AGPL-kompatible Allow-List. Nicht
   permissive/inkompatible Lizenzen (GPL-2.0-only, SSPL, „Custom/UNKNOWN") blocken den Build;

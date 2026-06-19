@@ -25,6 +25,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 - Input via Zod validieren (Schema im File oder `$lib/server/schemas/`).
 - Fehler: `json({ error: 'message' }, { status: 4xx })`.
 - Kein `try/catch` um den ganzen Handler – Fehler-Handling in hooks.
+- **Klassifizierte Fehler → `mapAppError`** (`$lib/server/api-helpers`): die **eine**
+  Request-Layer-Boundary. Pattern: `const m = mapAppError(err, event); if (m) return fail(m.message, m.status); throw err;` (page/load: `error(m.status, m.message)`). Sie mappt
+  `AppError` nach `kind` (domain→400, validation→422, authz→403, infra→503) **und eskaliert
+  Infra-Fehler an den Error-Tracker** (`fatal` + `subsystem`, H-1). **Infra-Fehler (DB/Redis/
+  Storage/Queue) nie still in einem catch verschlucken** — eskalieren oder als
+  `InfrastructureError` rethrowen. Kein `handleAppError` mehr (entfernt).
 
 ```typescript
 export const POST: RequestHandler = async ({ request, locals }) => {
