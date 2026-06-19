@@ -4,6 +4,7 @@ import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
 import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
 import { updateUserSystemGroup } from './groups';
 import { logger } from '$lib/server/logger';
+import { userRepository } from '$lib/server/repositories/userRepository';
 
 function slugify(name: string): string {
 	return name
@@ -61,10 +62,11 @@ export async function provisionTeamForOwner(
 		// Order matters: groups must exist before the owner is attached and pivoted
 		// into Admins via the shared service (last-admin guard, identical to the UI).
 		await bootstrapTeamGroups(tx, team.id);
-		await tx
-			.update(users)
-			.set({ teamId: team.id, isSystemAdmin: true, updatedAt: new Date() })
-			.where(eq(users.id, input.ownerId));
+		await userRepository.update(
+			tx,
+			{ id: input.ownerId },
+			{ teamId: team.id, isSystemAdmin: true }
+		);
 
 		const adminAssignment = await updateUserSystemGroup(tx, input.ownerId, team.id, 'Admins');
 		if (!adminAssignment.success) {

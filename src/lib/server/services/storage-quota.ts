@@ -3,6 +3,7 @@ import { storageObjects, users, teams } from '$lib/server/db/schema';
 import { firstRowOrThrow } from '$lib/server/db';
 import { config } from '$lib/server/config';
 import { DomainError } from '$lib/server/errors';
+import { userRepository } from '$lib/server/repositories/userRepository';
 import type { DbOrTx as Db } from '$lib/server/db';
 import type { StorageObjectKind } from '$lib/server/db/schema/storage-objects';
 
@@ -238,10 +239,11 @@ export async function assertCanUpload(
 			});
 		}
 		if (wouldExceed && !userStatus.noticeAcknowledged) {
-			await db
-				.update(users)
-				.set({ storageNoticeAcknowledgedAt: new Date(), updatedAt: new Date() })
-				.where(eq(users.id, userId));
+			await userRepository.update(
+				db,
+				{ id: userId },
+				{ storageNoticeAcknowledgedAt: new Date() }
+			);
 			return { noticeIssued: true };
 		}
 	}
@@ -317,14 +319,14 @@ export async function setUserSoftLimit(
 		newSoftLimitBytes == null ||
 		(current?.current != null && newSoftLimitBytes > current.current);
 
-	await db
-		.update(users)
-		.set({
+	await userRepository.update(
+		db,
+		{ id: userId, teamId },
+		{
 			storageSoftLimitBytes: newSoftLimitBytes,
 			storageNoticeAcknowledgedAt: raisedOrCleared ? null : undefined,
-			updatedAt: new Date(),
-		})
-		.where(scope);
+		}
+	);
 }
 
 /**
@@ -351,10 +353,7 @@ export async function setTeamQuota(
  * A3-L-11: scoped to the admin's team — no cross-tenant reset.
  */
 export async function resetUserNotice(db: Db, userId: string, teamId: string): Promise<void> {
-	await db
-		.update(users)
-		.set({ storageNoticeAcknowledgedAt: null, updatedAt: new Date() })
-		.where(and(eq(users.id, userId), eq(users.teamId, teamId)));
+	await userRepository.update(db, { id: userId, teamId }, { storageNoticeAcknowledgedAt: null });
 }
 
 function percentToState(percent: number): QuotaState {

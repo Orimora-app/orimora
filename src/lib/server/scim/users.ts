@@ -11,6 +11,7 @@ import {
 import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
 import { scimBaseUrl } from './discovery';
 import { SCIM_USER_SCHEMA, ScimError } from './http';
+import { userRepository } from '$lib/server/repositories/userRepository';
 
 /**
  * SCIM User provisioning (E2.3 stage b), scoped to one team.
@@ -206,15 +207,17 @@ export async function provisionUser(
 		// A3-M-13: SCIM-driven deactivation is the canonical off-boarding path —
 		// revoke credentials when a user transitions active → inactive.
 		const becomingSuspended = input.active === false && existing.suspendedAt === null;
-		const [row] = await db
-			.update(users)
-			.set({
-				name,
-				externalId: externalId ?? existing.externalId,
-				suspendedAt: input.active === false ? (existing.suspendedAt ?? new Date()) : null,
-				updatedAt: new Date(),
-			})
-			.where(eq(users.id, existing.id))
+		const [row] = await userRepository
+			.update(
+				db,
+				{ id: existing.id },
+				{
+					name,
+					externalId: externalId ?? existing.externalId,
+					suspendedAt:
+						input.active === false ? (existing.suspendedAt ?? new Date()) : null,
+				}
+			)
 			.returning(userColumns);
 		if (becomingSuspended) {
 			await revokeUserCredentials(db, existing.id);
@@ -224,9 +227,8 @@ export async function provisionUser(
 		return { row: row!, created: false };
 	}
 
-	const [row] = await db
-		.insert(users)
-		.values({
+	const [row] = await userRepository
+		.insert(db, {
 			email,
 			name,
 			teamId,
@@ -251,10 +253,8 @@ export async function deactivateUser(db: Db, teamId: string, id: string): Promis
 		if (await teamWouldLoseLastAdmin(tx, teamId, id)) {
 			throw new ScimError(409, 'Cannot deactivate the last admin of the team', 'mutability');
 		}
-		const [updated] = await tx
-			.update(users)
-			.set({ suspendedAt: new Date(), updatedAt: new Date() })
-			.where(and(eq(users.id, id), eq(users.teamId, teamId)))
+		const [updated] = await userRepository
+			.update(tx, { id, teamId }, { suspendedAt: new Date() })
 			.returning(userColumns);
 		if (!updated) return null;
 		// A3-M-13: SCIM deactivation must revoke credentials too, not just set the
@@ -323,14 +323,10 @@ export async function updateUserAttributes(
 	id: string,
 	changes: { name?: string; externalId?: string | null; active?: boolean }
 ): Promise<UserRow | null> {
-	const set: Record<string, unknown> = { updatedAt: new Date() };
-	if (changes.name !== undefined) set.name = changes.name;
-	if (changes.externalId !== undefined) set.externalId = changes.externalId;
-	if (changes.active !== undefined) set.suspendedAt = changes.active ? null : new Date();
-	const [row] = await db
-		.update(users)
-		.set(set)
-		.where(and(eq(users.id, id), eq(users.teamId, teamId)))
-		.returning(userColumns);
+	const patch: Partial<typeof users.$inferInsert> = {};
+	if (changes.name !== undefined) patch.name = changes.name;
+	if (changes.externalId !== undefined) patch.externalId = changes.externalId;
+	if (changes.active !== undefined) patch.suspendedAt = changes.active ? null : new Date();
+	const [row] = await userRepository.update(db, { id, teamId }, patch).returning(userColumns);
 	return row ?? null;
 }

@@ -6,6 +6,7 @@ import { config } from '../config';
 import { logger } from '../logger';
 import { pseudonymiseEmailForLogs } from '../auth/log-pii';
 import { normalizeEmail } from '../utils/normalize-email';
+import { userRepository } from '../repositories/userRepository';
 import { emailDomainAllowed } from './identity-providers';
 
 const TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -57,14 +58,15 @@ export async function requestEmailChange(
 	const tokenHash = hashToken(token);
 	const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MS);
 
-	await db
-		.update(users)
-		.set({
+	await userRepository.update(
+		db,
+		{ id: userId },
+		{
 			pendingEmail: normalised,
 			emailChangeToken: tokenHash,
 			emailChangeTokenExpiresAt: expiresAt,
-		})
-		.where(eq(users.id, userId));
+		}
+	);
 
 	return { token };
 }
@@ -136,10 +138,11 @@ export async function confirmEmailChange(
 	}
 
 	if (user.emailChangeTokenExpiresAt < new Date()) {
-		await db
-			.update(users)
-			.set({ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null })
-			.where(eq(users.id, user.id));
+		await userRepository.update(
+			db,
+			{ id: user.id },
+			{ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null }
+		);
 		return { error: 'Confirmation link has expired. Please request a new one.' };
 	}
 
@@ -153,10 +156,11 @@ export async function confirmEmailChange(
 		.limit(1);
 
 	if (conflict) {
-		await db
-			.update(users)
-			.set({ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null })
-			.where(eq(users.id, user.id));
+		await userRepository.update(
+			db,
+			{ id: user.id },
+			{ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null }
+		);
 		return { error: 'This email address is already in use.' };
 	}
 
@@ -164,16 +168,13 @@ export async function confirmEmailChange(
 	// for THIS update to match — a concurrent/replayed confirmation within the 24h
 	// window finds the token already cleared (0 rows) and is rejected, instead of
 	// the prior non-atomic select-then-update which both requests could pass.
-	const claimed = await db
-		.update(users)
-		.set({
+	const claimed = await userRepository
+		.updateWhere(db, and(eq(users.id, user.id), eq(users.emailChangeToken, tokenHash)), {
 			email: newEmail,
 			pendingEmail: null,
 			emailChangeToken: null,
 			emailChangeTokenExpiresAt: null,
-			updatedAt: new Date(),
 		})
-		.where(and(eq(users.id, user.id), eq(users.emailChangeToken, tokenHash)))
 		.returning({ id: users.id });
 
 	if (claimed.length === 0) {
@@ -200,10 +201,11 @@ export async function confirmEmailChange(
 
 /** Cancels a pending email change request. */
 export async function cancelEmailChange(db: DbOrTx, userId: string): Promise<void> {
-	await db
-		.update(users)
-		.set({ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null })
-		.where(eq(users.id, userId));
+	await userRepository.update(
+		db,
+		{ id: userId },
+		{ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null }
+	);
 }
 
 export function buildEmailChangeUrl(token: string): string {

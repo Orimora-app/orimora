@@ -281,13 +281,8 @@ async function assignOrUpdateUserForInvite(
 		await userRepository.attachToTeam(db, userId, teamId);
 	} else {
 		const name = email.split('@')[0] ?? email;
-		const result = await db
-			.insert(users)
-			.values({
-				email,
-				name,
-				teamId,
-			})
+		const result = await userRepository
+			.insert(db, { email, name, teamId })
 			.returning({ id: users.id });
 		userId = result[0]!.id;
 	}

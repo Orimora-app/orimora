@@ -19,6 +19,7 @@ import {
 	type SystemGroupName,
 } from '../policies/capabilities';
 import { logger } from '../logger';
+import { userRepository } from '../repositories/userRepository';
 
 let bootstrapDone = false;
 
@@ -201,10 +202,7 @@ async function migrateUserRoles(
 
 	// Set is_system_admin flag for legacy admins that don't have it yet
 	if (adminIds.length > 0) {
-		await db
-			.update(users)
-			.set({ isSystemAdmin: true })
-			.where(and(eq(users.teamId, teamId), inArray(users.id, adminIds)));
+		await userRepository.markSystemAdmins(db, teamId, adminIds);
 	}
 }
 

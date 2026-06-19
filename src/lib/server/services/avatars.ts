@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { DbOrTx as Db } from '$lib/server/db';
 import { firstRowOrThrow } from '$lib/server/db';
 import { users } from '$lib/server/db/schema';
+import { userRepository } from '$lib/server/repositories/userRepository';
 import { getStorage } from './storage';
 import { validateImageUpload } from './image-upload';
 import { assertCanUpload, recordUpload, forgetUpload } from './storage-quota';
@@ -100,10 +101,8 @@ export async function setUserAvatar(input: SetUserAvatarInput): Promise<SetUserA
 	// `returning` confirms the row exists (throws otherwise); `newUrl` is the
 	// value we just wrote, so return it directly (non-null).
 	firstRowOrThrow(
-		await db
-			.update(users)
-			.set({ avatarUrl: newUrl, avatarStorageObjectId, updatedAt: new Date() })
-			.where(eq(users.id, userId))
+		await userRepository
+			.update(db, { id: userId }, { avatarUrl: newUrl, avatarStorageObjectId })
 			.returning({ id: users.id }),
 		'setUserAvatar'
 	);
@@ -121,8 +120,9 @@ export async function removeUserAvatar(db: Db, userId: string): Promise<void> {
 		await getStorage().delete(keyFromAvatarUrl(current.avatarUrl));
 		await forgetUpload(db, current.avatarUrl);
 	}
-	await db
-		.update(users)
-		.set({ avatarUrl: null, avatarStorageObjectId: null, updatedAt: new Date() })
-		.where(eq(users.id, userId));
+	await userRepository.update(
+		db,
+		{ id: userId },
+		{ avatarUrl: null, avatarStorageObjectId: null }
+	);
 }

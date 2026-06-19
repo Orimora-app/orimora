@@ -2,6 +2,7 @@ import { eq, and, asc, sql, inArray, notExists, exists, or, isNull } from 'drizz
 import { tags, documentTags, collectionTags, users, tagPermissions } from '$lib/server/db/schema';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { userRepository } from '$lib/server/repositories/userRepository';
 import { AccessDeniedError, assertResourceAccess, type ServiceActor } from './access-control';
 import { assertTagAccess } from './tag-permissions';
 import { getUserGroupIds } from './groups';
@@ -542,10 +543,11 @@ export async function toggleTagFavorite(
 		? current.filter((id) => id !== tagId)
 		: [...current, tagId];
 
-	await db
-		.update(users)
-		.set({ preferences: { ...prefs, tagFavorites: next }, updatedAt: new Date() })
-		.where(and(eq(users.id, userId), eq(users.teamId, teamId)));
+	await userRepository.update(
+		db,
+		{ id: userId, teamId },
+		{ preferences: { ...prefs, tagFavorites: next } }
+	);
 
 	return next;
 }

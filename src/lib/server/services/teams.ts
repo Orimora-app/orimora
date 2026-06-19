@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { collections, sessions, teams, users } from '$lib/server/db/schema';
 
 import type { DbOrTx as Db } from '$lib/server/db';
+import { userRepository } from '$lib/server/repositories/userRepository';
 export interface UpdateTeamInput {
 	name?: string;
 	allowedDomains?: string | null;
@@ -300,10 +301,7 @@ export async function deleteTeam(db: Db, teamId: string): Promise<boolean> {
 		}
 
 		// Detach users so they can potentially create/join a new workspace.
-		await tx
-			.update(users)
-			.set({ teamId: null, updatedAt: new Date() })
-			.where(eq(users.teamId, teamId));
+		await userRepository.detachAllFromTeam(tx, teamId);
 
 		const result = await tx
 			.delete(teams)

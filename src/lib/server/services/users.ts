@@ -20,6 +20,7 @@ import { SYSTEM_GROUP_NAMES, type SystemGroupName } from '$lib/server/policies/c
 import { deleteAllSessionsForUser } from '$lib/server/auth/session';
 import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
 import { countTeamAdmins } from './groups';
+import { userRepository } from '../repositories/userRepository';
 
 import type { DbOrTx as Db } from '$lib/server/db';
 
@@ -263,10 +264,8 @@ export interface UpdateUserInput {
  * Roles can only be updated by admins (enforced at API layer).
  */
 export async function updateUser(db: Db, userId: string, teamId: string, input: UpdateUserInput) {
-	const [updated] = await db
-		.update(users)
-		.set({ ...input, updatedAt: new Date() })
-		.where(and(eq(users.id, userId), eq(users.teamId, teamId)))
+	const [updated] = await userRepository
+		.update(db, { id: userId, teamId }, { ...input })
 		.returning(safeFields);
 	return updated ?? null;
 }
@@ -336,10 +335,8 @@ export async function mergeUserPreferences(db: Db, userId: string, teamId: strin
 			: {};
 	const next = { ...base, ...parsed.data };
 
-	const [updated] = await db
-		.update(users)
-		.set({ preferences: next, updatedAt: new Date() })
-		.where(and(eq(users.id, userId), eq(users.teamId, teamId)))
+	const [updated] = await userRepository
+		.update(db, { id: userId, teamId }, { preferences: next })
 		.returning({ preferences: users.preferences });
 
 	return updated ?? null;
@@ -381,10 +378,8 @@ export async function suspendUser(
 		// A3-M-10: refuse to suspend the last admin — would lock the tenant out.
 		if (await teamWouldLoseLastAdmin(tx, teamId, targetUserId)) throw new LastAdminError();
 
-		const [updated] = await tx
-			.update(users)
-			.set({ suspendedAt: new Date(), suspendedById, updatedAt: new Date() })
-			.where(and(eq(users.id, targetUserId), eq(users.teamId, teamId)))
+		const [updated] = await userRepository
+			.update(tx, { id: targetUserId, teamId }, { suspendedAt: new Date(), suspendedById })
 			.returning(safeFields);
 		if (!updated) return null;
 		// A3-M-13: proactive kill-switch — revoke every credential immediately
@@ -403,10 +398,8 @@ export async function suspendUser(
  * Removes suspension from a user.
  */
 export async function unsuspendUser(db: Db, targetUserId: string, teamId: string) {
-	const [updated] = await db
-		.update(users)
-		.set({ suspendedAt: null, suspendedById: null, updatedAt: new Date() })
-		.where(and(eq(users.id, targetUserId), eq(users.teamId, teamId)))
+	const [updated] = await userRepository
+		.update(db, { id: targetUserId, teamId }, { suspendedAt: null, suspendedById: null })
 		.returning(safeFields);
 	return updated ?? null;
 }
@@ -420,24 +413,25 @@ export async function deleteUserAccount(db: Db, userId: string, teamId: string) 
 	const deleted = await db.transaction(async (tx) => {
 		// A3-H-7/H-17: erasure was anonymise-only and left every credential and
 		// PII child row intact. Anonymise the users row AND null its PII columns…
-		const [updated] = await tx
-			.update(users)
-			.set({
-				name: 'Deleted User',
-				email: `deleted+${hash}@orimora.local`,
-				teamId: null,
-				suspendedAt: new Date(),
-				pendingEmail: null,
-				emailChangeToken: null,
-				emailChangeTokenExpiresAt: null,
-				externalId: null,
-				avatarUrl: null,
-				avatarStorageObjectId: null,
-				preferences: {},
-				lastActiveAt: null,
-				updatedAt: new Date(),
-			})
-			.where(and(eq(users.id, userId), eq(users.teamId, teamId)))
+		const [updated] = await userRepository
+			.update(
+				tx,
+				{ id: userId, teamId },
+				{
+					name: 'Deleted User',
+					email: `deleted+${hash}@orimora.local`,
+					teamId: null,
+					suspendedAt: new Date(),
+					pendingEmail: null,
+					emailChangeToken: null,
+					emailChangeTokenExpiresAt: null,
+					externalId: null,
+					avatarUrl: null,
+					avatarStorageObjectId: null,
+					preferences: {},
+					lastActiveAt: null,
+				}
+			)
 			.returning({ id: users.id });
 		if (!updated) return false;
 

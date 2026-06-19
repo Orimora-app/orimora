@@ -5,6 +5,7 @@ import { logger } from '$lib/server/logger';
 import { notify } from '$lib/server/services/notify';
 import { xpToLevel, isStreakMilestone } from '$lib/shared/gamification-levels';
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { userRepository } from '$lib/server/repositories/userRepository';
 // ─── Team-config cache (TTL 60s) ─────────────────────────────────────────────
 // Holds gamification flags that are queried on the hot path (awardPoints,
 // leaderboards). Same TTL as the rule cache.
@@ -795,7 +796,7 @@ export async function setUserGamificationOptOut(
 	userId: string,
 	optOut: boolean
 ): Promise<void> {
-	await db.update(users).set({ gamificationOptOut: optOut }).where(eq(users.id, userId));
+	await userRepository.update(db, { id: userId }, { gamificationOptOut: optOut });
 }
 
 // F-10-001 / ADR 0006 § 4: `badges` is intentionally GLOBAL (no teamId

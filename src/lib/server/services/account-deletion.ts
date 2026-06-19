@@ -30,6 +30,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq, gt, isNotNull } from 'drizzle-orm';
 import type { DbOrTx } from '../db';
 import { sessions, users } from '../db/schema';
+import { userRepository } from '../repositories/userRepository';
 import { config } from '../config';
 import { logger } from '../logger';
 import { deleteUserAccount, teamWouldLoseLastAdmin } from './users';
@@ -67,13 +68,12 @@ export async function requestAccountDeletion(
 	const tokenHash = hashToken(token);
 	const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MS);
 
-	const [updated] = await db
-		.update(users)
-		.set({
-			accountDeletionToken: tokenHash,
-			accountDeletionTokenExpiresAt: expiresAt,
-		})
-		.where(eq(users.id, userId))
+	const [updated] = await userRepository
+		.update(
+			db,
+			{ id: userId },
+			{ accountDeletionToken: tokenHash, accountDeletionTokenExpiresAt: expiresAt }
+		)
 		.returning({
 			email: users.email,
 			name: users.name,
@@ -193,18 +193,15 @@ export async function confirmAccountDeletion(
 	const tokenHash = hashToken(token);
 	const now = new Date();
 
-	const [claimed] = await db
-		.update(users)
-		.set({
-			accountDeletionToken: null,
-			accountDeletionTokenExpiresAt: null,
-		})
-		.where(
+	const [claimed] = await userRepository
+		.updateWhere(
+			db,
 			and(
 				eq(users.accountDeletionToken, tokenHash),
 				gt(users.accountDeletionTokenExpiresAt, now),
 				isNotNull(users.teamId)
-			)
+			),
+			{ accountDeletionToken: null, accountDeletionTokenExpiresAt: null }
 		)
 		.returning({
 			id: users.id,
@@ -269,13 +266,11 @@ export async function confirmAccountDeletion(
 
 /** Cancels a pending account-deletion request. Idempotent. */
 export async function cancelAccountDeletion(db: DbOrTx, userId: string): Promise<void> {
-	await db
-		.update(users)
-		.set({
-			accountDeletionToken: null,
-			accountDeletionTokenExpiresAt: null,
-		})
-		.where(eq(users.id, userId));
+	await userRepository.update(
+		db,
+		{ id: userId },
+		{ accountDeletionToken: null, accountDeletionTokenExpiresAt: null }
+	);
 }
 
 /**
