@@ -4,6 +4,7 @@ import { and, eq, gte, lt } from 'drizzle-orm';
 import { config } from '../config';
 import { encrypt, decrypt } from '../crypto';
 import { logger } from '../logger';
+import { getErrorTracker } from '../observability/error-tracker';
 import { sendEmail } from '../email';
 import { escapeHtml } from '../email/translations';
 import { getDb } from '../db';
@@ -146,7 +147,7 @@ type BuildHeadersFn = typeof import('../services/webhooks').buildRequestHeaders;
  * 3. Updates the delivery record with the result.
  * 4. Triggers auto-disable analysis on failure.
  */
-async function _executeDelivery(
+export async function _executeDelivery(
 	db: Db,
 	webhookId: string,
 	teamId: string,
@@ -180,6 +181,13 @@ async function _executeDelivery(
 		deliveryId = row?.id;
 	} catch (err) {
 		logger.error('Failed to create webhook delivery record', { webhookId, error: err });
+		// P0-6: a DB failure here silently loses the delivery audit record — escalate
+		// to the tracker so it is not invisible to ops (IDs only, no PII/secrets).
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			transaction: 'webhook.delivery',
+			tags: { subsystem: 'db', stage: 'create_record' },
+		});
 	}
 
 	const result = await deliverWebhook(url, body, requestHeaders, payload.event);
@@ -200,6 +208,12 @@ async function _executeDelivery(
 				.where(eq(webhookDeliveries.id, deliveryId));
 		} catch (err) {
 			logger.error('Failed to update webhook delivery record', { deliveryId, error: err });
+			// P0-6: escalate — the recorded delivery outcome is now lost on a DB fault.
+			getErrorTracker().captureException(err, {
+				level: 'error',
+				transaction: 'webhook.delivery',
+				tags: { subsystem: 'db', stage: 'update_record' },
+			});
 		}
 	}
 

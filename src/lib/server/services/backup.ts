@@ -16,6 +16,7 @@ import { join, dirname, basename } from 'node:path';
 import pLimit from 'p-limit';
 import { config } from '../config';
 import { logger } from '../logger';
+import { getErrorTracker } from '../observability/error-tracker';
 import { getDb } from '../db';
 import { collections } from '../db/schema';
 import { buildCollectionMarkdownZip } from './collection-zip';
@@ -97,12 +98,24 @@ export async function verifyDumpReadable(filepath: string, timeoutMs: number): P
 	await execFileAsync('pg_restore', ['--list', filepath], { timeout: timeoutMs });
 }
 
-async function loadMetadata(dir: string): Promise<BackupMetadata> {
+export async function loadMetadata(dir: string): Promise<BackupMetadata> {
+	const empty: BackupMetadata = { lastRun: null, history: [] };
 	try {
 		const raw = await readFile(join(dir, METADATA_FILE), 'utf-8');
 		return JSON.parse(raw) as BackupMetadata;
-	} catch {
-		return { lastRun: null, history: [] };
+	} catch (err) {
+		// First run: the file simply does not exist yet — empty metadata is the
+		// correct, expected answer, so stay silent (no alarm).
+		if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return empty;
+		// P0-7: a corrupt/unreadable metadata file used to be swallowed silently,
+		// so a broken file read as "no backups ever" — masking the backup history
+		// and skewing retention. Surface it instead of resetting in the dark.
+		logger.warn('Backup metadata unreadable, treating as empty', { dir, error: err });
+		getErrorTracker().captureMessage('Backup metadata unreadable', {
+			level: 'warning',
+			transaction: 'backup.loadMetadata',
+		});
+		return empty;
 	}
 }
 
