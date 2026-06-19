@@ -4,6 +4,8 @@ import { firstRowOrThrow, type DbOrTx } from '../db';
 import { magicLinkTokens, users } from '../db/schema';
 import { config } from '../config';
 import { logger } from '../logger';
+import { normalizeEmail } from '../utils/normalize-email';
+import { userRepository } from '../repositories/userRepository';
 import { pseudonymiseEmailForLogs } from './log-pii';
 
 /**
@@ -31,7 +33,7 @@ export async function createMagicLink(db: DbOrTx, email: string): Promise<string
 	const token = randomBytes(32).toString('hex');
 	const tokenHash = hashToken(token);
 	const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MS);
-	const normalizedEmail = email.toLowerCase().trim();
+	const normalizedEmail = normalizeEmail(email);
 
 	await db.insert(magicLinkTokens).values({
 		email: normalizedEmail,
@@ -124,14 +126,9 @@ export async function findOrCreateUser(
 	email: string,
 	options?: FindOrCreateUserOptions
 ): Promise<FindOrCreateUserResult> {
-	const normalized = email.toLowerCase().trim();
+	const normalized = normalizeEmail(email);
 
-	const existing = await db
-		.select({ id: users.id, locale: users.locale })
-		.from(users)
-		.where(eq(users.email, normalized))
-		.limit(1);
-
+	const existing = await userRepository.findByEmail(db, normalized);
 	if (existing[0]) return { id: existing[0].id, locale: existing[0].locale };
 
 	if (!config.allowRegistration) {
@@ -147,13 +144,8 @@ export async function findOrCreateUser(
 		}
 	}
 
-	const trimmedName = options?.displayName?.trim();
-	const name = trimmedName || normalized.split('@')[0] || normalized;
 	const created = firstRowOrThrow(
-		await db
-			.insert(users)
-			.values({ email: normalized, name })
-			.returning({ id: users.id, locale: users.locale }),
+		await userRepository.create(db, { email: normalized, name: options?.displayName }),
 		'magic-link:createUser'
 	);
 
