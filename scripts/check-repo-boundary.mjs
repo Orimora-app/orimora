@@ -31,6 +31,7 @@ const SCAN_DIR = 'src';
  */
 export const TABLE_REPOS = {
 	users: 'src/lib/server/repositories/userRepository.ts',
+	teams: 'src/lib/server/repositories/teamRepository.ts',
 };
 
 const WRITE_RE =
@@ -85,7 +86,7 @@ export function scanRepoBoundary({ root, scanDir = SCAN_DIR, tableRepos = TABLE_
 		lines.forEach((line, i) => {
 			if (isCommentLine(line)) return;
 			const m = WRITE_RE.exec(line);
-			if (!m) return;
+			if (!m || !m[1]) return;
 			const table = m[1];
 			const owner = tableRepos[table];
 			if (!owner) return; // table not guarded

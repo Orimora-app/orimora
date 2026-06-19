@@ -6,6 +6,7 @@ import { notify } from '$lib/server/services/notify';
 import { xpToLevel, isStreakMilestone } from '$lib/shared/gamification-levels';
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
 import { userRepository } from '$lib/server/repositories/userRepository';
+import { teamRepository } from '$lib/server/repositories/teamRepository';
 // ─── Team-config cache (TTL 60s) ─────────────────────────────────────────────
 // Holds gamification flags that are queried on the hot path (awardPoints,
 // leaderboards). Same TTL as the rule cache.
@@ -756,7 +757,7 @@ export async function deletePointRule(db: Db, action: string): Promise<boolean> 
 // ─── Admin ────────────────────────────────────────────────────────────────────
 
 export async function setTeamGamification(db: Db, teamId: string, enabled: boolean): Promise<void> {
-	await db.update(teams).set({ gamificationEnabled: enabled }).where(eq(teams.id, teamId));
+	await teamRepository.update(db, teamId, { gamificationEnabled: enabled });
 	invalidateTeamConfigCache(teamId);
 }
 
@@ -784,10 +785,7 @@ export async function setTeamGamificationPointsExpiry(
 			throw new Error('expiryDays must be a positive integer or null');
 		}
 	}
-	await db
-		.update(teams)
-		.set({ gamificationPointsExpiryDays: expiryDays })
-		.where(eq(teams.id, teamId));
+	await teamRepository.update(db, teamId, { gamificationPointsExpiryDays: expiryDays });
 	invalidateTeamConfigCache(teamId);
 }
 

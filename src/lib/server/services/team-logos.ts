@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import DOMPurify from 'isomorphic-dompurify';
 import type { DbOrTx as Db } from '$lib/server/db';
 import { teams } from '$lib/server/db/schema';
+import { teamRepository } from '$lib/server/repositories/teamRepository';
 import { getStorage } from './storage';
 import { getTeamPreferences } from './teams';
 import { validateImageUpload, ImageUploadError } from './image-upload';
@@ -157,10 +158,7 @@ export async function setTeamLogo(input: SetTeamLogoInput): Promise<{ logoUrl: s
 		...(currentTeam?.preferences as Record<string, unknown>),
 		logoUrl: newUrl,
 	};
-	await db
-		.update(teams)
-		.set({ preferences: nextPrefs, logoStorageObjectId: so.id, updatedAt: new Date() })
-		.where(eq(teams.id, teamId));
+	await teamRepository.update(db, teamId, { preferences: nextPrefs, logoStorageObjectId: so.id });
 
 	return { logoUrl: newUrl };
 }
@@ -183,8 +181,5 @@ export async function removeTeamLogo(db: Db, teamId: string): Promise<void> {
 		...(currentTeam?.preferences as Record<string, unknown>),
 		logoUrl: null,
 	};
-	await db
-		.update(teams)
-		.set({ preferences: nextPrefs, logoStorageObjectId: null, updatedAt: new Date() })
-		.where(eq(teams.id, teamId));
+	await teamRepository.update(db, teamId, { preferences: nextPrefs, logoStorageObjectId: null });
 }

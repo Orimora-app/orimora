@@ -3,6 +3,7 @@ import { collections, sessions, teams, users } from '$lib/server/db/schema';
 
 import type { DbOrTx as Db } from '$lib/server/db';
 import { userRepository } from '$lib/server/repositories/userRepository';
+import { teamRepository } from '$lib/server/repositories/teamRepository';
 export interface UpdateTeamInput {
 	name?: string;
 	allowedDomains?: string | null;
@@ -113,10 +114,7 @@ export async function isMcpEnabled(db: Db, teamId: string): Promise<boolean> {
 
 /** Toggles the MCP HTTP endpoint setting for a team. */
 export async function setMcpEnabled(db: Db, teamId: string, enabled: boolean): Promise<void> {
-	await db
-		.update(teams)
-		.set({ mcpEnabled: enabled, updatedAt: new Date() })
-		.where(eq(teams.id, teamId));
+	await teamRepository.update(db, teamId, { mcpEnabled: enabled });
 }
 
 /**
@@ -181,7 +179,7 @@ export async function setBrainCollections(
 
 	const hasChange = 'inboxCollectionId' in patch || 'journalCollectionId' in patch;
 	if (hasChange) {
-		await db.update(teams).set(patch).where(eq(teams.id, teamId));
+		await teamRepository.update(db, teamId, patch);
 	}
 
 	return getBrainCollections(db, teamId);
@@ -211,7 +209,7 @@ export async function updateTeam(db: Db, teamId: string, input: UpdateTeamInput)
 		}
 	}
 
-	const [updated] = await db.update(teams).set(patch).where(eq(teams.id, teamId)).returning({
+	const [updated] = await teamRepository.update(db, teamId, patch).returning({
 		id: teams.id,
 		name: teams.name,
 		slug: teams.slug,
@@ -237,7 +235,7 @@ export async function setTeamMfaEnforcement(
 	teamId: string,
 	enforceMfa: boolean
 ): Promise<void> {
-	await db.update(teams).set({ enforceMfa, updatedAt: new Date() }).where(eq(teams.id, teamId));
+	await teamRepository.update(db, teamId, { enforceMfa });
 }
 
 /**
@@ -264,10 +262,8 @@ export async function updateTeamPreferences(
 			: {};
 	const next = { ...base, ...input };
 
-	const [updated] = await db
-		.update(teams)
-		.set({ preferences: next, updatedAt: new Date() })
-		.where(eq(teams.id, teamId))
+	const [updated] = await teamRepository
+		.update(db, teamId, { preferences: next })
 		.returning({ preferences: teams.preferences });
 	return (updated?.preferences as Record<string, unknown> | undefined) ?? next;
 }
@@ -303,10 +299,7 @@ export async function deleteTeam(db: Db, teamId: string): Promise<boolean> {
 		// Detach users so they can potentially create/join a new workspace.
 		await userRepository.detachAllFromTeam(tx, teamId);
 
-		const result = await tx
-			.delete(teams)
-			.where(eq(teams.id, teamId))
-			.returning({ id: teams.id });
+		const result = await teamRepository.deleteById(tx, teamId).returning({ id: teams.id });
 
 		return result.length > 0;
 	});

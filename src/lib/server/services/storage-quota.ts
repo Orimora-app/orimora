@@ -4,6 +4,7 @@ import { firstRowOrThrow } from '$lib/server/db';
 import { config } from '$lib/server/config';
 import { DomainError } from '$lib/server/errors';
 import { userRepository } from '$lib/server/repositories/userRepository';
+import { teamRepository } from '$lib/server/repositories/teamRepository';
 import type { DbOrTx as Db } from '$lib/server/db';
 import type { StorageObjectKind } from '$lib/server/db/schema/storage-objects';
 
@@ -342,10 +343,7 @@ export async function setTeamQuota(
 		newQuotaBytes: number | null;
 	}
 ): Promise<void> {
-	await db
-		.update(teams)
-		.set({ storageQuotaBytes: args.newQuotaBytes, updatedAt: new Date() })
-		.where(eq(teams.id, args.teamId));
+	await teamRepository.update(db, args.teamId, { storageQuotaBytes: args.newQuotaBytes });
 }
 
 /**

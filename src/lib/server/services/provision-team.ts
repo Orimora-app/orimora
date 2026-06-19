@@ -5,6 +5,7 @@ import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
 import { updateUserSystemGroup } from './groups';
 import { logger } from '$lib/server/logger';
 import { userRepository } from '$lib/server/repositories/userRepository';
+import { teamRepository } from '$lib/server/repositories/teamRepository';
 
 function slugify(name: string): string {
 	return name
@@ -52,9 +53,8 @@ export async function provisionTeamForOwner(
 
 	return db.transaction(async (tx) => {
 		const team = firstRowOrThrow(
-			await tx
-				.insert(teams)
-				.values({ name: input.teamName, slug })
+			await teamRepository
+				.insert(tx, { name: input.teamName, slug })
 				.returning({ id: teams.id }),
 			'provisionTeamForOwner:team'
 		);
