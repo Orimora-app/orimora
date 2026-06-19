@@ -18,6 +18,7 @@ import {
 	decodeBase64Image,
 	fetchImageBytes,
 	storeImageAttachment,
+	createAttachmentRecord,
 	AttachmentValidationError,
 	MAX_IMAGE_SIZE_BYTES,
 } from './attachments';
@@ -294,5 +295,35 @@ describe('storeImageAttachment — full path (real DB + disk)', () => {
 		await expect(
 			stat(join(process.cwd(), 'uploads', 'attachments', team.id))
 		).rejects.toBeDefined();
+	});
+});
+
+describe('createAttachmentRecord (route-layer write moved into the service)', () => {
+	const { getDb } = useTestTransaction();
+
+	it('inserts an attachment row and returns id + url', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('attach-rec-' + Date.now(), db);
+		const url = `/uploads/attachments/${team.id}/x.png`;
+
+		const rec = await createAttachmentRecord(db, {
+			teamId: team.id,
+			documentId: null,
+			createdById: user.id,
+			name: 'ai-generated-x.png',
+			url,
+			contentType: 'image/png',
+			size: 123,
+		});
+
+		expect(rec.id).toBeTruthy();
+		expect(rec.url).toBe(url);
+		const [row] = await db
+			.select({ name: attachments.name, size: attachments.size })
+			.from(attachments)
+			.where(eq(attachments.id, rec.id))
+			.limit(1);
+		expect(row?.name).toBe('ai-generated-x.png');
+		expect(row?.size).toBe(123);
 	});
 });

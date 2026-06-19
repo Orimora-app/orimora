@@ -1,6 +1,7 @@
-import { eq, and, asc } from 'drizzle-orm';
-import { documentTemplates, collections } from '$lib/server/db/schema';
+import { eq, and, asc, isNull } from 'drizzle-orm';
+import { documentTemplates, collections, documents } from '$lib/server/db/schema';
 import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { canReadDocument, type ReadAccessContext } from './access-control';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
 export const EMPTY_TIPTAP_DOCUMENT: Record<string, unknown> = { type: 'doc', content: [] };
@@ -97,6 +98,49 @@ export async function createDocumentTemplate(db: Db, input: CreateTemplateInput)
 	);
 
 	return row ?? null;
+}
+
+/**
+ * Use-case: turn an existing document into a team template. Owns the source read
+ * (team-scoped, excludes trashed docs — P0-5), the A3-H-11 read-access gate
+ * (capability alone is IDOR), and the template creation — so the route stays a
+ * thin transport layer with no direct DB access. Returns the created template,
+ * or `null` when the source is missing, trashed, or not readable by the actor
+ * (the route maps all three to 404 — no existence enumeration).
+ */
+export async function convertDocumentToTemplate(
+	db: Db,
+	actor: ReadAccessContext,
+	documentId: string
+) {
+	const [doc] = await db
+		.select()
+		.from(documents)
+		.where(
+			and(
+				eq(documents.id, documentId),
+				eq(documents.teamId, actor.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
+		.limit(1);
+	if (!doc) return null;
+
+	if (!(await canReadDocument(db, actor, doc))) return null;
+
+	const content =
+		doc.content && typeof doc.content === 'object' && !Array.isArray(doc.content)
+			? (doc.content as Record<string, unknown>)
+			: {};
+
+	return createDocumentTemplate(db, {
+		teamId: actor.teamId,
+		createdById: actor.userId,
+		name: doc.title ?? 'Untitled Template',
+		title: doc.title ?? undefined,
+		content,
+		defaultCollectionId: doc.collectionId,
+	});
 }
 
 /**

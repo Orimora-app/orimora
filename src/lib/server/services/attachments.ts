@@ -144,6 +144,43 @@ export interface StoreImageAttachmentResult {
 	quotaNoticeIssued: boolean;
 }
 
+export interface CreateAttachmentRecordInput {
+	teamId: string;
+	documentId: string | null;
+	createdById: string;
+	name: string;
+	url: string;
+	contentType: string;
+	size: number;
+}
+
+/**
+ * Inserts an attachment row and returns its id + url. The caller owns the
+ * file-on-disk lifecycle (this touches only the DB) — used by flows that have
+ * already produced the bytes on disk (e.g. AI image generation), so the
+ * attachments-table write stays out of the route handler.
+ */
+export async function createAttachmentRecord(
+	db: Db,
+	input: CreateAttachmentRecordInput
+): Promise<{ id: string; url: string }> {
+	return firstRowOrThrow(
+		await db
+			.insert(attachments)
+			.values({
+				teamId: input.teamId,
+				documentId: input.documentId,
+				createdById: input.createdById,
+				name: input.name,
+				url: input.url,
+				contentType: input.contentType,
+				size: input.size,
+			})
+			.returning({ id: attachments.id, url: attachments.url }),
+		'createAttachmentRecord'
+	);
+}
+
 /**
  * Validates, quota-checks, and persists an image attachment. Throws
  * `AttachmentValidationError` (client-correctable) or `QuotaExceededError`

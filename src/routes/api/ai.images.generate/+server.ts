@@ -14,8 +14,8 @@ import type { ImageProvider, ImageAspectRatio, ImageQuality } from '$lib/server/
 import { logger } from '$lib/server/logger';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { logAuditEvent } from '$lib/server/services/audit';
-import { attachments, documents } from '$lib/server/db/schema';
-import { firstRowOrThrow } from '$lib/server/db';
+import { createAttachmentRecord } from '$lib/server/services/attachments';
+import { documents } from '$lib/server/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { writeFile, mkdir, unlink } from 'fs/promises';
 import { join } from 'path';
@@ -260,21 +260,15 @@ export const POST: RequestHandler = async (event) => {
 
 	let attachment: { id: string; url: string };
 	try {
-		attachment = firstRowOrThrow(
-			await db
-				.insert(attachments)
-				.values({
-					teamId: user.teamId,
-					documentId: documentId ?? null,
-					createdById: user.id,
-					name: `ai-generated-${filename}`,
-					url: urlPath,
-					contentType: result.mimeType,
-					size: imageBuffer.byteLength,
-				})
-				.returning(),
-			'ai.images.generate:attachment'
-		);
+		attachment = await createAttachmentRecord(db, {
+			teamId: user.teamId,
+			documentId: documentId ?? null,
+			createdById: user.id,
+			name: `ai-generated-${filename}`,
+			url: urlPath,
+			contentType: result.mimeType,
+			size: imageBuffer.byteLength,
+		});
 	} catch (err) {
 		// File is on disk but DB failed — clean up to avoid orphaned files
 		await unlink(diskPath).catch((unlinkErr) =>
