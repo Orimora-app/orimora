@@ -2,8 +2,9 @@
  * Shared error taxonomy — Phase 1 foundation (audit M-1).
  *
  * A thin base hierarchy that classifies every error by *criticality* (`kind`)
- * and *retryability*, so the boundary (`handleAppError`) can derive HTTP status
- * and alerting from the class alone instead of a 26-way `instanceof` cascade.
+ * and *retryability*, so the boundary (`mapAppError` in `api-helpers.ts`) can
+ * derive HTTP status and alerting from the class alone instead of a 26-way
+ * `instanceof` cascade.
  *
  * This module introduces ONLY the base classes. The existing domain-specific
  * error classes (`AccessDeniedError`, `RegistrationDisabledError`, …) are

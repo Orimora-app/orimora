@@ -229,13 +229,17 @@ export function mapAccessDeniedError(
 }
 
 /**
- * Maps any classified {@link AppError} to an HTTP `{ status, message }` for the
- * api-helpers `fail()` contract — the API-surface counterpart of
- * `handleAppError` (which throws SvelteKit `error()` and is for page/load
- * contexts). A superset of {@link mapAccessDeniedError}: it also escalates
- * infrastructure failures to the error tracker at `fatal` (H-1) and maps
+ * Maps any classified {@link AppError} to an HTTP `{ status, message }` — the
+ * SINGLE error boundary for the request layer (audit M-2). A superset of
+ * {@link mapAccessDeniedError}: it also escalates infrastructure failures to the
+ * error tracker at `fatal` with a `subsystem` tag (H-1) and maps
  * domain/validation/authz errors by their `kind`. Returns `null` for unknown
  * errors — the caller MUST rethrow so `handleError` turns it into a tracked 500.
+ *
+ * Works for BOTH boundary shapes — the caller chooses return-vs-throw:
+ *   - API routes (`+server.ts`): `return fail(mapped.message, mapped.status)`
+ *   - page/load (`+page.server.ts`): `error(mapped.status, mapped.message)`
+ * so there is exactly one classifier (no parallel `handleAppError` to drift).
  *
  * @example
  *   catch (err) {
