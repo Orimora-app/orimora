@@ -224,6 +224,19 @@ export interface UpdateTeamPreferencesInput {
 	defaultDocWidth?: 'normal' | 'wide';
 	defaultLanguage?: string;
 	maxRevisionsPerDocument?: number;
+	brandColor?: string | null;
+}
+
+/**
+ * Toggles team-wide MFA enforcement. Caller verifies `settings.team_edit` and
+ * step-up. Keeps the `teams` write out of the route handler.
+ */
+export async function setTeamMfaEnforcement(
+	db: Db,
+	teamId: string,
+	enforceMfa: boolean
+): Promise<void> {
+	await db.update(teams).set({ enforceMfa, updatedAt: new Date() }).where(eq(teams.id, teamId));
 }
 
 /**

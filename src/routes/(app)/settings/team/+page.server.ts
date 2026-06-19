@@ -3,6 +3,8 @@ import type { PageServerLoad, Actions } from './$types';
 import {
 	getTeam,
 	updateTeam,
+	updateTeamPreferences,
+	setTeamMfaEnforcement,
 	getTeamPreferences,
 	getMaxRevisions,
 	deleteTeam,
@@ -142,10 +144,7 @@ export const actions: Actions = {
 			};
 		}
 
-		await locals.db
-			.update(teams)
-			.set({ enforceMfa: enabling, updatedAt: new Date() })
-			.where(eq(teams.id, teamId));
+		await setTeamMfaEnforcement(locals.db, teamId, enabling);
 
 		await logAuditEvent(locals.db, {
 			teamId,
@@ -172,24 +171,9 @@ export const actions: Actions = {
 		}
 
 		const teamId = locals.user!.teamId!;
-		const [row] = await locals.db
-			.select({ preferences: teams.preferences })
-			.from(teams)
-			.where(eq(teams.id, teamId))
-			.limit(1);
-
-		const base =
-			row?.preferences &&
-			typeof row.preferences === 'object' &&
-			!Array.isArray(row.preferences)
-				? (row.preferences as Record<string, unknown>)
-				: {};
-		const next = { ...base, maxRevisionsPerDocument: parsed.data.maxRevisionsPerDocument };
-
-		await locals.db
-			.update(teams)
-			.set({ preferences: next, updatedAt: new Date() })
-			.where(eq(teams.id, teamId));
+		await updateTeamPreferences(locals.db, teamId, {
+			maxRevisionsPerDocument: parsed.data.maxRevisionsPerDocument,
+		});
 
 		return { prefSuccess: true };
 	},
@@ -207,26 +191,9 @@ export const actions: Actions = {
 		}
 
 		const teamId = locals.user!.teamId!;
-		const [row] = await locals.db
-			.select({ preferences: teams.preferences })
-			.from(teams)
-			.where(eq(teams.id, teamId))
-			.limit(1);
-
-		const base =
-			row?.preferences &&
-			typeof row.preferences === 'object' &&
-			!Array.isArray(row.preferences)
-				? (row.preferences as Record<string, unknown>)
-				: {};
-
-		const brandColor = parsed.data.brandColor || null;
-		const next = { ...base, brandColor };
-
-		await locals.db
-			.update(teams)
-			.set({ preferences: next, updatedAt: new Date() })
-			.where(eq(teams.id, teamId));
+		await updateTeamPreferences(locals.db, teamId, {
+			brandColor: parsed.data.brandColor || null,
+		});
 
 		return { brandSuccess: true };
 	},
