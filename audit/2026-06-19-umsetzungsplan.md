@@ -250,6 +250,23 @@ _DoD:_ `includeDeleted` nur mit Begründung (Lint-Flag) · OAuth/SAML-Callbacks 
 Use-Case · Backlinks/Hocuspocus/Notify nutzen das Repository (Phase-0-Einzelfixes werden
 abgelöst, Tests bleiben grün) · Access-Predicate + Soft-Delete in **einer** Funktion gekoppelt.
 
+> **Umsetzungsstand 2026-06-19 (Teil-Phase 3, nach Wert/Risiko priorisiert):**
+> **`provisionSsoUser` erledigt** (tests-first, der Sicherheits-Kern). Bei der Verifikation
+> zeigte sich, dass die 4 Callbacks **zwei Paare** sind, nicht „4× identisch": social
+> (google/microsoft, kein Team) und enterprise (oidc/saml, JIT-Bind + **A3-H-1
+> Cross-Tenant-Takeover-Guard**). Letzterer hatte **keine Testabdeckung** → erst 5
+> Characterization-/Sicherheitstests (`services/auth/provisionSsoUser.test.ts`, inkl. „REFUSES
+> a user from another team"), dann extrahiert. OIDC + SAML rufen jetzt **einen** Use-Case;
+> Verweigerung als typisierter `CrossTenantAccountError` → identischer
+> `account_team_mismatch`-Redirect. `and/eq/isNull/users`-Importe in beiden Callbacks entfernt.
+> oxlint/svelte-check 0 · 34 Auth-Tests grün.
+>
+> **`documentRepository` herabgestuft/vertagt:** Grenznutzen niedrig — externe Reader sind nach
+> Phase 0 korrekt, das Phase-1-Soft-Delete-Gate verhindert neue. Ein Voll-Repository, das
+> korrekte Reads nur durchreicht, wäre die in §0.1 abgelehnte anämische Boilerplate. C2/C3 sind
+> durch Phase-0-Fixes + Gate praktisch abgedeckt; ein leichter C3-Helper bleibt optional.
+> **`api/v1/documents/*`-Entschlackung:** offen (Lesbarkeit, niedrige Priorität).
+
 **Phase 4 — Breite (opportunistisch).** Restliche ~26 Fehlerklassen beim Anfassen umhängen,
 `parseBody`/`parseQuery`/`guard` konsequent, Repos für teams/apiKeys/notifications.
 _DoD:_ keine neuen `instanceof`-Kaskaden in Routen · pro berührter Datei Fehlerklassen migriert.
