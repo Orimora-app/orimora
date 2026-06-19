@@ -456,10 +456,17 @@ Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
 > repräsentativen Routen (`documents.delete/update`, `collections.create`) — Domain/Validation→4xx
 > statt 500, Infra→503+`fatal`. `handleAppError` bleibt für `error()`-Kontexte (Page-Loads).
 >
+> **`mapAppError` flächendeckend ausgerollt (2026-06-19):** alle **43** Routen mit
+> `mapAccessDeniedError`-Pattern nutzen jetzt `mapAppError` (Domain→400/Validation→422 statt 500,
+> Infra→503+`fatal` statt Leck; AccessDenied identisch delegiert). `mapAccessDeniedError` bleibt
+> der interne AccessDenied-Mapper. **Build-Pipeline verifiziert grün:** oxlint 0/0, prettier,
+> svelte-check 0, alle Lint-Gates (migrations/env/openapi/soft-delete/layering), `vite build`.
+> Dabei zwei **vorbestehende** Pipeline-Rotfärbungen behoben (v1/me-Link-Header-Test-Drift +
+> 2 useless-spread-Warnungen) — auf HEAD via Stash als unabhängig bestätigt.
+>
 > **Weiterhin offen (dokumentierte, opportunistische Schuld):** restliche ~17 Fehlerklassen (v. a.
-> OAuth/SCIM mit **eigenem** Protokoll-Mapping — geringer Nutzen), `mapAppError` in den übrigen ~40
-> Routen ausrollen (beim Anfassen), Repo-Boundary-Gate, M-5 Account-Dimension, einzelne
-> Route-**Reads**, `documentRepository`.
+> OAuth/SCIM mit **eigenem** Protokoll-Mapping — geringer Nutzen), Repo-Boundary-Gate, M-5
+> Account-Dimension, einzelne Route-**Reads**, `documentRepository`.
 
 ## 7. Restrisiken & offene Punkte
 
