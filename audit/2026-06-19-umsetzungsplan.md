@@ -211,6 +211,20 @@ zentraler `normalizeEmail`, Soft-Delete-Gate (warnend).
 _DoD:_ neue Module ≥80 % Coverage · `handleAppError`-Unit-Tests (jede `kind`→Status) ·
 Tracker-Eskalation bei `infrastructure` getestet · bestehende Tests grün · keine Verhaltensänderung.
 
+> **Umsetzungsstand 2026-06-19:** Phase 1 **erledigt** (additiv, keine Verhaltensänderung am
+> Bestand). `src/lib/server/errors.ts` (7 Tests) · `observability/handleAppError.ts` (5 Tests,
+> jede `kind`→Status + Infra-`fatal`-Eskalation + Rethrow für Nicht-`AppError`) ·
+> `utils/normalize-email.ts` (5 Tests) · `scripts/check-soft-delete-readers.mjs` +
+> `soft-delete-allowlist.json`, in `yarn lint` verdrahtet (Warn-Modus, exit 0). svelte-check
+> 0 Fehler. **Bewusst NICHT in Phase 1:** Rehoming der ~26 Fehlerklassen (Phase 4) und Wiring
+> von `handleAppError` in Routen (Phase 2, am Magic-Link).
+>
+> **Gate-Triage-Ergebnis:** nach Phase 0 meldet das Gate **0** ungefilterte Reader; 9 Dateien
+> allow-gelistet. Davon 2 über die Phase-0-Liste hinaus, jeweils by-design begründet:
+> `access-control.ts` (Permission-Layer ist lifecycle-agnostisch — C3, Phase 3) und
+> `uploads/attachments/[teamId]/[filename]` (permission-geprüfte **Retrieval**-Fläche, kein
+> Discovery-Surface). `search.ts` filtert korrekt (`deleted_at IS NULL`, raw SQL).
+
 **Phase 2 — Pilot (Referenz-PR am Review-Beispiel).** `userRepository` (+ `normalizeEmail` als
 Single Source), `sendMagicLink`-Use-Case, Login-Route auf Parse→Guard→Rate-Limit→Use-Case→
 Mapping reduziert; **H-1 geschlossen** (Infra-Fehler eskaliert, Enumeration-Schutz gewahrt).
@@ -308,15 +322,15 @@ die 5 Werte, außerhalb einer Transaktion). Dadurch konnte P0-4 überhaupt verif
 1. **Prod-DB verifizieren:** `orimora-db` ist `is_public: false` (Coolify-internes Netz) und das
    Coolify-MCP kann **kein SQL** ausführen → der Check muss **im Container** laufen. In der
    Coolify-UI → `orimora-db` → Terminal (oder `docker exec` auf dem Server):
-    ```sh
+   `sh
     PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -c \
       "SELECT enumlabel FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid \
        WHERE t.typname='notification_type' ORDER BY 1;"
-    ```
-    **Gesund** = 12 Werte inkl. `comment_new, comment_reply, badge_earned, level_up,
+    `
+   **Gesund** = 12 Werte inkl. `comment_new, comment_reply, badge_earned, level_up,
 streak_milestone`. **Defekt** = diese 5 fehlen → Kommentar-/Gamification-Notifications live
-    kaputt (HIGH). Hinweis: frisch top-to-bottom migrierte DBs (Fast-Path, PG16) sind
-    wahrscheinlich gesund; Drift trifft v. a. Bestands-DBs.
+   kaputt (HIGH). Hinweis: frisch top-to-bottom migrierte DBs (Fast-Path, PG16) sind
+   wahrscheinlich gesund; Drift trifft v. a. Bestands-DBs.
 2. **Falls defekt — Repair-Migration** (eigene Datei, da `ADD VALUE` nicht in TX läuft;
    `IF NOT EXISTS` ist idempotent):
     ```sql
