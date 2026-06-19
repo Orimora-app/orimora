@@ -232,6 +232,17 @@ _DoD:_ `sendMagicLink` ohne HTTP testbar · Test „DB-Ausfall → Tracker `fata
 `success` bei Infra" · `recordAuthAttempt('magic_link', …)` ergänzt (L-1) · E-Mail-Norm an den
 Login-Pfaden nur noch via Helper.
 
+> **Umsetzungsstand 2026-06-19:** Phase 2 **erledigt**, **H-1/M-3/M-4/C1/L-1 geschlossen**.
+> `services/auth/sendMagicLink.ts` (Use-Case, klassifiziert DB-/Redis-Fehler als
+> `InfrastructureError`; 3 Tests) · Login-`magicLink`-Action nutzt den Use-Case + verzweigt:
+> Infra → `getErrorTracker(fatal)` + `fail(503)` (kein vorgetäuschtes `success`), Nicht-Infra →
+> `error`-Level + Enumeration-Schutz; `recordAuthAttempt('magic_link', …)` ergänzt (2 Action-
+> Tests, Rate-Limit-Seam gemockt) · `repositories/userRepository.ts` (`findByEmail`/`create`
+> über `normalizeEmail`; 3 Tests) · `magic-link.ts` (`createMagicLink` + `findOrCreateUser`)
+> nutzt jetzt `normalizeEmail` + `userRepository` — verhaltensgleich, 13 magic-link-Tests grün.
+> svelte-check 0 Fehler. **Bewusst:** `handleAppError` (throws `error()`) passt zu API-Routen
+> (Phase 3); die Form-Action nutzt `fail()` direkt — die Infra-Eskalations-Logik ist identisch.
+
 **Phase 3 — Hotspots.** `documentRepository.readableBy()` mit **Soft-Delete by-default**
 (löst C2/C3 strukturell; P0-1…P0-5-Reader darauf umstellen), `provisionUserFromOauth`
 (ersetzt 4× duplizierten OAuth/SAML-Linking-Code), `api/v1/documents/*` entschlacken.
