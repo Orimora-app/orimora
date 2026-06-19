@@ -1,9 +1,12 @@
 import { OAuth2Client, OAuth2RequestError, decodeIdToken } from 'arctic';
 import { redirect, isRedirect, type RequestHandler } from '@sveltejs/kit';
-import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { config, isOidcOAuthConfigured } from '$lib/server/config';
-import { findOrCreateUser, RegistrationDisabledError } from '$lib/server/auth/magic-link';
+import { RegistrationDisabledError } from '$lib/server/auth/magic-link';
+import {
+	provisionSsoUser,
+	CrossTenantAccountError,
+} from '$lib/server/services/auth/provisionSsoUser';
 import {
 	createLoginSession,
 	SESSION_COOKIE,
@@ -15,7 +18,6 @@ import {
 	getEnabledProviderById,
 	emailDomainAllowed,
 } from '$lib/server/services/identity-providers';
-import { users } from '$lib/server/db/schema';
 import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
 import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
 import { logger } from '$lib/server/logger';
@@ -254,33 +256,14 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	}
 
 	try {
-		const user = await findOrCreateUser(locals.db, profile.email, {
+		// JIT provisioning + A3-H-1 cross-tenant guard live in provisionSsoUser so
+		// OIDC and SAML share one implementation. Global OIDC (no per-team
+		// provider) passes teamId: null → find-or-create only, no team binding.
+		const user = await provisionSsoUser(locals.db, {
+			email: profile.email,
 			displayName: profile.name,
+			teamId: teamProvider ? teamProvider.teamId : null,
 		});
-		// E2.4 — JIT provisioning: bind a not-yet-assigned user to the SSO team.
-		// Guarded on teamId IS NULL so an existing member is never reassigned.
-		if (teamProvider) {
-			await locals.db
-				.update(users)
-				.set({ teamId: teamProvider.teamId, updatedAt: new Date() })
-				.where(and(eq(users.id, user.id), isNull(users.teamId)));
-
-			// A3-H-1: the bind above is a no-op for a user who already belongs to
-			// ANOTHER team — refuse to mint a session for them, otherwise a team
-			// admin's IdP could assert any victim's email and log in AS that
-			// cross-tenant user (email-matched takeover).
-			const [bound] = await locals.db
-				.select({ teamId: users.teamId })
-				.from(users)
-				.where(eq(users.id, user.id))
-				.limit(1);
-			if (bound?.teamId !== teamProvider.teamId) {
-				logger.warn('OIDC: email resolves to a different team — login refused', {
-					teamProvider: teamProvider.teamId,
-				});
-				throw redirect(303, '/login?error=account_team_mismatch');
-			}
-		}
 		// A3-L-1: only treat the SSO login as MFA-satisfied if the IdP asserted it
 		// (amr/acr). Without a signal we record `sso_no_mfa`, which the enforce-MFA
 		// gate does NOT exempt — the user then needs a local factor.
@@ -309,9 +292,13 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 			teamProvider: teamProvider ? teamProvider.teamId : null,
 		});
 	} catch (err) {
-		// Let intentional redirects (e.g. the A3-H-1 team-mismatch refusal above)
-		// propagate instead of being rewritten to a generic oauth_failed.
+		// Let intentional redirects propagate instead of being rewritten to a
+		// generic oauth_failed.
 		if (isRedirect(err)) throw err;
+		// A3-H-1: email resolves to a different team — refuse to mint a session.
+		if (err instanceof CrossTenantAccountError) {
+			throw redirect(303, '/login?error=account_team_mismatch');
+		}
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, '/login?error=registration_disabled');
 		}

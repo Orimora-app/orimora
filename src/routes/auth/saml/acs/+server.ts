@@ -1,6 +1,9 @@
 import { redirect, isRedirect, type RequestHandler } from '@sveltejs/kit';
-import { and, eq, isNull } from 'drizzle-orm';
-import { findOrCreateUser, RegistrationDisabledError } from '$lib/server/auth/magic-link';
+import { RegistrationDisabledError } from '$lib/server/auth/magic-link';
+import {
+	provisionSsoUser,
+	CrossTenantAccountError,
+} from '$lib/server/services/auth/provisionSsoUser';
 import {
 	createLoginSession,
 	SESSION_COOKIE,
@@ -19,7 +22,6 @@ import {
 import { redisSamlCache } from '$lib/server/auth/saml/cache';
 import { consumeSamlLoginContext } from '$lib/server/auth/saml/login-context';
 import { extractSamlEmail, extractSamlName } from '$lib/server/auth/saml/profile';
-import { users } from '$lib/server/db/schema';
 import { logger } from '$lib/server/logger';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
@@ -104,28 +106,14 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 
 	const pkceOpts = oauthPkceCookieOptions();
 	try {
-		const user = await findOrCreateUser(locals.db, email, { displayName: name });
-		// E2.4 — JIT provisioning: bind a not-yet-assigned user to the SSO team.
-		await locals.db
-			.update(users)
-			.set({ teamId: provider.teamId, updatedAt: new Date() })
-			.where(and(eq(users.id, user.id), isNull(users.teamId)));
-
-		// A3-H-1: fold membership into the auth decision. The bind above is a
-		// no-op for a user who already belongs to ANOTHER team — refuse to mint a
-		// session for them. Otherwise a team admin's IdP could assert any victim's
-		// email and log in AS that cross-tenant user (email-matched takeover).
-		const [bound] = await locals.db
-			.select({ teamId: users.teamId })
-			.from(users)
-			.where(eq(users.id, user.id))
-			.limit(1);
-		if (bound?.teamId !== provider.teamId) {
-			logger.warn('SAML ACS: email resolves to a different team — login refused', {
-				teamId: provider.teamId,
-			});
-			throw redirect(303, '/login?error=account_team_mismatch');
-		}
+		// JIT provisioning + A3-H-1 cross-tenant guard live in provisionSsoUser,
+		// shared with the OIDC callback so the two cannot drift apart. SAML is
+		// always per-team, so teamId is never null here.
+		const user = await provisionSsoUser(locals.db, {
+			email,
+			displayName: name,
+			teamId: provider.teamId,
+		});
 
 		const sessionId = await createLoginSession(locals.db, user.id, samlAuthMethod);
 		cookies.set(SESSION_COOKIE, sessionId, {
@@ -140,9 +128,13 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		}
 		logger.info('User signed in via SAML', { userId: user.id, teamId: provider.teamId });
 	} catch (err) {
-		// Let intentional redirects (e.g. the A3-H-1 team-mismatch refusal above)
-		// propagate instead of being rewritten to a generic oauth_failed.
+		// Let intentional redirects propagate instead of being rewritten to a
+		// generic oauth_failed.
 		if (isRedirect(err)) throw err;
+		// A3-H-1: email resolves to a different team — refuse to mint a session.
+		if (err instanceof CrossTenantAccountError) {
+			throw redirect(303, '/login?error=account_team_mismatch');
+		}
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, '/login?error=registration_disabled');
 		}
