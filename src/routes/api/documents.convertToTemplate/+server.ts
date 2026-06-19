@@ -4,7 +4,7 @@ import { can } from '$lib/server/policies';
 import { canReadDocument } from '$lib/server/services/access-control';
 import { documents, documentTemplates } from '$lib/server/db/schema';
 import { firstRowOrThrow } from '$lib/server/db';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 const schema = z.object({ documentId: z.string().uuid() });
@@ -20,7 +20,14 @@ export const POST: RequestHandler = async (event) => {
 	const [doc] = await event.locals.db
 		.select()
 		.from(documents)
-		.where(and(eq(documents.id, parsed.data.documentId), eq(documents.teamId, user.teamId)))
+		// A trashed document must not be resurrected into a template (P0-5).
+		.where(
+			and(
+				eq(documents.id, parsed.data.documentId),
+				eq(documents.teamId, user.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
 		.limit(1);
 
 	if (!doc) return fail('Document not found', 404);
