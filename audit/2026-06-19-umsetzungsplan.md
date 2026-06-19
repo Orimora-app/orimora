@@ -433,10 +433,22 @@ Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
 > `provisionTeamForOwner` **transaktional**). **0 direkte Route-Writes** verbleiben; **Layering-Gate
 > scharf** (`lint:layering`). Je Use-Case Tests; svelte-check 0.
 >
+> **`users`-Write-Zentralisierung — bewusst invariantengetrieben, nicht anämisch (C1 erledigt):**
+> Die 14 `users`-Schreib-Dateien sind **heterogen**; viele sind kohärente Domänen-Operationen
+> (Anonymisierung in `account-deletion`, XP/Opt-out in `gamification`, Quota-Counter, Avatar,
+> SCIM-Provisionierung). Diese durch ein dünnes Repository zu zwingen wäre die in §0.1 abgelehnte
+> anämische Boilerplate — sie bleiben korrekt in ihren Services (echte SoC, keine Streuung). Der
+> **tatsächlich zentralisierbare Schema-/Invarianten-Kern ist die E-Mail-Identitäts-Normalisierung
+> (C1)**: alle 8 E-Mail-Write/Lookup-Sites laufen jetzt über den Phase-1-`normalizeEmail`-Helper
+> (`log-pii`, `scim/mapEmail` **inkl. behobener Trim-Drift**, `email-change`, `invitations`,
+> `webauthn`, `onboarding`-Invites, `invitations.create`, `users.requestEmailChange`). Damit ist
+> das Phase-1-Fundament endlich adoptiert (Learning #1). Nicht-E-Mail-`.toLowerCase().trim()`
+> (Domains/Tags/Login-Zod-Schema) bleiben — andere Invariante.
+>
 > **Weiterhin offen (dokumentierte Schuld):** Fehler-Taxonomie-Rollout (26 Klassen +
-> `handleAppError` in fette Handler), Write-Zentralisierung `users`/`teams`/`notifications` +
-> Repo-Boundary-Gate, M-5 Account-Dimension, einzelne Route-**Reads** (z. B. deleteTeam-Vorabread),
-> `documentRepository`.
+> `handleAppError` in fette Handler), Repo-Boundary-Gate + ggf. `userRepository`-Methoden für die
+> wenigen _echt geteilten_ Write-Muster (JIT-Team-Bind), M-5 Account-Dimension, einzelne
+> Route-**Reads** (z. B. deleteTeam-Vorabread), `documentRepository`.
 
 ## 7. Restrisiken & offene Punkte
 
