@@ -1,4 +1,4 @@
-import { eq, and, ne } from 'drizzle-orm';
+import { eq, and, ne, isNull } from 'drizzle-orm';
 import { documentLinks, documents } from '$lib/server/db/schema';
 
 import type { DbOrTx as Db } from '$lib/server/db';
@@ -48,10 +48,11 @@ export async function updateDocumentLinks(
 	if (linkedIds.length === 0) return;
 
 	// Verify that all target IDs belong to this team (security: no cross-team links)
+	// and are not trashed — a soft-deleted document is not a valid link target (P0-2).
 	const validTargets = await db
 		.select({ id: documents.id })
 		.from(documents)
-		.where(and(eq(documents.teamId, teamId)));
+		.where(and(eq(documents.teamId, teamId), isNull(documents.deletedAt)));
 
 	const validSet = new Set(validTargets.map((r) => r.id));
 	const toInsert = linkedIds.filter((id) => validSet.has(id));
@@ -95,6 +96,8 @@ export async function getBacklinks(
 				eq(documentLinks.targetId, documentId),
 				eq(documentLinks.teamId, teamId),
 				ne(documents.id, documentId),
+				// A trashed source document must not surface in the panel (P0-1).
+				isNull(documents.deletedAt),
 				accessFilter
 			)
 		);

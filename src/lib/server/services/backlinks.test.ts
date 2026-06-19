@@ -392,3 +392,95 @@ describe('backlink index is maintained inside the document service (A3-H-20)', (
 		expect(backlinks.some((b) => b.id === copy!.id)).toBe(true);
 	});
 });
+
+// ── P0-1 / P0-2: soft-deleted docs must not leak via backlinks (audit 2026-06-19) ──
+// Soft-delete is the trash/retention state (deletedAt IS NOT NULL), NOT visibility:
+// a trashed document must neither appear in another doc's backlinks panel (read,
+// P0-1) nor be a valid link target when the index is rebuilt (write, P0-2).
+
+describe('soft-deleted documents must not leak through backlinks (P0-1/P0-2)', () => {
+	const { getDb } = useTestTransaction();
+
+	let teamId: string;
+	let userId: string;
+	let collectionId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('bl-softdel-' + Date.now(), db);
+		teamId = team.id;
+		userId = user.id;
+		const col = await createCollection(db, { name: 'BL-SoftDel', teamId, createdById: userId });
+		collectionId = col.id;
+	});
+
+	it('does not return soft-deleted source documents in backlinks (P0-1)', async () => {
+		const db = getDb();
+		const { eq } = await import('drizzle-orm');
+		const { documents } = await import('$lib/server/db/schema');
+
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'SD-Target',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'SD-Source',
+		});
+
+		await updateDocumentLinks(db, source.id, teamId, `/doc/${target.id}`);
+		// Sanity: while the source is alive, the backlink shows.
+		expect((await getBacklinks(db, target.id, teamId)).some((b) => b.id === source.id)).toBe(
+			true
+		);
+
+		// Move the source to the trash — it must vanish from the panel.
+		await db
+			.update(documents)
+			.set({ deletedAt: new Date() })
+			.where(eq(documents.id, source.id));
+
+		const backlinks = await getBacklinks(db, target.id, teamId);
+		expect(backlinks.some((b) => b.id === source.id)).toBe(false);
+	});
+
+	it('does not create links to soft-deleted target documents (P0-2)', async () => {
+		const db = getDb();
+		const { eq, and } = await import('drizzle-orm');
+		const { documents, documentLinks } = await import('$lib/server/db/schema');
+
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'SD-DeletedTarget',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'SD-LinkingSource',
+		});
+
+		// Target is already in the trash before the index is (re)built.
+		await db
+			.update(documents)
+			.set({ deletedAt: new Date() })
+			.where(eq(documents.id, target.id));
+
+		await updateDocumentLinks(db, source.id, teamId, `/doc/${target.id}`);
+
+		const rows = await db
+			.select({ targetId: documentLinks.targetId })
+			.from(documentLinks)
+			.where(
+				and(eq(documentLinks.sourceId, source.id), eq(documentLinks.targetId, target.id))
+			);
+
+		expect(rows).toHaveLength(0);
+	});
+});
