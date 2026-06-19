@@ -400,6 +400,44 @@ streak_milestone`. **Defekt** = diese 5 fehlen → Kommentar-/Gamification-Notif
 
 ---
 
+## 6b. Learnings (2026-06-19, nach dem Reviewer-Feedback)
+
+Ehrliche Lehren aus diesem Sprint — inkl. eigener Fehler:
+
+1. **Fundament ≠ Adoption.** Wir bauten `errors.ts`/`handleAppError`/`userRepository`/Gates früh,
+   aber die Adoption blieb zurück: `handleAppError` hatte **0 echte Aufrufer**, die Taxonomie
+   **1/26**, `userRepository` wurde von ~13 Dateien umgangen. Ein Pattern zählt erst, wenn es
+   **adoptiert und erzwungen** ist. Konsequenz: Gate **mit** der Migration ausrollen, nicht davor.
+2. **„Anämische Boilerplate" kann eine Ausrede sein.** Meine `documentRepository`-Vertagung
+   verwechselte die enge Soft-Delete-_Read_-Invariante (gefixt) mit dem eigentlichen Treiber des
+   Reviewers: **Schema-Blast-Radius auf der Write-Seite**. Erst den realen Treiber eines Reviews
+   herausarbeiten, dann den Wert einer Abstraktion bewerten.
+3. **Negativ-Befunde brauchen den breiten Sweep.** Ich behauptete „0 direkte Route-Writes" aus
+   einem zu engen `grep` — real waren es **11 Writes in 6 Dateien**. Exakt dieselbe Lehre wie die
+   H-2-Revision im Vor-Audit; sie ist **wiederholt aufgetreten**. Vor einer „ist sauber"-Aussage:
+   mehrere Suchvarianten (camelCase/snake_case, `locals.db`/`db`/`tx`).
+4. **Gates schalten Migrationen scharf.** Warn→Block erst, wenn der Pfad sauber ist — dann
+   verhindert das Gate Regression **dauerhaft** (Soft-Delete- und Layering-Gate jetzt blockierend).
+5. **Tests-first bei sensiblen Refactors.** `provisionSsoUser` (A3-H-1) und `provisionTeamForOwner`
+   (Onboarding) hatten **keine** Abdeckung. Characterization-Tests **vor** der Extraktion sind das
+   Netz; Multi-Write-Provisionierung gehört in **eine Transaktion** (genau die „keine Seiteneffekte
+   bei Teilfehler"-Anforderung des Reviewers).
+6. **Routen sind Transport.** Read-merge-write, Multi-Table-Provisionierung und Identity-Linking
+   gehören in Services/Use-Cases; der Handler ist `parse → guard → use-case → map`.
+
+> **Umsetzungsstand 2026-06-19 (Route-Layer + Phase-5-Layering):** Alle **6 Routen mit direkten
+> DB-Writes** entkoppelt (teams.updatePreferences, apiKeys.setRestrictedMode,
+> documents.convertToTemplate, ai.images.generate, settings/team ×3, onboarding) → Writes in
+> Services/Use-Cases (`updateTeamPreferences`, `setTeamMfaEnforcement`, `setApiKeyRestrictedMode`,
+> `convertDocumentToTemplate`, `createAttachmentRecord`, `createCollection`/`updateTeam`,
+> `provisionTeamForOwner` **transaktional**). **0 direkte Route-Writes** verbleiben; **Layering-Gate
+> scharf** (`lint:layering`). Je Use-Case Tests; svelte-check 0.
+>
+> **Weiterhin offen (dokumentierte Schuld):** Fehler-Taxonomie-Rollout (26 Klassen +
+> `handleAppError` in fette Handler), Write-Zentralisierung `users`/`teams`/`notifications` +
+> Repo-Boundary-Gate, M-5 Account-Dimension, einzelne Route-**Reads** (z. B. deleteTeam-Vorabread),
+> `documentRepository`.
+
 ## 7. Restrisiken & offene Punkte
 
 - **`includeDeleted`-Schlupfloch** (Phase 3): by-default-Filter, der per Flag umgangen wird,
