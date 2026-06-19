@@ -1,0 +1,354 @@
+# Umsetzungsplan — Architektur-Härtung Orimora (mit verifizierter Phase 0)
+
+- **Datum:** 2026-06-19
+- **Branch:** `dev`
+- **Status:** Ausführungsfertiger Plan. Löst die drei Vorgänger-Audits in **eine
+  kanonische, abgesicherte Reihenfolge** auf und macht **Phase 0 am Code verifiziert**.
+- **Grundlage / Vorgänger:**
+    - `audit/2026-06-18-architektur-fehlerbehandlung-audit.md` (Magic-Link-Detail, IDs H-1…L-2)
+    - `audit/2026-06-18-antipattern-inventory.md` (codebase-weite Inventur, Achsen A–D)
+    - `audit/2026-06-18-architecture-target-pattern.md` (Ziel-Architektur, Phasen-Skizze)
+- **Was dieser Plan zusätzlich liefert:** (1) **eine** verbindliche Reihenfolge statt drei
+  divergierender; (2) **verifizierte** Phase-0-Befunde inkl. Fehlalarm-Aussortierung,
+  konkretem Fix und Failing-Test-First-Spezifikation (TDD-Pflicht aus `CLAUDE.md`); (3) ein
+  **vollständig spezifiziertes CI-Gate als Template**; (4) **messbare Definition of Done** je
+  Phase; (5) eine **Sicherheits-Checkliste pro PR**.
+- **Format:** Severity HIGH/MEDIUM/LOW/INFORMATIONAL, stabile Finding-IDs (im Code per ID
+  referenzierbar), konsistent mit `audit/`-Konvention und der Modell-Triage aus `CLAUDE.md`.
+
+---
+
+## 0. Orimora-Kontext & Sicherheitsleitplanken (warum dieser Plan so geschnitten ist)
+
+Jede Maßnahme wird an Orimoras realen Eigenschaften gemessen, nicht an Architektur-Dogma:
+
+1. **Mandantenfähig (Team-Isolation).** Jede Query trägt `teamId` im `WHERE`
+   (`services/CLAUDE.md`). Der Plan darf diese Naht nie schwächen — Repositories reichen
+   `DbOrTx` + `teamId` weiter, kein team-übergreifendes Lesen.
+2. **Broken Access Control / IDOR = #1-Bugklasse** (Root-`CLAUDE.md`, `policies/CLAUDE.md`).
+   Zwei Ebenen immer beide: Capability **und** Resource-Permission. Phase 0 fasst genau die
+   Lese-Pfade an, die heute am Access-Predicate vorbei oder ohne Soft-Delete-Filter laufen.
+3. **Soft-Delete = Papierkorb/Retention, nicht Sichtbarkeit** (DSGVO-Abschnitt). `deletedAt`
+   ist „im Papierkorb", **nicht** „weg". Ein Lese-Pfad ohne `deletedAt`-Filter zeigt
+   Papierkorb-Inhalte → Funktions- **und** Datenschutz-Defekt. Das ist der Kern von Phase 0.
+4. **Fail-closed & Alerting.** Infrastruktur-Fehler (DB/Redis/Storage) müssen **eskalieren**
+   (`getErrorTracker()`), nicht still geloggt werden (H-1). Logger redigiert **nicht** → kein
+   PII/Secret in den Log-Context (M-7).
+5. **Strangler-Fig, kein Big-Bang.** Neue Regel gilt ab sofort für neuen Code; Bestand wird
+   hotspot-first nachgezogen. Jede Phase = ein eigener, grüner, testbarer PR.
+6. **Konvention ohne Gate verrottet.** Jede neue Invariante bekommt ein CI-Gate (§3), erst
+   warnend, dann blockierend.
+
+> **Reasoning-Hinweis (CLAUDE.md):** Phase 0 betrifft Access-Control- und Soft-Delete-
+> Invarianten → sicherheitskritisch. Die Befunde unten sind **am Code verifiziert** (Datei +
+> Zeile + Urteil), nicht aus den Vorgänger-Audits übernommen.
+
+---
+
+## 1. Kanonische Umsetzungs-Reihenfolge (verbindlich — löst die drei Audits auf)
+
+Die drei Vorgänger-Dokumente nennen leicht abweichende Reihenfolgen (Magic-Link-skopiert vs.
+codebase-weit). **Maßgeblich ist ab jetzt diese Liste.** Korrektheits-Bugs zuerst, Fundament
+danach, Breite zuletzt.
+
+| Schritt | Phase                    | Inhalt                                                                                                                             | Quelle-IDs     | Aufwand |
+| ------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------- |
+| **0**   | Bug-Fixes (verifiziert)  | Soft-Delete-Leaks + Fehler-Swallow schließen (§2)                                                                                  | C2, A-H2, A-H4 | S–M     |
+| **1**   | Fundament                | `errors.ts`-Hierarchie, `handleAppError`, `normalizeEmail`; Gate-Template (warnend)                                                | M-1, M-2       | M       |
+| **2**   | Pilot                    | `userRepository` + `sendMagicLink`-Use-Case + Login-Route als Referenz-PR; H-1 schließen                                           | H-1, M-3, M-4  | M       |
+| **3**   | Hotspots                 | `documentRepository` (Soft-Delete by-default, löst C2/C3 strukturell), `provisionUserFromOauth`, `api/v1/documents/*` entschlacken | C3, M-3, M-4   | M–L     |
+| **4**   | Breite (opportunistisch) | restliche ~26 Fehlerklassen umhängen, `parseBody`/`guard` ausrollen, Repos teams/apiKeys/notifications                             | M-1, M-2, D    | L       |
+| **5**   | Gates scharf             | Layering-/Repo-/Soft-Delete-Gates von warnend → blockierend                                                                        | §3             | S       |
+| **6**   | Rate-Limit               | Account-primäre Buckets auf unauth. Endpunkten; `.env.example` um `ADDRESS_HEADER`/`XFF_DEPTH`                                     | M-5, L-3       | M       |
+
+**Abhängigkeiten:** 1 → 2 → 3 (Fundament vor Pilot vor Hotspots). Phase 0 ist
+**unabhängig** und geht zuerst (echte Bugs). Phase 5 setzt voraus, dass der jeweilige Pfad
+migriert ist. Phase 6 hängt nur an der trivialen `.env.example`-Ergänzung.
+
+---
+
+## 2. Phase 0 — VERIFIZIERT (am Code, 2026-06-19)
+
+### 2.1 Soft-Delete-Leak (C2) — verifizierte Urteile
+
+**Wurzelursache (struktureller Befund, verifiziert):** Weder
+`buildDocumentReadAccessPredicate` (`access-control.ts:533-572`) noch
+`resolveDocumentReadFilter` (`:582-589`) enthält einen `deletedAt`-Filter — und letzterer gibt
+für System-Admins/keinen Actor `undefined` zurück. **Soft-Delete muss daher heute von jedem
+Caller separat angehängt werden** (= C3, die Doppel-Streuung). Das **kanonische korrekte
+Muster** lebt in `services/documents.ts:107-113`: ein `conditions`-Array, das
+`isNull(documents.deletedAt)` (+ `archivedAt`) **neben** `accessPredicate` pusht. Jeder Reader,
+der das nicht tut, ist verdächtig.
+
+| ID       | Ort                                                                                                         | Urteil              | Severity | Begründung                                                                                                                                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0-1** | `services/backlinks.ts:84-100` `getBacklinks`                                                               | **REAL**            | **HIGH** | Kein `isNull(documents.deletedAt)`. Soft-gelöschte Quell-Dokumente erscheinen im Backlinks-Panel (Titel + Emoji) — Papierkorb-Inhalt sichtbar. Headline-Bug.                                                                                          |
+| **P0-2** | `services/backlinks.ts:51-54` `updateDocumentLinks`                                                         | **REAL**            | MEDIUM   | Target-Validierung filtert nur `eq(teamId)` → legt `documentLinks`-Zeilen auf soft-gelöschte Targets an; speist P0-1.                                                                                                                                 |
+| **P0-3** | `collaboration/hocuspocus.ts` (content-load)                                                                | **REAL**            | MEDIUM   | `select content … where id` ohne `deletedAt` → kollaborativer Editor lädt Inhalt eines Papierkorb-Dokuments (z. B. via stale Tab/Link).                                                                                                               |
+| **P0-4** | `services/notify.ts` (2 Reads)                                                                              | **REAL (gering)**   | LOW      | `select … where id+teamId` ohne `deletedAt` → Benachrichtigungen referenzieren ggf. ein Papierkorb-Dokument (Titel im Notification-Text).                                                                                                             |
+| **P0-5** | `routes/api/documents.convertToTemplate/+server.ts:22`                                                      | **REAL (gering)**   | LOW      | Liest Doc ohne `deletedAt` → ein Papierkorb-Dokument lässt sich in eine Vorlage „wiederbeleben".                                                                                                                                                      |
+| —        | `services/notifications.ts` (orphan-cleanup)                                                                | **BY-DESIGN**       | —        | `notExists(from documents where id=…)` ist Orphan-Erkennung; soft-gelöscht ≠ hart gelöscht. Filter hier wäre **falsch**. Kein Befund.                                                                                                                 |
+| —        | `services/tag-filter.ts`                                                                                    | **FEHLALARM**       | —        | `from(documents)` steht nur im Doc-Kommentar; `buildAllTagsPredicate` ANDs neben dem Access-Predicate, führt selbst keine Query aus.                                                                                                                  |
+| —        | `api-key-access.ts` · `apiKeys.setDocumentOverride:32` · `ai.images.generate:106` · `attachments.upload:65` | **BY-DESIGN**       | —        | Alle vier sind reine **Team-Validierungs-Reads** (`select id where id+teamId limit 1`) als Autorisierungs-Gate vor einer Aktion. Kein Read-Leak (Kommentar in `api-key-access.ts` bestätigt: „no read-leak"). Soft-Delete-Filter optional/irrelevant. |
+| —        | `subscribers/git-mirror-folder.subscriber.ts:20`                                                            | **LOW / FEHLALARM** | —        | Läuft nur auf `document.published`; liest `collectionId`. Praktisch event-gated. Optional härtbar, kein akuter Bug.                                                                                                                                   |
+
+**Ergebnis:** Von 13 ursprünglichen Verdachtsstellen sind **5 real** (1× HIGH, 1× MEDIUM,
+1× MEDIUM, 2× LOW), **8 sind Fehlalarme/by-design**. Die im Inventar als „separates
+Folge-Ticket" vertagte Einzelverifikation ist damit **erledigt**.
+
+> **Umsetzungsstand 2026-06-19:** P0-1…P0-5 **erledigt** (alle TDD: rot → Fix → grün).
+> P0-1/P0-2 `backlinks.ts` · P0-3 `hocuspocus.ts` (`loadCollabInitialState` extrahiert, Guard
+> vor Cache **und** Fallback) · P0-4 `notify.ts` (beide Reads) · P0-5 `convertToTemplate`.
+> Gate 1 (oxlint/prettier) je grün; svelte-check 0 Fehler.
+
+#### Fix-Spezifikation (P0-1 … P0-5)
+
+Konsistent zum kanonischen Muster — `isNull(documents.deletedAt)` in die `WHERE`-Klausel,
+nicht nachträglich im Code filtern:
+
+- **P0-1** `getBacklinks` — `and(…, isNull(documents.deletedAt), accessFilter)` ergänzen
+  (Import `isNull` ist in `backlinks.ts` noch nicht vorhanden → ergänzen).
+- **P0-2** `updateDocumentLinks` — Target-Validierung:
+  `where(and(eq(documents.teamId, teamId), isNull(documents.deletedAt)))`.
+- **P0-3** `hocuspocus.ts` — content-load-Query um `isNull(documents.deletedAt)` ergänzen;
+  fehlende State **und** gelöschtes Doc → `return null` (kein Editor-Load).
+- **P0-4** `notify.ts` — beide Reads: `isNull(documents.deletedAt)`; `if (!doc) return;`
+  greift dann automatisch (keine Notification über Papierkorb-Doc).
+- **P0-5** `convertToTemplate` — `isNull(documents.deletedAt)` in die Query; `if (!doc)
+return fail('Document not found', 404)` bleibt.
+
+> **Strukturelle Auflösung in Phase 3:** P0-1…P0-5 sind taktische Einzelfixes. Das
+> `documentRepository.readableBy()` mit **Soft-Delete by-default** (Ziel-Pattern §2) lässt die
+> Bug-Klasse strukturell verschwinden — und C3 (Predicate ohne `deletedAt`) gleich mit. Phase 0
+> stopft das Loch, Phase 3 verschweißt es.
+
+#### Failing-Test-First (TDD-Pflicht, `CLAUDE.md`: „Bugfix = erst Failing Test, dann Fix")
+
+Mindest-Spezifikation pro realem Befund (neben Quellcode, `*.test.ts`):
+
+- **`backlinks.test.ts`** (P0-1/P0-2):
+    - `it('should not return soft-deleted source documents in backlinks')` — Arrange: Doc A
+      verlinkt Doc B; A soft-löschen (`deletedAt` setzen). Act: `getBacklinks(db, B)`. Assert:
+      `[]` (A nicht enthalten). **Muss vor dem Fix rot sein.**
+    - `it('should not create links to soft-deleted target documents')` — Arrange: Target
+      soft-gelöscht. Act: `updateDocumentLinks`. Assert: keine `documentLinks`-Zeile.
+- **`notify.test.ts`** (P0-4): `it('should not notify for a soft-deleted document')`.
+- **`convertToTemplate`** (P0-5): Integrationstest `it('should 404 when converting a
+soft-deleted document to a template')`.
+- **`hocuspocus`** (P0-3): Unit-Test am content-load-Helper
+  `it('should return null for a soft-deleted document')`.
+
+### 2.2 Fehler-Swallow (Achse A) — verifizierte Urteile
+
+| ID       | Ort                                                        | Urteil            | Severity | Begründung                                                                                                                                                                                                                                                                                                                 |
+| -------- | ---------------------------------------------------------- | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0-6** | `queues/index.ts` Webhook-Delivery-Records (create/update) | **REAL**          | MEDIUM   | `logger.error` ohne `getErrorTracker()`. Die Zustellung selbst wirft weiter (`throw … Webhook delivery failed`, Zeile ~48) → Retry bleibt. **Verloren** geht der DB-Audit-Record + jegliches Alerting bei DB-Störung. (Inventar-Formulierung „Delivery still verloren" ist zu stark; präzise: Record + Eskalation fehlen.) |
+| **P0-7** | `services/backup.ts:104` `loadMetadata`                    | **REAL (gering)** | LOW–MED  | `catch {}` → korrupte/unlesbare `metadata.json` wird als „noch nie ein Backup" (`{lastRun:null, history:[]}`) gelesen. Folge: Retention/History-Logik verliert den Faden. (Inventar „Datenverlust bei **Restore**" ist überzeichnet — es ist Metadaten-/History-Verlust, nicht der Dump selbst.)                           |
+| —        | `services/backup.ts:156` (URL-Parse)                       | **BY-DESIGN**     | —        | Best-effort-Passwort-Strip; bei unparsebarer URL Fallback auf Raw-URL. Akzeptabel (optional `logger.warn`).                                                                                                                                                                                                                |
+| —        | `services/backup.ts:460` (`readdir`)                       | **BY-DESIGN**     | —        | Fehlendes Backup-Verzeichnis → `return 0` (nichts zu prunen). Korrekt.                                                                                                                                                                                                                                                     |
+
+**Ergebnis:** 2 von 4 real (1× MEDIUM, 1× LOW–MED); 2 by-design. Die Inventur hat hier in
+zwei Punkten überzeichnet — siehe §6.
+
+#### Fix-Spezifikation (P0-6 / P0-7)
+
+- **P0-6** — In beiden Webhook-Record-`catch` zusätzlich
+  `getErrorTracker().captureException(err, { level: 'error', transaction: 'webhook.delivery',
+tags: { subsystem: 'db' } })`. Kein PII (nur `webhookId`/`deliveryId`, keine Bodies/Secrets —
+  M-7). Antizipiert die Phase-1-`InfrastructureError`-Klasse; bis dahin direkter Tracker-Aufruf.
+- **P0-7** — `catch (err)` statt `catch {}`; `logger.warn('Backup metadata unreadable, treating
+as empty', { error: err })` + `getErrorTracker().captureMessage(...)` auf `warning`-Level.
+  Verhalten (leeres Default) bleibt, aber der Zustand ist **sichtbar**.
+- Tests: `webhooks`/`queues`-Integrationstest „tracker is called on delivery-record DB failure";
+  `backup.test.ts` „logs and reports on corrupt metadata file (does not silently reset)".
+
+### 2.3 Definition of Done — Phase 0 (messbar, prüfbar)
+
+- [ ] P0-1…P0-7 gefixt; **je realem Befund** ein zuvor-roter, jetzt-grüner Test.
+- [ ] `rg "from\(documents\)" src` → jeder Treffer entweder mit `deletedAt`/`includeDeleted`
+      **oder** in der by-design-Liste oben dokumentiert (kein neuer ungefilterter Reader).
+- [ ] Webhook-/Backup-`catch` rufen den Error-Tracker; **kein PII** im Context (Diff-Review).
+- [ ] `yarn test` grün; Coverage `$lib/server/` **nicht gesunken** (≥80 %).
+- [ ] `oxlint`/`prettier`/`svelte-check` grün (Gate 1).
+- [ ] Ein PR pro logischer Einheit (P0-1/2 Backlinks · P0-3 Hocuspocus · P0-4/5 Notify+Template
+      · P0-6/7 Infra-Eskalation), Conventional-Commit `fix:` mit ID im Body.
+- [ ] Security-Label gesetzt (Access-Control/Soft-Delete = `policies`-relevant), zweiter Review.
+
+---
+
+## 3. CI-Gate als Template (vollständig spezifiziert — der Anti-Verrottungs-Mechanismus)
+
+Ein Gate komplett ausspezifiziert; die übrigen aus §6 der Ziel-Architektur folgen demselben
+Schema. **Soft-Delete-Reader-Gate** (`scripts/check-soft-delete-readers.mjs`):
+
+- **Erkennung:** alle `from(documents)` / `FROM documents` in `src/lib/server/**` und
+  `src/routes/**` (Tests ausgenommen).
+- **Pass-Bedingung je Treffer (eine genügt):** im selben Statement steht `deletedAt`
+  **oder** `includeDeleted` **oder** der Aufruf geht über `documentRepository.*` **oder** die
+  Datei:Zeile steht auf der **Allow-Liste** (`scripts/soft-delete-allowlist.json`, mit
+  Begründung — initial befüllt aus der by-design-Liste in §2.1).
+- **Ausgabe:** Verstoß → Datei:Zeile + „add isNull(documents.deletedAt) or justify in
+  allowlist". **Exit-Code:** Phase 0–4 = `0` + Warnung (nicht blockierend); ab Phase 5 = `1`
+  (blockierend).
+- **CI-Verdrahtung:** neuer Step im `lint`-Job (`.github/workflows/*`):
+  `node scripts/check-soft-delete-readers.mjs`. Lokal als `lint-staged`-Eintrag auf
+  `*.ts` ergänzbar.
+- **False-Positive-Strategie:** ausschließlich über die versionierte Allow-Liste (jeder Eintrag
+  reviewbar/begründet), nie über stilles Pattern-Aufweichen.
+
+Analog (Schema identisch, nur Muster/Allow-Liste anders): **Layering-Gate** (`locals.db.(insert|
+update|delete)` in `src/routes/**` verboten), **Repository-Boundary-Gate** (Writes einer
+Repository-Tabelle nur in `repositories/<table>.ts`), **Infra-catch-Gate** (`catch` neben
+`db.`/`redis.`/`queue` ohne `getErrorTracker()`/`throw` → Review-Flag).
+
+---
+
+## 4. Phasen 1–6 — mit Definition of Done je Phase
+
+**Phase 1 — Fundament.** `errors.ts` (`AppError`-Basis + `kind`/`retryable` +
+`InfrastructureError`/`DomainError`/`AuthzError`/`ValidationError`), `handleAppError`-Boundary,
+zentraler `normalizeEmail`, Soft-Delete-Gate (warnend).
+_DoD:_ neue Module ≥80 % Coverage · `handleAppError`-Unit-Tests (jede `kind`→Status) ·
+Tracker-Eskalation bei `infrastructure` getestet · bestehende Tests grün · keine Verhaltensänderung.
+
+**Phase 2 — Pilot (Referenz-PR am Review-Beispiel).** `userRepository` (+ `normalizeEmail` als
+Single Source), `sendMagicLink`-Use-Case, Login-Route auf Parse→Guard→Rate-Limit→Use-Case→
+Mapping reduziert; **H-1 geschlossen** (Infra-Fehler eskaliert, Enumeration-Schutz gewahrt).
+_DoD:_ `sendMagicLink` ohne HTTP testbar · Test „DB-Ausfall → Tracker `fatal`, kein falsches
+`success` bei Infra" · `recordAuthAttempt('magic_link', …)` ergänzt (L-1) · E-Mail-Norm an den
+Login-Pfaden nur noch via Helper.
+
+**Phase 3 — Hotspots.** `documentRepository.readableBy()` mit **Soft-Delete by-default**
+(löst C2/C3 strukturell; P0-1…P0-5-Reader darauf umstellen), `provisionUserFromOauth`
+(ersetzt 4× duplizierten OAuth/SAML-Linking-Code), `api/v1/documents/*` entschlacken.
+_DoD:_ `includeDeleted` nur mit Begründung (Lint-Flag) · OAuth/SAML-Callbacks rufen **einen**
+Use-Case · Backlinks/Hocuspocus/Notify nutzen das Repository (Phase-0-Einzelfixes werden
+abgelöst, Tests bleiben grün) · Access-Predicate + Soft-Delete in **einer** Funktion gekoppelt.
+
+**Phase 4 — Breite (opportunistisch).** Restliche ~26 Fehlerklassen beim Anfassen umhängen,
+`parseBody`/`parseQuery`/`guard` konsequent, Repos für teams/apiKeys/notifications.
+_DoD:_ keine neuen `instanceof`-Kaskaden in Routen · pro berührter Datei Fehlerklassen migriert.
+_(Ehrlich: kein eigener Sprint — beim nächsten Anfassen, §8 Ziel-Architektur.)_
+
+**Phase 5 — Gates scharf.** Soft-Delete-/Layering-/Repo-Gates warn→block für migrierte Pfade.
+_DoD:_ je Gate `exit 1` aktiv · ein bewusster Verstoß im CI rot gestellt (Gate-Test).
+
+**Phase 6 — Rate-Limit & Config.** Account-primäre Buckets auf unauth. Endpunkten (M-5),
+`.env.example` + Deployment-Doku um `ADDRESS_HEADER`/`XFF_DEPTH` (L-3, trivial).
+_DoD:_ `sso-discover`/Passkey-Routen mit Account-/Eskalations-Dimension · IP nur sekundär mit
+höherer Schwelle · `.env.example` kommentiert.
+
+---
+
+## 5. Sicherheits-Checkliste pro PR (Phase 0 ff.)
+
+- [ ] **Team-Isolation:** jede neue/geänderte Query hat `teamId` im `WHERE`.
+- [ ] **Zwei ACL-Ebenen:** Capability **und** Resource-Permission (kein `can()` allein).
+- [ ] **Soft-Delete:** lesender Pfad filtert `deletedAt` oder steht begründet in der Allow-Liste.
+- [ ] **Fail-closed & Eskalation:** Infra-Fehler → `getErrorTracker()`, nicht nur `logger`.
+- [ ] **Kein PII/Secret** im Log-/Tracker-Context (IDs/Hashes statt Klartext — M-7).
+- [ ] **Enumeration-Schutz** bei Auth-Pfaden gewahrt (kein „existiert/existiert nicht"-Signal).
+- [ ] **Failing-Test-First** bei Bugfix; Coverage `$lib/server/` ≥80 % nicht gesunken.
+- [ ] **Kein `db.*` im Route-Handler** (ab Phase 3 für migrierte Pfade Gate-geprüft).
+
+---
+
+## 6. Korrekturen an den Vorgänger-Audits (Transparenz)
+
+Die Verifikation hat zwei Überzeichnungen der Inventur präzisiert (keine Erfindungen, nur
+Schärfung):
+
+1. **`backup.ts` „Datenverlust-Risiko bei Restore" (A-Hotspot 4)** → tatsächlich nur **ein**
+   echter Swallow (`:104`, Metadaten-/History-Verlust, LOW–MED). `:156` und `:460` sind
+   by-design. Der Dump selbst ist nicht betroffen.
+2. **Webhook „Delivery-Records gehen still verloren" (A-Hotspot 2)** → die Zustellung **wirft
+   weiter** (Retry bleibt). Verloren gehen der DB-**Record** und das **Alerting** (MEDIUM), nicht
+   die Zustellung.
+3. **Soft-Delete-Verdachtskandidaten (C2)** → von 13 sind **5 real, 8 Fehlalarme/by-design**
+   (§2.1). H-2 bleibt wie im Vorgänger-Audit korrekt auf LOW (Config existiert; nur
+   `.env.example` offen → Phase 6).
+
+---
+
+## 6a. NEUER BEFUND (entdeckt bei P0-4): Enum-Drift durch `ALTER TYPE … ADD VALUE` im Migration-Runner
+
+**Severity: LOW (Prod verifiziert gesund; Dev-DB-Drift + latenter Repair-Pfad-Stolperstein).**
+Ursprünglich MEDIUM/„potenziell HIGH" — **am 2026-06-19 in Prod widerlegt:** die Prod-DB
+(`orimora-db`) enthält **alle 12** Enum-Werte inkl. der 5 kritischen (`comment_new`,
+`comment_reply`, `badge_earned`, `level_up`, `streak_milestone`). Kommentar-/Gamification-
+Notifications funktionieren live. Bestätigt die Hypothese: frisch top-to-bottom migrierte DBs
+(Fast-Path, ein `BEGIN` pro Migration, PG16) sind gesund; der Drift trifft nur **Bestands-DBs**,
+die `0036` über den Savepoint-Fallback durchliefen (wie die lokale Dev-DB). Entdeckt, weil beim
+P0-4-Test jeder Insert mit `invalid input value for enum notification_type: "comment_new"`
+(22P02) scheiterte.
+
+**Verifizierte Fakten:**
+
+- Migration `0036_brainy_yellowjacket.sql` fügt 5 Enum-Werte via `ALTER TYPE "notification_type"
+ADD VALUE …` hinzu: `comment_new`, `comment_reply`, `badge_earned`, `level_up`,
+  `streak_milestone`.
+- In der Dev/Test-DB (`localhost:5433`) galt `0036` als **applied**, die 5 Werte **fehlten**
+  aber komplett (live nur 7 von 12 Enum-Werten).
+- Der Runner (`run-migrations.mjs`) führt Statements in `sql.begin()` (Transaktion, Z. 318)
+  bzw. im Fallback per **SAVEPOINT je Statement** (Z. 364–367) aus. `ALTER TYPE … ADD VALUE`
+  ist in einer **Subtransaktion/Savepoint nicht erlaubt** → schlägt fehl bzw. greift nicht,
+  während die Migration trotzdem als applied gestempelt wird.
+
+**Auswirkung:** In jeder DB, die diesen Pfad durchlief, scheitern **Kommentar-** und
+**Gamification-Notifications** (`comment_new`/`comment_reply`/`badge_earned`/`level_up`/
+`streak_milestone`) beim Insert — und vergiften die laufende Transaktion. Auf einer **frischen**
+DB (Fast-Path: ein `BEGIN` pro Migration, PG16 erlaubt `ADD VALUE` in einer Top-Level-
+Transaktion) läuft es durch — daher primär ein **Repair-/Bestands-DB-Risiko**.
+
+**Sofortmaßnahme (erledigt):** Test-DB-Enum manuell repariert (`ADD VALUE IF NOT EXISTS` für
+die 5 Werte, außerhalb einer Transaktion). Dadurch konnte P0-4 überhaupt verifiziert werden.
+
+**Empfehlung (offen, eigenes Ticket):**
+
+1. **Prod-DB verifizieren:** `orimora-db` ist `is_public: false` (Coolify-internes Netz) und das
+   Coolify-MCP kann **kein SQL** ausführen → der Check muss **im Container** laufen. In der
+   Coolify-UI → `orimora-db` → Terminal (oder `docker exec` auf dem Server):
+    ```sh
+    PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -c \
+      "SELECT enumlabel FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid \
+       WHERE t.typname='notification_type' ORDER BY 1;"
+    ```
+    **Gesund** = 12 Werte inkl. `comment_new, comment_reply, badge_earned, level_up,
+streak_milestone`. **Defekt** = diese 5 fehlen → Kommentar-/Gamification-Notifications live
+    kaputt (HIGH). Hinweis: frisch top-to-bottom migrierte DBs (Fast-Path, PG16) sind
+    wahrscheinlich gesund; Drift trifft v. a. Bestands-DBs.
+2. **Falls defekt — Repair-Migration** (eigene Datei, da `ADD VALUE` nicht in TX läuft;
+   `IF NOT EXISTS` ist idempotent):
+    ```sql
+    ALTER TYPE "public"."notification_type" ADD VALUE IF NOT EXISTS 'comment_new';
+    -- … comment_reply, badge_earned, level_up, streak_milestone
+    ```
+3. **Runner härten:** `ALTER TYPE … ADD VALUE`-Statements **außerhalb** von Transaktion/Savepoint
+   ausführen (Sonderpfad), oder auf `ADD VALUE IF NOT EXISTS` + autocommit umstellen.
+4. **Gate:** Migrationen mit `ADD VALUE` im Lint markieren/sondergehandelt.
+
+> **Status 2026-06-19:** Test-/Dev-DB repariert. **Prod verifiziert gesund** (alle 12 Enum-Werte
+> vorhanden) — keine Repair-Migration für Prod nötig. Offen bleibt nur die **präventive**
+> Runner-Härtung (Punkt 3) + Gate (Punkt 4), damit ein künftiger Savepoint-Fallback-Repair den
+> Fehler nicht erneut still erzeugt.
+
+---
+
+## 7. Restrisiken & offene Punkte
+
+- **`includeDeleted`-Schlupfloch** (Phase 3): by-default-Filter, der per Flag umgangen wird,
+  höhlt sich aus, wenn das Flag bequemer als korrekt ist → Lint-Flag + Begründungspflicht.
+- **Gate-False-Positives** (§3): nur über versionierte Allow-Liste, nie über Pattern-Aufweichen.
+- **Phase-0-Einzelfixes vs. Phase-3-Struktur:** die taktischen `isNull`-Ergänzungen werden in
+  Phase 3 vom Repository abgelöst — die Tests aus §2.3 bleiben als Regressionsschutz erhalten.
+- **`getBacklinks`/Predicate ohne `deletedAt` ist die letzte unfilternde Lese-Naht** — bis Phase 3
+  das Repository koppelt, schützt allein das Soft-Delete-Gate (§3) vor neuen Wiederholungen.
+- **Yjs-Cache wird bei Soft-Delete nicht abgeräumt (entdeckt bei P0-3):** `deleteDocument`
+  (Soft-Delete) löscht **keine** `yjsDocuments`-Zeile. P0-3 entschärft das beim Lesen
+  (`loadCollabInitialState` filtert `deletedAt` vor Cache **und** Fallback), aber die veraltete
+  Cache-Zeile bleibt liegen. _Folgepunkt:_ `yjsDocuments` im **Permanent-Delete/Restore**-Pfad
+  bzw. beim Repository-Umbau (Phase 3) mitziehen. Jetzt unkritisch, da der Lese-Guard greift.
+- **Offene Live-Collab-Verbindungen werden bei Trash nicht zwangsgetrennt (entdeckt bei P0-3):**
+  ein bereits verbundener Editor-Socket bleibt nach dem Trashen offen (separate
+  A3-M-12-Connection-Registry-Frage). P0-3 verhindert nur **neues** Laden. _Folgepunkt:_ beim
+  Trash optional `registerCollabConnection`-Sockets des Dokuments schließen.
