@@ -34,7 +34,7 @@ const PROSE_WRAPPER_LANGS = new Set(['', 'html', 'htm', 'xml', 'markdown', 'md']
  *
  * Real code answers (```typescript, ```bash, …) are left untouched.
  */
-function stripWrappingCodeBlock(md: string): string {
+export function stripWrappingCodeBlock(md: string): string {
 	const trimmed = md.trim();
 	const match = trimmed.match(/^```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)\n```$/);
 	if (!match) return md;
@@ -47,7 +47,7 @@ function stripWrappingCodeBlock(md: string): string {
  * When the entire response starts with a block-level HTML tag the model has
  * returned HTML directly. We skip the Markdown round-trip and sanitize only.
  */
-function looksLikeHtml(text: string): boolean {
+export function looksLikeHtml(text: string): boolean {
 	return /^\s*<(h[1-6]|p|ul|ol|li|div|section|article|blockquote|pre|table|hr|br|strong|em)\b/i.test(
 		text
 	);
@@ -67,6 +67,34 @@ export function markdownToSafeHtml(rawMd: string): string {
 		const escaped = rawMd.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 		return `<pre>${escaped}</pre>`;
 	}
+}
+
+/**
+ * Rewrites ```mermaid fenced code blocks (as rendered HTML `<pre><code
+ * class="language-mermaid">`) into the editor's `<div data-mermaid-block>` node,
+ * so AI-generated diagrams insert as live Mermaid nodes instead of code blocks.
+ * Pure string transform. (The preview keeps showing a code block — no Mermaid
+ * render there.)
+ */
+export function rewriteMermaidFences(html: string): string {
+	return html.replace(
+		/<pre><code[^>]*class="[^"]*language-mermaid[^"]*"[^>]*>([\s\S]*?)<\/code><\/pre>/g,
+		(_, rawContent: string) => {
+			const decoded = rawContent
+				.replace(/&amp;/g, '&')
+				.replace(/&lt;/g, '<')
+				.replace(/&gt;/g, '>')
+				.replace(/&quot;/g, '"')
+				.replace(/&#39;/g, "'")
+				.trim();
+			const attrSafe = decoded
+				.replace(/&/g, '&amp;')
+				.replace(/"/g, '&quot;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;');
+			return `<div data-mermaid-block="" data-mermaid-source="${attrSafe}"></div>`;
+		}
+	);
 }
 
 /**

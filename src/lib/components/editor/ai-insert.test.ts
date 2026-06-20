@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest';
+import { stripWrappingCodeBlock, looksLikeHtml, rewriteMermaidFences } from './ai-insert';
+
+describe('ai-insert — stripWrappingCodeBlock', () => {
+	it('unwraps a whole-response ```html fence', () => {
+		expect(stripWrappingCodeBlock('```html\n<p>hi</p>\n```')).toBe('<p>hi</p>');
+	});
+
+	it('unwraps ```markdown / ```md / bare ``` prose fences', () => {
+		expect(stripWrappingCodeBlock('```markdown\n# Title\n```')).toBe('# Title');
+		expect(stripWrappingCodeBlock('```\nplain\n```')).toBe('plain');
+	});
+
+	it('leaves real code fences (typescript/bash) untouched', () => {
+		const code = '```typescript\nconst x = 1;\n```';
+		expect(stripWrappingCodeBlock(code)).toBe(code);
+	});
+
+	it('leaves text without a wrapping fence untouched', () => {
+		expect(stripWrappingCodeBlock('just text')).toBe('just text');
+		expect(stripWrappingCodeBlock('text with ```inline``` bits')).toBe(
+			'text with ```inline``` bits'
+		);
+	});
+});
+
+describe('ai-insert — looksLikeHtml', () => {
+	it('is true when the text starts with a block-level HTML tag', () => {
+		expect(looksLikeHtml('<h2>Heading</h2>')).toBe(true);
+		expect(looksLikeHtml('  <p>para</p>')).toBe(true);
+		expect(looksLikeHtml('<ul><li>a</li></ul>')).toBe(true);
+	});
+
+	it('is false for Markdown / plain text', () => {
+		expect(looksLikeHtml('# Heading')).toBe(false);
+		expect(looksLikeHtml('just a sentence')).toBe(false);
+		expect(looksLikeHtml('- list item')).toBe(false);
+	});
+});
+
+describe('ai-insert — rewriteMermaidFences', () => {
+	it('rewrites a rendered mermaid code block into a mermaid node, decoding entities', () => {
+		const html = '<pre><code class="language-mermaid">graph TD; A--&gt;B</code></pre>';
+		const out = rewriteMermaidFences(html);
+		expect(out).toContain('data-mermaid-block=""');
+		// &gt; decoded to > then re-encoded for the attribute → &gt; again.
+		expect(out).toContain('data-mermaid-source="graph TD; A--&gt;B"');
+		expect(out).not.toContain('<pre>');
+	});
+
+	it('leaves non-mermaid code blocks untouched', () => {
+		const html = '<pre><code class="language-ts">const x = 1;</code></pre>';
+		expect(rewriteMermaidFences(html)).toBe(html);
+	});
+});

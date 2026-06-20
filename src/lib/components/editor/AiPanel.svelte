@@ -4,8 +4,7 @@
 	import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 	import type { Fragment } from '@tiptap/pm/model';
 	import { onDestroy, onMount } from 'svelte';
-	import DOMPurify from 'dompurify';
-	import MarkdownIt from 'markdown-it';
+	import { markdownToSafeHtml, rewriteMermaidFences } from './ai-insert';
 	import * as m from '$lib/paraglide/messages.js';
 
 	interface Props {
@@ -280,79 +279,6 @@
 	const hasInsertableContent = $derived(preview.trim().length > 0);
 
 	/**
-	 * Eigene markdown-it-Instanz für die KI-Vorschau. Bewusst NICHT der
-	 * `editor.storage.markdown.parser`, weil dieser durch
-	 * tiptap-markdown mit `html: false` initialisiert wird — dadurch
-	 * würden HTML-Tags, die manche Modelle trotz System-Prompt
-	 * einstreuen (z. B. `<h2>`, `<p>`, `<strong>`), als Entities
-	 * escaped (`&lt;h2&gt;`).
-	 *
-	 * Mit `html: true` lassen wir HTML zu und härten direkt danach mit
-	 * DOMPurify (XSS-frei, nur safe HTML-Subset). Beim Einfügen in den
-	 * Editor parst ProseMirror das HTML über sein Schema und mapped
-	 * `<h2>` auf den Heading-2-Node, `<p>` auf Paragraph etc. — beim
-	 * Speichern serialisiert tiptap-markdown wieder zu sauberem
-	 * Markdown.
-	 */
-	const mdRenderer = new MarkdownIt({
-		html: true,
-		linkify: true,
-		typographer: false,
-		breaks: false,
-	});
-
-	/**
-	 * Manche LLMs ignorieren den "no code block wrapper"-System-Prompt und
-	 * antworten mit ` ```html … ``` ` oder ` ```markdown … ``` `. Wenn die
-	 * GESAMTE Antwort genau ein Fenced Block ist und die Sprache prose-
-	 * artig ist, packen wir den Inhalt aus — sonst landet das HTML als
-	 * escapter Text in einem Code-Block im Editor (Bug aus Beta-Test).
-	 *
-	 * Echte Code-Antworten ("```typescript ..." oder "```bash ...") lassen
-	 * wir unangetastet — die sollen Code bleiben.
-	 */
-	const PROSE_WRAPPER_LANGS = new Set(['', 'html', 'htm', 'xml', 'markdown', 'md']);
-	function stripWrappingCodeBlock(md: string): string {
-		const trimmed = md.trim();
-		const match = trimmed.match(/^```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)\n```$/);
-		if (!match) return md;
-		const lang = (match[1] ?? '').toLowerCase();
-		if (!PROSE_WRAPPER_LANGS.has(lang)) return md;
-		return match[2] ?? md;
-	}
-
-	/**
-	 * Beginnt der Text mit einem typischen Block-HTML-Tag? Dann ist die
-	 * Antwort de facto HTML — markdown-it würde inline-HTML innerhalb von
-	 * Markdown-Inhalten sauber durchlassen, aber wenn die GANZE Antwort
-	 * HTML ist, sparen wir uns den Markdown-Roundtrip und sanitisieren
-	 * direkt. Das ist robust gegen Modelle, die den System-Prompt zu
-	 * "Markdown only" konsequent ignorieren.
-	 */
-	function looksLikeHtml(text: string): boolean {
-		return /^\s*<(h[1-6]|p|ul|ol|li|div|section|article|blockquote|pre|table|hr|br|strong|em)\b/i.test(
-			text
-		);
-	}
-
-	function markdownToSafeHtml(rawMd: string): string {
-		if (!rawMd) return '';
-		try {
-			const md = stripWrappingCodeBlock(rawMd);
-			const html = looksLikeHtml(md) ? md : mdRenderer.render(md);
-			return DOMPurify.sanitize(html, {
-				USE_PROFILES: { html: true },
-			});
-		} catch {
-			const escaped = rawMd
-				.replace(/&/g, '&amp;')
-				.replace(/</g, '&lt;')
-				.replace(/>/g, '&gt;');
-			return `<pre>${escaped}</pre>`;
-		}
-	}
-
-	/**
 	 * Live gerenderte HTML-Vorschau der KI-Antwort. Re-läuft bei jedem Delta,
 	 * markdown-it ist schnell genug für die typische Antwortgröße. Falls das
 	 * irgendwann zum Bottleneck wird, kann man hier einen 100 ms-Throttle
@@ -496,37 +422,6 @@
 	function cancel() {
 		abortController?.abort();
 		abortController = null;
-	}
-
-	/**
-	 * Schreibt Mermaid-Code-Fences (die markdown-it als
-	 * `<pre><code class="language-mermaid">…</code></pre>` rendert) in das
-	 * `<div data-mermaid-block>` Format um, das `MermaidBlock.parseHTML`
-	 * erwartet. Dadurch landen KI-generierte Mermaid-Diagramme beim Einfügen
-	 * direkt als Live-Diagram-Node statt als Code-Block.
-	 *
-	 * Nur in `buildContentNode` aktiv — die Vorschau zeigt weiter einen
-	 * Code-Block (kein Mermaid-Render in der AI-Preview-Box).
-	 */
-	function rewriteMermaidFences(html: string): string {
-		return html.replace(
-			/<pre><code[^>]*class="[^"]*language-mermaid[^"]*"[^>]*>([\s\S]*?)<\/code><\/pre>/g,
-			(_, rawContent: string) => {
-				const decoded = rawContent
-					.replace(/&amp;/g, '&')
-					.replace(/&lt;/g, '<')
-					.replace(/&gt;/g, '>')
-					.replace(/&quot;/g, '"')
-					.replace(/&#39;/g, "'")
-					.trim();
-				const attrSafe = decoded
-					.replace(/&/g, '&amp;')
-					.replace(/"/g, '&quot;')
-					.replace(/</g, '&lt;')
-					.replace(/>/g, '&gt;');
-				return `<div data-mermaid-block="" data-mermaid-source="${attrSafe}"></div>`;
-			}
-		);
 	}
 
 	/**
