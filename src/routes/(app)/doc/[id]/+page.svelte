@@ -4,7 +4,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { toast } from '$lib/stores/toast.svelte';
-	import { showGamificationToasts } from '$lib/utils/api';
+	import { apiPost, apiPostOrThrow } from '$lib/utils/api';
 	import Editor from '$lib/components/editor/Editor.svelte';
 	import TableOfContents from '$lib/components/editor/TableOfContents.svelte';
 	import RevisionList from '$lib/components/editor/RevisionList.svelte';
@@ -363,14 +363,8 @@
 		starLoading = true;
 		const endpoint = starred ? '/api/stars.delete' : '/api/stars.create';
 		try {
-			const res = await fetch(endpoint, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ documentId: data.document.id }),
-			});
-			if (res.ok) {
-				const json = await res.json();
-				showGamificationToasts(json);
+			const json = await apiPost(endpoint, { documentId: data.document.id });
+			if (json.ok) {
 				starredOverride = !starred;
 				await invalidate('app:collections');
 			}
@@ -379,32 +373,6 @@
 		} finally {
 			starLoading = false;
 		}
-	}
-
-	async function apiPost(endpoint: string, body: Record<string, unknown>) {
-		const res = await fetch(endpoint, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body),
-		});
-		if (!res.ok) {
-			const err = (await res.json().catch(() => ({}))) as { error?: string };
-			throw new Error(err.error ?? `HTTP ${res.status}`);
-		}
-		const json = (await res.json()) as {
-			ok: boolean;
-			data: Record<string, unknown>;
-			meta?: {
-				badgesEarned?: Array<{
-					id: string;
-					name: string;
-					emoji: string;
-					bonusPoints: number;
-				}>;
-			};
-		};
-		showGamificationToasts(json);
-		return json;
 	}
 
 	function requestPublishChange(target: boolean): void {
@@ -418,8 +386,11 @@
 		if (!publishConfirm || publishSubmitting) return;
 		publishSubmitting = true;
 		try {
-			const result = await apiPost('/api/documents.publish', { id: data.document.id });
-			publishedAt = (result.data.publishedAt as string | null) ?? null;
+			const result = await apiPostOrThrow<{ publishedAt: string | null }>(
+				'/api/documents.publish',
+				{ id: data.document.id }
+			);
+			publishedAt = result.publishedAt ?? null;
 			await invalidate('app:collections');
 			toast.success(publishedAt ? m.doc_toast_published() : m.doc_toast_unpublished());
 			publishConfirm = null;
@@ -433,7 +404,7 @@
 	async function handleArchive(): Promise<void> {
 		actionsOpen = false;
 		try {
-			await apiPost('/api/documents.archive', { id: data.document.id });
+			await apiPostOrThrow('/api/documents.archive', { id: data.document.id });
 			toast.success(m.doc_toast_archived());
 			await invalidate('app:collections');
 			await goto('/home');
@@ -445,10 +416,12 @@
 	async function handleDuplicate(): Promise<void> {
 		actionsOpen = false;
 		try {
-			const result = await apiPost('/api/documents.duplicate', { id: data.document.id });
+			const result = await apiPostOrThrow<{ id: string }>('/api/documents.duplicate', {
+				id: data.document.id,
+			});
 			await invalidate('app:collections');
 			toast.success(m.doc_toast_duplicated());
-			await goto(`/doc/${result.data.id}`);
+			await goto(`/doc/${result.id}`);
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : m.doc_toast_duplicate_failed());
 		}
@@ -457,7 +430,7 @@
 	async function handleMove(): Promise<void> {
 		showMoveModal = false;
 		try {
-			await apiPost('/api/documents.move', {
+			await apiPostOrThrow('/api/documents.move', {
 				id: data.document.id,
 				collectionId: moveCollectionId || null,
 				parentDocumentId: null,

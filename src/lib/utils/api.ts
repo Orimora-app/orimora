@@ -31,6 +31,18 @@ export async function apiPost<T = unknown>(url: string, body?: unknown): Promise
 }
 
 /**
+ * POST and unwrap the response: throws on a network error, an `ok: false` body,
+ * or a non-2xx status (message from the body's `error` when present), otherwise
+ * returns the `data` payload. Use when the caller wants a try/catch flow (action
+ * handlers); use {@link apiPost} when you want to inspect `ok` yourself.
+ */
+export async function apiPostOrThrow<T = unknown>(url: string, body?: unknown): Promise<T> {
+	const res = await apiPost<T>(url, body);
+	if (!res.ok) throw new Error(res.error ?? 'Request failed');
+	return res.data as T;
+}
+
+/**
  * GET from an API endpoint.
  * Automatically shows gamification toasts (rare for GET, but supported).
  */
