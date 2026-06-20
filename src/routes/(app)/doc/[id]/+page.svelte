@@ -9,6 +9,7 @@
 	import TableOfContents from '$lib/components/editor/TableOfContents.svelte';
 	import RevisionList from '$lib/components/editor/RevisionList.svelte';
 	import DocumentRevisionDiff from '$lib/components/editor/DocumentRevisionDiff.svelte';
+	import { RevisionDiffState } from '$lib/components/editor/revision-diff.svelte';
 	import DocSidePanel from '$lib/components/ui/DocSidePanel.svelte';
 	import TagPicker from '$lib/components/ui/TagPicker.svelte';
 	import EmojiPicker from '$lib/components/ui/EmojiPicker.svelte';
@@ -76,30 +77,11 @@
 	}
 	let pendingComment = $state<{ commentId: string; anchorText: string } | null>(null);
 
-	let revisionHistoryUi = $state({
-		highlightChanges: false,
-		selectedRevisionId: null as string | null,
-		headRevisionId: null as string | null,
-	});
-	type RevisionInlinePart = { kind: 'equal' | 'add' | 'remove'; text: string };
-	let revisionInlineParts = $state<RevisionInlinePart[]>([]);
-	let revisionMarkdownPair = $state<{ from: string; to: string } | null>(null);
-	let revisionDiffLoading = $state(false);
-	let revisionDiffError = $state<string | null>(null);
-	let revisionDiffFromTo = $state<{
-		from: number;
-		to: number;
-		fromMeta?: { authorName: string | null; createdAt: string };
-		toMeta?: { authorName: string | null; createdAt: string };
-	} | null>(null);
-	let revisionDiffRetryKey = $state(0);
-
-	const showRevisionDiffLayer = $derived(
-		revisionHistoryUi.highlightChanges &&
-			revisionHistoryUi.selectedRevisionId !== null &&
-			revisionHistoryUi.headRevisionId !== null &&
-			revisionHistoryUi.selectedRevisionId !== revisionHistoryUi.headRevisionId
-	);
+	// Revision diff (selection + fetch + result) lives in RevisionDiffState; the
+	// page owns only the editor remount below. `showRevisionDiffLayer` stays as a
+	// derived alias so the remount effect and the template branch read unchanged.
+	const revDiff = new RevisionDiffState();
+	const showRevisionDiffLayer = $derived(revDiff.active);
 
 	let wasDiffLayer = false;
 	$effect(() => {
@@ -366,17 +348,7 @@
 			// - The setEditable $effect, guarded by `if (editor)`, stops firing
 			//   on viewMode toggles, so the toolbar/text becomes unclickable
 			//   even though the visible Lese/Bearbeiten button toggles.
-			revisionHistoryUi = {
-				highlightChanges: false,
-				selectedRevisionId: null,
-				headRevisionId: null,
-			};
-			revisionInlineParts = [];
-			revisionMarkdownPair = null;
-			revisionDiffLoading = false;
-			revisionDiffError = null;
-			revisionDiffFromTo = null;
-			revisionDiffRetryKey = 0;
+			revDiff.reset();
 		}
 	});
 
@@ -385,94 +357,18 @@
 
 	$effect(() => {
 		if (!browser) return;
-		void revisionDiffRetryKey;
+		void revDiff.retryKey;
 		const docId = data.document.id;
-		const { highlightChanges, selectedRevisionId, headRevisionId } = revisionHistoryUi;
-
-		const shouldFetch =
-			highlightChanges &&
-			selectedRevisionId &&
-			headRevisionId &&
-			selectedRevisionId !== headRevisionId;
-
-		if (!shouldFetch) {
-			revisionInlineParts = [];
-			revisionMarkdownPair = null;
-			revisionDiffLoading = false;
-			revisionDiffError = null;
-			revisionDiffFromTo = null;
+		// Reading `active` here tracks the selection fields, so the fetch re-runs
+		// whenever the chosen revisions or highlight toggle change.
+		if (!revDiff.active) {
+			revDiff.clearResult();
 			return;
 		}
-
-		let cancelled = false;
-		revisionDiffLoading = true;
-		revisionDiffError = null;
-
-		(async () => {
-			try {
-				const params = new URLSearchParams({
-					documentId: docId,
-					fromId: selectedRevisionId,
-					toId: headRevisionId,
-					view: 'inline',
-				});
-				const res = await fetch(`/api/documents.revisionDiff?${params}`);
-				const json = (await res.json()) as {
-					ok: boolean;
-					error?: string;
-					data?: {
-						parts: RevisionInlinePart[];
-						from: { revision: number; authorName: string | null; createdAt: string };
-						to: { revision: number; authorName: string | null; createdAt: string };
-						fromMarkdown?: string;
-						toMarkdown?: string;
-					};
-				};
-				if (cancelled) return;
-				if (!res.ok || !json.ok) {
-					throw new Error(json.error ?? `HTTP ${res.status}`);
-				}
-				const parts = json.data?.parts;
-				if (!Array.isArray(parts)) {
-					throw new Error('Invalid diff response');
-				}
-				revisionInlineParts = parts;
-				revisionDiffFromTo =
-					json.data?.from && json.data?.to
-						? {
-								from: json.data.from.revision,
-								to: json.data.to.revision,
-								fromMeta: {
-									authorName: json.data.from.authorName,
-									createdAt: json.data.from.createdAt,
-								},
-								toMeta: {
-									authorName: json.data.to.authorName,
-									createdAt: json.data.to.createdAt,
-								},
-							}
-						: null;
-				revisionMarkdownPair =
-					json.data?.from && json.data?.to
-						? {
-								from: json.data.fromMarkdown ?? '',
-								to: json.data.toMarkdown ?? '',
-							}
-						: null;
-			} catch (e) {
-				if (!cancelled) {
-					revisionDiffError = e instanceof Error ? e.message : m.doc_diff_loading();
-					revisionInlineParts = [];
-					revisionMarkdownPair = null;
-					revisionDiffFromTo = null;
-				}
-			} finally {
-				if (!cancelled) revisionDiffLoading = false;
-			}
-		})();
-
+		const signal = { cancelled: false };
+		void revDiff.load(docId, signal);
 		return () => {
-			cancelled = true;
+			signal.cancelled = true;
 		};
 	});
 
@@ -1629,7 +1525,7 @@
 		<div class="doc-content-stack">
 			{#if showRevisionDiffLayer}
 				<div class="doc-revision-diff-layer" role="region" aria-label={m.doc_diff_region()}>
-					{#if revisionDiffLoading}
+					{#if revDiff.loading}
 						<div class="doc-revision-diff-layer__state">
 							<div
 								class="doc-revision-diff-spinner"
@@ -1637,39 +1533,32 @@
 							></div>
 							<span>{m.doc_diff_loading()}</span>
 						</div>
-					{:else if revisionDiffError}
+					{:else if revDiff.error}
 						<div
 							class="doc-revision-diff-layer__state doc-revision-diff-layer__state--error"
 						>
-							<p>{revisionDiffError}</p>
+							<p>{revDiff.error}</p>
 							<button
 								type="button"
 								class="doc-revision-diff-retry"
-								onclick={() => revisionDiffRetryKey++}
+								onclick={() => revDiff.retry()}
 							>
 								{m.doc_diff_retry()}
 							</button>
 						</div>
-					{:else if revisionDiffFromTo && revisionMarkdownPair}
+					{:else if revDiff.fromTo && revDiff.markdownPair}
 						<div class="doc-revision-diff-fill">
 							<DocumentRevisionDiff
-								parts={revisionInlineParts}
-								fromRevision={revisionDiffFromTo.from}
-								toRevision={revisionDiffFromTo.to}
-								fromMarkdown={revisionMarkdownPair.from}
-								toMarkdown={revisionMarkdownPair.to}
-								fromAuthor={revisionDiffFromTo.fromMeta?.authorName ?? null}
-								fromDate={revisionDiffFromTo.fromMeta?.createdAt ?? null}
-								toAuthor={revisionDiffFromTo.toMeta?.authorName ?? null}
-								toDate={revisionDiffFromTo.toMeta?.createdAt ?? null}
-								onrestore={() => {
-									revisionHistoryUi.highlightChanges = false;
-									revisionHistoryUi.selectedRevisionId = null;
-									revisionInlineParts = [];
-									revisionMarkdownPair = null;
-									revisionDiffFromTo = null;
-									revisionDiffError = null;
-								}}
+								parts={revDiff.parts}
+								fromRevision={revDiff.fromTo.from}
+								toRevision={revDiff.fromTo.to}
+								fromMarkdown={revDiff.markdownPair.from}
+								toMarkdown={revDiff.markdownPair.to}
+								fromAuthor={revDiff.fromTo.fromMeta?.authorName ?? null}
+								fromDate={revDiff.fromTo.fromMeta?.createdAt ?? null}
+								toAuthor={revDiff.fromTo.toMeta?.authorName ?? null}
+								toDate={revDiff.fromTo.toMeta?.createdAt ?? null}
+								onrestore={() => revDiff.close()}
 							/>
 						</div>
 					{/if}
@@ -1835,17 +1724,9 @@
 			>
 				<RevisionList
 					documentId={data.document.id}
-					bind:historyUi={revisionHistoryUi}
+					bind:historyUi={revDiff.selection}
 					onrestore={async () => {
-						revisionHistoryUi = {
-							highlightChanges: false,
-							selectedRevisionId: null,
-							headRevisionId: null,
-						};
-						revisionInlineParts = [];
-						revisionMarkdownPair = null;
-						revisionDiffFromTo = null;
-						revisionDiffError = null;
+						revDiff.reset();
 						await invalidate('app:document');
 						title = data.document.title ?? '';
 						editorMountKey++;
