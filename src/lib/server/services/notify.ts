@@ -5,7 +5,8 @@
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { users, notifications, notificationPreferences } from '$lib/server/db/schema';
-import { getPreferences, markEmailSent } from './notifications';
+import { getResolvedPreferences, markEmailSent } from './notifications';
+import { resolvePreferences } from './notification-defaults';
 import { renderNotificationEmail } from '$lib/server/email';
 import { queueEmail } from '$lib/server/queues';
 import { logger } from '$lib/server/logger';
@@ -81,25 +82,16 @@ export async function notify(db: Db, input: NotifyInput): Promise<void> {
 		// html-mode below so the bold-name visual emphasis survives.
 		const textBody = renderNotifyTemplate(input.template, locale, 'text');
 
-		// F-21-009: one preference read drives every channel, and each channel
-		// is gated independently below. Muting a type silences it across ALL
-		// channels — that is the contract of "mute this notification type".
-		// Previously createNotification() returned null when in-app was off,
-		// causing notify() to early-return and kill push + email as collateral;
-		// now in-app/web-push/email are fully decoupled.
-		const prefs = await getPreferences(db, input.userId);
-		if (prefs.mutedTypes.includes(type)) {
-			logger.info('notify() suppressed — type muted', {
-				userId: input.userId,
-				teamId: input.teamId,
-				type,
-			});
-			return;
-		}
+		// N-2: one resolved per-type×channel matrix drives every channel; each is
+		// gated independently below. A type with all channels off fires nothing
+		// (the new model's equivalent of "muted"). No `?? true` — defaults live in
+		// notification-defaults.ts.
+		const resolved = await getResolvedPreferences(db, input.userId);
+		const ch = resolved[type];
 
 		// ── Channel 1: in-app bell row ──────────────────────────────────────
 		let notifId: string | null = null;
-		if (prefs.inApp) {
+		if (ch.inApp) {
 			const [row] = await notificationRepository
 				.insert(db, {
 					userId: input.userId,
@@ -120,9 +112,9 @@ export async function notify(db: Db, input: NotifyInput): Promise<void> {
 			userId: input.userId,
 			teamId: input.teamId,
 			type,
-			inApp: prefs.inApp,
-			webPush: prefs.webPush,
-			email: prefs.email,
+			inApp: ch.inApp,
+			webPush: ch.webPush,
+			email: ch.email,
 		});
 
 		// ── Channel 2: web push ─────────────────────────────────────────────
@@ -130,7 +122,7 @@ export async function notify(db: Db, input: NotifyInput): Promise<void> {
 		// push still fires (and links back to the bell deep-link via `url`)
 		// even when the in-app row was suppressed. Failures are swallowed
 		// inside sendPush() so push never breaks the other channels.
-		if (isWebPushConfigured() && prefs.webPush) {
+		if (isWebPushConfigured() && ch.webPush) {
 			void sendPush(db, input.userId, {
 				title: 'Orimora',
 				body: textBody,
@@ -167,8 +159,8 @@ export async function notify(db: Db, input: NotifyInput): Promise<void> {
 		}
 
 		// ── Channel 3: email ────────────────────────────────────────────────
-		// Independent of in-app. (Mute already handled above.)
-		if (prefs.email) {
+		// Independent of in-app; off by default (opt-in).
+		if (ch.email) {
 			const { subject, html, text } = renderNotificationEmail({
 				userName: user.name ?? user.email,
 				template: input.template,
@@ -249,14 +241,11 @@ export async function notifyMany(
 			.where(inArray(users.id, userIds));
 		if (recipients.length === 0) return;
 
-		// 2. All preferences in one query; an absent row means defaults (enabled).
+		// 2. All preferences in one query; an absent row resolves to defaults.
 		const prefRows = await db
 			.select({
 				userId: notificationPreferences.userId,
-				inApp: notificationPreferences.inApp,
-				email: notificationPreferences.email,
-				webPush: notificationPreferences.webPush,
-				mutedTypes: notificationPreferences.mutedTypes,
+				channels: notificationPreferences.channels,
 			})
 			.from(notificationPreferences)
 			.where(
@@ -265,13 +254,12 @@ export async function notifyMany(
 					recipients.map((r) => r.id)
 				)
 			);
-		const prefsByUser = new Map(prefRows.map((p) => [p.userId, p]));
-		const isMutedFor = (raw: unknown): boolean =>
-			Array.isArray(raw) && (raw as string[]).includes(type);
+		const channelsByUser = new Map(prefRows.map((p) => [p.userId, p.channels]));
 
-		// 3. Resolve per-recipient channel flags. A muted type drops the
-		// recipient entirely; otherwise each channel is gated on its own pref
-		// (F-21-009). Absent pref row → defaults (every channel enabled).
+		// 3. Resolve each recipient's per-type×channel flags (N-2). A recipient is
+		// dropped only when ALL three channels are off for this type; otherwise each
+		// channel is gated on its own resolved flag. No `?? true` — the resolver
+		// applies DEFAULT_NOTIFICATION_MATRIX for absent rows.
 		type Recipient = (typeof recipients)[number];
 		const eligible: {
 			r: Recipient;
@@ -281,14 +269,14 @@ export async function notifyMany(
 			email: boolean;
 		}[] = [];
 		for (const r of recipients) {
-			const prefs = prefsByUser.get(r.id);
-			if (isMutedFor(prefs?.mutedTypes ?? [])) continue;
+			const ch = resolvePreferences(channelsByUser.get(r.id) ?? null)[type];
+			if (!ch.inApp && !ch.email && !ch.webPush) continue;
 			eligible.push({
 				r,
 				body: renderNotifyTemplate(base.template, r.locale ?? 'en', 'text'),
-				inApp: prefs?.inApp ?? true,
-				webPush: prefs?.webPush ?? true,
-				email: prefs?.email ?? true,
+				inApp: ch.inApp,
+				webPush: ch.webPush,
+				email: ch.email,
 			});
 		}
 		if (eligible.length === 0) return;

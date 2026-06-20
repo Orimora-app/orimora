@@ -526,6 +526,13 @@
 			"when": 1781798500000,
 			"tag": "0088_drop_publishing_channels",
 			"breakpoints": true
+		},
+		{
+			"idx": 75,
+			"version": "7",
+			"when": 1781798600000,
+			"tag": "0089_notification_channels",
+			"breakpoints": true
 		}
 	]
 }

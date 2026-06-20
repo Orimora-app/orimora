@@ -65,6 +65,25 @@ export const notificationPreferences = pgTable('notification_preferences', {
 	webPush: boolean('web_push').notNull().default(true),
 	/** Types to suppress — a real `jsonb` array of NotificationType (F-21-004). */
 	mutedTypes: jsonb('muted_types').$type<NotificationType[]>().notNull().default([]),
+	/**
+	 * Per-type × per-channel preference overrides (N-1..N-5). Sparse: only cells
+	 * deviating from DEFAULT_NOTIFICATION_MATRIX are stored; resolve via
+	 * `services/notification-defaults.ts`. Single source of truth for channel
+	 * routing; the flat `in_app/email/web_push/muted_types` columns above are
+	 * legacy and dropped in phase 4. Structural type here to avoid a schema→service
+	 * import cycle (mirrors `ChannelOverrides`).
+	 */
+	channels: jsonb('channels')
+		.$type<
+			Partial<
+				Record<
+					NotificationType,
+					Partial<{ inApp: boolean; email: boolean; webPush: boolean }>
+				>
+			>
+		>()
+		.notNull()
+		.default({}),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

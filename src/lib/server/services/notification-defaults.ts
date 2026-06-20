@@ -110,34 +110,44 @@ export function toSparseOverrides(matrix: NotificationMatrix): ChannelOverrides 
 }
 
 /**
- * Legacy → overrides translation (transitional, N-5 phase boundary). Maps the
- * old global-channel + mute-blocklist model onto the per-type matrix:
+ * Legacy 3-toggle form → overrides translation (transitional, N-5 phase boundary).
+ * Faithfully maps the old global-channel + mute-blocklist model onto the per-type
+ * matrix so the interim 3-toggle settings UI keeps working until the matrix UI
+ * lands (phase 3):
  *   - a muted type → all channels off for that type
- *   - otherwise each channel = the old global flag
- * EMAIL and WEB-PUSH are forced off here regardless of the legacy value — this is
- * the migration's privacy reset (decision 2). Used by the backfill and by the
- * interim `updatePreferences` shim until the matrix UI lands (phase 3).
+ *   - otherwise each channel = the old global flag (respected, so a user CAN still
+ *     enable email/web-push globally from the interim UI)
+ *
+ * NOTE: the migration's one-time privacy reset (email/web-push forced off for all
+ * existing rows, decision 2) is done in SQL in the backfill, NOT here — this
+ * helper must respect the user's live choices.
  */
-export function legacyToOverrides(legacy: {
+export function legacyFormToOverrides(legacy: {
 	inApp: boolean;
+	email: boolean;
+	webPush: boolean;
 	mutedTypes: NotificationType[];
 }): ChannelOverrides {
 	const muted = new Set(legacy.mutedTypes);
 	const matrix = cloneDefaults();
 	for (const type of ALL_NOTIFICATION_TYPES) {
-		const on = legacy.inApp && !muted.has(type);
-		matrix[type] = { inApp: on, email: false, webPush: false };
+		matrix[type] = muted.has(type)
+			? { inApp: false, email: false, webPush: false }
+			: { inApp: legacy.inApp, email: legacy.email, webPush: legacy.webPush };
 	}
 	return toSparseOverrides(matrix);
 }
 
 /**
  * Resolved matrix → legacy shape, for the interim 3-toggle settings UI + the
- * single `notify()` mute check until phase 3. `inApp` is true if ANY type has
- * in-app on; `mutedTypes` are the types with in-app off; email/webPush reflect
- * whether ANY type has that channel on (so a user who opted into email for one
- * type still sees the legacy email toggle as on). Lossy by design — replaced by
- * the matrix UI in phase 3.
+ * single `notify()`/`createNotification()` path until phase 3. `inApp` is true if
+ * ANY type has in-app on; email/webPush reflect whether ANY type has that channel
+ * on. `mutedTypes` are the per-type in-app opt-outs — but ONLY when in-app is
+ * globally on; if in-app is off for EVERY type that is a global-off (legacy
+ * `inApp=false`), not "all types muted", so `mutedTypes` is empty. This keeps the
+ * legacy round-trip idempotent: `{inApp:false}` → `{inApp:true}` re-enables all
+ * types instead of leaving them stuck muted. Lossy by design — replaced by the
+ * matrix UI in phase 3.
  */
 export function resolvedToLegacy(resolved: NotificationMatrix): {
 	inApp: boolean;
@@ -148,13 +158,16 @@ export function resolvedToLegacy(resolved: NotificationMatrix): {
 	let inAppAny = false;
 	let emailAny = false;
 	let webPushAny = false;
-	const mutedTypes: NotificationType[] = [];
+	const inAppOff: NotificationType[] = [];
 	for (const type of ALL_NOTIFICATION_TYPES) {
 		const f = resolved[type];
 		if (f.inApp) inAppAny = true;
-		else mutedTypes.push(type);
+		else inAppOff.push(type);
 		if (f.email) emailAny = true;
 		if (f.webPush) webPushAny = true;
 	}
+	// Global in-app off → not "every type muted"; keep mutedTypes empty so the
+	// 3-toggle round-trip is idempotent.
+	const mutedTypes = inAppAny ? inAppOff : [];
 	return { inApp: inAppAny, email: emailAny, webPush: webPushAny, mutedTypes };
 }

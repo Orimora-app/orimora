@@ -10,6 +10,12 @@ import { logger } from '$lib/server/logger';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
 import { notificationRepository } from '$lib/server/repositories/notificationRepository';
+import {
+	resolvePreferences,
+	resolvedToLegacy,
+	legacyFormToOverrides,
+	type NotificationMatrix,
+} from './notification-defaults';
 
 /**
  * Defensive guard for `notification_preferences.muted_types`. Since F-21-004 the
@@ -189,21 +195,27 @@ export interface PreferenceRow {
 	mutedTypes: NotificationType[];
 }
 
-/** Gets or creates default preferences for a user. */
-export async function getPreferences(db: Db, userId: string): Promise<PreferenceRow> {
-	const [existing] = await db
-		.select({
-			inApp: notificationPreferences.inApp,
-			email: notificationPreferences.email,
-			webPush: notificationPreferences.webPush,
-			mutedTypes: notificationPreferences.mutedTypes,
-		})
+/**
+ * Resolves a user's full per-type × per-channel matrix from the sparse `channels`
+ * column + {@link DEFAULT_NOTIFICATION_MATRIX}. SINGLE source the send path gates
+ * on (N-2) — no `?? true` anywhere.
+ */
+export async function getResolvedPreferences(db: Db, userId: string): Promise<NotificationMatrix> {
+	const [row] = await db
+		.select({ channels: notificationPreferences.channels })
 		.from(notificationPreferences)
 		.where(eq(notificationPreferences.userId, userId))
 		.limit(1);
+	return resolvePreferences(row?.channels ?? null);
+}
 
-	if (!existing) return { inApp: true, email: true, webPush: true, mutedTypes: [] };
-	return { ...existing, mutedTypes: asMutedTypes(existing.mutedTypes) };
+/**
+ * Legacy 3-toggle view, DERIVED from the resolved matrix (transitional, phase 1).
+ * Kept so the current settings UI + the single `notify()` path keep working until
+ * the matrix UI (phase 3) reads {@link getResolvedPreferences} directly.
+ */
+export async function getPreferences(db: Db, userId: string): Promise<PreferenceRow> {
+	return resolvedToLegacy(await getResolvedPreferences(db, userId));
 }
 
 export interface UpdatePreferencesInput {
@@ -213,33 +225,32 @@ export interface UpdatePreferencesInput {
 	mutedTypes?: NotificationType[];
 }
 
-/** Upserts notification preferences for a user. */
+/**
+ * Upserts notification preferences. Interim 3-toggle path (phase 1): merges the
+ * partial legacy input onto the user's current (legacy-derived) state, then
+ * translates the full legacy form into sparse `channels` overrides — the single
+ * source of truth. Replaced by a matrix-shaped writer in phase 3.
+ */
 export async function updatePreferences(
 	db: Db,
 	userId: string,
 	input: UpdatePreferencesInput
 ): Promise<void> {
-	// jsonb column (F-21-004): write the array directly — drizzle serializes it.
-	const mutedTypes = input.mutedTypes;
+	const current = await getPreferences(db, userId);
+	const merged = {
+		inApp: input.inApp ?? current.inApp,
+		email: input.email ?? current.email,
+		webPush: input.webPush ?? current.webPush,
+		mutedTypes: input.mutedTypes ?? current.mutedTypes,
+	};
+	const channels = legacyFormToOverrides(merged);
 
 	await db
 		.insert(notificationPreferences)
-		.values({
-			userId,
-			...(input.inApp !== undefined ? { inApp: input.inApp } : {}),
-			...(input.email !== undefined ? { email: input.email } : {}),
-			...(input.webPush !== undefined ? { webPush: input.webPush } : {}),
-			...(mutedTypes !== undefined ? { mutedTypes } : {}),
-		})
+		.values({ userId, channels })
 		.onConflictDoUpdate({
 			target: notificationPreferences.userId,
-			set: {
-				...(input.inApp !== undefined ? { inApp: input.inApp } : {}),
-				...(input.email !== undefined ? { email: input.email } : {}),
-				...(input.webPush !== undefined ? { webPush: input.webPush } : {}),
-				...(mutedTypes !== undefined ? { mutedTypes } : {}),
-				updatedAt: new Date(),
-			},
+			set: { channels, updatedAt: new Date() },
 		});
 }
 

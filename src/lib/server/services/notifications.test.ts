@@ -131,9 +131,9 @@ describe('Notifications Service (Integration)', () => {
 			const { user: newUser } = await seedTestTeam('prefs-' + Date.now(), getDb());
 			const prefs = await getPreferences(db, newUser.id);
 			expect(prefs.inApp).toBe(true);
-			expect(prefs.email).toBe(true);
-			// F-21-009: web-push defaults on (existing behaviour preserved).
-			expect(prefs.webPush).toBe(true);
+			// N-1: email + web-push are OFF by default (privacy opt-in). In-app stays on.
+			expect(prefs.email).toBe(false);
+			expect(prefs.webPush).toBe(false);
 			expect(prefs.mutedTypes).toEqual([]);
 		});
 
@@ -156,7 +156,8 @@ describe('Notifications Service (Integration)', () => {
 			let prefs = await getPreferences(db, u.id);
 			expect(prefs.webPush).toBe(false);
 			expect(prefs.inApp).toBe(true);
-			expect(prefs.email).toBe(true);
+			// N-1: email is off by default and untouched here.
+			expect(prefs.email).toBe(false);
 
 			// And it toggles back independently.
 			await updatePreferences(db, u.id, { webPush: true });

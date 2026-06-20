@@ -5,7 +5,7 @@ import {
 	resolvePreferences,
 	isChannelEnabled,
 	toSparseOverrides,
-	legacyToOverrides,
+	legacyFormToOverrides,
 	resolvedToLegacy,
 } from './notification-defaults';
 
@@ -56,26 +56,30 @@ describe('notification-defaults — resolver (N-1, N-2)', () => {
 		expect(resolvePreferences(sparse)).toEqual(resolved);
 	});
 
-	it('legacyToOverrides resets email + web-push off and maps mute → in-app off', () => {
-		const overrides = legacyToOverrides({
+	it('legacyFormToOverrides maps globals per type and mutes muted types', () => {
+		const overrides = legacyFormToOverrides({
 			inApp: true,
+			email: true,
+			webPush: false,
 			mutedTypes: ['document_updated'],
 		});
 		const resolved = resolvePreferences(overrides);
-		// email/push reset everywhere (migration privacy reset, decision 2):
-		for (const type of ALL_NOTIFICATION_TYPES) {
-			expect(isChannelEnabled(resolved, type, 'email')).toBe(false);
-			expect(isChannelEnabled(resolved, type, 'webPush')).toBe(false);
-		}
-		// muted type → in-app off; others → in-app on:
-		expect(isChannelEnabled(resolved, 'document_updated', 'inApp')).toBe(false);
+		// non-muted type takes the global flags faithfully (email respected):
 		expect(isChannelEnabled(resolved, 'document_mentioned', 'inApp')).toBe(true);
+		expect(isChannelEnabled(resolved, 'document_mentioned', 'email')).toBe(true);
+		expect(isChannelEnabled(resolved, 'document_mentioned', 'webPush')).toBe(false);
+		// muted type → all channels off:
+		expect(isChannelEnabled(resolved, 'document_updated', 'inApp')).toBe(false);
+		expect(isChannelEnabled(resolved, 'document_updated', 'email')).toBe(false);
 	});
 
-	it('legacy with in-app off globally mutes in-app for every type', () => {
-		const resolved = resolvePreferences(legacyToOverrides({ inApp: false, mutedTypes: [] }));
+	it('legacy form with all channels off globally silences every type/channel', () => {
+		const resolved = resolvePreferences(
+			legacyFormToOverrides({ inApp: false, email: false, webPush: false, mutedTypes: [] })
+		);
 		for (const type of ALL_NOTIFICATION_TYPES) {
 			expect(isChannelEnabled(resolved, type, 'inApp')).toBe(false);
+			expect(isChannelEnabled(resolved, type, 'email')).toBe(false);
 		}
 	});
 
@@ -90,6 +94,21 @@ describe('notification-defaults — resolver (N-1, N-2)', () => {
 		expect(legacy.inApp).toBe(true); // most types still in-app on
 		expect(legacy.mutedTypes).toContain('document_updated');
 		expect(legacy.mutedTypes).not.toContain('document_mentioned');
+	});
+
+	it('resolvedToLegacy is idempotent for a global in-app-off (no phantom mutes)', () => {
+		// Every type in-app off → legacy {inApp:false, mutedTypes:[]}, NOT "all muted".
+		const allOff = resolvePreferences(
+			legacyFormToOverrides({ inApp: false, email: false, webPush: false, mutedTypes: [] })
+		);
+		const legacy = resolvedToLegacy(allOff);
+		expect(legacy.inApp).toBe(false);
+		expect(legacy.mutedTypes).toEqual([]);
+		// Re-enabling in-app must restore every type (idempotent round-trip).
+		const reEnabled = resolvePreferences(legacyFormToOverrides({ ...legacy, inApp: true }));
+		for (const type of ALL_NOTIFICATION_TYPES) {
+			expect(isChannelEnabled(reEnabled, type, 'inApp')).toBe(true);
+		}
 	});
 
 	it('INVARIANT: a freshly-installed user receives NO email on any type', () => {

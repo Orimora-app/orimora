@@ -125,17 +125,17 @@ describe('notify() channel decoupling (F-21-009)', () => {
 
 	it('bulk path: web-push fires for an in-app-disabled recipient', async () => {
 		const db = getDb();
-		const pushOnly = await freshUser('e'); // in-app off, push on
-		const normal = await freshUser('f'); // all defaults on
+		const pushOnly = await freshUser('e'); // in-app off, push explicitly on
+		const normal = await freshUser('f'); // defaults: in-app on, push OFF (N-1)
 		await updatePreferences(db, pushOnly, { inApp: false, email: false, webPush: true });
 
 		await notifyMany(db, [pushOnly, normal], { teamId, template: TEMPLATE, actorId });
 
 		expect(await hasInAppRow(pushOnly)).toBe(false); // no row for the push-only user
-		expect(await hasInAppRow(normal)).toBe(true); // row for the normal user
-		// Push fired for BOTH recipients.
+		expect(await hasInAppRow(normal)).toBe(true); // in-app row for the normal user (default)
+		// N-1: web-push is opt-in → only the user who explicitly enabled it is pushed.
 		const pushedUserIds = vi.mocked(sendPush).mock.calls.map((c) => c[1]);
 		expect(pushedUserIds).toContain(pushOnly);
-		expect(pushedUserIds).toContain(normal);
+		expect(pushedUserIds).not.toContain(normal);
 	});
 });
