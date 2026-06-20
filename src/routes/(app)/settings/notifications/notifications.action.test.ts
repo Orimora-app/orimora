@@ -1,15 +1,14 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { actions } from './+page.server';
-import { getPreferences } from '$lib/server/services/notifications';
+import { getResolvedPreferences } from '$lib/server/services/notifications';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 import type { DbOrTx } from '$lib/server/db';
 
 /**
- * Regression for the "settings reset after saving" bug: the form used a hidden
- * `<input name="inApp" value="false">` BEFORE the checkbox, but `FormData.get()`
- * returns the FIRST value — so the action always read `'false'` and every save
- * forced the channels off. The fix removed the hidden inputs (checkbox-only:
- * absent → false). These tests pin the form-contract the action relies on.
+ * Pins the matrix form-contract the action relies on (phase 3): checkbox-only,
+ * `ch:<type>:<channel>=true` present → on, absent → off. The saved state must be
+ * exactly what the user sees (no hidden-default leakage), and the resolved matrix
+ * is the same thing the send path gates on (N-2).
  */
 type ActionEvent = Parameters<NonNullable<typeof actions.default>>[0];
 
@@ -20,7 +19,7 @@ function makeEvent(db: DbOrTx, userId: string, teamId: string, fd: FormData): Ac
 	} as unknown as ActionEvent;
 }
 
-describe('notifications save action (integration)', () => {
+describe('notifications save action (integration, matrix)', () => {
 	const { getDb } = useTestTransaction();
 	let teamId: string;
 	let userId: string;
@@ -31,53 +30,54 @@ describe('notifications save action (integration)', () => {
 		userId = user.id;
 	});
 
-	it('persists checked channels as true (the reset-after-save regression)', async () => {
+	it('persists each (type, channel) cell exactly as submitted', async () => {
 		const db = getDb();
-		// Mirrors the browser submitting only checked checkboxes (value="true").
 		const fd = new FormData();
-		fd.append('inApp', 'true');
-		fd.append('webPush', 'true');
-		// `email` omitted = unchecked.
+		// Opt into email for one event only; keep in-app on for both.
+		fd.append('ch:document_mentioned:inApp', 'true');
+		fd.append('ch:document_mentioned:email', 'true');
+		fd.append('ch:document_updated:inApp', 'true');
+		// document_updated:email omitted → off
 
 		const result = await actions.default!(makeEvent(db, userId, teamId, fd));
 		expect(result).toEqual({ success: true });
 
-		const prefs = await getPreferences(db, userId);
-		expect(prefs.inApp).toBe(true);
-		expect(prefs.webPush).toBe(true);
-		expect(prefs.email).toBe(false);
+		const matrix = await getResolvedPreferences(db, userId);
+		expect(matrix.document_mentioned.email).toBe(true);
+		expect(matrix.document_mentioned.inApp).toBe(true);
+		expect(matrix.document_updated.email).toBe(false); // not opted in
+		expect(matrix.document_updated.inApp).toBe(true);
 	});
 
-	it('treats an absent channel field as off (checkbox-only contract)', async () => {
+	it('treats an absent cell as off (checkbox-only contract)', async () => {
 		const db = getDb();
-		// First turn everything on, then submit an empty form → all off.
+		// Turn document_mentioned fully on, then resubmit with it omitted → off.
 		const on = new FormData();
-		on.append('inApp', 'true');
-		on.append('email', 'true');
-		on.append('webPush', 'true');
+		on.append('ch:document_mentioned:inApp', 'true');
+		on.append('ch:document_mentioned:email', 'true');
 		await actions.default!(makeEvent(db, userId, teamId, on));
 
 		const off = new FormData();
+		off.append('ch:document_updated:inApp', 'true'); // a different field present
 		await actions.default!(makeEvent(db, userId, teamId, off));
 
-		const prefs = await getPreferences(db, userId);
-		expect(prefs.inApp).toBe(false);
-		expect(prefs.email).toBe(false);
-		expect(prefs.webPush).toBe(false);
+		const matrix = await getResolvedPreferences(db, userId);
+		expect(matrix.document_mentioned.inApp).toBe(false);
+		expect(matrix.document_mentioned.email).toBe(false);
 	});
 
-	it('persists muted event types from getAll', async () => {
+	it('refuses an empty POST instead of wiping every channel off', async () => {
 		const db = getDb();
-		const fd = new FormData();
-		fd.append('inApp', 'true');
-		fd.append('mutedTypes', 'document_updated');
-		fd.append('mutedTypes', 'member_joined');
+		// Seed a known state first.
+		const seed = new FormData();
+		seed.append('ch:document_mentioned:inApp', 'true');
+		await actions.default!(makeEvent(db, userId, teamId, seed));
 
-		await actions.default!(makeEvent(db, userId, teamId, fd));
+		// Empty form (no known fields) → guarded no-op, not a silent mute.
+		const result = await actions.default!(makeEvent(db, userId, teamId, new FormData()));
+		expect(result).toEqual({ error: 'No preferences submitted.' });
 
-		const prefs = await getPreferences(db, userId);
-		expect(prefs.mutedTypes).toContain('document_updated');
-		expect(prefs.mutedTypes).toContain('member_joined');
-		expect(prefs.mutedTypes).not.toContain('document_published');
+		const matrix = await getResolvedPreferences(db, userId);
+		expect(matrix.document_mentioned.inApp).toBe(true); // unchanged
 	});
 });

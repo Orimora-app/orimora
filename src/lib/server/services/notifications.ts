@@ -14,6 +14,7 @@ import {
 	resolvePreferences,
 	resolvedToLegacy,
 	legacyFormToOverrides,
+	toSparseOverrides,
 	type NotificationMatrix,
 } from './notification-defaults';
 
@@ -245,6 +246,27 @@ export async function updatePreferences(
 	};
 	const channels = legacyFormToOverrides(merged);
 
+	await db
+		.insert(notificationPreferences)
+		.values({ userId, channels })
+		.onConflictDoUpdate({
+			target: notificationPreferences.userId,
+			set: { channels, updatedAt: new Date() },
+		});
+}
+
+/**
+ * Persists a full per-type × per-channel matrix from the settings UI (phase 3).
+ * Stored sparse (only deviations from DEFAULT_NOTIFICATION_MATRIX) so future
+ * default changes propagate. This is the authoritative writer; the legacy
+ * {@link updatePreferences} stays for the partial 3-toggle API + tests.
+ */
+export async function updateChannelPreferences(
+	db: Db,
+	userId: string,
+	matrix: NotificationMatrix
+): Promise<void> {
+	const channels = toSparseOverrides(matrix);
 	await db
 		.insert(notificationPreferences)
 		.values({ userId, channels })

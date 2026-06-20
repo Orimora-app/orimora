@@ -1,22 +1,21 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { getPreferences, updatePreferences } from '$lib/server/services/notifications';
-import type { NotificationType } from '$lib/server/db/schema';
+import {
+	getResolvedPreferences,
+	updateChannelPreferences,
+} from '$lib/server/services/notifications';
+import {
+	ALL_NOTIFICATION_TYPES,
+	type NotificationMatrix,
+} from '$lib/server/services/notification-defaults';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user?.teamId) redirect(303, '/onboarding');
 
-	const prefs = await getPreferences(locals.db, locals.user.id);
-	return {
-		notifPrefs: {
-			inApp: prefs.inApp,
-			email: prefs.email,
-			// F-21-009: web-push is its own channel, independent of in-app.
-			webPush: prefs.webPush,
-			// F-21-004: getPreferences now returns a real array (jsonb column).
-			mutedTypes: prefs.mutedTypes,
-		},
-	};
+	// The resolved matrix is exactly what the send path gates on, so the rendered
+	// switches are, by construction, the effective send decision (N-2).
+	const matrix = await getResolvedPreferences(locals.db, locals.user.id);
+	return { matrix };
 };
 
 export const actions: Actions = {
@@ -24,17 +23,31 @@ export const actions: Actions = {
 		if (!locals.user?.id) return { error: 'Unauthorized' };
 		const formData = await request.formData();
 
-		const inApp = formData.get('inApp') === 'true';
-		const email = formData.get('email') === 'true';
-		const webPush = formData.get('webPush') === 'true';
-		const mutedRaw = formData.getAll('mutedTypes') as string[];
+		// Rebuild the full matrix from the checkbox grid. Checkbox-only contract:
+		// a present `ch:<type>:<channel>=true` means on, absent means off — so the
+		// saved state is exactly what the user sees (no hidden default leakage).
+		const matrix = {} as NotificationMatrix;
+		for (const type of ALL_NOTIFICATION_TYPES) {
+			matrix[type] = {
+				inApp: formData.get(`ch:${type}:inApp`) === 'true',
+				email: formData.get(`ch:${type}:email`) === 'true',
+				webPush: formData.get(`ch:${type}:webPush`) === 'true',
+			};
+		}
+		// Defensive: an empty/garbled POST must never silently wipe everything to
+		// "all off" — if not a single known field came through, treat as a no-op.
+		const anyFieldPresent = ALL_NOTIFICATION_TYPES.some(
+			(t) =>
+				formData.has(`ch:${t}:inApp`) ||
+				formData.has(`ch:${t}:email`) ||
+				formData.has(`ch:${t}:webPush`)
+		);
+		if (!anyFieldPresent) {
+			// A broken/empty POST must not silently mute the user — guarded no-op.
+			return { error: 'No preferences submitted.' };
+		}
 
-		await updatePreferences(locals.db, locals.user.id, {
-			inApp,
-			email,
-			webPush,
-			mutedTypes: mutedRaw as NotificationType[],
-		});
+		await updateChannelPreferences(locals.db, locals.user.id, matrix);
 		return { success: true };
 	},
 };
