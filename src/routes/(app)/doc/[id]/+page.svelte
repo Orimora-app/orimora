@@ -22,6 +22,8 @@
 	import type { CollaborationConnection } from '$lib/components/editor/collaboration-provider';
 	import type { PageData } from './$types';
 	import { DEFAULT_READING_WPM, estimateReadingMinutes } from '$lib/utils/reading-time';
+	import { classifyRelativeUpdate } from '$lib/utils/date';
+	import { isTextEntryTarget, rovingIndex } from '$lib/utils/keyboard';
 	import { zen } from '$lib/stores/zen.svelte';
 	import { DocViewMode } from '$lib/stores/viewMode.svelte';
 	import { canClient } from '$lib/utils/can';
@@ -64,28 +66,13 @@
 
 	function handleTabKeydown(e: KeyboardEvent) {
 		if (!panelView) return;
-		const idx = PANEL_TABS.indexOf(panelView);
-		let next = idx;
-		if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-			e.preventDefault();
-			next = (idx + 1) % PANEL_TABS.length;
-		} else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-			e.preventDefault();
-			next = (idx - 1 + PANEL_TABS.length) % PANEL_TABS.length;
-		} else if (e.key === 'Home') {
-			e.preventDefault();
-			next = 0;
-		} else if (e.key === 'End') {
-			e.preventDefault();
-			next = PANEL_TABS.length - 1;
-		} else {
-			return;
-		}
+		const next = rovingIndex(PANEL_TABS.indexOf(panelView), PANEL_TABS.length, e.key);
+		if (next === null) return;
+		e.preventDefault();
 		const tab = PANEL_TABS[next];
 		if (!tab) return;
 		openPanel(tab);
-		const btn = document.getElementById(`panel-tab-${tab}`);
-		btn?.focus();
+		document.getElementById(`panel-tab-${tab}`)?.focus();
 	}
 	let pendingComment = $state<{ commentId: string; anchorText: string } | null>(null);
 
@@ -756,12 +743,7 @@
 		}
 		// 'e' key outside of text inputs/editor → toggle edit mode
 		if (e.key === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-			const tag = (e.target as HTMLElement).tagName?.toLowerCase();
-			if (
-				tag !== 'input' &&
-				tag !== 'textarea' &&
-				!(e.target as HTMLElement).isContentEditable
-			) {
+			if (!isTextEntryTarget(e.target)) {
 				e.preventDefault();
 				toggleViewMode();
 			}
@@ -770,15 +752,17 @@
 
 	function formatUpdatedAt(date: Date | string): string {
 		const d = typeof date === 'string' ? new Date(date) : date;
-		const now = new Date();
-		const diffMs = now.getTime() - d.getTime();
-		const diffMin = Math.floor(diffMs / 60_000);
-		const diffHours = Math.floor(diffMs / 3_600_000);
-
-		if (diffMin < 1) return m.doc_updated_just_now();
-		if (diffMin < 60) return m.doc_updated_min_ago({ count: String(diffMin) });
-		if (diffHours < 24) return m.doc_updated_hours_ago({ count: String(diffHours) });
-		return m.doc_updated_date({ date: d.toLocaleDateString() });
+		const rel = classifyRelativeUpdate(Date.now(), d.getTime());
+		switch (rel.kind) {
+			case 'just_now':
+				return m.doc_updated_just_now();
+			case 'minutes':
+				return m.doc_updated_min_ago({ count: String(rel.count) });
+			case 'hours':
+				return m.doc_updated_hours_ago({ count: String(rel.count) });
+			case 'date':
+				return m.doc_updated_date({ date: d.toLocaleDateString() });
+		}
 	}
 </script>
 
