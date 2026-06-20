@@ -2,8 +2,9 @@
 
 - **Datum:** 2026-06-20
 - **Branch:** `dev`
-- **Status:** Design abgenommen (Entscheidungen gesperrt). Umsetzung in Phasen, je Phase ein
-  grüner, getesteter Commit.
+- **Status:** Phasen 1–3 + N-4 **umgesetzt & grün** (2026-06-20, auf `dev`). Einzig der
+  Alt-Spalten-Drop (Migration B) ist **bewusst auf die Folge-Release vertagt** (Expand-Contract,
+  s. u.) — die alten Spalten sind tote, harmlose Altlast bis dahin. Details: §11.
 - **Auslöser:** Kritische Untersuchung der Email-Benachrichtigungen bei Neuinstallation
   (Default „alles an" inkl. Email; Autosave-Spam; intransparentes Modell).
 - **Format:** Finding-IDs `N-*` (im Code referenzierbar), konsistent mit `audit/`-Konvention.
@@ -138,6 +139,11 @@ Resolver-Vertrag: `resolvePreferences(row) → vollständige Matrix`;
 | **3** | Matrix-UI + i18n + a11y/Mobile                                                                                                                    | N-5           |
 | **4** | Migration B (alte Spalten droppen) · Pipeline grün · Doc-Finalisierung                                                                            | Aufräumen     |
 
+**Umsetzungsstand (2026-06-20):** Phasen 1–3 + N-4 **erledigt & committet** auf `dev`
+(`f8a5b3d`, `06181df`, `69e9a86`, `5cee300`, `548ff95`). Volle Test-Suite grün (1707 passed),
+`yarn lint` inkl. aller Gates grün, svelte-check 0. **Migration B (Spalten-Drop) NICHT in dieser
+Release** — siehe §11.
+
 **Abnahme-Kriterium je Phase:** `yarn lint` (inkl. aller Gates), `yarn check` 0 Errors,
 betroffene Tests grün; Invariante „Switch == Sende-Entscheidung" testgesichert.
 
@@ -151,3 +157,23 @@ betroffene Tests grün; Invariante „Switch == Sende-Entscheidung" testgesicher
   ab; Fenster konservativ (10 Min) + konfigurierbar.
 - **Zwei-Schritt-Spaltendrop**: zwischen Migration A und B muss der Code beide Zustände lesen
   können (Backfill macht `channels` autoritativ; alte Spalten nur noch Altlast bis B).
+
+---
+
+## 11. Migration B (Spalten-Drop) — bewusst auf die Folge-Release vertagt
+
+Die alten Spalten `in_app`/`email`/`web_push`/`muted_types` werden in dieser Release **nicht**
+gedroppt. Grund (Expand-Contract / Zero-Downtime):
+
+- Der aktuell auf `main` **live deployte** Stand liest diese Spalten noch (Pre-Redesign-Code).
+- Coolify macht ein Rolling-Update: im Deploy-Fenster laufen kurz **alter Container (liest alte
+  Spalten) + neues Schema** parallel. Würde dieselbe Release die Spalten droppen, würfe der alte
+  Container `column does not exist`, bis der neue übernimmt.
+- Daher: **Release 1 (diese)** = `channels` + Backfill (0089) + ausschließlich `channels`-lesender
+  Code. **Release 2 (Folge)** = `DROP COLUMN` (Migration `0090`) + Entfernen der Felder aus
+  `schema/notifications.ts` + Streichen des `muted_types`-Eintrags in `scripts/lib/expected-tables.mjs`.
+
+Voraussetzung für Release 2: Release 1 ist überall live (kein Container mehr, der die Alt-Spalten
+liest). Verifiziert: `grep -rE "notificationPreferences\.(inApp|email|webPush|mutedTypes)" src`
+ist im App-Code bereits leer — nur Schema-Definition + Migrations-Drift-Liste verweisen noch
+darauf. Bis dahin sind die Spalten tote, harmlose Altlast (Lese-/Schreibpfad nutzt nur `channels`).
