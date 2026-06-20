@@ -23,6 +23,7 @@
 	import type { PageData } from './$types';
 	import { DEFAULT_READING_WPM, estimateReadingMinutes } from '$lib/utils/reading-time';
 	import { zen } from '$lib/stores/zen.svelte';
+	import { DocViewMode } from '$lib/stores/viewMode.svelte';
 	import { canClient } from '$lib/utils/can';
 	import * as m from '$lib/paraglide/messages.js';
 
@@ -32,7 +33,7 @@
 		// Apply the persisted per-document view-mode preference once we are in
 		// the browser. Done here (not in the $state initializer) to keep SSR
 		// markup deterministic — the server can't see localStorage.
-		viewMode = resolveViewMode(data.document.id, data.document.publishedAt);
+		docViewMode.hydrate();
 
 		// Save via sendBeacon when page is hidden or unloaded — the debounced
 		// fetch may never fire if the user closes the tab quickly.
@@ -195,44 +196,14 @@
 	let publishedAt = $state<Date | string | null>(data.document.publishedAt);
 	let moveCollectionId = $state<string>(data.document.collectionId ?? '');
 	let fullWidthOverride = $state<boolean | null>(null);
-	/*
-	 * View mode (true = read, false = edit). Persisted per-document in
-	 * localStorage so a user's choice survives doc navigation, refresh, and
-	 * cross-session use. The default — when no preference is stored — falls
-	 * back to publish-state (published = read by default, draft = edit).
-	 *
-	 * Initial value uses the publish-state default to keep SSR markup in sync
-	 * with the server. The actual stored preference is loaded in onMount and
-	 * inside the reset-effect, which only run in the browser. Worst case is a
-	 * single-frame flicker of the toolbar on hydration when the stored choice
-	 * differs from the default.
-	 */
-	const VIEW_MODE_STORAGE_PREFIX = 'orimora:doc-viewmode:';
-
-	function loadViewModePref(docId: string): boolean | null {
-		if (!browser) return null;
-		const stored = localStorage.getItem(VIEW_MODE_STORAGE_PREFIX + docId);
-		if (stored === 'read') return true;
-		if (stored === 'edit') return false;
-		return null;
-	}
-
-	function saveViewModePref(docId: string, mode: boolean): void {
-		if (!browser) return;
-		try {
-			localStorage.setItem(VIEW_MODE_STORAGE_PREFIX + docId, mode ? 'read' : 'edit');
-		} catch {
-			// Storage may be disabled (private mode, quota). Silently degrade —
-			// the UI still toggles, just doesn't persist across navigation.
-		}
-	}
-
-	function resolveViewMode(docId: string, published: Date | string | null): boolean {
-		const stored = loadViewModePref(docId);
-		return stored !== null ? stored : !!published;
-	}
-
-	let viewMode = $state<boolean>(!!data.document.publishedAt);
+	// View mode (read/edit), persisted per-document — see $lib/stores/viewMode.
+	// Reactive wrapper, instantiated per document and re-bound on navigation
+	// (syncTo). The stored preference is applied browser-side in onMount (hydrate)
+	// to keep SSR markup deterministic.
+	const docViewMode = new DocViewMode(data.document.id, !!data.document.publishedAt);
+	// Read-only alias so template/script reads stay `viewMode`; all writes go
+	// through docViewMode (set/toggle/hydrate/syncTo).
+	const viewMode = $derived(docViewMode.readMode);
 	let aiPanelOpen = $state(false);
 	/*
 	 * Publish-state confirmation. `null` means no dialog is shown; otherwise
@@ -385,7 +356,7 @@
 			publishedAt = data.document.publishedAt;
 			starredOverride = null;
 			fullWidthOverride = null;
-			viewMode = resolveViewMode(data.document.id, data.document.publishedAt);
+			docViewMode.syncTo(data.document.id, !!data.document.publishedAt);
 			zen.exit();
 			pendingContent = null;
 			actionsOpen = false;
@@ -643,10 +614,9 @@
 	}
 
 	function setViewMode(next: boolean): void {
-		if (next === viewMode) return;
-		viewMode = next;
-		saveViewModePref(data.document.id, viewMode);
-		if (!viewMode && editorInstance) {
+		if (next === docViewMode.readMode) return;
+		docViewMode.set(next);
+		if (!next && editorInstance) {
 			// Switching into edit mode: pull focus to the title so users can
 			// start typing immediately without an extra click.
 			setTimeout(() => {
