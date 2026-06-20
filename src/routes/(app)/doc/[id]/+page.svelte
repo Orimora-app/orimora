@@ -19,6 +19,7 @@
 	import AiPanel from '$lib/components/editor/AiPanel.svelte';
 	import CommentPanel from '$lib/components/editor/CommentPanel.svelte';
 	import NestedDocuments from '$lib/components/doc/NestedDocuments.svelte';
+	import RequiredReadingManager from '$lib/components/doc/RequiredReadingManager.svelte';
 	import type { Editor as TipTapEditor } from '@tiptap/core';
 	import type { CollaborationConnection } from '$lib/components/editor/collaboration-provider';
 	import type { PageData } from './$types';
@@ -183,14 +184,9 @@
 	 */
 	let publishConfirm = $state<{ target: boolean } | null>(null);
 	let publishSubmitting = $state(false);
-	let showRequiredReadingModal = $state(false);
-	let reqReadScope = $state<'team' | 'group'>('team');
-	let reqReadGroupIds = $state<string[]>([]);
-	let reqReadDeadline = $state('');
-	let reqReadNote = $state('');
-	let reqReadSubmitting = $state(false);
-	let reqBannerCompleted = $state(false);
-	let reqBannerSubmitting = $state(false);
+	// Required-reading banner + assign modal live in RequiredReadingManager; the
+	// page only holds the open-flag the actions-menu trigger toggles.
+	let requiredReadingOpen = $state(false);
 
 	// ADR 0004 Phase 1.3 — was `data.user?.role === 'admin'`. The deprecated
 	// proxy `role === 'admin'` was already broken on this page: it gated the
@@ -216,87 +212,6 @@
 	const hasChildren = $derived((data.childDocuments?.length ?? 0) > 0);
 	const nestedDocsPosition = $derived(data.nestedDocsPosition ?? 'top');
 	const showNestedDocs = $derived(hasChildren);
-	const showReqBanner = $derived(
-		data.requiredDocStatus?.isRequired &&
-			!data.requiredDocStatus?.completed &&
-			!reqBannerCompleted
-	);
-
-	// Admin-facing indicator: this document IS required reading (and for whom).
-	// Shown to users with `settings.required_reading` independent of their own
-	// scope — so marking a doc required (even for a role/group you are not in)
-	// gives visible confirmation, not silence.
-	const reqAssignmentScopeLabel = $derived.by(() => {
-		const a = data.requiredDocAssignment;
-		if (!a) return null;
-		if (a.scope === 'group' && a.groups.length > 0)
-			return m.req_read_scope_group({ name: a.groups.map((g) => g.name).join(', ') });
-		return m.req_read_scope_team();
-	});
-
-	async function handleRequiredReadingComplete() {
-		if (!data.requiredDocStatus?.requiredDocumentId) return;
-		reqBannerSubmitting = true;
-		try {
-			const res = await fetch('/api/requiredDocuments.complete', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					requiredDocumentId: data.requiredDocStatus.requiredDocumentId,
-				}),
-			});
-			const json = await res.json();
-			if (json.ok) {
-				reqBannerCompleted = true;
-				toast.success(m.req_read_banner_done());
-				showGamificationToasts(json);
-			}
-		} finally {
-			reqBannerSubmitting = false;
-		}
-	}
-
-	async function handleAssignRequiredReading() {
-		reqReadSubmitting = true;
-		try {
-			const res = await fetch('/api/requiredDocuments.create', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				// `<input type="datetime-local">` yields a naive local-time string
-				// like "2026-05-30T14:30" (no seconds, no offset). The server's
-				// Zod schema uses `z.string().datetime()` which strictly requires
-				// an ISO 8601 UTC value with `Z` or an offset — otherwise 400
-				// "Invalid ISO Datetime". Convert via Date so the user's local
-				// timezone is correctly resolved to UTC before sending.
-				body: JSON.stringify({
-					documentId: data.document.id,
-					scope: reqReadScope,
-					groupIds: reqReadScope === 'group' ? reqReadGroupIds : [],
-					dueDate: reqReadDeadline ? new Date(reqReadDeadline).toISOString() : null,
-					note: reqReadNote || null,
-				}),
-			});
-			const json = await res.json();
-			if (json.ok) {
-				toast.success(m.req_read_assign_success());
-				showRequiredReadingModal = false;
-				// Refresh the loader so `requiredDocStatus` reflects the new
-				// assignment immediately — otherwise the page keeps the stale
-				// "not required" status from initial load: the acknowledge banner
-				// never appears and a confused re-submit hits the unique constraint
-				// (409 "already marked as required reading").
-				reqBannerCompleted = false;
-				await invalidate('app:document');
-			} else {
-				toast.error(json.error ?? m.req_read_assign_error());
-			}
-		} catch {
-			toast.error(m.req_read_assign_error());
-		} finally {
-			reqReadSubmitting = false;
-		}
-	}
-
 	const isFullWidth = $derived(
 		fullWidthOverride !== null ? fullWidthOverride : (data.document.fullWidth ?? false)
 	);
@@ -329,7 +244,6 @@
 			zen.exit();
 			pendingContent = null;
 			actionsOpen = false;
-			reqBannerCompleted = false;
 			panelView = null;
 			pendingComment = null;
 			scrollToCommentId = null;
@@ -1245,7 +1159,7 @@
 							role="menuitem"
 							onclick={() => {
 								actionsOpen = false;
-								showRequiredReadingModal = true;
+								requiredReadingOpen = true;
 							}}
 						>
 							<svg
@@ -1459,57 +1373,16 @@
 		<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
 	</div>
 
-	{#if showReqBanner}
-		<div class="req-banner" role="alert">
-			<svg
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				aria-hidden="true"
-				><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
-					d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
-				/></svg
-			>
-			<span class="req-banner-text">{m.req_read_banner_text()}</span>
-			{#if data.requiredDocStatus?.dueDate}
-				{@const due = new Date(data.requiredDocStatus.dueDate)}
-				{@const isOverdue = due.getTime() < Date.now()}
-				<span class="req-banner-due" class:req-banner-due--overdue={isOverdue}>
-					{isOverdue ? m.req_read_overdue() : due.toLocaleDateString()}
-				</span>
-			{/if}
-			<button
-				class="req-banner-btn"
-				disabled={reqBannerSubmitting}
-				onclick={handleRequiredReadingComplete}>{m.req_read_banner_button()}</button
-			>
-		</div>
-	{/if}
-
-	{#if isAdmin && data.requiredDocAssignment && !showReqBanner}
-		<div class="req-admin-badge">
-			<svg
-				width="14"
-				height="14"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				aria-hidden="true"
-				><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
-					d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
-				/></svg
-			>
-			<span>{m.req_read_doc_badge_for({ scope: reqAssignmentScopeLabel ?? '' })}</span>
-			{#if data.requiredDocAssignment.dueDate}
-				{@const due = new Date(data.requiredDocAssignment.dueDate)}
-				<span class="req-admin-badge-due">{due.toLocaleDateString()}</span>
-			{/if}
-		</div>
-	{/if}
+	{#key data.document.id}
+		<RequiredReadingManager
+			bind:assignOpen={requiredReadingOpen}
+			documentId={data.document.id}
+			status={data.requiredDocStatus}
+			assignment={data.requiredDocAssignment}
+			groups={data.groups ?? []}
+			{isAdmin}
+		/>
+	{/key}
 
 	{#if showNestedDocs && nestedDocsPosition === 'top'}
 		<NestedDocuments
@@ -1797,7 +1670,7 @@
 	{#snippet children()}
 		<div class="move-field">
 			<label for="move-collection" class="move-label">{m.doc_move_collection_label()}</label>
-			<select id="move-collection" class="move-select" bind:value={moveCollectionId}>
+			<select id="move-collection" class="form-select" bind:value={moveCollectionId}>
 				<option value="">{m.doc_move_no_collection()}</option>
 				{#each data.collections ?? [] as col (col.id)}
 					<option value={col.id}>{col.name}</option>
@@ -1808,68 +1681,6 @@
 	{#snippet actions()}
 		<button class="btn-cancel" onclick={() => (showMoveModal = false)}>{m.cancel()}</button>
 		<button class="btn-confirm" onclick={handleMove}>{m.doc_move_action()}</button>
-	{/snippet}
-</Modal>
-
-<Modal
-	open={showRequiredReadingModal}
-	title={m.req_read_assign_title()}
-	onclose={() => (showRequiredReadingModal = false)}
->
-	{#snippet children()}
-		<div class="req-read-form">
-			<div class="form-field">
-				<label for="rr-scope" class="form-label">{m.req_read_assign_scope()}</label>
-				<select id="rr-scope" class="move-select" bind:value={reqReadScope}>
-					<option value="team">{m.req_read_assign_scope_team()}</option>
-					<option value="group">{m.req_read_assign_scope_group()}</option>
-				</select>
-			</div>
-			{#if reqReadScope === 'group'}
-				<div class="form-field">
-					<span class="form-label">{m.req_read_assign_group()}</span>
-					<div class="req-read-group-list">
-						{#each data.groups ?? [] as g (g.id)}
-							<label class="req-read-group-option">
-								<input type="checkbox" bind:group={reqReadGroupIds} value={g.id} />
-								<span>{g.name}</span>
-							</label>
-						{/each}
-					</div>
-				</div>
-			{/if}
-			<div class="form-field">
-				<label for="rr-deadline" class="form-label">{m.req_read_assign_deadline()}</label>
-				<input
-					id="rr-deadline"
-					type="datetime-local"
-					class="form-input"
-					bind:value={reqReadDeadline}
-				/>
-			</div>
-			<div class="form-field">
-				<label for="rr-note" class="form-label">{m.req_read_assign_note()}</label>
-				<input
-					id="rr-note"
-					type="text"
-					class="form-input"
-					maxlength="500"
-					placeholder={m.req_read_assign_note_placeholder()}
-					bind:value={reqReadNote}
-				/>
-			</div>
-		</div>
-	{/snippet}
-	{#snippet actions()}
-		<button class="btn-cancel" onclick={() => (showRequiredReadingModal = false)}
-			>{m.req_read_assign_cancel()}</button
-		>
-		<button
-			class="btn-confirm"
-			disabled={reqReadSubmitting ||
-				(reqReadScope === 'group' && reqReadGroupIds.length === 0)}
-			onclick={handleAssignRequiredReading}>{m.req_read_assign_save()}</button
-		>
 	{/snippet}
 </Modal>
 
@@ -2751,71 +2562,9 @@
 		white-space: nowrap;
 	}
 
-	/* ── Modal action buttons ── */
-	.btn-cancel,
-	.btn-delete {
-		padding: 8px 16px;
-		border-radius: 6px;
-		font-size: 14px;
-		font-weight: 500;
-		cursor: pointer;
-		transition:
-			background 0.15s,
-			opacity 0.15s;
-		font-family: inherit;
-	}
-
-	.btn-cancel {
-		border: 1px solid var(--border, #e5e7eb);
-		background: transparent;
-		color: var(--text-primary, #1a1a1a);
-	}
-
-	.btn-cancel:hover {
-		background: var(--bg-hover, rgba(0, 0, 0, 0.05));
-	}
-
-	.btn-delete {
-		border: none;
-		background: var(--color-danger);
-		color: #fff;
-	}
-
-	.btn-delete:hover {
-		background: color-mix(in srgb, var(--color-danger) 85%, #000);
-	}
-
-	.btn-confirm {
-		padding: 8px 16px;
-		border: none;
-		border-radius: 6px;
-		background: var(--color-accent, #3b82f6);
-		color: #fff;
-		font-size: 14px;
-		font-weight: 500;
-		cursor: pointer;
-		font-family: inherit;
-		transition: background 0.15s;
-
-		&:hover:not(:disabled) {
-			background: var(--color-accent-dark, #2563eb);
-		}
-
-		&:disabled {
-			opacity: 0.6;
-			cursor: not-allowed;
-		}
-	}
-
-	/* Destructive confirm action — used when the confirm dialog is rolling
-	   back something the user already published (loss of visibility). */
-	.btn-confirm--danger {
-		background: var(--color-danger);
-
-		&:hover:not(:disabled) {
-			background: color-mix(in srgb, var(--color-danger) 85%, #000);
-		}
-	}
+	/* Modal action buttons (.btn-cancel/.btn-confirm/.btn-confirm--danger/.btn-delete)
+	   and .form-select now live in src/lib/styles/forms.css (@layer components),
+	   shared across all dialogs. */
 
 	/* ── Move modal ── */
 	.move-field {
@@ -2830,170 +2579,11 @@
 		color: var(--color-text-secondary, #374151);
 	}
 
-	.move-select {
-		height: 36px;
-		padding: 0 10px;
-		border: 1px solid var(--color-border, #e5e7eb);
-		border-radius: var(--radius-sm, 6px);
-		background: var(--color-bg, #fff);
-		color: var(--color-text, #1a1a1a);
-		font-size: 14px;
-		font-family: inherit;
-		outline: none;
-		cursor: pointer;
-
-		&:focus {
-			border-color: var(--color-accent);
-		}
-	}
-
-	/* ── Required Reading form ── */
-	.req-read-form {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4, 16px);
-	}
-
-	.req-read-group-list {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1, 4px);
-		max-height: 180px;
-		overflow-y: auto;
-		padding: var(--space-2, 8px);
-		border: 1px solid
-			var(--color-border, color-mix(in srgb, var(--color-text) 12%, transparent));
-		border-radius: var(--radius-md, 8px);
-	}
-
-	.req-read-group-option {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2, 8px);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-
-	.form-field {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
-
-	.form-label {
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--color-text-secondary, #6b7280);
-	}
-
-	.form-input {
-		height: 36px;
-		padding: 0 10px;
-		border: 1px solid var(--color-border, #e5e7eb);
-		border-radius: var(--radius-sm, 6px);
-		background: var(--color-bg, #fff);
-		color: var(--color-text, #1a1a1a);
-		font-size: 14px;
-		font-family: inherit;
-		outline: none;
-
-		&:focus {
-			border-color: var(--color-accent);
-		}
-	}
-
-	/* ── Required Reading banner ── */
-	.req-banner {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-		border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-		border-radius: var(--radius-md);
-		margin: 0 var(--space-4) var(--space-4);
-		color: var(--color-accent);
-	}
-
-	.req-banner-text {
-		font-size: var(--text-sm);
-		font-weight: 500;
-		flex: 1;
-		min-width: 0;
-	}
-
-	/* Admin-facing "this doc is required reading for X" chip — informational,
-	   lighter than the acknowledge banner. */
-	.req-admin-badge {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-1) var(--space-3);
-		margin: 0 var(--space-4) var(--space-4);
-		background: var(--color-surface-2, color-mix(in srgb, var(--color-text) 5%, transparent));
-		border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
-		border-radius: var(--radius-full, 999px);
-		color: var(--color-text-secondary, var(--color-text));
-		font-size: var(--text-xs);
-		font-weight: 500;
-	}
-
-	.req-admin-badge-due {
-		color: var(--color-text-tertiary, var(--color-text-secondary));
-		font-weight: 400;
-	}
-
-	.req-banner-due {
-		font-size: 11px;
-		font-weight: 600;
-		padding: 2px 8px;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-		white-space: nowrap;
-	}
-
-	.req-banner-due--overdue {
-		background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-		color: var(--color-danger);
-	}
-
-	.req-banner-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 44px;
-		padding: var(--space-2) var(--space-4);
-		border: none;
-		border-radius: var(--radius-md);
-		background: var(--color-accent);
-		color: #fff;
-		font-size: var(--text-sm);
-		font-weight: var(--font-weight-semibold);
-		font-family: inherit;
-		cursor: pointer;
-		white-space: nowrap;
-		transition: opacity var(--transition-fast);
-
-		&:hover {
-			opacity: 0.9;
-		}
-		&:disabled {
-			opacity: 0.5;
-			cursor: not-allowed;
-		}
-	}
-
-	@media (max-width: 767px) {
-		.req-banner {
-			margin: 0 var(--space-2) var(--space-2);
-		}
-	}
+	/* Required-reading banner, badge, assign-modal form + the generic .form-field/
+	   .form-label/.form-input styles moved into RequiredReadingManager.svelte. */
 
 	@media (prefers-reduced-motion: reduce) {
-		.delete-btn,
-		.btn-cancel,
-		.btn-delete {
+		.delete-btn {
 			transition: none;
 		}
 	}

@@ -1,0 +1,101 @@
+/**
+ * Shared modal + form controls.
+ *
+ * Generic dialog action buttons and the form select, used by multiple modals
+ * (move, publish, delete, required-reading). Extracted here so dialogs can live
+ * in their own components without duplicating these styles (DRY). Component- or
+ * modal-specific field layout stays scoped in its component/route.
+ *
+ * In `@layer components` so route/component scoped (unlayered) styles can still
+ * override a specific case when needed.
+ */
+@layer components {
+	.btn-cancel,
+	.btn-delete {
+		padding: 8px 16px;
+		border-radius: 6px;
+		font-size: 14px;
+		font-weight: 500;
+		cursor: pointer;
+		transition:
+			background 0.15s,
+			opacity 0.15s;
+		font-family: inherit;
+	}
+
+	.btn-cancel {
+		border: 1px solid var(--border, #e5e7eb);
+		background: transparent;
+		color: var(--text-primary, #1a1a1a);
+	}
+
+	.btn-cancel:hover {
+		background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+	}
+
+	.btn-delete {
+		border: none;
+		background: var(--color-danger);
+		color: #fff;
+	}
+
+	.btn-delete:hover {
+		background: color-mix(in srgb, var(--color-danger) 85%, #000);
+	}
+
+	.btn-confirm {
+		padding: 8px 16px;
+		border: none;
+		border-radius: 6px;
+		background: var(--color-accent, #3b82f6);
+		color: #fff;
+		font-size: 14px;
+		font-weight: 500;
+		cursor: pointer;
+		font-family: inherit;
+		transition: background 0.15s;
+
+		&:hover:not(:disabled) {
+			background: var(--color-accent-dark, #2563eb);
+		}
+
+		&:disabled {
+			opacity: 0.6;
+			cursor: not-allowed;
+		}
+	}
+
+	/* Destructive confirm — used when the dialog rolls back something already
+	   published (loss of visibility). */
+	.btn-confirm--danger {
+		background: var(--color-danger);
+
+		&:hover:not(:disabled) {
+			background: color-mix(in srgb, var(--color-danger) 85%, #000);
+		}
+	}
+
+	.form-select {
+		height: 36px;
+		padding: 0 10px;
+		border: 1px solid var(--color-border, #e5e7eb);
+		border-radius: var(--radius-sm, 6px);
+		background: var(--color-bg, #fff);
+		color: var(--color-text, #1a1a1a);
+		font-size: 14px;
+		font-family: inherit;
+		outline: none;
+		cursor: pointer;
+
+		&:focus {
+			border-color: var(--color-accent);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.btn-cancel,
+		.btn-delete {
+			transition: none;
+		}
+	}
+}

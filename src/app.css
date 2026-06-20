@@ -28,6 +28,7 @@
 @import './lib/styles/tokens.css';
 @import './lib/styles/typography.css';
 @import './lib/styles/code-theme.css';
+@import './lib/styles/forms.css';
 
 @layer base {
 	*,
