@@ -15,7 +15,6 @@
 		isFullWidth: boolean;
 		starred: boolean;
 		starLoading: boolean;
-		aiPanelOpen: boolean;
 		panelView: PanelView | null;
 		updatedAt: string | Date;
 		lastModifiedByName?: string | null;
@@ -46,7 +45,6 @@
 		isFullWidth,
 		starred,
 		starLoading,
-		aiPanelOpen,
 		panelView,
 		updatedAt,
 		lastModifiedByName = null,
@@ -65,6 +63,9 @@
 		onRequiredReadingOpen,
 		onDelete,
 	}: Props = $props();
+
+	// AI is the 'ai' side-panel tab now; the button's active state derives from it.
+	const aiPanelOpen = $derived(panelView === 'ai');
 
 	// Dropdown state is local to the meta bar; opening one closes the other.
 	let actionsOpen = $state(false);

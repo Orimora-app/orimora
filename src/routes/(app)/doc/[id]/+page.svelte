@@ -83,12 +83,11 @@
 
 	let editorInstance = $state<TipTapEditor | null>(null);
 	let collabConnection = $state<CollaborationConnection | null>(null);
-	// Side-panel + AI state (open tab, AI open, desktop mutual-exclusion) live in
-	// DocPanel. Read-only aliases keep template/script reads as panelView/aiPanelOpen;
-	// writes go through docPanel (open/close/toggleAi) or docPanel.view/.aiOpen.
+	// Side-panel state (which tab is open) lives in DocPanel; AI is just the 'ai'
+	// tab. Read-only alias keeps template/script reads as panelView; writes go
+	// through docPanel (open/close/toggle) or docPanel.view.
 	const docPanel = new DocPanel();
 	const panelView = $derived(docPanel.view);
-	const aiPanelOpen = $derived(docPanel.aiOpen);
 	// Right doc-panel width/resize — shared ResizablePanel hook drives the
 	// .doc-shell grid column (--doc-panel-width). Persisted under the same key.
 	const docPanelResize = new ResizablePanel({
@@ -145,7 +144,7 @@
 		}
 	});
 
-	// Thin delegating handlers — state + mutual-exclusion live in DocPanel.
+	// Thin delegating handlers — panel state lives in DocPanel.
 	function openPanel(view: PanelView) {
 		docPanel.open(view);
 	}
@@ -600,7 +599,6 @@
 				{isFullWidth}
 				{starred}
 				{starLoading}
-				{aiPanelOpen}
 				{panelView}
 				updatedAt={data.document.updatedAt}
 				lastModifiedByName={data.document.lastModifiedByName}
@@ -1528,7 +1526,7 @@
 		gap: 5px;
 		flex-shrink: 0;
 		padding: 6px 12px;
-		min-height: 36px;
+		min-height: 44px;
 		border: none;
 		border-radius: 6px;
 		background: transparent;

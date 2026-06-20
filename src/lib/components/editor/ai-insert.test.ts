@@ -1,5 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { stripWrappingCodeBlock, looksLikeHtml, rewriteMermaidFences } from './ai-insert';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+	stripWrappingCodeBlock,
+	looksLikeHtml,
+	rewriteMermaidFences,
+	streamAiChat,
+	AiStreamError,
+} from './ai-insert';
 
 describe('ai-insert — stripWrappingCodeBlock', () => {
 	it('unwraps a whole-response ```html fence', () => {
@@ -51,5 +57,102 @@ describe('ai-insert — rewriteMermaidFences', () => {
 	it('leaves non-mermaid code blocks untouched', () => {
 		const html = '<pre><code class="language-ts">const x = 1;</code></pre>';
 		expect(rewriteMermaidFences(html)).toBe(html);
+	});
+});
+
+describe('ai-insert — streamAiChat (SSE)', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	/** Builds a mock fetch Response whose body streams the given SSE events. */
+	function sseResponse(events: Array<Record<string, unknown>>) {
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				const enc = new TextEncoder();
+				for (const e of events) {
+					controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n`));
+				}
+				controller.close();
+			},
+		});
+		return { ok: true, body } as unknown as Response;
+	}
+
+	function stubFetch(response: unknown) {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+	}
+
+	it('accumulates deltas and resolves on done (not partial)', async () => {
+		stubFetch(
+			sseResponse([
+				{ type: 'delta', content: 'Hel' },
+				{ type: 'delta', content: 'lo' },
+				{ type: 'done', markdown: 'Hello', truncated: false },
+			])
+		);
+		const deltas: string[] = [];
+		const result = await streamAiChat({
+			message: 'hi',
+			onDelta: (_d, acc) => deltas.push(acc),
+		});
+		expect(result).toEqual({ markdown: 'Hello', truncated: false, partial: false });
+		expect(deltas).toEqual(['Hel', 'Hello']);
+	});
+
+	it('reports the finalizing state via onState', async () => {
+		stubFetch(
+			sseResponse([
+				{ type: 'delta', content: 'x' },
+				{ type: 'finalizing' },
+				{ type: 'done', markdown: 'x' },
+			])
+		);
+		const states: string[] = [];
+		await streamAiChat({ message: 'hi', onState: (s) => states.push(s) });
+		expect(states).toEqual(['finalizing']);
+	});
+
+	it('propagates the truncated flag from done', async () => {
+		stubFetch(sseResponse([{ type: 'done', markdown: 'cut', truncated: true }]));
+		const result = await streamAiChat({ message: 'hi' });
+		expect(result.truncated).toBe(true);
+	});
+
+	it('returns partial content on a cancelled event', async () => {
+		stubFetch(
+			sseResponse([
+				{ type: 'delta', content: 'half' },
+				{ type: 'cancelled', markdown: 'half' },
+			])
+		);
+		const result = await streamAiChat({ message: 'hi' });
+		expect(result).toEqual({ markdown: 'half', truncated: false, partial: true });
+	});
+
+	it('throws AiStreamError carrying partial content on a server error event', async () => {
+		stubFetch(
+			sseResponse([
+				{ type: 'delta', content: 'so far' },
+				{ type: 'error', message: 'rate limited', markdown: 'so far', partial: true },
+			])
+		);
+		await expect(streamAiChat({ message: 'hi' })).rejects.toMatchObject({
+			name: 'AiStreamError',
+			message: 'rate limited',
+			markdown: 'so far',
+			partial: true,
+		});
+	});
+
+	it('AiStreamError is a real Error subclass (callers can catch it as Error)', async () => {
+		stubFetch(sseResponse([{ type: 'error', message: 'boom', partial: false }]));
+		await expect(streamAiChat({ message: 'hi' })).rejects.toBeInstanceOf(AiStreamError);
+		await expect(streamAiChat({ message: 'hi' })).rejects.toBeInstanceOf(Error);
+	});
+
+	it('throws with the server error message when the request is not ok', async () => {
+		stubFetch({ ok: false, status: 503, json: async () => ({ error: 'unavailable' }) });
+		await expect(streamAiChat({ message: 'hi' })).rejects.toThrow('unavailable');
 	});
 });

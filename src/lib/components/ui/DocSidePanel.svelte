@@ -86,7 +86,7 @@
 
 	<div class="side-panel__header">
 		{#if tabs}
-			<div class="side-panel__tabs" role="tablist">
+			<div class="side-panel__tabs" role="tablist" aria-label={m.ui_doc_panel_tabs_aria()}>
 				{@render tabs()}
 			</div>
 		{/if}

@@ -2,7 +2,9 @@
 
 - **Datum:** 2026-06-20
 - **Branch:** `dev`
-- **Status:** **Geplant** — Architektur entschieden, Umsetzung phasenweise, lokal getestet.
+- **Status:** **Umgesetzt** — P1–P5 erledigt (auf `dev`, Gates grün). Abschluss-Review:
+  `audit/2026-06-20-doc-panels-p5-review.md`. Prod-Deploy (`dev:main`) erfolgt nach lokalem
+  Abnahme-Test durch den User.
 - **Auslöser:** (1) User wünschen die rechte Dokument-Leiste **fixiert** (Content schrumpft) statt
   schwebendes Overlay; (2) manche wollen sie **dauerhaft offen**; (3) zwei separate rechte Leisten
   (`DocSidePanel` + `AiPanel`) sind redundant — „zwei Seitenleisten braucht kein Mensch"; (4) die
