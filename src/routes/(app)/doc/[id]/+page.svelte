@@ -29,6 +29,7 @@
 	import { zen } from '$lib/stores/zen.svelte';
 	import { DocViewMode } from '$lib/stores/viewMode.svelte';
 	import { DocumentSave } from '$lib/stores/documentSave.svelte';
+	import { DocPanel, type PanelView } from '$lib/stores/docPanel.svelte';
 	import { canClient } from '$lib/utils/can';
 	import * as m from '$lib/paraglide/messages.js';
 
@@ -58,21 +59,23 @@
 		};
 	});
 
-	type PanelView = 'toc' | 'revisions' | 'backlinks' | 'comments';
-	const PANEL_TABS: PanelView[] = ['toc', 'revisions', 'backlinks', 'comments'];
-
 	let { data }: { data: PageData } = $props();
 
 	let editorInstance = $state<TipTapEditor | null>(null);
 	let collabConnection = $state<CollaborationConnection | null>(null);
-	let panelView = $state<PanelView | null>(null);
+	// Side-panel + AI state (open tab, AI open, desktop mutual-exclusion) live in
+	// DocPanel. Read-only aliases keep template/script reads as panelView/aiPanelOpen;
+	// writes go through docPanel (open/close/toggleAi) or docPanel.view/.aiOpen.
+	const docPanel = new DocPanel();
+	const panelView = $derived(docPanel.view);
+	const aiPanelOpen = $derived(docPanel.aiOpen);
 
 	function handleTabKeydown(e: KeyboardEvent) {
 		if (!panelView) return;
-		const next = rovingIndex(PANEL_TABS.indexOf(panelView), PANEL_TABS.length, e.key);
+		const next = rovingIndex(docPanel.tabs.indexOf(panelView), docPanel.tabs.length, e.key);
 		if (next === null) return;
 		e.preventDefault();
-		const tab = PANEL_TABS[next];
+		const tab = docPanel.tabs[next];
 		if (!tab) return;
 		openPanel(tab);
 		document.getElementById(`panel-tab-${tab}`)?.focus();
@@ -96,24 +99,17 @@
 		}
 	});
 
+	// Thin delegating handlers — state + mutual-exclusion live in DocPanel.
 	function openPanel(view: PanelView) {
-		panelView = view;
-		// On desktop both panels share the right side — close AI panel to avoid overlap
-		if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-			aiPanelOpen = false;
-		}
+		docPanel.open(view);
 	}
 
 	function closePanel() {
-		panelView = null;
+		docPanel.close();
 	}
 
 	function toggleAiPanel() {
-		aiPanelOpen = !aiPanelOpen;
-		// On desktop: close DocSidePanel to avoid overlap on the right side
-		if (aiPanelOpen && typeof window !== 'undefined' && window.innerWidth >= 1024) {
-			panelView = null;
-		}
+		docPanel.toggleAi();
 	}
 
 	let scrollToCommentId = $state<string | null>(null);
@@ -176,7 +172,6 @@
 	// Read-only alias so template/script reads stay `viewMode`; all writes go
 	// through docViewMode (set/toggle/hydrate/syncTo).
 	const viewMode = $derived(docViewMode.readMode);
-	let aiPanelOpen = $state(false);
 	/*
 	 * Publish-state confirmation. `null` means no dialog is shown; otherwise
 	 * the boolean is the *target* state the user is confirming (true = move
@@ -246,7 +241,7 @@
 			zen.exit();
 			docSave.reset(data.document.id);
 			actionsOpen = false;
-			panelView = null;
+			docPanel.close();
 			pendingComment = null;
 			scrollToCommentId = null;
 			// NOTE: do NOT set `editorInstance = null` here.
@@ -1380,7 +1375,7 @@
 			id="panel-tab-toc"
 			class="panel-tab"
 			class:panel-tab--active={panelView === 'toc'}
-			onclick={() => (panelView = 'toc')}
+			onclick={() => (docPanel.view = 'toc')}
 			onkeydown={handleTabKeydown}
 			type="button"
 			role="tab"
@@ -1408,7 +1403,7 @@
 			id="panel-tab-revisions"
 			class="panel-tab"
 			class:panel-tab--active={panelView === 'revisions'}
-			onclick={() => (panelView = 'revisions')}
+			onclick={() => (docPanel.view = 'revisions')}
 			onkeydown={handleTabKeydown}
 			type="button"
 			role="tab"
@@ -1435,7 +1430,7 @@
 			id="panel-tab-backlinks"
 			class="panel-tab"
 			class:panel-tab--active={panelView === 'backlinks'}
-			onclick={() => (panelView = 'backlinks')}
+			onclick={() => (docPanel.view = 'backlinks')}
 			onkeydown={handleTabKeydown}
 			type="button"
 			role="tab"
@@ -1465,7 +1460,7 @@
 			id="panel-tab-comments"
 			class="panel-tab"
 			class:panel-tab--active={panelView === 'comments'}
-			onclick={() => (panelView = 'comments')}
+			onclick={() => (docPanel.view = 'comments')}
 			onkeydown={handleTabKeydown}
 			type="button"
 			role="tab"
@@ -1550,7 +1545,7 @@
 	{/snippet}
 </DocSidePanel>
 
-<AiPanel editor={editorInstance} open={aiPanelOpen} onClose={() => (aiPanelOpen = false)} />
+<AiPanel editor={editorInstance} open={aiPanelOpen} onClose={() => (docPanel.aiOpen = false)} />
 
 <Modal
 	open={showDeleteConfirm}
