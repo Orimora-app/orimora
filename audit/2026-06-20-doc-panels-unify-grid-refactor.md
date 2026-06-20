@@ -126,14 +126,34 @@ Reihenfolge nach Risiko (niedrig → hoch), jeweils eigener Commit + Test:
 6. AI-Panel-`fixed`-Layout vorerst beibehalten (wird in P3 zum Tab) **oder** direkt in die Spalte
    ziehen — je nachdem, was in P3 sauberer ist.
 
-### Phase 3 — KI-Unifikation (5. Tab)
+### Phase 2.5 — AiPanel intern zerlegen (NEU — VOR P3; verhaltensneutral)
 
-1. AI-Inhalt als Tab-Content in `DocSidePanel` (neuer Tab-Wert `'ai'` im `docPanel`-Store).
-2. AI-Breite von hardcoded 360px → **dynamische Panel-Breite** (gemeinsame Variable).
-3. Mutual-exclusion entfernen → Tab-Wechsel. `Cmd/Ctrl+Shift+K` → Leiste öffnen + AI-Tab aktiv.
-4. Bottom-Sheet-Mobile-Pfad entfernen (AI ist Tab im Drawer; Eingabe unten fixiert).
-5. `AiPanel` ist intern weiterhin groß (1677 Z.) — als Tab-Komponente akzeptabel; interne Zerlegung
-   optional/später (nicht blockierend).
+Reihenfolge-Entscheidung (2026-06-20): **erst zerlegen, dann integrieren.** Der `AiPanel` ist
+selbst ein 1677-Zeilen-Monolith — derselbe „kein Monolith"-Anspruch wie bei der doc-page gilt.
+Die Zerlegung ist verhaltensneutral (Panel bleibt funktional identisch, leicht testbar), und P3
+wird dadurch eine fokussierte Verhaltensänderung auf sauberer Basis statt am Monolithen.
+Kritisch geprüft gegen „erst integrieren": Letzteres baut die Tab-Integration am Monolithen
+(riskanter) und zerlegt danach im komplexeren Tab-Kontext — B (zerlegen zuerst) gewinnt.
+
+1. **Logik → pure `.ts`** (getestet): `ai-stream` (SSE/Abort/Status-Maschine),
+   `ai-markdown` (MarkdownIt + DOMPurify → HTML/Node), Editor-Ops (Insert/Replace/Discard).
+2. **UI → Unter-Komponenten:** Kontext-Chips, Quick-Prompts, Preview, Eingabe-Zeile, Aktionen.
+3. `AiPanel` bleibt schlanke Orchestrierung **+ der Layout/Resize/Drag-Handle-Rumpf** (bewusst
+   NICHT mit-zerlegt — fällt in P3 weg, sonst Doppelarbeit).
+4. Bleibt ein fixed Panel → identisches Verhalten.
+
+### Phase 3 — KI als 5. Tab (korrigiert)
+
+1. AI als Tab-Wert `'ai'` im `docPanel`-Store; Mutual-Exclusion raus; `aiOpen`-Getter.
+2. **Kein State-/Stream-Verlust (korrigiert):** der KI-Tab wird **gemountet gehalten** (CSS
+   `display:none` wenn inaktiv), NICHT via `{#if}` — sonst bricht ein Tab-Wechsel laufendes
+   Streaming ab und verwirft den Prompt (echter Regress). Die anderen Tabs bleiben `{#if}` (kein
+   flüchtiger State; CommentPanel/RevisionList sollen nicht ungenutzt fetchen). Focus/Scroll an
+   „wird sichtbar" knüpfen statt an Mount.
+3. AiPanel: Layout/Resize/Drag-Handle/360px/Bottom-Sheet entfernen → füllt den Tab-Body; Breite
+   kommt vom Grid (P2). `open`-Prop raus, `onClose` bleibt (Tab schließen nach Insert/Replace).
+4. DocSidePanel 5. Tab „KI"; page Tab-Content; `Cmd/Ctrl+Shift+K` → KI-Tab toggeln; AI-Padding-Trick
+   (`.doc-page.ai-panel-desktop-open`) entfernen.
 
 ### Phase 4 — Persistenz + Politur
 
