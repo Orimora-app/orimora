@@ -30,7 +30,9 @@
 	import { DocViewMode } from '$lib/stores/viewMode.svelte';
 	import { DocumentSave } from '$lib/stores/documentSave.svelte';
 	import { DocPanel, type PanelView } from '$lib/stores/docPanel.svelte';
+	import { resolveInitialPanelTab, isPanelView } from '$lib/stores/docPanel';
 	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
+	import { debounce } from '$lib/utils/debounce';
 	import { canClient } from '$lib/utils/can';
 	import * as m from '$lib/paraglide/messages.js';
 
@@ -42,6 +44,21 @@
 		// markup deterministic — the server can't see localStorage.
 		docViewMode.hydrate();
 		docPanelResize.hydrate();
+
+		// Restore the persisted side-panel tab (desktop only — the mobile drawer is
+		// transient and opens closed). Done here so SSR markup stays deterministic.
+		const desktopMq = window.matchMedia('(min-width: 1024px)');
+		isDesktop = desktopMq.matches;
+		const onDesktopChange = (e: MediaQueryListEvent) => {
+			isDesktop = e.matches;
+		};
+		desktopMq.addEventListener('change', onDesktopChange);
+
+		const persistedTab = (data.user?.preferences as Record<string, unknown> | undefined)
+			?.docPanelTab;
+		docPanel.hydrate(resolveInitialPanelTab(persistedTab, isDesktop));
+		lastPersistedTab = isPanelView(persistedTab) ? persistedTab : null;
+		panelHydrated = true;
 
 		// Save via sendBeacon when page is hidden or unloaded — the debounced
 		// fetch may never fire if the user closes the tab quickly.
@@ -58,6 +75,7 @@
 		return () => {
 			window.removeEventListener('pagehide', handlePageHide);
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
+			desktopMq.removeEventListener('change', onDesktopChange);
 		};
 	});
 
@@ -79,6 +97,23 @@
 		max: 720,
 		initial: 320,
 		side: 'right',
+	});
+
+	// Persist which side-panel tab is open to user.preferences — desktop only; the
+	// mobile drawer is transient. Width stays in localStorage (per-device, P2).
+	let isDesktop = $state(false);
+	let panelHydrated = false;
+	let lastPersistedTab: PanelView | null = null;
+	const persistPanelTab = debounce((tab: PanelView | null) => {
+		void apiPost('/api/users.preferences', { docPanelTab: tab });
+	}, 500);
+
+	$effect(() => {
+		const tab = docPanel.view;
+		if (!browser || !panelHydrated || !isDesktop) return;
+		if (tab === lastPersistedTab) return;
+		lastPersistedTab = tab;
+		persistPanelTab(tab);
 	});
 
 	function handleTabKeydown(e: KeyboardEvent) {
@@ -1140,7 +1175,7 @@
 		border-bottom: 1px solid var(--color-border, #e5e7eb);
 		position: sticky;
 		top: 0;
-		z-index: 4;
+		z-index: var(--z-raised, 4);
 	}
 
 	.doc-sticky-bar__spacer {

@@ -5,16 +5,25 @@
  * tab (or `null` when closed). The AI assistant is just another tab (`'ai'`),
  * so there is no separate open-state and no mutual-exclusion — `aiOpen` is a
  * convenience getter over `view`.
+ *
+ * Tab list, the PanelView type and the persistence-hydration logic live in the
+ * pure `./docPanel` module (unit-tested); this file is the runes glue.
  */
-export type PanelView = 'toc' | 'revisions' | 'backlinks' | 'comments' | 'ai';
+import { PANEL_VIEWS, type PanelView } from './docPanel';
+export type { PanelView } from './docPanel';
 
 export class DocPanel {
-	readonly tabs: PanelView[] = ['toc', 'revisions', 'backlinks', 'comments', 'ai'];
+	readonly tabs: readonly PanelView[] = PANEL_VIEWS;
 	view = $state<PanelView | null>(null);
 
 	/** Whether the AI tab is the active panel. */
 	get aiOpen(): boolean {
 		return this.view === 'ai';
+	}
+
+	/** Set the active tab without side effects — for restoring a persisted value. */
+	hydrate(view: PanelView | null): void {
+		this.view = view;
 	}
 
 	/** Open a panel tab. */

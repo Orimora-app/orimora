@@ -304,6 +304,14 @@ export const preferencesPatchSchema = z
 		nestedDocsPosition: z.enum(['top', 'bottom']).optional(),
 		/** "Senden an": suppress the per-send confirmation modal once opted out. */
 		sendToSkipConfirm: z.boolean().optional(),
+		/**
+		 * Document side-panel: which tab is open on load (null = closed). Only
+		 * honoured on desktop; narrow viewports open the panel as a transient drawer.
+		 */
+		docPanelTab: z
+			.enum(['toc', 'revisions', 'backlinks', 'comments', 'ai'])
+			.nullable()
+			.optional(),
 		/* ── Typography preferences ── */
 		fontPreset: z.enum(FONT_PRESETS as unknown as [string, ...string[]]).optional(),
 		fontSize: z.number().min(14).max(20).optional(),
