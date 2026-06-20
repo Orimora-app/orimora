@@ -254,6 +254,7 @@
 	"doc_panel_history": "Verlauf",
 	"doc_panel_backlinks": "Rückverweise",
 	"doc_panel_comments": "Kommentare",
+	"doc_panel_ai": "KI",
 	"doc_backlinks_empty": "Noch keine anderen Dokumente verweisen hierher.",
 	"doc_delete_title": "Dokument löschen?",
 	"doc_delete_description": "Das Dokument wird in den Papierkorb verschoben. Du kannst es später wiederherstellen.",

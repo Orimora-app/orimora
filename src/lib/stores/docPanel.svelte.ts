@@ -1,38 +1,38 @@
 /**
  * Document side-panel state (Svelte 5 runes).
  *
- * Holds which tab is open (`view`), whether the AI panel is open (`aiOpen`), and
- * the desktop mutual-exclusion — the side panel and AI panel share the right
- * edge today, so opening one closes the other on wide viewports.
- *
- * Centralizing these is the groundwork for making AI a fifth tab (audit plan
- * E4 / P3), at which point `aiOpen` folds into `view` and the mutual-exclusion
- * disappears.
+ * The panel is a single right-hand surface with tabs; `view` holds the active
+ * tab (or `null` when closed). The AI assistant is just another tab (`'ai'`),
+ * so there is no separate open-state and no mutual-exclusion — `aiOpen` is a
+ * convenience getter over `view`.
  */
-export type PanelView = 'toc' | 'revisions' | 'backlinks' | 'comments';
+export type PanelView = 'toc' | 'revisions' | 'backlinks' | 'comments' | 'ai';
 
 export class DocPanel {
-	readonly tabs: PanelView[] = ['toc', 'revisions', 'backlinks', 'comments'];
+	readonly tabs: PanelView[] = ['toc', 'revisions', 'backlinks', 'comments', 'ai'];
 	view = $state<PanelView | null>(null);
-	aiOpen = $state(false);
 
-	/** Open a side-panel tab. On desktop, close the AI panel to avoid overlap. */
+	/** Whether the AI tab is the active panel. */
+	get aiOpen(): boolean {
+		return this.view === 'ai';
+	}
+
+	/** Open a panel tab. */
 	open(view: PanelView): void {
 		this.view = view;
-		if (DocPanel.#isDesktop()) this.aiOpen = false;
 	}
 
 	close(): void {
 		this.view = null;
 	}
 
-	/** Toggle the AI panel. On desktop, close the side panel to avoid overlap. */
-	toggleAi(): void {
-		this.aiOpen = !this.aiOpen;
-		if (this.aiOpen && DocPanel.#isDesktop()) this.view = null;
+	/** Toggle a tab: open it, or close the panel if it is already active. */
+	toggle(view: PanelView): void {
+		this.view = this.view === view ? null : view;
 	}
 
-	static #isDesktop(): boolean {
-		return typeof window !== 'undefined' && window.innerWidth >= 1024;
+	/** Toggle the AI tab (Cmd/Ctrl+Shift+K). */
+	toggleAi(): void {
+		this.toggle('ai');
 	}
 }

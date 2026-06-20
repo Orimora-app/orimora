@@ -464,12 +464,7 @@
 	class:resizing={docPanelResize.resizing}
 	style="--doc-panel-width: {docPanelResize.width}px"
 >
-	<div
-		class="doc-page"
-		class:full-width={isFullWidth}
-		class:zen-active={zen.active}
-		class:ai-panel-desktop-open={aiPanelOpen}
-	>
+	<div class="doc-page" class:full-width={isFullWidth} class:zen-active={zen.active}>
 		{#if zen.active}
 			<div class="zen-controls">
 				<span class="zen-save-status">
@@ -881,6 +876,34 @@
 				</svg>
 				{m.doc_panel_comments()}
 			</button>
+			<button
+				id="panel-tab-ai"
+				class="panel-tab"
+				class:panel-tab--active={panelView === 'ai'}
+				onclick={() => (docPanel.view = 'ai')}
+				onkeydown={handleTabKeydown}
+				type="button"
+				role="tab"
+				aria-selected={panelView === 'ai'}
+				aria-controls="panel-tabpanel-ai"
+				tabindex={panelView === 'ai' ? 0 : -1}
+			>
+				<svg
+					width="13"
+					height="13"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M9 3l1.5 4.5L15 9l-4.5 1.5L9 15l-1.5-4.5L3 9z" />
+					<path d="M17.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" />
+				</svg>
+				{m.doc_panel_ai()}
+			</button>
 		{/snippet}
 		{#snippet children()}
 			{#if panelView === 'toc'}
@@ -944,11 +967,21 @@
 					/>
 				</div>
 			{/if}
+
+			<!-- AI stays mounted (hidden when inactive) so an in-flight stream and the
+				 typed prompt survive switching to another tab. Other tabs use {#if}. -->
+			<div
+				id="panel-tabpanel-ai"
+				class="ai-tabpanel"
+				role="tabpanel"
+				aria-labelledby="panel-tab-ai"
+				hidden={panelView !== 'ai'}
+			>
+				<AiPanel editor={editorInstance} active={panelView === 'ai'} onClose={closePanel} />
+			</div>
 		{/snippet}
 	</DocSidePanel>
 </div>
-
-<AiPanel editor={editorInstance} open={aiPanelOpen} onClose={() => (docPanel.aiOpen = false)} />
 
 <Modal
 	open={showDeleteConfirm}
@@ -1326,13 +1359,11 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		transition: padding-right 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
-	@media (min-width: 1024px) {
-		.doc-page.ai-panel-desktop-open .doc-content {
-			padding-right: 360px;
-		}
+	/* AI tab fills the panel body; AiPanel handles its own internal scroll. */
+	.ai-tabpanel {
+		height: 100%;
 	}
 
 	.doc-content-stack {

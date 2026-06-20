@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { AiAssistant } from './ai-assistant.svelte';
 	import { MAX_CHARS } from './ai-assistant';
@@ -8,15 +8,15 @@
 	interface Props {
 		/** The active TipTap editor instance, or null when editor is not mounted */
 		editor: Editor | null;
-		/** Whether the panel is visible */
-		open: boolean;
+		/** Whether the AI tab is currently the visible panel (drives focus). */
+		active: boolean;
 		/** Called when user closes the panel */
 		onClose: () => void;
 		/** Optional: specific LLM config ID to use. Null → team default. */
 		configId?: string | null;
 	}
 
-	let { editor, open, onClose, configId = null }: Props = $props();
+	let { editor, active, onClose, configId = null }: Props = $props();
 
 	const ai = new AiAssistant();
 	$effect(() => {
@@ -26,7 +26,6 @@
 		ai.configId = configId;
 	});
 
-	let panelEl = $state<HTMLDivElement | null>(null);
 	let textareaEl = $state<HTMLTextAreaElement | null>(null);
 
 	// Read-only aliases so the template keeps short names; writes go through `ai`.
@@ -41,29 +40,6 @@
 	const hasSelection = $derived(ai.hasSelection);
 	const contextPreview = $derived(ai.contextPreview);
 	const hasInsertableContent = $derived(ai.hasInsertableContent);
-
-	/**
-	 * Nutzerseitig konfigurierte Panel-Höhe in px (null = CSS-Default 60dvh).
-	 * Persistiert in localStorage, damit der User die Höhe nur einmal pro
-	 * Browser einstellen muss.
-	 */
-	let panelHeight = $state<number | null>(null);
-	let isDesktop = $state(false);
-	let isResizing = $state(false);
-	const PANEL_MIN_HEIGHT = 220;
-	const PANEL_HEIGHT_STORAGE_KEY = 'orimora.aiPanel.height';
-
-	function getPanelMaxHeight(): number {
-		if (typeof window === 'undefined') return 800;
-		return Math.round(window.innerHeight * 0.9);
-	}
-
-	/**
-	 * Reaktive Maximalhöhe — wird auf Resize neu berechnet, damit
-	 * aria-valuemax und Clamping zur aktuellen Viewport-Höhe passen.
-	 */
-	let panelMaxHeight = $state(800);
-	const ariaValueNow = $derived(panelHeight !== null ? Math.round(panelHeight) : undefined);
 
 	// Labels AND prompts are localized — a German button must insert a German
 	// prompt (a localized instruction keeps the model answering in the user's
@@ -88,156 +64,12 @@
 
 	/** Auto-focus textarea when panel opens; auto-set ai.contextMode based on selection */
 	$effect(() => {
-		if (open) {
+		if (active) {
 			// Auto-select 'selection' mode when text is selected on open
 			ai.syncContextModeFromSelection();
 			setTimeout(() => textareaEl?.focus(), 50);
 		}
 	});
-
-	/**
-	 * Mount-Hook: Höhe aus localStorage holen, panelMaxHeight zur aktuellen
-	 * Viewport-Größe initialisieren und auf Resize-Events horchen, damit
-	 * Clamping/ARIA bei rotiertem Mobilgerät und geändertem Browser-Fenster
-	 * korrekt bleiben.
-	 */
-	onMount(() => {
-		const desktopMq = window.matchMedia('(min-width: 1024px)');
-		isDesktop = desktopMq.matches;
-		const desktopHandler = (e: MediaQueryListEvent) => {
-			isDesktop = e.matches;
-		};
-		desktopMq.addEventListener('change', desktopHandler);
-
-		panelMaxHeight = getPanelMaxHeight();
-		try {
-			const raw = localStorage.getItem(PANEL_HEIGHT_STORAGE_KEY);
-			if (raw) {
-				const n = Number.parseInt(raw, 10);
-				if (Number.isFinite(n) && n >= PANEL_MIN_HEIGHT) {
-					panelHeight = Math.min(n, panelMaxHeight);
-				}
-			}
-		} catch {
-			// localStorage nicht verfügbar (Private-Mode etc.) — Default verwenden.
-		}
-
-		const onWindowResize = () => {
-			panelMaxHeight = getPanelMaxHeight();
-			if (panelHeight !== null && panelHeight > panelMaxHeight) {
-				panelHeight = panelMaxHeight;
-			}
-		};
-		window.addEventListener('resize', onWindowResize);
-		return () => {
-			window.removeEventListener('resize', onWindowResize);
-			desktopMq.removeEventListener('change', desktopHandler);
-		};
-	});
-
-	let dragStartY = 0;
-	let dragStartHeight = 0;
-
-	const KB_RESIZE_STEP = 16;
-	const KB_RESIZE_STEP_LARGE = 64;
-
-	/** Persistiert die aktuelle Panel-Höhe (best-effort) in localStorage. */
-	function persistPanelHeight() {
-		if (panelHeight === null) return;
-		try {
-			localStorage.setItem(PANEL_HEIGHT_STORAGE_KEY, String(Math.round(panelHeight)));
-		} catch {
-			// localStorage nicht verfügbar (Private-Mode etc.) — Höhe bleibt
-			// nur in dieser Session erhalten.
-		}
-	}
-
-	/** Klemmt einen Höhen-Wert auf die zulässigen Grenzen. */
-	function clampPanelHeight(value: number): number {
-		return Math.min(Math.max(value, PANEL_MIN_HEIGHT), getPanelMaxHeight());
-	}
-
-	/**
-	 * Aktuelle effektive Höhe für ARIA / Keyboard-Berechnungen. Wenn der
-	 * User noch nichts angepasst hat (`panelHeight === null`), benutzen wir
-	 * die tatsächlich gerenderte Höhe; im SSR-Pfad einen sinnvollen Default.
-	 */
-	function getCurrentPanelHeight(): number {
-		if (panelHeight !== null) return panelHeight;
-		if (panelEl) return panelEl.getBoundingClientRect().height;
-		if (typeof window === 'undefined') return 400;
-		return Math.round(window.innerHeight * 0.6);
-	}
-
-	function startResize(e: PointerEvent) {
-		if (!panelEl) return;
-		e.preventDefault();
-		isResizing = true;
-		dragStartY = e.clientY;
-		dragStartHeight = panelEl.getBoundingClientRect().height;
-		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-	}
-
-	function onResize(e: PointerEvent) {
-		if (!isResizing) return;
-		// Drag nach oben (delta positiv) → Panel höher.
-		const delta = dragStartY - e.clientY;
-		panelHeight = clampPanelHeight(dragStartHeight + delta);
-	}
-
-	function endResize(e: PointerEvent) {
-		if (!isResizing) return;
-		isResizing = false;
-		try {
-			(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-		} catch {
-			// kein aktiver Capture mehr — ignorieren
-		}
-		persistPanelHeight();
-	}
-
-	/**
-	 * Keyboard-Resizing — folgt dem WAI-ARIA "Window Splitter"-Pattern:
-	 *   ↑ / ↓        kleiner Schritt (16 px)
-	 *   Shift+↑/↓    großer Schritt (64 px)
-	 *   PageUp/Down  großer Schritt
-	 *   Home / End   Minimum / Maximum
-	 *
-	 * Wir definieren "Pfeil hoch = Panel größer" konsistent mit der
-	 * Maus-Drag-Richtung (das Panel wächst nach oben).
-	 */
-	function onResizeKeydown(e: KeyboardEvent) {
-		const step = e.shiftKey ? KB_RESIZE_STEP_LARGE : KB_RESIZE_STEP;
-		const current = getCurrentPanelHeight();
-		let next: number | null = null;
-
-		switch (e.key) {
-			case 'ArrowUp':
-				next = current + step;
-				break;
-			case 'ArrowDown':
-				next = current - step;
-				break;
-			case 'PageUp':
-				next = current + KB_RESIZE_STEP_LARGE;
-				break;
-			case 'PageDown':
-				next = current - KB_RESIZE_STEP_LARGE;
-				break;
-			case 'Home':
-				next = PANEL_MIN_HEIGHT;
-				break;
-			case 'End':
-				next = getPanelMaxHeight();
-				break;
-			default:
-				return;
-		}
-
-		e.preventDefault();
-		panelHeight = clampPanelHeight(next);
-		persistPanelHeight();
-	}
 
 	/** Cleanup abort controller on destroy */
 	onDestroy(() => {
@@ -281,65 +113,9 @@
 	function handleInput() {
 		resizeTextarea();
 	}
-
-	function handleClose() {
-		if (ai.isBusy) ai.cancel();
-		onClose();
-	}
 </script>
 
-<div
-	bind:this={panelEl}
-	class="ai-panel"
-	class:ai-panel--open={open}
-	class:ai-panel--resizing={isResizing}
-	class:ai-panel--has-explicit-height={panelHeight !== null}
-	role="complementary"
-	aria-label={m.ai_panel_label()}
-	style:height={panelHeight !== null && !isDesktop ? `${panelHeight}px` : null}
-	style:max-height={panelHeight !== null && !isDesktop ? `${panelHeight}px` : null}
->
-	<!--
-		Resize-Handle nach WAI-ARIA "Window Splitter"-Pattern:
-		role="separator" + tabindex="0" macht das Element fokussierbar
-		und Screenreadern als Teiler zwischen Panel und Editor erkennbar.
-		aria-valuemin/max/now liefern die Höhen-Range.
-
-		Svelte-A11y-Lint kennt diesen interaktiven Splitter-Subtype von
-		`separator` nicht — die beiden Rules sind hier korrekt unzutreffend.
-	-->
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div
-		class="ai-panel__drag-handle"
-		role="separator"
-		tabindex="0"
-		aria-label={m.ai_resize_panel()}
-		title={m.ai_resize_panel()}
-		aria-orientation="horizontal"
-		aria-valuemin={PANEL_MIN_HEIGHT}
-		aria-valuemax={panelMaxHeight}
-		aria-valuenow={ariaValueNow}
-		onpointerdown={startResize}
-		onpointermove={onResize}
-		onpointerup={endResize}
-		onpointercancel={endResize}
-		onkeydown={onResizeKeydown}
-	>
-		<span class="ai-panel__drag-handle__bar" aria-hidden="true"></span>
-	</div>
-
-	<button class="ai-panel__close" onclick={handleClose} aria-label={m.ai_close()} type="button">
-		<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-			<path
-				d="M4 4L12 12M12 4L4 12"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-			/>
-		</svg>
-	</button>
-
+<div class="ai-panel" role="complementary" aria-label={m.ai_panel_label()}>
 	<div class="ai-panel__header">
 		<svg
 			class="ai-panel__icon"
@@ -642,122 +418,15 @@
 </div>
 
 <style>
+	/* Fills the side-panel tab body; width/height come from the panel column. */
 	.ai-panel {
-		position: fixed;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		z-index: 100;
-
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2, 8px);
-
-		background: var(--color-surface, #fff);
-		border-top: 1px solid var(--color-border, rgba(0, 0, 0, 0.1));
-		backdrop-filter: blur(12px);
-		-webkit-backdrop-filter: blur(12px);
+		height: 100%;
 		padding: var(--space-3, 12px) var(--space-4, 16px);
-		padding-bottom: calc(var(--space-3, 12px) + env(safe-area-inset-bottom));
-
-		transform: translateY(100%);
-		transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-		will-change: transform;
-
-		/* Limit preview height with scroll */
-		max-height: 60dvh;
-		overflow-y: auto;
-	}
-
-	.ai-panel--open {
-		transform: translateY(0);
-	}
-
-	/* Resize handle (vertikal). Klickbarer Bereich ist 44 px hoch zur
-	   Touch-Bedienbarkeit; sichtbar ist nur der 4-px-Balken. */
-	.ai-panel__drag-handle {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 80px;
-		height: 24px;
-		margin: -8px auto 0;
-		padding: 10px 0;
-		border: none;
-		background: transparent;
-		cursor: ns-resize;
-		touch-action: none;
-		flex-shrink: 0;
-		-webkit-user-select: none;
-		user-select: none;
-	}
-
-	.ai-panel__drag-handle__bar {
-		display: block;
-		width: 36px;
-		height: 4px;
-		border-radius: 2px;
-		background: var(--color-border, rgba(0, 0, 0, 0.18));
-		transition:
-			background 0.12s,
-			transform 0.12s;
-	}
-
-	.ai-panel__drag-handle:hover .ai-panel__drag-handle__bar,
-	.ai-panel__drag-handle:focus-visible .ai-panel__drag-handle__bar {
-		background: var(--color-accent, #6366f1);
-		transform: scaleX(1.2);
-	}
-
-	/* Sichtbarer Fokusring für Keyboard-User (das div hat keinen
-	   Browser-Default wie button). */
-	.ai-panel__drag-handle:focus-visible {
-		outline: 2px solid var(--color-accent, #6366f1);
-		outline-offset: 4px;
-		border-radius: 4px;
-	}
-
-	.ai-panel__drag-handle:focus:not(:focus-visible) {
-		outline: none;
-	}
-
-	.ai-panel--resizing .ai-panel__drag-handle__bar {
-		background: var(--color-accent, #6366f1);
-	}
-
-	.ai-panel--resizing {
-		transition: none;
-		user-select: none;
-		-webkit-user-select: none;
-	}
-
-	/* Close button */
-	.ai-panel__close {
-		position: absolute;
-		top: var(--space-3, 12px);
-		right: var(--space-3, 12px);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		min-width: 44px;
-		min-height: 44px;
-		padding: 10px;
-		margin: -10px;
-		border: none;
-		background: transparent;
-		color: var(--color-text-muted, #888);
-		cursor: pointer;
-		border-radius: var(--radius-sm, 4px);
-		transition:
-			color 0.15s,
-			background 0.15s;
-	}
-
-	.ai-panel__close:hover {
-		color: var(--color-text, #111);
-		background: var(--color-hover, rgba(0, 0, 0, 0.06));
+		overflow-y: hidden;
 	}
 
 	/* Header */
@@ -765,7 +434,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2, 8px);
-		padding-right: 40px; /* room for close button */
 	}
 
 	.ai-panel__icon {
@@ -783,9 +451,9 @@
 
 	/* Preview area */
 	.ai-panel__preview {
+		flex: 1;
 		min-height: 40px;
 		overflow-y: auto;
-		max-height: calc(60dvh - 160px);
 	}
 
 	/* Gerenderte Markdown-Vorschau (Headings, Listen, Codeblöcke …) */
@@ -1014,20 +682,12 @@
 		}
 	}
 
-	/* Input row */
+	/* Input row — pinned to the bottom; the preview flexes to fill above it. */
 	.ai-panel__input-row {
 		display: flex;
+		flex-shrink: 0;
 		align-items: flex-end;
 		gap: var(--space-2, 8px);
-	}
-
-	/* Wenn der User die Panel-Höhe explizit über das Resize-Handle gesetzt
-	   hat, ist das Panel ggf. größer als der Inhalt. Das Eingabefeld soll
-	   in diesem Fall nicht im oberen Drittel kleben — wir schieben es per
-	   margin-top:auto ans untere Ende der Flex-Column. Default-Verhalten
-	   (Panel = Content-Höhe) bleibt davon unberührt. */
-	.ai-panel--has-explicit-height .ai-panel__input-row {
-		margin-top: auto;
 	}
 
 	.ai-panel__textarea-wrap {
@@ -1297,44 +957,4 @@
 	}
 
 	/* ── Desktop: right side panel instead of bottom sheet ──────────────────── */
-	@media (min-width: 1024px) {
-		.ai-panel {
-			bottom: 0;
-			left: auto;
-			right: 0;
-			top: 0;
-			width: 360px;
-			max-height: none;
-			border-radius: 0;
-			border: none;
-			border-left: 1px solid var(--color-border, rgba(0, 0, 0, 0.12));
-			box-shadow: -4px 0 16px rgba(0, 0, 0, 0.06);
-			/* Slide in from right instead of up */
-			transform: translateX(100%);
-			/* Remove bottom safe-area padding — full-height panel, not bottom sheet */
-			padding-bottom: var(--space-3, 12px);
-			overflow-y: hidden;
-		}
-
-		.ai-panel--open {
-			transform: translateX(0);
-		}
-
-		/* Hide the bottom-sheet vertical drag handle — no height resize on desktop */
-		.ai-panel__drag-handle {
-			display: none;
-		}
-
-		/* Preview expands to fill remaining height; scrolls internally */
-		.ai-panel__preview {
-			flex: 1;
-			max-height: none;
-			overflow-y: auto;
-		}
-
-		/* Push input row to the bottom when preview fills space */
-		.ai-panel__input-row {
-			flex-shrink: 0;
-		}
-	}
 </style>
