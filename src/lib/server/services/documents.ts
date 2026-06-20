@@ -681,6 +681,23 @@ export async function updateDocument(
  * ambient state) so the route layer can no longer pass a different identity.
  * Closes F-03-001 (cookie route bypass) and F-04-003 (v1 API bypass).
  */
+/**
+ * Deterministic JSON serialisation with recursively sorted object keys — so two
+ * structurally-equal ProseMirror documents compare equal regardless of key order
+ * (jsonb returns sorted keys; the client object keeps insertion order). Used by
+ * the N-3 content-equality gate in {@link saveDocumentContent}.
+ */
+function stableStringify(value: unknown): string {
+	if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+	if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+	const obj = value as Record<string, unknown>;
+	const body = Object.keys(obj)
+		.sort()
+		.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`)
+		.join(',');
+	return `{${body}}`;
+}
+
 export async function saveDocumentContent(
 	db: Db,
 	actor: ServiceActor,
@@ -710,6 +727,14 @@ export async function saveDocumentContent(
 		.limit(1);
 
 	if (!currentDoc) return null;
+
+	// N-3: equality gate. The editor autosaves on a 1s debounce, so a large share of
+	// saves carry identical content (open/close, cursor moves, focus churn). We
+	// surface `contentChanged` so the caller can skip the reader fan-out for a no-op
+	// save. Uses a KEY-STABLE serialise: `currentDoc.content` comes back from jsonb
+	// with sorted keys, the incoming object keeps insertion order, so a plain
+	// JSON.stringify would mis-report identical content as changed.
+	const contentChanged = stableStringify(currentDoc.content) !== stableStringify(content);
 
 	// M-4: the content bump, the revision snapshot and the prune are one logical
 	// unit — wrap them in a transaction so the `revision` counter can never
@@ -772,7 +797,7 @@ export async function saveDocumentContent(
 		// API, MCP) instead of being duplicated per route.
 		await updateDocumentLinks(tx, id, actor.teamId, JSON.stringify(content));
 
-		return updated;
+		return { ...updated, contentChanged };
 	});
 }
 

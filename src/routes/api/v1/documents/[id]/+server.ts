@@ -126,7 +126,8 @@ export const PATCH: RequestHandler = async (event) => {
 				text ?? ''
 			);
 			if (!updated) return restError('Document not found', 404);
-			bodyUpdated = true;
+			// N-3: only count a real content change toward the fan-out/webhook.
+			bodyUpdated = updated.contentChanged;
 			// A3-H-20: backlink maintenance moved into saveDocumentContent.
 		} catch (err) {
 			const denied = mapAppError(err, event);
@@ -138,7 +139,8 @@ export const PATCH: RequestHandler = async (event) => {
 		try {
 			const updated = await saveDocumentContent(db, toServiceActor(event), id, pm, text);
 			if (!updated) return restError('Document not found', 404);
-			bodyUpdated = true;
+			// N-3: only count a real content change toward the fan-out/webhook.
+			bodyUpdated = updated.contentChanged;
 			// A3-H-20: backlink maintenance moved into saveDocumentContent.
 		} catch (err) {
 			const denied = mapAppError(err, event);

@@ -75,10 +75,15 @@ export const POST: RequestHandler = async (event) => {
 		// A3-H-20: backlink maintenance now lives inside saveDocumentContent — no
 		// per-route call needed (and it is now atomic with the content write).
 		emitDocumentContentUpdated(db, user.teamId, user.id, id);
-		notifyContentOrTitle = true;
 
-		// Diff mentions: only newly-added user mentions trigger a ping.
-		mentionDiff = await resolveNewMentions(db, user.teamId, user.id, prevContent, content);
+		// N-3: skip the reader fan-out + mention diff for a no-op save (autosave
+		// re-sends identical content on focus churn). The server-side cooldown is
+		// the hard guard; this trims the obvious no-ops at the source.
+		if (updated.contentChanged) {
+			notifyContentOrTitle = true;
+			// Diff mentions: only newly-added user mentions trigger a ping.
+			mentionDiff = await resolveNewMentions(db, user.teamId, user.id, prevContent, content);
+		}
 	}
 
 	if (title !== undefined) {

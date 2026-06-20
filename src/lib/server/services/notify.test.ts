@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 import { users } from '$lib/server/db/schema';
 import { notifyTeamExcept, notifyMany, dispatchCommentNotifications } from './notify';
-import { listNotifications, updatePreferences } from './notifications';
+import { listNotifications, updatePreferences, markAllRead } from './notifications';
 import { createDocument } from './documents';
 import { createCollection } from './collections';
 
@@ -88,6 +88,55 @@ describe('notifyTeamExcept (integration)', () => {
 		expect(await has(aId)).toBe(true); // eligible
 		expect(await has(bId)).toBe(false); // in-app disabled
 		expect(await has(cId)).toBe(false); // muted
+	});
+
+	it('coalesces repeat document activity into one unread row (N-3)', async () => {
+		const db = getDb();
+		const mk = async (suffix: string) =>
+			takeFirst(
+				await db
+					.insert(users)
+					.values({
+						email: `coal-${suffix}-${Date.now()}@example.com`,
+						name: `Coal ${suffix}`,
+						teamId,
+						role: 'member',
+					})
+					.returning(),
+				'notify:coalesce'
+			).id;
+		const aId = await mk('a');
+		const bId = await mk('b'); // ≥2 recipients → bulk path (where coalescing lives)
+		const entityId = '00000000-0000-4000-8000-0000000000bb';
+		const title = `coalesce-${Date.now()}`;
+		const payload = {
+			teamId,
+			template: {
+				type: 'document_updated' as const,
+				actorLabel: 'Admin',
+				documentTitle: title,
+			},
+			entityId,
+			entityType: 'document',
+			actorId: adminId,
+			url: '/doc/x',
+		};
+		const rowsFor = async (uid: string) =>
+			(await listNotifications(db, uid, teamId)).filter((n) => n.body.includes(title));
+
+		// Two fan-outs for the same (type, entity) while the first stays unread.
+		await notifyMany(db, [aId, bId], payload);
+		await notifyMany(db, [aId, bId], payload);
+
+		// Coalesced: still exactly ONE unread row per recipient (no pile-up).
+		expect(await rowsFor(aId)).toHaveLength(1);
+		expect(await rowsFor(bId)).toHaveLength(1);
+
+		// Once read, the next activity resurfaces a fresh row (no permanent silence).
+		await markAllRead(db, aId, teamId);
+		await notifyMany(db, [aId, bId], payload);
+		expect((await rowsFor(aId)).length).toBeGreaterThanOrEqual(1);
+		expect(await rowsFor(bId)).toHaveLength(1); // b still unread → still coalesced
 	});
 });
 

@@ -7,6 +7,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { users, notifications, notificationPreferences } from '$lib/server/db/schema';
 import { getResolvedPreferences, markEmailSent } from './notifications';
 import { resolvePreferences } from './notification-defaults';
+import { getRedis } from '$lib/server/redis';
 import { renderNotificationEmail } from '$lib/server/email';
 import { queueEmail } from '$lib/server/queues';
 import { logger } from '$lib/server/logger';
@@ -282,7 +283,33 @@ export async function notifyMany(
 		if (eligible.length === 0) return;
 
 		// 4. One multi-row insert — only for recipients whose in-app pref is on.
-		const inAppRecipients = eligible.filter((e) => e.inApp);
+		// 3b. Coalescing (N-3): a recipient who still has an UNREAD notification for
+		// this exact (type, entity) is skipped this round — repeated activity on one
+		// document must not pile up duplicate bell rows or re-ping the same person.
+		// Only meaningful for entity-bearing fan-outs (document/collection events);
+		// direct one-offs (mentions, comment replies) carry distinct entities.
+		let fresh = eligible;
+		if (base.entityId) {
+			const unread = await db
+				.select({ userId: notifications.userId })
+				.from(notifications)
+				.where(
+					and(
+						inArray(
+							notifications.userId,
+							eligible.map((e) => e.r.id)
+						),
+						eq(notifications.type, type),
+						eq(notifications.entityId, base.entityId),
+						eq(notifications.read, false)
+					)
+				);
+			const coalesced = new Set(unread.map((u) => u.userId));
+			fresh = eligible.filter((e) => !coalesced.has(e.r.id));
+			if (fresh.length === 0) return;
+		}
+
+		const inAppRecipients = fresh.filter((e) => e.inApp);
 		const notifIdByUser = new Map<string, string>();
 		if (inAppRecipients.length > 0) {
 			const inserted = await notificationRepository
@@ -308,7 +335,7 @@ export async function notifyMany(
 		// the in-app row existing.
 		const webPushConfigured = isWebPushConfigured();
 		const emailedIds: string[] = [];
-		for (const { r, body, webPush, email } of eligible) {
+		for (const { r, body, webPush, email } of fresh) {
 			const notifId = notifIdByUser.get(r.id) ?? null;
 
 			if (webPushConfigured && webPush) {
@@ -507,12 +534,53 @@ export interface DocumentNotificationsInput {
  *
  * Fire-and-forget: callers do not await. Errors are logged, not thrown.
  */
+/**
+ * N-3: per-(actor, document, type) fan-out cooldown. The editor autosaves on a 1s
+ * debounce; without this every save would fan a fresh notification out to every
+ * reader. The first fan-out in a window claims the key; subsequent ones within
+ * COOLDOWN are suppressed. Fail-OPEN on a Redis blip — dropping notifications is
+ * worse than an occasional duplicate.
+ */
+const DOC_FANOUT_COOLDOWN_SEC = 600; // 10 minutes
+
+async function claimDocFanoutCooldown(
+	actorId: string,
+	documentId: string,
+	type: string
+): Promise<boolean> {
+	try {
+		const res = await getRedis().set(
+			`notif:doc-fanout:${type}:${actorId}:${documentId}`,
+			'1',
+			'EX',
+			DOC_FANOUT_COOLDOWN_SEC,
+			'NX'
+		);
+		return res === 'OK';
+	} catch (err) {
+		logger.warn('doc-fanout cooldown check failed — allowing notification', {
+			documentId,
+			error: String(err),
+		});
+		return true;
+	}
+}
+
 async function dispatchDocumentReaderFanout(
 	db: Db,
 	input: DocumentNotificationsInput,
 	type: 'document_updated' | 'document_published'
 ): Promise<void> {
 	try {
+		// N-3: collapse the 1s-autosave storm to one fan-out per actor/doc/window.
+		if (!(await claimDocFanoutCooldown(input.actorId, input.documentId, type))) {
+			logger.debug('doc-fanout suppressed by cooldown', {
+				documentId: input.documentId,
+				actorId: input.actorId,
+				type,
+			});
+			return;
+		}
 		const [doc] = await db
 			.select({
 				id: documents.id,

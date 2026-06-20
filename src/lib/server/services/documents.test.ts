@@ -1398,6 +1398,32 @@ describe('Documents Service (Integration)', () => {
 			expect(loaded?.text).toBe('Hello World');
 			expect(loaded?.content).toMatchObject(content);
 		});
+
+		it('reports contentChanged for the reader fan-out gate (N-3)', async () => {
+			const db = getDb();
+			const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+			const doc = await createDocument(db, { teamId, createdById: userId, collectionId });
+			const content = {
+				type: 'doc',
+				content: [{ type: 'paragraph', content: [{ type: 'text', text: 'v1' }] }],
+			};
+
+			// First write of this content → changed (was empty/different).
+			const first = await saveDocumentContent(db, actor, doc.id, content, 'v1');
+			expect(first?.contentChanged).toBe(true);
+
+			// Re-saving the identical content → no-op, must NOT trigger a fan-out.
+			const again = await saveDocumentContent(db, actor, doc.id, content, 'v1');
+			expect(again?.contentChanged).toBe(false);
+
+			// A real edit → changed again.
+			const edited = {
+				type: 'doc',
+				content: [{ type: 'paragraph', content: [{ type: 'text', text: 'v2' }] }],
+			};
+			const third = await saveDocumentContent(db, actor, doc.id, edited, 'v2');
+			expect(third?.contentChanged).toBe(true);
+		});
 	});
 
 	/*
