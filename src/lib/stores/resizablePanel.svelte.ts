@@ -7,7 +7,7 @@
  * drag direction. Pure geometry lives in `./resizablePanel`.
  */
 import { browser } from '$app/environment';
-import { parseStoredWidth, resizeWidth, type ResizeSide } from './resizablePanel';
+import { parseStoredWidth, resizeByKey, resizeWidth, type ResizeSide } from './resizablePanel';
 
 export interface ResizablePanelOptions {
 	storageKey: string;
@@ -58,11 +58,7 @@ export class ResizablePanel {
 		};
 		const onUp = () => {
 			this.resizing = false;
-			try {
-				localStorage.setItem(this.#opts.storageKey, String(this.width));
-			} catch {
-				// Storage disabled (private mode/quota) — degrade silently.
-			}
+			this.#persist();
 			window.removeEventListener('pointermove', onMove);
 			window.removeEventListener('pointerup', onUp);
 			document.body.style.cursor = '';
@@ -73,5 +69,30 @@ export class ResizablePanel {
 		window.addEventListener('pointerup', onUp);
 		document.body.style.cursor = 'col-resize';
 		document.body.style.userSelect = 'none';
+	}
+
+	/** Keyboard resize (WAI-ARIA separator) — wire to the handle's onkeydown. */
+	handleKeydown(e: KeyboardEvent): void {
+		const next = resizeByKey(
+			this.width,
+			e.key,
+			e.shiftKey,
+			this.#opts.side,
+			this.#opts.min,
+			this.#opts.max
+		);
+		if (next === null) return;
+		e.preventDefault();
+		this.width = next;
+		this.#persist();
+	}
+
+	#persist(): void {
+		if (!browser) return;
+		try {
+			localStorage.setItem(this.#opts.storageKey, String(Math.round(this.width)));
+		} catch {
+			// Storage disabled (private mode/quota) — degrade silently.
+		}
 	}
 }

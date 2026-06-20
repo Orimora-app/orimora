@@ -32,3 +32,27 @@ export function parseStoredWidth(stored: string | null, min: number, max: number
 	if (Number.isNaN(w) || w < min || w > max) return null;
 	return w;
 }
+
+/**
+ * New width for a keyboard resize (WAI-ARIA separator pattern), or null when the
+ * key isn't a resize key. Arrows step (48px with Shift); Home → widest, End →
+ * narrowest. For a right-docked panel ArrowLeft widens (mirrors the handle on
+ * its left edge); for a left-docked panel ArrowRight widens.
+ */
+export function resizeByKey(
+	current: number,
+	key: string,
+	shift: boolean,
+	side: ResizeSide,
+	min: number,
+	max: number
+): number | null {
+	const step = shift ? 48 : 16;
+	const widenKey = side === 'right' ? 'ArrowLeft' : 'ArrowRight';
+	const narrowKey = side === 'right' ? 'ArrowRight' : 'ArrowLeft';
+	if (key === widenKey) return clampWidth(current + step, min, max);
+	if (key === narrowKey) return clampWidth(current - step, min, max);
+	if (key === 'Home') return max;
+	if (key === 'End') return min;
+	return null;
+}

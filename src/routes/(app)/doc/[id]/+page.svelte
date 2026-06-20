@@ -30,6 +30,7 @@
 	import { DocViewMode } from '$lib/stores/viewMode.svelte';
 	import { DocumentSave } from '$lib/stores/documentSave.svelte';
 	import { DocPanel, type PanelView } from '$lib/stores/docPanel.svelte';
+	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
 	import { canClient } from '$lib/utils/can';
 	import * as m from '$lib/paraglide/messages.js';
 
@@ -40,6 +41,7 @@
 		// the browser. Done here (not in the $state initializer) to keep SSR
 		// markup deterministic — the server can't see localStorage.
 		docViewMode.hydrate();
+		docPanelResize.hydrate();
 
 		// Save via sendBeacon when page is hidden or unloaded — the debounced
 		// fetch may never fire if the user closes the tab quickly.
@@ -69,6 +71,15 @@
 	const docPanel = new DocPanel();
 	const panelView = $derived(docPanel.view);
 	const aiPanelOpen = $derived(docPanel.aiOpen);
+	// Right doc-panel width/resize — shared ResizablePanel hook drives the
+	// .doc-shell grid column (--doc-panel-width). Persisted under the same key.
+	const docPanelResize = new ResizablePanel({
+		storageKey: 'doc-side-panel-width',
+		min: 260,
+		max: 720,
+		initial: 320,
+		side: 'right',
+	});
 
 	function handleTabKeydown(e: KeyboardEvent) {
 		if (!panelView) return;
@@ -448,93 +459,99 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div
-	class="doc-page"
-	class:full-width={isFullWidth}
-	class:zen-active={zen.active}
-	class:ai-panel-desktop-open={aiPanelOpen}
+	class="doc-shell"
+	class:panel-open={panelView !== null}
+	class:resizing={docPanelResize.resizing}
+	style="--doc-panel-width: {docPanelResize.width}px"
 >
-	{#if zen.active}
-		<div class="zen-controls">
-			<span class="zen-save-status">
-				{#if pendingContent}
-					{m.editor_saving()}
-				{:else}
-					{m.editor_saved()}
+	<div
+		class="doc-page"
+		class:full-width={isFullWidth}
+		class:zen-active={zen.active}
+		class:ai-panel-desktop-open={aiPanelOpen}
+	>
+		{#if zen.active}
+			<div class="zen-controls">
+				<span class="zen-save-status">
+					{#if pendingContent}
+						{m.editor_saving()}
+					{:else}
+						{m.editor_saved()}
+					{/if}
+				</span>
+				{#if collabConnection}
+					<PresenceAvatars provider={collabConnection.provider} />
 				{/if}
-			</span>
-			{#if collabConnection}
-				<PresenceAvatars provider={collabConnection.provider} />
-			{/if}
-			<button
-				class="zen-exit-btn"
-				onclick={() => zen.exit()}
-				aria-label={m.editor_zen_exit_label()}
-				title={m.editor_zen_exit()}
-			>
-				<svg
-					width="16"
-					height="16"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					aria-hidden="true"
+				<button
+					class="zen-exit-btn"
+					onclick={() => zen.exit()}
+					aria-label={m.editor_zen_exit_label()}
+					title={m.editor_zen_exit()}
 				>
-					<line x1="18" y1="6" x2="6" y2="18" />
-					<line x1="6" y1="6" x2="18" y2="18" />
-				</svg>
-			</button>
-		</div>
-	{/if}
+					<svg
+						width="16"
+						height="16"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<line x1="18" y1="6" x2="6" y2="18" />
+						<line x1="6" y1="6" x2="18" y2="18" />
+					</svg>
+				</button>
+			</div>
+		{/if}
 
-	<!-- Sticky breadcrumb bar. Sits at the top of .doc-page (outside the
+		<!-- Sticky breadcrumb bar. Sits at the top of .doc-page (outside the
 	     scroll container), so it always stays visible while the rest of
 	     the document scrolls. The conditional matches the header below
 	     it: if there's nothing to show (no breadcrumbs, no reading time,
 	     no collab-id), the bar is omitted entirely so the editor toolbar
 	     can take the visual top spot. -->
-	{#if data.breadcrumb.length > 0 || readingTimeLabel || data.document.collaborativeId}
-		<div class="doc-sticky-bar" class:zen-hidden={zen.active}>
-			{#if data.breadcrumb.length > 0}
-				<nav class="breadcrumb" aria-label={m.doc_breadcrumb_label()}>
-					{#each data.breadcrumb as crumb, i (crumb.id)}
-						{#if i > 0}
-							<span class="breadcrumb-sep" aria-hidden="true">/</span>
-						{/if}
-						{#if crumb.type === 'collection'}
-							<a href="/home" class="breadcrumb-item breadcrumb-collection"
-								>{crumb.title}</a
-							>
-						{:else}
-							<a href="/doc/{crumb.id}" class="breadcrumb-item">{crumb.title}</a>
-						{/if}
-					{/each}
-					<span class="breadcrumb-sep" aria-hidden="true">/</span>
-					<span class="breadcrumb-current" aria-current="page"
-						>{title || m.doc_untitled()}</span
+		{#if data.breadcrumb.length > 0 || readingTimeLabel || data.document.collaborativeId}
+			<div class="doc-sticky-bar" class:zen-hidden={zen.active}>
+				{#if data.breadcrumb.length > 0}
+					<nav class="breadcrumb" aria-label={m.doc_breadcrumb_label()}>
+						{#each data.breadcrumb as crumb, i (crumb.id)}
+							{#if i > 0}
+								<span class="breadcrumb-sep" aria-hidden="true">/</span>
+							{/if}
+							{#if crumb.type === 'collection'}
+								<a href="/home" class="breadcrumb-item breadcrumb-collection"
+									>{crumb.title}</a
+								>
+							{:else}
+								<a href="/doc/{crumb.id}" class="breadcrumb-item">{crumb.title}</a>
+							{/if}
+						{/each}
+						<span class="breadcrumb-sep" aria-hidden="true">/</span>
+						<span class="breadcrumb-current" aria-current="page"
+							>{title || m.doc_untitled()}</span
+						>
+					</nav>
+				{:else}
+					<span class="doc-sticky-bar__spacer" aria-hidden="true"></span>
+				{/if}
+				<PresenceAvatars provider={collabConnection?.provider ?? null} />
+				{#if data.document.collaborativeId}
+					<span class="doc-collab-id" title={m.doc_ref_id_title()}
+						>{data.document.collaborativeId}</span
 					>
-				</nav>
-			{:else}
-				<span class="doc-sticky-bar__spacer" aria-hidden="true"></span>
-			{/if}
-			<PresenceAvatars provider={collabConnection?.provider ?? null} />
-			{#if data.document.collaborativeId}
-				<span class="doc-collab-id" title={m.doc_ref_id_title()}
-					>{data.document.collaborativeId}</span
-				>
-			{/if}
-			{#if readingTimeLabel}
-				<span
-					class="doc-reading-time"
-					title={m.doc_reading_time_title({ wpm: String(DEFAULT_READING_WPM) })}
-					>{readingTimeLabel}</span
-				>
-			{/if}
-		</div>
-	{/if}
+				{/if}
+				{#if readingTimeLabel}
+					<span
+						class="doc-reading-time"
+						title={m.doc_reading_time_title({ wpm: String(DEFAULT_READING_WPM) })}
+						>{readingTimeLabel}</span
+					>
+				{/if}
+			</div>
+		{/if}
 
-	<!-- Page body. No internal scroll container — the surrounding
+		<!-- Page body. No internal scroll container — the surrounding
 	     .main-content (in (app)/+layout.svelte) is the sole scroll
 	     parent, so we don't double-stack overflow:auto containers (iOS
 	     Safari rubber-bands awkwardly with nested scrolls). The sticky
@@ -542,376 +559,394 @@
 	     .main-content; the editor toolbar inside Editor.svelte sticks
 	     to `top: var(--editor-sticky-top)` so it parks directly under
 	     the breadcrumb bar instead of overlapping it. -->
-	{#key data.document.id}
-		<DocMetaBar
-			documentId={data.document.id}
-			{isPublished}
-			{viewMode}
-			{emoji}
-			{canWrite}
-			{isAdmin}
-			{isFullWidth}
-			{starred}
-			{starLoading}
-			{aiPanelOpen}
-			{panelView}
-			updatedAt={data.document.updatedAt}
-			lastModifiedByName={data.document.lastModifiedByName}
-			backlinksCount={data.backlinks.length}
-			{requestPublishChange}
-			{setViewMode}
-			{saveEmoji}
-			{toggleAiPanel}
-			{openPanel}
-			{closePanel}
-			{toggleStar}
-			{toggleFullWidth}
-			{handleDuplicate}
-			{handleArchive}
-			onMove={() => (showMoveModal = true)}
-			onRequiredReadingOpen={() => (requiredReadingOpen = true)}
-			onDelete={() => (showDeleteConfirm = true)}
-		/>
-	{/key}
+		{#key data.document.id}
+			<DocMetaBar
+				documentId={data.document.id}
+				{isPublished}
+				{viewMode}
+				{emoji}
+				{canWrite}
+				{isAdmin}
+				{isFullWidth}
+				{starred}
+				{starLoading}
+				{aiPanelOpen}
+				{panelView}
+				updatedAt={data.document.updatedAt}
+				lastModifiedByName={data.document.lastModifiedByName}
+				backlinksCount={data.backlinks.length}
+				{requestPublishChange}
+				{setViewMode}
+				{saveEmoji}
+				{toggleAiPanel}
+				{openPanel}
+				{closePanel}
+				{toggleStar}
+				{toggleFullWidth}
+				{handleDuplicate}
+				{handleArchive}
+				onMove={() => (showMoveModal = true)}
+				onRequiredReadingOpen={() => (requiredReadingOpen = true)}
+				onDelete={() => (showDeleteConfirm = true)}
+			/>
+		{/key}
 
-	<div class="doc-header">
-		<div class="doc-title-row">
-			{#if emoji}
-				{#if canWrite && !viewMode}
+		<div class="doc-header">
+			<div class="doc-title-row">
+				{#if emoji}
+					{#if canWrite && !viewMode}
+						<EmojiPicker value={emoji} align="start" onValueChange={saveEmoji}>
+							{#snippet trigger({ props })}
+								<button
+									{...props}
+									type="button"
+									class="doc-title-emoji"
+									aria-label={m.doc_icon_change()}
+									title={m.doc_icon_change()}>{emoji}</button
+								>
+							{/snippet}
+						</EmojiPicker>
+					{:else}
+						<span class="doc-title-emoji doc-title-emoji--static" aria-hidden="true"
+							>{emoji}</span
+						>
+					{/if}
+				{:else if canWrite && !viewMode}
 					<EmojiPicker value={emoji} align="start" onValueChange={saveEmoji}>
 						{#snippet trigger({ props })}
 							<button
 								{...props}
 								type="button"
-								class="doc-title-emoji"
-								aria-label={m.doc_icon_change()}
-								title={m.doc_icon_change()}>{emoji}</button
+								class="doc-title-add-icon"
+								aria-label={m.doc_icon_add()}
+								title={m.doc_icon_add()}
 							>
+								<svg
+									width="20"
+									height="20"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<circle cx="12" cy="12" r="10" />
+									<path d="M8 14s1.5 2 4 2 4-2 4-2" />
+									<line x1="9" y1="9" x2="9.01" y2="9" />
+									<line x1="15" y1="9" x2="15.01" y2="9" />
+								</svg>
+							</button>
 						{/snippet}
 					</EmojiPicker>
-				{:else}
-					<span class="doc-title-emoji doc-title-emoji--static" aria-hidden="true"
-						>{emoji}</span
-					>
 				{/if}
-			{:else if canWrite && !viewMode}
-				<EmojiPicker value={emoji} align="start" onValueChange={saveEmoji}>
-					{#snippet trigger({ props })}
-						<button
-							{...props}
-							type="button"
-							class="doc-title-add-icon"
-							aria-label={m.doc_icon_add()}
-							title={m.doc_icon_add()}
-						>
-							<svg
-								width="20"
-								height="20"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<circle cx="12" cy="12" r="10" />
-								<path d="M8 14s1.5 2 4 2 4-2 4-2" />
-								<line x1="9" y1="9" x2="9.01" y2="9" />
-								<line x1="15" y1="9" x2="15.01" y2="9" />
-							</svg>
-						</button>
-					{/snippet}
-				</EmojiPicker>
-			{/if}
 
-			{#if viewMode}
-				<h1 class="doc-title-view">{title || m.doc_untitled()}</h1>
-			{:else}
-				<input
-					class="doc-title-input"
-					type="text"
-					value={title}
-					oninput={handleTitleInput}
-					placeholder={m.doc_untitled()}
-					aria-label={m.doc_title_label()}
-				/>
-			{/if}
+				{#if viewMode}
+					<h1 class="doc-title-view">{title || m.doc_untitled()}</h1>
+				{:else}
+					<input
+						class="doc-title-input"
+						type="text"
+						value={title}
+						oninput={handleTitleInput}
+						placeholder={m.doc_untitled()}
+						aria-label={m.doc_title_label()}
+					/>
+				{/if}
+			</div>
+			<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
 		</div>
-		<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
+
+		{#key data.document.id}
+			<RequiredReadingManager
+				bind:assignOpen={requiredReadingOpen}
+				documentId={data.document.id}
+				status={data.requiredDocStatus}
+				assignment={data.requiredDocAssignment}
+				groups={data.groups ?? []}
+				{isAdmin}
+			/>
+		{/key}
+
+		{#if showNestedDocs && nestedDocsPosition === 'top'}
+			<NestedDocuments
+				documents={data.childDocuments ?? []}
+				parentId={data.document.id}
+				collectionId={data.document.collectionId}
+				{canWrite}
+				mode="grid"
+			/>
+		{/if}
+
+		<div class="doc-content">
+			<div class="doc-content-stack">
+				{#if showRevisionDiffLayer}
+					<div
+						class="doc-revision-diff-layer"
+						role="region"
+						aria-label={m.doc_diff_region()}
+					>
+						{#if revDiff.loading}
+							<div class="doc-revision-diff-layer__state">
+								<div
+									class="doc-revision-diff-spinner"
+									aria-label={m.doc_diff_loading_label()}
+								></div>
+								<span>{m.doc_diff_loading()}</span>
+							</div>
+						{:else if revDiff.error}
+							<div
+								class="doc-revision-diff-layer__state doc-revision-diff-layer__state--error"
+							>
+								<p>{revDiff.error}</p>
+								<button
+									type="button"
+									class="doc-revision-diff-retry"
+									onclick={() => revDiff.retry()}
+								>
+									{m.doc_diff_retry()}
+								</button>
+							</div>
+						{:else if revDiff.fromTo && revDiff.markdownPair}
+							<div class="doc-revision-diff-fill">
+								<DocumentRevisionDiff
+									parts={revDiff.parts}
+									fromRevision={revDiff.fromTo.from}
+									toRevision={revDiff.fromTo.to}
+									fromMarkdown={revDiff.markdownPair.from}
+									toMarkdown={revDiff.markdownPair.to}
+									fromAuthor={revDiff.fromTo.fromMeta?.authorName ?? null}
+									fromDate={revDiff.fromTo.fromMeta?.createdAt ?? null}
+									toAuthor={revDiff.fromTo.toMeta?.authorName ?? null}
+									toDate={revDiff.fromTo.toMeta?.createdAt ?? null}
+									onrestore={() => revDiff.close()}
+								/>
+							</div>
+						{/if}
+					</div>
+				{:else}
+					<ConnectionStatus provider={collabConnection?.provider ?? null} />
+					{#key `${data.document.id}-${editorMountKey}`}
+						<Editor
+							content={data.document.content as object | null}
+							editable={!viewMode}
+							documentId={data.document.id}
+							blockFocusHighlight={data.editorBlockFocusHighlight}
+							fullWidth={isFullWidth}
+							collabUrl={data.collabUrl}
+							collabUser={data.collabUser}
+							onUpdate={handleEditorUpdate}
+							onAddComment={handleAddComment}
+							onCommentClick={handleCommentClick}
+							bind:editor={editorInstance}
+							bind:collabConnection
+						/>
+					{/key}
+				{/if}
+			</div>
+		</div>
+
+		{#if showNestedDocs && nestedDocsPosition === 'bottom'}
+			<NestedDocuments
+				documents={data.childDocuments ?? []}
+				parentId={data.document.id}
+				collectionId={data.document.collectionId}
+				{canWrite}
+				mode="list"
+			/>
+		{/if}
 	</div>
 
-	{#key data.document.id}
-		<RequiredReadingManager
-			bind:assignOpen={requiredReadingOpen}
-			documentId={data.document.id}
-			status={data.requiredDocStatus}
-			assignment={data.requiredDocAssignment}
-			groups={data.groups ?? []}
-			{isAdmin}
-		/>
-	{/key}
-
-	{#if showNestedDocs && nestedDocsPosition === 'top'}
-		<NestedDocuments
-			documents={data.childDocuments ?? []}
-			parentId={data.document.id}
-			collectionId={data.document.collectionId}
-			{canWrite}
-			mode="grid"
-		/>
-	{/if}
-
-	<div class="doc-content">
-		<div class="doc-content-stack">
-			{#if showRevisionDiffLayer}
-				<div class="doc-revision-diff-layer" role="region" aria-label={m.doc_diff_region()}>
-					{#if revDiff.loading}
-						<div class="doc-revision-diff-layer__state">
-							<div
-								class="doc-revision-diff-spinner"
-								aria-label={m.doc_diff_loading_label()}
-							></div>
-							<span>{m.doc_diff_loading()}</span>
-						</div>
-					{:else if revDiff.error}
-						<div
-							class="doc-revision-diff-layer__state doc-revision-diff-layer__state--error"
-						>
-							<p>{revDiff.error}</p>
-							<button
-								type="button"
-								class="doc-revision-diff-retry"
-								onclick={() => revDiff.retry()}
-							>
-								{m.doc_diff_retry()}
-							</button>
-						</div>
-					{:else if revDiff.fromTo && revDiff.markdownPair}
-						<div class="doc-revision-diff-fill">
-							<DocumentRevisionDiff
-								parts={revDiff.parts}
-								fromRevision={revDiff.fromTo.from}
-								toRevision={revDiff.fromTo.to}
-								fromMarkdown={revDiff.markdownPair.from}
-								toMarkdown={revDiff.markdownPair.to}
-								fromAuthor={revDiff.fromTo.fromMeta?.authorName ?? null}
-								fromDate={revDiff.fromTo.fromMeta?.createdAt ?? null}
-								toAuthor={revDiff.fromTo.toMeta?.authorName ?? null}
-								toDate={revDiff.fromTo.toMeta?.createdAt ?? null}
-								onrestore={() => revDiff.close()}
-							/>
-						</div>
+	<DocSidePanel
+		open={panelView !== null}
+		onclose={closePanel}
+		width={docPanelResize.width}
+		resizeMin={260}
+		resizeMax={720}
+		resizing={docPanelResize.resizing}
+		onResizeStart={(e) => docPanelResize.start(e)}
+		onResizeKey={(e) => docPanelResize.handleKeydown(e)}
+	>
+		{#snippet tabs()}
+			<button
+				id="panel-tab-toc"
+				class="panel-tab"
+				class:panel-tab--active={panelView === 'toc'}
+				onclick={() => (docPanel.view = 'toc')}
+				onkeydown={handleTabKeydown}
+				type="button"
+				role="tab"
+				aria-selected={panelView === 'toc'}
+				aria-controls="panel-tabpanel-toc"
+				tabindex={panelView === 'toc' ? 0 : -1}
+			>
+				<svg
+					width="13"
+					height="13"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					aria-hidden="true"
+				>
+					<line x1="3" y1="6" x2="21" y2="6" />
+					<line x1="8" y1="12" x2="21" y2="12" />
+					<line x1="8" y1="18" x2="21" y2="18" />
+				</svg>
+				{m.doc_panel_contents()}
+			</button>
+			<button
+				id="panel-tab-revisions"
+				class="panel-tab"
+				class:panel-tab--active={panelView === 'revisions'}
+				onclick={() => (docPanel.view = 'revisions')}
+				onkeydown={handleTabKeydown}
+				type="button"
+				role="tab"
+				aria-selected={panelView === 'revisions'}
+				aria-controls="panel-tabpanel-revisions"
+				tabindex={panelView === 'revisions' ? 0 : -1}
+			>
+				<svg
+					width="13"
+					height="13"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					aria-hidden="true"
+				>
+					<circle cx="12" cy="12" r="10" />
+					<polyline points="12 6 12 12 16 14" />
+				</svg>
+				{m.doc_panel_history()}
+			</button>
+			<button
+				id="panel-tab-backlinks"
+				class="panel-tab"
+				class:panel-tab--active={panelView === 'backlinks'}
+				onclick={() => (docPanel.view = 'backlinks')}
+				onkeydown={handleTabKeydown}
+				type="button"
+				role="tab"
+				aria-selected={panelView === 'backlinks'}
+				aria-controls="panel-tabpanel-backlinks"
+				tabindex={panelView === 'backlinks' ? 0 : -1}
+			>
+				<svg
+					width="13"
+					height="13"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					aria-hidden="true"
+				>
+					<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+					<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+				</svg>
+				{m.doc_panel_backlinks()}
+				{#if data.backlinks.length > 0}
+					<span class="panel-tab-badge">{data.backlinks.length}</span>
+				{/if}
+			</button>
+			<button
+				id="panel-tab-comments"
+				class="panel-tab"
+				class:panel-tab--active={panelView === 'comments'}
+				onclick={() => (docPanel.view = 'comments')}
+				onkeydown={handleTabKeydown}
+				type="button"
+				role="tab"
+				aria-selected={panelView === 'comments'}
+				aria-controls="panel-tabpanel-comments"
+				tabindex={panelView === 'comments' ? 0 : -1}
+			>
+				<svg
+					width="13"
+					height="13"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+				</svg>
+				{m.doc_panel_comments()}
+			</button>
+		{/snippet}
+		{#snippet children()}
+			{#if panelView === 'toc'}
+				<div id="panel-tabpanel-toc" role="tabpanel" aria-labelledby="panel-tab-toc">
+					<TableOfContents editor={editorInstance} />
+				</div>
+			{:else if panelView === 'revisions'}
+				<div
+					id="panel-tabpanel-revisions"
+					role="tabpanel"
+					aria-labelledby="panel-tab-revisions"
+				>
+					<RevisionList
+						documentId={data.document.id}
+						bind:historyUi={revDiff.selection}
+						onrestore={async () => {
+							revDiff.reset();
+							await invalidate('app:document');
+							title = data.document.title ?? '';
+							editorMountKey++;
+						}}
+					/>
+				</div>
+			{:else if panelView === 'backlinks'}
+				<div
+					id="panel-tabpanel-backlinks"
+					role="tabpanel"
+					aria-labelledby="panel-tab-backlinks"
+					class="backlinks-panel"
+				>
+					{#if data.backlinks.length === 0}
+						<p class="backlinks-empty">{m.doc_backlinks_empty()}</p>
+					{:else}
+						<ul class="backlinks-list" role="list">
+							{#each data.backlinks as link (link.id)}
+								<li>
+									<a href="/doc/{link.id}" class="backlink-item">
+										<span class="backlink-emoji" aria-hidden="true">
+											{link.emoji ?? '📄'}
+										</span>
+										<span class="backlink-title">{link.title}</span>
+									</a>
+								</li>
+							{/each}
+						</ul>
 					{/if}
 				</div>
-			{:else}
-				<ConnectionStatus provider={collabConnection?.provider ?? null} />
-				{#key `${data.document.id}-${editorMountKey}`}
-					<Editor
-						content={data.document.content as object | null}
-						editable={!viewMode}
+			{:else if panelView === 'comments'}
+				<div
+					id="panel-tabpanel-comments"
+					role="tabpanel"
+					aria-labelledby="panel-tab-comments"
+				>
+					<CommentPanel
 						documentId={data.document.id}
-						blockFocusHighlight={data.editorBlockFocusHighlight}
-						fullWidth={isFullWidth}
-						collabUrl={data.collabUrl}
-						collabUser={data.collabUser}
-						onUpdate={handleEditorUpdate}
-						onAddComment={handleAddComment}
-						onCommentClick={handleCommentClick}
-						bind:editor={editorInstance}
-						bind:collabConnection
+						currentUserId={data.user.id}
+						{pendingComment}
+						{scrollToCommentId}
+						onCancelPending={handleCancelPendingComment}
+						onDeleteMark={handleDeleteCommentMark}
 					/>
-				{/key}
+				</div>
 			{/if}
-		</div>
-	</div>
-
-	{#if showNestedDocs && nestedDocsPosition === 'bottom'}
-		<NestedDocuments
-			documents={data.childDocuments ?? []}
-			parentId={data.document.id}
-			collectionId={data.document.collectionId}
-			{canWrite}
-			mode="list"
-		/>
-	{/if}
+		{/snippet}
+	</DocSidePanel>
 </div>
-
-<DocSidePanel open={panelView !== null} onclose={closePanel}>
-	{#snippet tabs()}
-		<button
-			id="panel-tab-toc"
-			class="panel-tab"
-			class:panel-tab--active={panelView === 'toc'}
-			onclick={() => (docPanel.view = 'toc')}
-			onkeydown={handleTabKeydown}
-			type="button"
-			role="tab"
-			aria-selected={panelView === 'toc'}
-			aria-controls="panel-tabpanel-toc"
-			tabindex={panelView === 'toc' ? 0 : -1}
-		>
-			<svg
-				width="13"
-				height="13"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				aria-hidden="true"
-			>
-				<line x1="3" y1="6" x2="21" y2="6" />
-				<line x1="8" y1="12" x2="21" y2="12" />
-				<line x1="8" y1="18" x2="21" y2="18" />
-			</svg>
-			{m.doc_panel_contents()}
-		</button>
-		<button
-			id="panel-tab-revisions"
-			class="panel-tab"
-			class:panel-tab--active={panelView === 'revisions'}
-			onclick={() => (docPanel.view = 'revisions')}
-			onkeydown={handleTabKeydown}
-			type="button"
-			role="tab"
-			aria-selected={panelView === 'revisions'}
-			aria-controls="panel-tabpanel-revisions"
-			tabindex={panelView === 'revisions' ? 0 : -1}
-		>
-			<svg
-				width="13"
-				height="13"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				aria-hidden="true"
-			>
-				<circle cx="12" cy="12" r="10" />
-				<polyline points="12 6 12 12 16 14" />
-			</svg>
-			{m.doc_panel_history()}
-		</button>
-		<button
-			id="panel-tab-backlinks"
-			class="panel-tab"
-			class:panel-tab--active={panelView === 'backlinks'}
-			onclick={() => (docPanel.view = 'backlinks')}
-			onkeydown={handleTabKeydown}
-			type="button"
-			role="tab"
-			aria-selected={panelView === 'backlinks'}
-			aria-controls="panel-tabpanel-backlinks"
-			tabindex={panelView === 'backlinks' ? 0 : -1}
-		>
-			<svg
-				width="13"
-				height="13"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				aria-hidden="true"
-			>
-				<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-				<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-			</svg>
-			{m.doc_panel_backlinks()}
-			{#if data.backlinks.length > 0}
-				<span class="panel-tab-badge">{data.backlinks.length}</span>
-			{/if}
-		</button>
-		<button
-			id="panel-tab-comments"
-			class="panel-tab"
-			class:panel-tab--active={panelView === 'comments'}
-			onclick={() => (docPanel.view = 'comments')}
-			onkeydown={handleTabKeydown}
-			type="button"
-			role="tab"
-			aria-selected={panelView === 'comments'}
-			aria-controls="panel-tabpanel-comments"
-			tabindex={panelView === 'comments' ? 0 : -1}
-		>
-			<svg
-				width="13"
-				height="13"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-			</svg>
-			{m.doc_panel_comments()}
-		</button>
-	{/snippet}
-	{#snippet children()}
-		{#if panelView === 'toc'}
-			<div id="panel-tabpanel-toc" role="tabpanel" aria-labelledby="panel-tab-toc">
-				<TableOfContents editor={editorInstance} />
-			</div>
-		{:else if panelView === 'revisions'}
-			<div
-				id="panel-tabpanel-revisions"
-				role="tabpanel"
-				aria-labelledby="panel-tab-revisions"
-			>
-				<RevisionList
-					documentId={data.document.id}
-					bind:historyUi={revDiff.selection}
-					onrestore={async () => {
-						revDiff.reset();
-						await invalidate('app:document');
-						title = data.document.title ?? '';
-						editorMountKey++;
-					}}
-				/>
-			</div>
-		{:else if panelView === 'backlinks'}
-			<div
-				id="panel-tabpanel-backlinks"
-				role="tabpanel"
-				aria-labelledby="panel-tab-backlinks"
-				class="backlinks-panel"
-			>
-				{#if data.backlinks.length === 0}
-					<p class="backlinks-empty">{m.doc_backlinks_empty()}</p>
-				{:else}
-					<ul class="backlinks-list" role="list">
-						{#each data.backlinks as link (link.id)}
-							<li>
-								<a href="/doc/{link.id}" class="backlink-item">
-									<span class="backlink-emoji" aria-hidden="true">
-										{link.emoji ?? '📄'}
-									</span>
-									<span class="backlink-title">{link.title}</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
-		{:else if panelView === 'comments'}
-			<div id="panel-tabpanel-comments" role="tabpanel" aria-labelledby="panel-tab-comments">
-				<CommentPanel
-					documentId={data.document.id}
-					currentUserId={data.user.id}
-					{pendingComment}
-					{scrollToCommentId}
-					onCancelPending={handleCancelPendingComment}
-					onDeleteMark={handleDeleteCommentMark}
-				/>
-			</div>
-		{/if}
-	{/snippet}
-</DocSidePanel>
 
 <AiPanel editor={editorInstance} open={aiPanelOpen} onClose={() => (docPanel.aiOpen = false)} />
 
@@ -1007,6 +1042,33 @@
 		 * Mobile override below uses smaller values.
 		 */
 		--editor-sticky-top: 76px;
+	}
+
+	/* Document shell grid: content column + collapsible right-panel column.
+	   Opening the panel grows the column (content shrinks natively); closing
+	   collapses it to 0. Column width is driven by the ResizablePanel hook
+	   (--doc-panel-width). Replaces the old fixed-overlay + padding-right trick. */
+	.doc-shell {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) var(--doc-panel-col, 0px);
+		transition: grid-template-columns 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+		min-height: 100%;
+	}
+
+	.doc-shell.panel-open {
+		--doc-panel-col: var(--doc-panel-width, 320px);
+	}
+
+	/* No column animation while dragging the resize handle (avoids lag). */
+	.doc-shell.resizing {
+		transition: none;
+	}
+
+	/* Mobile: the panel is a fixed drawer (handled in DocSidePanel); no grid column. */
+	@media (max-width: 1023px) {
+		.doc-shell {
+			display: block;
+		}
 	}
 
 	/* ── View mode title ── */

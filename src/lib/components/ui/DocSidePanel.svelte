@@ -1,42 +1,39 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { browser } from '$app/environment';
-	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages.js';
 
 	interface Props {
 		open: boolean;
 		onclose: () => void;
-		/** Rendered inside the panel header, right of the title area */
+		/** Current width (px) — drives the resize handle's aria-valuenow. The actual
+		 * column width is owned by the page's .doc-shell grid (--doc-panel-width). */
+		width: number;
+		resizeMin: number;
+		resizeMax: number;
+		/** True while a pointer-drag resize is in progress. */
+		resizing: boolean;
+		onResizeStart: (e: PointerEvent) => void;
+		onResizeKey: (e: KeyboardEvent) => void;
+		/** Rendered inside the panel header, right of the title area. */
 		tabs?: Snippet;
-		/** Main panel content */
+		/** Main panel content. */
 		children: Snippet;
 	}
 
-	let { open, onclose, tabs, children }: Props = $props();
+	let {
+		open,
+		onclose,
+		width,
+		resizeMin,
+		resizeMax,
+		resizing,
+		onResizeStart,
+		onResizeKey,
+		tabs,
+		children,
+	}: Props = $props();
 
 	let asideEl = $state<HTMLElement | null>(null);
-
-	const WIDTH_STORAGE_KEY = 'doc-side-panel-width';
-	const MIN_WIDTH = 260;
-	const MAX_WIDTH = 720;
-	const DEFAULT_WIDTH = 320;
-
-	function readStoredWidth(): number {
-		if (!browser) return DEFAULT_WIDTH;
-		const raw = localStorage.getItem(WIDTH_STORAGE_KEY);
-		if (!raw) return DEFAULT_WIDTH;
-		const n = Number.parseInt(raw, 10);
-		if (!Number.isFinite(n)) return DEFAULT_WIDTH;
-		return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, n));
-	}
-
-	let width = $state(DEFAULT_WIDTH);
-	let isResizing = $state(false);
-
-	onMount(() => {
-		width = readStoredWidth();
-	});
 
 	$effect(() => {
 		if (open || !asideEl || typeof document === 'undefined') return;
@@ -52,79 +49,11 @@
 			onclose();
 		}
 	}
-
-	/** Drag-Resize: Panel ist rechts angepinnt → neue Breite = viewport-right - pointerX. */
-	function startResize(e: PointerEvent) {
-		if (!browser) return;
-		// Touch-Geräte auf Mobile: Panel ist Vollbild-Overlay, Resize wäre sinnlos.
-		// Wir deaktivieren Resize komplett auf schmalen Viewports.
-		if (window.matchMedia('(max-width: 1023px)').matches) return;
-
-		e.preventDefault();
-		isResizing = true;
-		document.body.style.cursor = 'ew-resize';
-		document.body.style.userSelect = 'none';
-
-		const onMove = (ev: PointerEvent) => {
-			const next = window.innerWidth - ev.clientX;
-			width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, next));
-		};
-		const onUp = () => {
-			isResizing = false;
-			document.body.style.cursor = '';
-			document.body.style.userSelect = '';
-			window.removeEventListener('pointermove', onMove);
-			window.removeEventListener('pointerup', onUp);
-			window.removeEventListener('pointercancel', onUp);
-			try {
-				localStorage.setItem(WIDTH_STORAGE_KEY, String(Math.round(width)));
-			} catch {
-				// quota/disabled storage: harmlos, Standardbreite beim nächsten Mal.
-			}
-		};
-
-		window.addEventListener('pointermove', onMove);
-		window.addEventListener('pointerup', onUp);
-		window.addEventListener('pointercancel', onUp);
-	}
-
-	/** Tastatur-Resize für Screenreader-Nutzer: Pfeile verschieben in 16-px-Schritten. */
-	function handleHandleKeydown(e: KeyboardEvent) {
-		const step = e.shiftKey ? 48 : 16;
-		let delta = 0;
-		if (e.key === 'ArrowLeft') delta = step;
-		else if (e.key === 'ArrowRight') delta = -step;
-		else if (e.key === 'Home') {
-			e.preventDefault();
-			width = MAX_WIDTH;
-			persistWidth();
-			return;
-		} else if (e.key === 'End') {
-			e.preventDefault();
-			width = MIN_WIDTH;
-			persistWidth();
-			return;
-		} else {
-			return;
-		}
-		e.preventDefault();
-		width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width + delta));
-		persistWidth();
-	}
-
-	function persistWidth() {
-		if (!browser) return;
-		try {
-			localStorage.setItem(WIDTH_STORAGE_KEY, String(Math.round(width)));
-		} catch {
-			// ignore
-		}
-	}
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-<!-- Backdrop (mobile only, via CSS) -->
+<!-- Backdrop (mobile drawer only, via CSS) -->
 {#if open}
 	<div class="side-panel-backdrop" role="presentation" onclick={onclose}></div>
 {/if}
@@ -133,8 +62,7 @@
 	bind:this={asideEl}
 	class="side-panel"
 	class:side-panel--open={open}
-	class:side-panel--resizing={isResizing}
-	style:--panel-width="{width}px"
+	class:side-panel--resizing={resizing}
 	inert={!open}
 	aria-label={m.ui_doc_panel_aria()}
 >
@@ -149,11 +77,11 @@
 		aria-orientation="vertical"
 		aria-label={m.ui_doc_panel_resize_aria()}
 		aria-valuenow={width}
-		aria-valuemin={MIN_WIDTH}
-		aria-valuemax={MAX_WIDTH}
+		aria-valuemin={resizeMin}
+		aria-valuemax={resizeMax}
 		tabindex={open ? 0 : -1}
-		onpointerdown={startResize}
-		onkeydown={handleHandleKeydown}
+		onpointerdown={onResizeStart}
+		onkeydown={onResizeKey}
 	></div>
 
 	<div class="side-panel__header">
@@ -194,29 +122,26 @@
 		display: none;
 	}
 
+	/* Desktop: the panel is a sticky grid column. Its width is owned by the page's
+	   .doc-shell grid (the column track); the panel fills it (width: 100%) and
+	   stays put while the document column scrolls. */
 	.side-panel {
-		position: fixed;
+		position: sticky;
 		top: 0;
-		right: 0;
-		bottom: 0;
-		width: var(--panel-width, 320px);
+		align-self: start;
+		height: calc(100dvh - var(--topbar-height, 0px));
+		width: 100%;
+		min-width: 0;
 		background: var(--color-surface, var(--bg-surface, #fff));
 		border-left: 1px solid var(--color-border, var(--border, #e5e7eb));
-		box-shadow: var(--shadow-md, -4px 0 16px rgba(0, 0, 0, 0.06));
 		display: flex;
 		flex-direction: column;
-		transform: translateX(100%);
-		transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-		z-index: 200;
+		overflow: hidden;
 	}
 
-	/* Während des Drags keine Transform-Transition, sonst ruckelt das Resizing. */
-	.side-panel--resizing {
-		transition: none;
-	}
-
-	.side-panel--open {
-		transform: translateX(0);
+	/* When closed the grid column collapses to 0; hide the seam line. */
+	.side-panel:not(.side-panel--open) {
+		border-left-color: transparent;
 	}
 
 	.side-panel__resize-handle {
@@ -300,7 +225,7 @@
 		scrollbar-color: var(--color-border, var(--border, #e5e7eb)) transparent;
 	}
 
-	/* ── Mobile: full-screen overlay, kein Resize ── */
+	/* ── Mobile: full-height fixed drawer + backdrop, no resize ── */
 	@media (max-width: 1023px) {
 		.side-panel-backdrop {
 			display: block;
@@ -311,7 +236,26 @@
 		}
 
 		.side-panel {
+			position: fixed;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			height: auto;
 			width: min(320px, 90vw);
+			border-left: 1px solid var(--color-border, var(--border, #e5e7eb));
+			box-shadow: var(--shadow-md, -4px 0 16px rgba(0, 0, 0, 0.06));
+			transform: translateX(100%);
+			transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+			z-index: 200;
+		}
+
+		.side-panel--open {
+			transform: translateX(0);
+		}
+
+		/* No transform transition mid-drag (mobile has no resize, but keep parity). */
+		.side-panel--resizing {
+			transition: none;
 		}
 
 		.side-panel__resize-handle {

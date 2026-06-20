@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clampWidth, resizeWidth, parseStoredWidth } from './resizablePanel';
+import { clampWidth, resizeWidth, parseStoredWidth, resizeByKey } from './resizablePanel';
 
 describe('resizablePanel — clampWidth', () => {
 	it('clamps below min and above max, passes through in range', () => {
@@ -42,5 +42,38 @@ describe('resizablePanel — parseStoredWidth', () => {
 
 	it('returns null for a non-numeric value', () => {
 		expect(parseStoredWidth('abc', 200, 520)).toBeNull();
+	});
+});
+
+describe('resizablePanel — resizeByKey (right-docked panel)', () => {
+	const min = 260;
+	const max = 720;
+
+	it('ArrowLeft widens, ArrowRight narrows (16px step)', () => {
+		expect(resizeByKey(320, 'ArrowLeft', false, 'right', min, max)).toBe(336);
+		expect(resizeByKey(320, 'ArrowRight', false, 'right', min, max)).toBe(304);
+	});
+
+	it('Shift makes a 48px step', () => {
+		expect(resizeByKey(320, 'ArrowLeft', true, 'right', min, max)).toBe(368);
+	});
+
+	it('Home → widest, End → narrowest', () => {
+		expect(resizeByKey(320, 'Home', false, 'right', min, max)).toBe(max);
+		expect(resizeByKey(320, 'End', false, 'right', min, max)).toBe(min);
+	});
+
+	it('clamps at the bounds', () => {
+		expect(resizeByKey(710, 'ArrowLeft', true, 'right', min, max)).toBe(max);
+		expect(resizeByKey(270, 'ArrowRight', true, 'right', min, max)).toBe(min);
+	});
+
+	it('returns null for non-resize keys', () => {
+		expect(resizeByKey(320, 'Enter', false, 'right', min, max)).toBeNull();
+	});
+
+	it('mirrors direction for a left-docked panel (ArrowRight widens)', () => {
+		expect(resizeByKey(260, 'ArrowRight', false, 'left', 200, 520)).toBe(276);
+		expect(resizeByKey(260, 'ArrowLeft', false, 'left', 200, 520)).toBe(244);
 	});
 });
