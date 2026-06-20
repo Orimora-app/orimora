@@ -23,6 +23,37 @@ Beide Wege nutzen dieselbe `.env`-Datei. Die Variablen-Referenz unten gilt für 
 
 ---
 
+## Installation mit KI (Claude Code)
+
+Wenn du einen KI-Coding-Agenten wie [Claude Code](https://www.claude.com/claude-code) nutzt, kann er das gesamte **lokale** Setup für dich erledigen — klonen, Secrets generieren, den Stack starten, Migrationen ausführen und verifizieren. Er führt einfach die Schritte aus diesem Guide aus; du behältst die Kontrolle und bestätigst jeden Befehl.
+
+Öffne den Agenten in einem leeren Ordner und füge einen Prompt wie diesen ein:
+
+```text
+Richte Orimora für die lokale Entwicklung auf diesem Rechner ein, genau nach dem
+offiziellen Installations-Guide (Docs: guides/installation, Weg A — Docker Compose)
+und .env.example:
+
+1. Klone https://github.com/orimora-app/orimora.git und führe `yarn install` aus.
+2. Erstelle .env aus .env.example. Generiere jedes erforderliche Secret
+   (SESSION_SECRET, MAGIC_LINK_SECRET, …) mit:
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+3. Starte die Infrastruktur mit Docker Compose und führe dann die DB-Migrationen aus.
+4. Verifiziere, dass die App gesund ist, und nenne mir die lokale URL und den Login.
+
+Zeig mir jeden Befehl vor der Ausführung. Committe niemals .env oder ein Secret.
+```
+
+<Aside type="caution">
+	Prüfe, was der Agent tut. Halte `.env` aus Git heraus, lass ihn Secrets **lokal generieren**
+	(niemals Produktions-Secrets wiederverwenden), und behandle das als **lokale /
+	Entwicklungs**-Bequemlichkeit.
+</Aside>
+
+Du kannst eine KI auch bei einem **Produktions**-Deployment helfen lassen, aber geh mit großer Vor- und Umsicht vor: echte Secrets, eine produktive Datenbank und ein öffentlicher Origin sind im Spiel. Prüfe jeden Befehl, lass den Agenten niemals Produktions-Secrets generieren oder offenlegen, und verifiziere die [Deployment](/de/guides/deployment/)-Schritte selbst, bevor du sie anwendest.
+
+---
+
 <h2 id="path-a">Weg A — Docker Compose (empfohlen)</h2>
 
 <Steps>

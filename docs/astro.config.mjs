@@ -195,6 +195,11 @@ export default defineConfig({
 							translations: { de: 'Karpathy-Brain-Vorlage' },
 							slug: 'guides/karpathy-brain-template',
 						},
+						{
+							label: 'PARA method',
+							translations: { de: 'PARA-Methode' },
+							slug: 'guides/para-method',
+						},
 					],
 				},
 				{

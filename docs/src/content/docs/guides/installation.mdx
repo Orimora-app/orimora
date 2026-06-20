@@ -23,6 +23,36 @@ Both paths use the same `.env` file. The variable reference at the bottom applie
 
 ---
 
+## Install with AI (Claude Code)
+
+If you use an AI coding agent such as [Claude Code](https://www.claude.com/claude-code), it can run the whole **local** setup for you — clone, generate secrets, start the stack, run migrations and verify. It simply executes the steps from this guide; you stay in control and approve each command.
+
+Open the agent in an empty folder and paste a prompt like:
+
+```text
+Set up Orimora for local development on this machine, following the official
+installation guide (docs: guides/installation, Path A — Docker Compose) and
+.env.example exactly:
+
+1. Clone https://github.com/orimora-app/orimora.git and run `yarn install`.
+2. Create .env from .env.example. Generate each required secret
+   (SESSION_SECRET, MAGIC_LINK_SECRET, …) with:
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+3. Start infrastructure with Docker Compose, then run the database migrations.
+4. Verify the app is healthy and tell me the local URL and how to sign in.
+
+Show me each command before running it. Do not commit .env or any secret.
+```
+
+<Aside type="caution">
+	Review what the agent does. Keep `.env` out of git, let it **generate** secrets locally (never
+	reuse production ones), and treat this as a **local / development** convenience.
+</Aside>
+
+You can also have an AI agent assist a **production** deployment, but proceed with great care: real secrets, a live database and a public origin are involved. Review every command, never let the agent generate or expose production secrets, and verify the [Deployment](/guides/deployment/) steps yourself before applying them.
+
+---
+
 <h2 id="path-a">Path A — Docker Compose (recommended)</h2>
 
 <Steps>

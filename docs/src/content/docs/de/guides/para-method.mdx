@@ -1,0 +1,46 @@
+---
+title: PARA in Orimora
+description: Organisiere deinen Workspace nach Handlungsnähe mit der PARA-Methode — Projects, Areas, Resources, Archives — abgebildet auf Orimora-Collections, das eingebaute Archiv und Tags.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+**PARA** (von Tiago Forte) organisiert Wissen nach **Handlungsnähe**, nicht nach Thema: Jede Notiz liegt in einem von vier Behältern — **P**rojects, **A**reas, **R**esources, **A**rchives — und wandert zwischen ihnen, je nachdem wie relevant sie gerade ist. Ein leichtgewichtiger Weg, einen Workspace zu strukturieren — und er passt sauber auf Orimora.
+
+## Die vier Kategorien
+
+| Kategorie     | Enthält                                                                  | Handlungsnähe             |
+| ------------- | ------------------------------------------------------------------------ | ------------------------- |
+| **Projects**  | Vorhaben mit Ziel und Enddatum („v2 launchen", „Designer:in einstellen") | Aktiv, zeitlich befristet |
+| **Areas**     | Laufende Verantwortungsbereiche („Engineering", „Finanzen")              | Aktiv, ohne Enddatum      |
+| **Resources** | Themen und Referenzen für später („Postgres", „Brand-Assets")            | Inaktiv, bei Bedarf       |
+| **Archives**  | Alles aus den drei anderen, das erledigt oder ruhend ist                 | Kühllager                 |
+
+Der Kern: organisiere danach, **wann du etwas brauchst/bearbeitest**, nicht wonach es thematisch heißt. Ist ein Projekt fertig, **archivierst** du es; wird eine Resource für aktive Arbeit relevant, ziehst du sie in ein Projekt oder eine Area.
+
+## So baust du es in Orimora
+
+PARA braucht **drei Collections und das eingebaute Archiv** — mehr nicht.
+
+1. Lege drei Top-Level-Collections an: **`Projects`**, **`Areas`**, **`Resources`**. Nutze darin Sub-Collections (z. B. eine pro aktivem Projekt).
+2. Für **Archives** legst du **keine** Collection an — Orimora hat ein **eingebautes Archiv**. Ist ein Projekt oder Dokument fertig, **archiviere** es: Es verschwindet standardmäßig aus den aktiven Listen und aus der Suche, bleibt aber voll wiederherstellbar und bei Bedarf durchsuchbar.
+3. Ändert sich die Handlungsnähe, **verschiebe Dokumente** zwischen Collections — z. B. wandert eine noch nützliche Referenznotiz eines fertigen Projekts nach `Resources`, der Rest wird archiviert.
+
+<Aside type="tip">
+	PARA bedeutet **Ort = Handlungsnähe**. Halte **Themen über Tags**, nicht in tiefen Ordnern:
+	Tagge eine Notiz `postgres`, egal ob sie gerade in einem Projekt oder einer Resource liegt, und
+	hol das Thema per Tag-Filter/Suche über alle vier Behälter hinweg. Flache Collections plus Tags
+	altern deutlich besser als ein tiefer Ordnerbaum.
+</Aside>
+
+### Warum das eingebaute Archiv wichtig ist
+
+Eine selbstgebaute „Archives"-Collection wächst endlos und verstopft die Sidebar. Orimoras Archiv hält fertige Arbeit aus dem Alltagsblick (standardmäßig aus Suche und Listen ausgeschlossen), bewahrt sie aber auf — so ist PARAs vierter Behälter kostenlos und automatisch. Das Archivieren steuert die Berechtigung **Archive Any Document**; siehe [Rechte](/de/guides/permissions/).
+
+## Funktioniert zusammen mit dem Karpathy-Brain
+
+PARA und die [Karpathy-Brain-Vorlage](/de/guides/karpathy-brain-template/) sind **kein** Entweder-oder — nutze beides. PARA organisiert den Workspace für **Menschen** (nach Handlungsnähe); ein Karpathy-`README` organisiert ihn für einen **KI-Assistenten** (wo erfasst wird, welche Tags es gibt). Lege deine Collections nach PARA an und ergänze ein Karpathy-`README`, wenn du Orimora zusätzlich per LLM steuerst.
+
+## Brauchst du ein Template?
+
+Nein. PARA ist bewusst minimal — drei Collections plus das eingebaute Archiv, nichts zum Kopieren. Der Wert liegt in der **Gewohnheit**: nach Handlungsnähe sortieren und konsequent archivieren. (Das Gegenteil der Karpathy-Brain-Vorlage, die ein volles README-Template mitbringt, gerade weil sie einem LLM das Layout beibringen muss.)
