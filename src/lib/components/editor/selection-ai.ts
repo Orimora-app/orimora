@@ -195,7 +195,7 @@ export function openSelectionAiPopup(editor: Editor): void {
 				setStatus(m.selection_ai_cancelled());
 				setBusy(false);
 			} else {
-				setStatus((err as Error)?.message ?? m.selection_ai_error_generic(), true);
+				setStatus((err as Error)?.message || m.selection_ai_error_generic(), true);
 				setBusy(false);
 			}
 		}

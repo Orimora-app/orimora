@@ -144,12 +144,31 @@ export interface StreamAiChatOptions {
 	configId?: string | null;
 	signal?: AbortSignal;
 	onDelta?: (delta: string, accumulated: string) => void;
+	/** Called for non-delta progress events (e.g. the server is finalizing). */
+	onState?: (state: 'finalizing') => void;
 }
 
 export interface StreamAiChatResult {
 	markdown: string;
 	truncated: boolean;
 	partial: boolean;
+}
+
+/**
+ * Thrown when the server sends an `error` event mid-stream. Carries any
+ * partial content produced before the error so callers that want to keep a
+ * half-finished answer (e.g. the AI panel) can recover it; callers that just
+ * surface the message (slash/selection commands) catch it as a plain Error.
+ */
+export class AiStreamError extends Error {
+	readonly markdown: string;
+	readonly partial: boolean;
+	constructor(message: string, opts: { markdown: string; partial: boolean }) {
+		super(message);
+		this.name = 'AiStreamError';
+		this.markdown = opts.markdown;
+		this.partial = opts.partial;
+	}
 }
 
 /**
@@ -162,7 +181,7 @@ export interface StreamAiChatResult {
  * @throws {Error} when the HTTP request fails or the server sends an error event.
  */
 export async function streamAiChat(opts: StreamAiChatOptions): Promise<StreamAiChatResult> {
-	const { message, context, contextType = 'none', configId, signal, onDelta } = opts;
+	const { message, context, contextType = 'none', configId, signal, onDelta, onState } = opts;
 
 	const res = await fetch('/api/ai.chat', {
 		method: 'POST',
@@ -212,6 +231,8 @@ export async function streamAiChat(opts: StreamAiChatOptions): Promise<StreamAiC
 					truncated: event.truncated === true,
 					partial: false,
 				};
+			} else if (event.type === 'finalizing') {
+				onState?.('finalizing');
 			} else if (event.type === 'cancelled') {
 				return {
 					markdown: typeof event.markdown === 'string' ? event.markdown : accumulated,
@@ -219,9 +240,10 @@ export async function streamAiChat(opts: StreamAiChatOptions): Promise<StreamAiC
 					partial: true,
 				};
 			} else if (event.type === 'error') {
-				throw new Error(
-					typeof event.message === 'string' ? event.message : 'AI response error'
-				);
+				throw new AiStreamError(typeof event.message === 'string' ? event.message : '', {
+					markdown: typeof event.markdown === 'string' ? event.markdown : accumulated,
+					partial: event.partial === true,
+				});
 			}
 		}
 	}

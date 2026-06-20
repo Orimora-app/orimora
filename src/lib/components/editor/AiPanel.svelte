@@ -1,11 +1,9 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
-	import { createNodeFromContent } from '@tiptap/core';
-	import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-	import type { Fragment } from '@tiptap/pm/model';
 	import { onDestroy, onMount } from 'svelte';
-	import { markdownToSafeHtml, rewriteMermaidFences } from './ai-insert';
 	import * as m from '$lib/paraglide/messages.js';
+	import { AiAssistant } from './ai-assistant.svelte';
+	import { MAX_CHARS } from './ai-assistant';
 
 	interface Props {
 		/** The active TipTap editor instance, or null when editor is not mounted */
@@ -18,17 +16,31 @@
 		configId?: string | null;
 	}
 
-	type PanelState = 'idle' | 'streaming' | 'finalizing' | 'done' | 'partial' | 'error';
-	type ContextMode = 'none' | 'selection' | 'document';
-
 	let { editor, open, onClose, configId = null }: Props = $props();
+
+	const ai = new AiAssistant();
+	$effect(() => {
+		ai.editor = editor;
+	});
+	$effect(() => {
+		ai.configId = configId;
+	});
 
 	let panelEl = $state<HTMLDivElement | null>(null);
 	let textareaEl = $state<HTMLTextAreaElement | null>(null);
-	let message = $state('');
-	let panelState = $state<PanelState>('idle');
-	let preview = $state('');
-	let errorMessage = $state('');
+
+	// Read-only aliases so the template keeps short names; writes go through `ai`.
+	const panelState = $derived(ai.panelState);
+	const preview = $derived(ai.preview);
+	const previewHtml = $derived(ai.previewHtml);
+	const errorMessage = $derived(ai.errorMessage);
+	const truncated = $derived(ai.truncated);
+	const charCount = $derived(ai.charCount);
+	const canSubmit = $derived(ai.canSubmit);
+	const isBusy = $derived(ai.isBusy);
+	const hasSelection = $derived(ai.hasSelection);
+	const contextPreview = $derived(ai.contextPreview);
+	const hasInsertableContent = $derived(ai.hasInsertableContent);
 
 	/**
 	 * Nutzerseitig konfigurierte Panel-Höhe in px (null = CSS-Default 60dvh).
@@ -52,19 +64,6 @@
 	 */
 	let panelMaxHeight = $state(800);
 	const ariaValueNow = $derived(panelHeight !== null ? Math.round(panelHeight) : undefined);
-	/**
-	 * Wenn der Provider die Antwort wegen `max_tokens` abgeschnitten hat,
-	 * setzen wir das Flag und zeigen einen sichtbaren Hinweis. Stream-Daten
-	 * bleiben vollständig (auch der Teil bis zum Stop), aber der User soll
-	 * wissen, dass „länger" möglich wäre.
-	 */
-	let truncated = $state(false);
-	// Hält bewusst KEIN $state — AbortController enthält native Slots, die durch
-	// Svelte-Proxies zerstört würden (signal/abort würden nicht mehr verknüpft).
-	let abortController: AbortController | null = null;
-	let contextMode = $state<ContextMode>('none');
-
-	const MAX_CHARS = 4000;
 
 	// Labels AND prompts are localized — a German button must insert a German
 	// prompt (a localized instruction keeps the model answering in the user's
@@ -76,36 +75,6 @@
 		{ label: m.ai_simplify(), prompt: m.ai_simplify_prompt() },
 		{ label: m.ai_continue(), prompt: m.ai_continue_prompt() },
 	]);
-	const charCount = $derived(message.length);
-	const hasSelection = $derived(editor !== null && !editor.state.selection.empty);
-	const canSubmit = $derived(
-		panelState === 'idle' && message.trim().length > 0 && charCount <= MAX_CHARS
-	);
-	const isBusy = $derived(panelState === 'streaming' || panelState === 'finalizing');
-
-	/** Text that will be sent as context based on current mode */
-	const contextText = $derived.by((): string => {
-		if (!editor) return '';
-		if (contextMode === 'selection') {
-			return editor.state.selection.empty
-				? ''
-				: editor.state.doc.textBetween(
-						editor.state.selection.from,
-						editor.state.selection.to,
-						'\n'
-					);
-		}
-		if (contextMode === 'document') {
-			return editor.getText();
-		}
-		return '';
-	});
-
-	/** Short preview of context to show in the UI (max 120 chars) */
-	const contextPreview = $derived.by((): string => {
-		if (!contextText) return '';
-		return contextText.length > 120 ? contextText.slice(0, 117) + '…' : contextText;
-	});
 
 	/** Auto-resize textarea to fit content (min 2 rows, max 6 rows) */
 	function resizeTextarea() {
@@ -117,11 +86,11 @@
 		textareaEl.style.height = `${Math.min(Math.max(textareaEl.scrollHeight, minH), maxH)}px`;
 	}
 
-	/** Auto-focus textarea when panel opens; auto-set contextMode based on selection */
+	/** Auto-focus textarea when panel opens; auto-set ai.contextMode based on selection */
 	$effect(() => {
 		if (open) {
 			// Auto-select 'selection' mode when text is selected on open
-			contextMode = editor && !editor.state.selection.empty ? 'selection' : 'none';
+			ai.syncContextModeFromSelection();
 			setTimeout(() => textareaEl?.focus(), 50);
 		}
 	});
@@ -272,223 +241,30 @@
 
 	/** Cleanup abort controller on destroy */
 	onDestroy(() => {
-		abortController?.abort();
+		ai.cancel();
 	});
 
-	/** Kann der User die Preview einfügen? Sobald auch nur ein Zeichen da ist. */
-	const hasInsertableContent = $derived(preview.trim().length > 0);
-
-	/**
-	 * Live gerenderte HTML-Vorschau der KI-Antwort. Re-läuft bei jedem Delta,
-	 * markdown-it ist schnell genug für die typische Antwortgröße. Falls das
-	 * irgendwann zum Bottleneck wird, kann man hier einen 100 ms-Throttle
-	 * einziehen — bisher nicht nötig.
-	 */
-	const previewHtml = $derived(markdownToSafeHtml(preview));
-
-	async function submit() {
-		const trimmed = message.trim();
-		if (!trimmed || panelState !== 'idle') return;
-
-		preview = '';
-		errorMessage = '';
-		truncated = false;
-		panelState = 'streaming';
-
-		const ctx = contextText;
-
-		const ctrl = new AbortController();
-		abortController = ctrl;
-
-		try {
-			const response = await fetch('/api/ai.chat', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					message: trimmed,
-					context: ctx || undefined,
-					contextType: contextMode,
-					configId: configId ?? undefined,
-				}),
-				signal: ctrl.signal,
-			});
-
-			if (!response.ok || !response.body) {
-				let msg = `HTTP ${response.status}`;
-				try {
-					const body = (await response.json()) as { message?: string };
-					msg = body.message ?? msg;
-				} catch {
-					msg = (await response.text().catch(() => msg)) || msg;
-				}
-				throw new Error(msg);
-			}
-
-			await parseSSEStream(response.body, ctrl.signal);
-		} catch (err) {
-			if ((err as Error)?.name === 'AbortError') {
-				// User-seitiger Abort: wenn etwas geschrieben wurde, als partial behalten,
-				// sonst zurück auf idle.
-				panelState = preview.trim().length > 0 ? 'partial' : 'idle';
-			} else {
-				errorMessage = (err as Error)?.message ?? m.ai_error_generic();
-				panelState = 'error';
-			}
-		} finally {
-			abortController = null;
-		}
-	}
-
-	async function parseSSEStream(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
-		const reader = body.getReader();
-		const decoder = new TextDecoder();
-		let buffer = '';
-
-		try {
-			while (true) {
-				if (signal.aborted) break;
-				const { done, value } = await reader.read();
-				if (done) break;
-
-				buffer += decoder.decode(value, { stream: true });
-
-				const parts = buffer.split('\n\n');
-				buffer = parts.pop() ?? '';
-
-				for (const part of parts) {
-					const dataLine = part.split('\n').find((l) => l.startsWith('data: '));
-					if (!dataLine) continue;
-
-					const jsonStr = dataLine.slice('data: '.length).trim();
-					if (!jsonStr) continue;
-
-					let event: {
-						type: string;
-						content?: string;
-						markdown?: string;
-						message?: string;
-						partial?: boolean;
-						truncated?: boolean;
-					};
-					try {
-						event = JSON.parse(jsonStr);
-					} catch {
-						continue;
-					}
-
-					if (event.type === 'delta' && typeof event.content === 'string') {
-						preview += event.content;
-					} else if (event.type === 'finalizing') {
-						panelState = 'finalizing';
-					} else if (event.type === 'done') {
-						// Server liefert final die ganze Markdown-Spur mit — als
-						// Absicherung gegen verlorene Deltas übernehmen wir sie.
-						if (event.markdown && event.markdown.length > preview.length) {
-							preview = event.markdown;
-						}
-						truncated = event.truncated === true;
-						panelState = 'done';
-						return;
-					} else if (event.type === 'error') {
-						if (event.markdown && event.markdown.length > preview.length) {
-							preview = event.markdown;
-						}
-						errorMessage = event.message ?? m.ai_error_streaming();
-						// Bei Teilantwort: 'partial' statt 'error', damit der User
-						// das Erzeugte trotzdem einfügen kann.
-						panelState =
-							event.partial && preview.trim().length > 0 ? 'partial' : 'error';
-						return;
-					} else if (event.type === 'cancelled') {
-						if (event.markdown && event.markdown.length > preview.length) {
-							preview = event.markdown;
-						}
-						panelState = preview.trim().length > 0 ? 'partial' : 'idle';
-						return;
-					}
-				}
-			}
-		} finally {
-			reader.cancel().catch(() => {});
-		}
-
-		// Stream endete ohne terminales Event (Netz, Proxy, Reader-Close):
-		// behandeln wie 'partial', damit der Inhalt nicht verloren geht.
-		if (panelState === 'streaming' || panelState === 'finalizing') {
-			panelState = preview.trim().length > 0 ? 'partial' : 'idle';
-		}
-	}
-
-	function cancel() {
-		abortController?.abort();
-		abortController = null;
-	}
-
-	/**
-	 * Wandelt die KI-Antwort in einen ProseMirror-Node vor — und umgeht damit
-	 * den Bug, der dazu führt, dass HTML-Tags als roher Text im Editor landen.
-	 *
-	 * Hintergrund / Fallstrick:
-	 * - tiptap-markdown patched `setContent` UND `insertContentAt`.
-	 * - Tiptaps `insertContent` ruft intern `insertContentAt` auf — der Patch
-	 *   greift auch dort, prüft `typeof value === 'string'` und schickt den
-	 *   String durch markdown-it mit `html: false`. Ergebnis: `<` → `&lt;`.
-	 *
-	 * Lösung: HTML einmal lokal mit `createNodeFromContent` zu einem
-	 * ProseMirror-Node parsen und den Node (kein String!) übergeben.
-	 */
-	function buildContentNode(): ProseMirrorNode | Fragment | null {
-		if (!editor) return null;
-		let html = markdownToSafeHtml(preview);
-		if (!html) return null;
-		html = rewriteMermaidFences(html);
-		return createNodeFromContent(html, editor.schema, {
-			parseOptions: { preserveWhitespace: 'full' },
-		});
-	}
-
-	function insertBelow() {
-		if (!editor || !hasInsertableContent) return;
-		const node = buildContentNode();
-		if (!node) return;
-		// Position bestimmen:
-		// - Echte Range markiert? → direkt hinter die Selection.
-		// - Leere Selection / Editor nie fokussiert (pos=0)? → ans Dokument-Ende.
-		const sel = editor.state.selection;
-		const docEnd = editor.state.doc.content.size;
-		const pos = sel.empty ? docEnd : sel.to;
-		editor.chain().focus().setTextSelection(pos).insertContent(node).run();
-		onClose();
-	}
-
-	function replaceSelection() {
-		if (!editor || !hasInsertableContent) return;
-		const node = buildContentNode();
-		if (!node) return;
-		// `insertContent` ersetzt die aktuelle Selection automatisch.
-		editor.chain().focus().insertContent(node).run();
-		onClose();
-	}
-
-	function replaceDocument() {
-		if (!editor || !hasInsertableContent) return;
-		const node = buildContentNode();
-		if (!node) return;
-		editor.chain().focus().setContent(node).run();
-		onClose();
-	}
-
 	function applyQuickPrompt(prompt: string) {
-		message = prompt;
+		ai.message = prompt;
 		resizeTextarea();
 		textareaEl?.focus();
 	}
 
-	function discard() {
-		preview = '';
-		errorMessage = '';
-		truncated = false;
-		panelState = 'idle';
+	function doInsertBelow() {
+		if (ai.insertBelow()) onClose();
+	}
+
+	function doReplaceSelection() {
+		if (ai.replaceSelection()) onClose();
+	}
+
+	function doReplaceDocument() {
+		if (ai.replaceDocument()) onClose();
+	}
+
+	function retry() {
+		ai.discard();
+		void ai.submit();
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -498,7 +274,7 @@
 		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
 			e.preventDefault();
-			submit();
+			void ai.submit();
 		}
 	}
 
@@ -507,7 +283,7 @@
 	}
 
 	function handleClose() {
-		if (panelState === 'streaming' || panelState === 'finalizing') cancel();
+		if (ai.isBusy) ai.cancel();
 		onClose();
 	}
 </script>
@@ -599,46 +375,46 @@
 			<button
 				type="button"
 				class="ai-panel__chip"
-				class:ai-panel__chip--active={contextMode === 'none'}
+				class:ai-panel__chip--active={ai.contextMode === 'none'}
 				onclick={() => {
-					contextMode = 'none';
+					ai.contextMode = 'none';
 				}}
-				aria-pressed={contextMode === 'none'}>{m.ai_context_none()}</button
+				aria-pressed={ai.contextMode === 'none'}>{m.ai_context_none()}</button
 			>
 			<button
 				type="button"
 				class="ai-panel__chip"
-				class:ai-panel__chip--active={contextMode === 'selection'}
+				class:ai-panel__chip--active={ai.contextMode === 'selection'}
 				onclick={() => {
-					contextMode = 'selection';
+					ai.contextMode = 'selection';
 				}}
-				aria-pressed={contextMode === 'selection'}
+				aria-pressed={ai.contextMode === 'selection'}
 				title={!hasSelection ? m.ai_context_select_first() : undefined}
 				>{hasSelection ? m.ai_context_selection_ok() : m.ai_context_selection()}</button
 			>
 			<button
 				type="button"
 				class="ai-panel__chip"
-				class:ai-panel__chip--active={contextMode === 'document'}
+				class:ai-panel__chip--active={ai.contextMode === 'document'}
 				onclick={() => {
-					contextMode = 'document';
+					ai.contextMode = 'document';
 				}}
-				aria-pressed={contextMode === 'document'}>{m.ai_context_full_doc()}</button
+				aria-pressed={ai.contextMode === 'document'}>{m.ai_context_full_doc()}</button
 			>
 		</div>
 	</div>
 
 	<!-- Context preview -->
-	{#if contextMode !== 'none' && contextPreview}
+	{#if ai.contextMode !== 'none' && contextPreview}
 		<div class="ai-panel__context-preview" aria-label={m.ai_context_preview()}>
 			<span class="ai-panel__context-preview__label"
-				>{contextMode === 'selection'
+				>{ai.contextMode === 'selection'
 					? m.ai_context_label_selection()
 					: m.ai_context_label_document()}</span
 			>
 			<span class="ai-panel__context-preview__text">{contextPreview}</span>
 		</div>
-	{:else if contextMode === 'selection' && !hasSelection}
+	{:else if ai.contextMode === 'selection' && !hasSelection}
 		<div class="ai-panel__context-hint">
 			{m.ai_context_hint_no_selection()}
 		</div>
@@ -754,7 +530,7 @@
 		<div class="ai-panel__textarea-wrap">
 			<textarea
 				bind:this={textareaEl}
-				bind:value={message}
+				bind:value={ai.message}
 				class="ai-panel__textarea"
 				placeholder={m.ai_placeholder()}
 				rows="2"
@@ -775,7 +551,7 @@
 		{#if isBusy}
 			<button
 				class="ai-panel__btn ai-panel__btn--cancel"
-				onclick={cancel}
+				onclick={() => ai.cancel()}
 				disabled={panelState === 'finalizing'}
 				type="button"
 				aria-label={m.ai_cancel_generation()}
@@ -788,7 +564,7 @@
 		{:else}
 			<button
 				class="ai-panel__btn ai-panel__btn--send"
-				onclick={submit}
+				onclick={() => void ai.submit()}
 				disabled={!canSubmit}
 				type="button"
 				aria-label={m.ai_send_label()}
@@ -817,16 +593,16 @@
 			{#if panelState === 'done' || panelState === 'partial'}
 				<button
 					class="ai-panel__action-btn ai-panel__action-btn--primary"
-					onclick={insertBelow}
+					onclick={doInsertBelow}
 					type="button"
 					disabled={!hasInsertableContent}
 				>
 					{m.ai_insert_below()}
 				</button>
-				{#if contextMode === 'selection'}
+				{#if ai.contextMode === 'selection'}
 					<button
 						class="ai-panel__action-btn ai-panel__action-btn--primary"
-						onclick={replaceSelection}
+						onclick={doReplaceSelection}
 						type="button"
 						disabled={!hasInsertableContent || !hasSelection}
 						title={!hasSelection ? m.ai_context_select_first() : undefined}
@@ -834,10 +610,10 @@
 						{m.ai_replace_selection()}
 					</button>
 				{/if}
-				{#if contextMode === 'document'}
+				{#if ai.contextMode === 'document'}
 					<button
 						class="ai-panel__action-btn ai-panel__action-btn--primary"
-						onclick={replaceDocument}
+						onclick={doReplaceDocument}
 						type="button"
 						disabled={!hasInsertableContent}
 					>
@@ -848,12 +624,7 @@
 			{#if panelState === 'error' || panelState === 'partial' || (panelState === 'done' && !hasInsertableContent)}
 				<button
 					class="ai-panel__action-btn ai-panel__action-btn--ghost"
-					onclick={() => {
-						errorMessage = '';
-						preview = '';
-						panelState = 'idle';
-						submit();
-					}}
+					onclick={retry}
 					type="button"
 				>
 					{m.ai_try_again()}
@@ -861,7 +632,7 @@
 			{/if}
 			<button
 				class="ai-panel__action-btn ai-panel__action-btn--ghost"
-				onclick={discard}
+				onclick={() => ai.discard()}
 				type="button"
 			>
 				{m.ai_discard()}

@@ -176,7 +176,7 @@ export function openAiInlinePrompt(editor: Editor, opts: AiInlinePromptOptions =
 				setStatus(m.slash_ai_popup_cancelled());
 				setBusy(false);
 			} else {
-				setStatus((err as Error)?.message ?? m.slash_ai_popup_error_generic(), true);
+				setStatus((err as Error)?.message || m.slash_ai_popup_error_generic(), true);
 				setBusy(false);
 			}
 		}
