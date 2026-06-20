@@ -24,6 +24,17 @@ So if you don't see the **MCP Server** section under **Settings → Developers**
 - **For Cursor, Claude Desktop, or Obsidian:** nothing more — these connect with a personal **API key** (`kb_…`) you create in **Settings → Developers**.
 - **For the Claude mobile app or claude.ai custom connectors:** your Orimora must be reachable at a **public `https://` address**. Phones can't reach `localhost`, and the OAuth login requires HTTPS. Self-hosters set this via `APP_URL` (see the caution below); on hosted Orimora it already is. Nothing else to configure — login and discovery are built in, with no key to copy.
 
+<Aside type="tip" title="Self-hosting: which `.env` settings MCP needs">
+	**API-key MCP** (Cursor, Claude Desktop, Obsidian) needs **no MCP-specific `.env`** beyond the
+	base install. The **OAuth flow** (Claude mobile / custom connectors) needs `APP_URL` set to your
+	public `https://` origin, and you should set an independent `MCP_OAUTH_TOKEN_SECRET` in
+	production. Everything else — `MCP_OAUTH_ENABLED`, token/refresh/code TTLs,
+	`MCP_OAUTH_CORS_ORIGINS`, `MCP_OAUTH_ALLOWED_APP_SCHEMES`, `OAUTH_REGISTER_RATE_LIMIT_PER_HOUR`
+	— has sane defaults. The full list with defaults lives in [Configuration → MCP
+	OAuth](/guides/configuration/#mcp-oauth-claude-mobile--custom-connectors), and every key is also
+	in `.env.example`.
+</Aside>
+
 ## Set it up in three steps
 
 1. **Turn MCP on.** In the web app: **Settings → Developers → MCP Server (HTTP)** → toggle on. The page then shows your connection URL (`{APP_URL}/api/mcp`) and the copy buttons.

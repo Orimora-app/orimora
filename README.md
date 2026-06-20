@@ -24,7 +24,7 @@
 - **REST API** — `/api/v1` with Bearer `kb_` API keys (tags, filters, incremental sync) and an OpenAPI spec.
 - **MCP** — HTTP endpoint `/api/mcp` for Cursor and Claude Desktop, plus an **OAuth 2.1** flow for the Claude mobile app and claude.ai Custom Connectors.
 - **AI assistant** — Bring-your-own LLM, encrypted at rest.
-- **Obsidian sync** — A companion plugin pushes/pulls documents to a local vault.
+- **Obsidian plugin** — A companion plugin with manual **push & pull** between a local vault and Orimora (two explicit commands, not a continuous two-way sync).
 - **Backups & DR** — Encrypted, off-site backups (age + rclone) with a restore runbook.
 - **Gamification** — Optional points, badges, streaks and a team leaderboard.
 

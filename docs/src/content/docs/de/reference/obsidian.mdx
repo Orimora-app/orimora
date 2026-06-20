@@ -1,11 +1,19 @@
 ---
 title: Obsidian Plugin
-description: Bidirektionale Synchronisation zwischen Obsidian und Orimora.
+description: Manuelles Push & Pull zwischen einem Obsidian-Vault und Orimora — kein kontinuierlicher Zwei-Wege-Sync.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Das Orimora Obsidian Plugin ([`orimora-obsidian-plugin`](https://github.com/Orimora-app/orimora-obsidian-plugin)) ermöglicht die Synchronisation zwischen deinem lokalen Obsidian-Vault und einer Orimora-Instanz.
+Das Orimora Obsidian Plugin ([`orimora-obsidian-plugin`](https://github.com/Orimora-app/orimora-obsidian-plugin)) ermöglicht **Push und Pull** von Notizen zwischen deinem lokalen Obsidian-Vault und einer Orimora-Instanz.
+
+<Aside type="caution" title="Push & Pull, kein kontinuierlicher Sync">
+	Dies ist **kein** Live-Zwei-Wege-Sync. Du führst explizite **Push**- und **Pull**-Befehle aus
+	(pro Notiz oder pro Ordner); im Hintergrund passiert nichts automatisch, und Änderungen werden
+	nicht in Echtzeit abgeglichen. Innerhalb einer synchronisierten Notiz wird das
+	`tags:`-Frontmatter in beide Richtungen abgeglichen (siehe unten) — das ist aber ein
+	Feld-Detail, kein Hintergrund-Sync.
+</Aside>
 
 ## Installation
 
