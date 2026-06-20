@@ -21,7 +21,7 @@ Wenn du den Bereich **MCP-Server** unter **Einstellungen → Entwickler** also n
 ## Was du brauchst
 
 - **Eine:n Team-Admin** (oder die Berechtigung `developer.mcp`), um MCP einzuschalten — siehe oben.
-- **Für Cursor, Claude Desktop oder Obsidian:** nichts weiter — diese verbinden sich mit einem persönlichen **API-Key** (`kb_…`), den du unter **Einstellungen → Entwickler** erstellst.
+- **Für Cursor, Claude Desktop oder Obsidian:** nichts weiter — diese verbinden sich mit einem persönlichen **API-Key** (`kb_…`), den du unter **Einstellungen → Entwickler** erstellst. (Die Claude-**Mobile**-App kann keine API-Keys nutzen — Smartphones verbinden sich **nur** über OAuth, siehe unten.)
 - **Für die Claude-Mobile-App oder claude.ai-Custom-Connectors (OAuth):** dein Orimora muss unter einer **öffentlichen `https://`-Adresse** erreichbar sein, und beim Self-Hosting **musst du `APP_URL`** auf diesen öffentlichen Origin setzen — er ist der OAuth-Issuer; mit `APP_URL` auf `localhost` funktioniert der Mobile-Flow nicht. Das ist die einzige **erforderliche** Einstellung: OAuth ist standardmäßig an (`MCP_OAUTH_ENABLED`) und braucht **keinen separaten Key** zum Kopieren — das At-Rest-Token-Secret nutzt deine bestehenden Secrets, in Produktion ist ein eigenes `MCP_OAUTH_TOKEN_SECRET` aber empfohlen. Alle MCP-OAuth-Variablen samt Defaults: [Konfiguration → MCP OAuth](/de/guides/configuration/#mcp-oauth-claude-mobile--custom-connectors) (auch in `.env.example`).
 
 ## In drei Schritten einrichten
@@ -153,7 +153,7 @@ Alle Requests erfordern den `Authorization: Bearer kb_…` Header.
 
 ## Claude Mobile / Custom Connector (OAuth)
 
-Die drei Flows oben nutzen einen statischen `kb_…`-API-Key — perfekt für Cursor, Claude Desktop und Obsidian. Die **Claude-Mobile-App** und **claude.ai Custom Connectors** erwarten stattdessen einen **OAuth-2.1**-Flow: Du fügst eine URL ein, ein Browser öffnet sich, du loggst dich ein und bestätigst, und die App erhält ihr eigenes Token. Orimora unterstützt das out of the box — kein API-Key zum Kopieren.
+Die drei Flows oben nutzen einen statischen `kb_…`-API-Key — perfekt für Cursor, Claude Desktop und Obsidian. Die **Claude-Mobile-App** und **claude.ai Custom Connectors** unterstützen MCP **ausschließlich** über einen **OAuth-2.1**-Flow — auf dem Smartphone gibt es **keine Möglichkeit, einen statischen `kb_`-API-Key einzufügen**, OAuth ist also der einzige Weg, mobil zu verbinden. Du fügst eine URL ein, ein Browser öffnet sich, du loggst dich ein und bestätigst, und die App erhält ihr eigenes Token. Orimora unterstützt das out of the box — kein API-Key zum Kopieren.
 
 **Setup:**
 

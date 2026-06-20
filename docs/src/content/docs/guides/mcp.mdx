@@ -21,7 +21,7 @@ So if you don't see the **MCP Server** section under **Settings → Developers**
 ## What you need
 
 - **A team admin** (or the `developer.mcp` permission) to turn MCP on — see above.
-- **For Cursor, Claude Desktop, or Obsidian:** nothing more — these connect with a personal **API key** (`kb_…`) you create in **Settings → Developers**.
+- **For Cursor, Claude Desktop, or Obsidian:** nothing more — these connect with a personal **API key** (`kb_…`) you create in **Settings → Developers**. (The Claude **mobile** app can't use API keys — phones connect **only** via OAuth, below.)
 - **For the Claude mobile app or claude.ai custom connectors (OAuth):** your Orimora must be reachable at a **public `https://` address**, and self-hosters **must set `APP_URL`** to that public origin — it is the OAuth issuer; with `APP_URL` left on `localhost` the mobile flow cannot work. That is the only **required** setting: OAuth is on by default (`MCP_OAUTH_ENABLED`) and needs **no separate key** to copy — the at-rest token secret reuses your existing secrets, though setting an independent `MCP_OAUTH_TOKEN_SECRET` in production is recommended. All MCP OAuth variables and their defaults: [Configuration → MCP OAuth](/guides/configuration/#mcp-oauth-claude-mobile--custom-connectors) (also in `.env.example`).
 
 ## Set it up in three steps
@@ -156,9 +156,11 @@ All requests require the `Authorization: Bearer kb_…` header.
 
 The three flows above use a static `kb_…` API key — perfect for Cursor, Claude
 Desktop and Obsidian. The **Claude mobile app** and **claude.ai Custom
-Connectors** instead expect an **OAuth 2.1** flow: you paste a URL, a browser
-opens, you log in and approve, and the app receives its own token. Orimora
-supports this out of the box — no API key to copy.
+Connectors** support MCP **only** through an **OAuth 2.1** flow — there is **no
+way to paste a static `kb_` API key on a phone**, so OAuth is the only way to
+connect mobile. You paste a URL, a browser opens, you log in and approve, and the
+app receives its own token. Orimora supports this out of the box — no API key to
+copy.
 
 **Setup:**
 
