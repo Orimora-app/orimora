@@ -28,6 +28,7 @@
 	import { isTextEntryTarget, rovingIndex } from '$lib/utils/keyboard';
 	import { zen } from '$lib/stores/zen.svelte';
 	import { DocViewMode } from '$lib/stores/viewMode.svelte';
+	import { DocumentSave } from '$lib/stores/documentSave.svelte';
 	import { canClient } from '$lib/utils/can';
 	import * as m from '$lib/paraglide/messages.js';
 
@@ -42,11 +43,11 @@
 		// Save via sendBeacon when page is hidden or unloaded — the debounced
 		// fetch may never fire if the user closes the tab quickly.
 		function handlePageHide() {
-			sendBeaconSave();
+			docSave.sendBeacon();
 		}
 		function handleVisibilityChange() {
 			if (document.visibilityState === 'hidden') {
-				sendBeaconSave();
+				docSave.sendBeacon();
 			}
 		}
 		window.addEventListener('pagehide', handlePageHide);
@@ -147,11 +148,12 @@
 	let emoji = $state(data.document.emoji ?? '');
 	let showDeleteConfirm = $state(false);
 	let showMoveModal = $state(false);
-	let pendingContent = $state<{ content: object; text: string } | null>(null);
-	// Monotonically increasing counter — incremented on every editor update.
-	// Used to check "is the save response still for the latest version?" without
-	// comparing $state proxies to their raw values (proxy === raw → warning).
-	let saveSeq = 0;
+	// Debounced title/content persistence, the in-flight sequence guard, the
+	// pagehide beacon and Cmd/Ctrl+S force-save live in DocumentSave.
+	const docSave = new DocumentSave(data.document.id);
+	// Read-only alias so template/derived reads stay `pendingContent`; writes go
+	// through docSave (queueContent/forceSave/reset).
+	const pendingContent = $derived(docSave.pendingContent);
 	let starredOverride = $state<boolean | null>(null);
 	let starLoading = $state(false);
 	let actionsOpen = $state(false);
@@ -242,7 +244,7 @@
 			fullWidthOverride = null;
 			docViewMode.syncTo(data.document.id, !!data.document.publishedAt);
 			zen.exit();
-			pendingContent = null;
+			docSave.reset(data.document.id);
 			actionsOpen = false;
 			panelView = null;
 			pendingComment = null;
@@ -286,74 +288,10 @@
 		};
 	});
 
-	function debounce<T extends (...args: never[]) => unknown>(fn: T, ms: number): T {
-		let timer: ReturnType<typeof setTimeout>;
-		return ((...args: Parameters<T>) => {
-			clearTimeout(timer);
-			timer = setTimeout(() => fn(...args), ms);
-		}) as T;
-	}
-
-	async function doSaveTitle(t: string): Promise<void> {
-		try {
-			const res = await fetch('/api/documents.update', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: data.document.id, title: t }),
-			});
-			if (res.ok) {
-				const json = await res.json();
-				showGamificationToasts(json, { quiet: true });
-			}
-			await invalidate('app:collections');
-		} catch (err) {
-			if (!(err instanceof Error)) throw err;
-		}
-	}
-
-	async function doSaveContent(content: object, text: string, seq: number): Promise<void> {
-		try {
-			const res = await fetch('/api/documents.update', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: data.document.id, content, text }),
-			});
-			if (res.ok) {
-				const json = await res.json();
-				showGamificationToasts(json, { quiet: true });
-				if (saveSeq === seq) {
-					pendingContent = null;
-				}
-			}
-		} catch (err) {
-			if (!(err instanceof Error)) throw err;
-		}
-	}
-
-	/** Fire-and-forget save via sendBeacon for pagehide/beforeunload. */
-	function sendBeaconSave() {
-		if (!pendingContent || !browser) return;
-		const payload = JSON.stringify({
-			id: data.document.id,
-			content: pendingContent.content,
-			text: pendingContent.text,
-		});
-		navigator.sendBeacon(
-			'/api/documents.update',
-			new Blob([payload], { type: 'application/json' })
-		);
-	}
-
-	const saveTitle = debounce(doSaveTitle, 500);
-	const saveContent = debounce(
-		(content: object, text: string, seq: number) => doSaveContent(content, text, seq),
-		1000
-	);
-
 	function handleTitleInput(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		title = input.value;
-		saveTitle(input.value);
+		docSave.queueTitle(input.value);
 	}
 
 	/**
@@ -383,17 +321,11 @@
 	}
 
 	function handleEditorUpdate(content: object, text: string) {
-		const seq = ++saveSeq;
-		pendingContent = { content, text };
-		saveContent(content, text, seq);
+		docSave.queueContent(content, text);
 	}
 
 	function handleForceSave() {
-		doSaveTitle(title);
-		if (pendingContent) {
-			const seq = ++saveSeq;
-			doSaveContent(pendingContent.content, pendingContent.text, seq);
-		}
+		docSave.forceSave(title);
 	}
 
 	async function toggleFullWidth(): Promise<void> {
