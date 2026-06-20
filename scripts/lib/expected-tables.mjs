@@ -163,7 +163,6 @@ export function getTypeChangedColumns() {
 		// Migrated from a non-jsonb type → jsonb. A stamped-but-unapplied ALTER
 		// would silently leave the old type and break JSON queries/writes.
 		{ table: 'webhooks', column: 'events', expectedType: 'jsonb' },
-		{ table: 'notification_preferences', column: 'muted_types', expectedType: 'jsonb' },
 		{ table: 'webauthn_credentials', column: 'transports', expectedType: 'jsonb' },
 	];
 }

@@ -57,14 +57,6 @@ export const notificationPreferences = pgTable('notification_preferences', {
 	userId: uuid('user_id')
 		.primaryKey()
 		.references(() => users.id, { onDelete: 'cascade' }),
-	/** Receive in-app bell notifications */
-	inApp: boolean('in_app').notNull().default(true),
-	/** Receive email notifications */
-	email: boolean('email').notNull().default(true),
-	/** Receive web-push notifications (F-21-009 — own channel, independent of in-app). */
-	webPush: boolean('web_push').notNull().default(true),
-	/** Types to suppress — a real `jsonb` array of NotificationType (F-21-004). */
-	mutedTypes: jsonb('muted_types').$type<NotificationType[]>().notNull().default([]),
 	/**
 	 * Per-type × per-channel preference overrides (N-1..N-5). Sparse: only cells
 	 * deviating from DEFAULT_NOTIFICATION_MATRIX are stored; resolve via

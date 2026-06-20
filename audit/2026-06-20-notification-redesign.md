@@ -2,9 +2,9 @@
 
 - **Datum:** 2026-06-20
 - **Branch:** `dev`
-- **Status:** Phasen 1–3 + N-4 **umgesetzt & grün** (2026-06-20, auf `dev`). Einzig der
-  Alt-Spalten-Drop (Migration B) ist **bewusst auf die Folge-Release vertagt** (Expand-Contract,
-  s. u.) — die alten Spalten sind tote, harmlose Altlast bis dahin. Details: §11.
+- **Status:** **Vollständig umgesetzt & deployt** (2026-06-20). Phasen 1–3 + N-4 in Release 1
+  (`615d90b`, live + Migration `0089` angewandt); **Migration B (Alt-Spalten-Drop, `0090`)** als
+  Release 2 nachgezogen, sobald Release 1 live war (Expand-Contract eingehalten). Details: §11.
 - **Auslöser:** Kritische Untersuchung der Email-Benachrichtigungen bei Neuinstallation
   (Default „alles an" inkl. Email; Autosave-Spam; intransparentes Modell).
 - **Format:** Finding-IDs `N-*` (im Code referenzierbar), konsistent mit `audit/`-Konvention.
@@ -177,3 +177,10 @@ Voraussetzung für Release 2: Release 1 ist überall live (kein Container mehr, 
 liest). Verifiziert: `grep -rE "notificationPreferences\.(inApp|email|webPush|mutedTypes)" src`
 ist im App-Code bereits leer — nur Schema-Definition + Migrations-Drift-Liste verweisen noch
 darauf. Bis dahin sind die Spalten tote, harmlose Altlast (Lese-/Schreibpfad nutzt nur `channels`).
+
+**Erledigt (2026-06-20, Release 2):** Migration `0090_drop_notification_legacy_columns` droppt
+`in_app`/`email`/`web_push`/`muted_types`; Felder aus `schema/notifications.ts` entfernt;
+`muted_types`-Eintrag aus `scripts/lib/expected-tables.mjs` gestrichen. Volle Suite grün (1707),
+alle Gates grün, svelte-check 0. Der Legacy-Shim (`getPreferences`/`updatePreferences`/
+`resolvedToLegacy`/`legacyFormToOverrides`) bleibt — er liest/schreibt nur noch `channels` und
+dient `createNotification` + der partiellen Pref-API; nicht an die gedroppten Spalten gebunden.

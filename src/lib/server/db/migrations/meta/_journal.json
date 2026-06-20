@@ -533,6 +533,13 @@
 			"when": 1781798600000,
 			"tag": "0089_notification_channels",
 			"breakpoints": true
+		},
+		{
+			"idx": 76,
+			"version": "7",
+			"when": 1781798700000,
+			"tag": "0090_drop_notification_legacy_columns",
+			"breakpoints": true
 		}
 	]
 }
