@@ -3,8 +3,10 @@
 - **Datum:** 2026-06-20
 - **Branch:** `dev`
 - **Status:** **Entschieden — Option 3** (dünner Handle auf `@atlaskit/pragmatic-drag-and-drop`).
-  Noch **nicht implementiert**; dieses Dokument hält Kontext, Optionen und Begründung fest, damit
-  die Entscheidung später nicht neu erarbeitet werden muss.
+  **v1 implementiert** (Move-Commands + Drag-Handle, Top-Level-Blöcke) — siehe §7 für
+  Implementierungsstand, bewusste Limitierungen und Methodik-Vergleich. Dieses Dokument hält
+  Kontext, Optionen und Begründung fest, damit die Entscheidung später nicht neu erarbeitet
+  werden muss.
 - **Auslöser:** „Können Blöcke (z. B. ein Bild einen Absatz nach oben) per Anfasser mit Maus
   **oder Touch** verschoben werden?"
 
@@ -39,6 +41,11 @@
 
 - **Touch-Hold ist in JEDER Variante Eigenarbeit.** HTML5-Drag-and-Drop feuert auf Touch nicht; die
   offizielle Drag-Handle dokumentiert keinen Touch-Support (hover-/floating-ui-getrieben, maus-zuerst).
+  **Korrektur zur ursprünglichen Annahme:** pragmatic-dnd ist **nicht** universell „touch-nativ" —
+  es baut auf der **nativen HTML-DnD-API** auf (im Paket sichtbar an `is-safari-on-ios`-Sonderfällen).
+  iOS-Safari-Long-Press funktioniert, **Android-Touch ist die schwache Stelle**. pragmatic-dnd ist
+  damit immer noch die beste verfügbare Basis (und im Sidebar-Doctree erprobt), aber Touch bleibt
+  Eigenarbeit — keine geschenkte Touch-Nativität.
 - **Collab-Korrektheit beim Drop:** absolute PM-Positionen veralten, wenn ein anderer Nutzer
   _oberhalb_ editiert. Sauber ist die Umrechnung in **Yjs-Relativ-Positionen** (gibt es in
   `y-prosemirror` via `absolutePositionToRelativePosition` / `relativePositionToAbsolutePosition`
@@ -82,8 +89,9 @@ Keinen Code forken, sondern einen kleinen Block-Drag-Handle auf **demselben prag
 bauen, der im Sidebar-Doctree schon produktiv läuft** (+ auto-scroll), gekoppelt an
 ProseMirror-Node-Move-Transaktionen.
 
-- **Pro:** **pragmatic-dnd ist touch-nativ** (bester Touch-Unterbau, exakt die Touch-Anforderung);
-  **keine y-tiptap-Kopplung, keine Collab-Migration**; nutzt **vorhandene, erprobte Infra**;
+- **Pro:** **pragmatic-dnd ist der beste verfügbare Touch-Unterbau** (im Sidebar erprobt; aber
+  native-HTML-DnD-basiert, nicht magisch touch-nativ — s. o.); **keine y-tiptap-Kopplung, keine
+  Collab-Migration**; nutzt **vorhandene, erprobte Infra**;
   SSR/Lazy bleiben unverändert (pragmatic-dnd ist browser-only, in `onMount` montiert); kleiner
   Blast-Radius (Bug bricht nur Dragging).
 - **Contra/Preis:** ihr besitzt die **„Position-bei-Drop"-Logik** selbst (`posAtCoords` am Drop;
@@ -97,7 +105,8 @@ ProseMirror-Node-Move-Transaktionen.
 **Gewählt: Option 3.** Begründung:
 
 1. **Touch** ist die eigentliche Anforderung und in 1 & 2 ohnehin Eigenarbeit — pragmatic-dnd ist
-   dafür die beste Basis (touch-nativ), nicht der maus-zentrierte Fork.
+   dafür die beste verfügbare Basis (im Sidebar erprobt), nicht der maus-zentrierte Fork. (Aber:
+   touch ist Eigenarbeit, nicht geschenkt — s. Querschnitts-Korrektur oben.)
 2. **Kein Eingriff in Live-Collab** (das Hochrisiko-Subsystem) und **kein erneutes SSR/Lazy-Problem**.
 3. **Wiederverwendung erprobter Infra** (der Sidebar-Handle „läuft super") statt neuer Kopplung an
    `y-tiptap`/`extension-collaboration`.
@@ -155,3 +164,120 @@ braucht). Drag-Handle dann obendrauf.
 - **Option 2 (Collab-Migration):** nur als eigenständiges Architektur-Projekt rechtfertigbar, nicht
   als Mittel zum Zweck „Drag-Handle". Hauptkosten: gefährlichstes Subsystem anfassen + SSR/Lazy neu
   lösen + Cursor/Undo neu.
+
+---
+
+## 7. Implementierungsstand v1 (2026-06-20) — was gebaut wurde, bewusste Limitierungen, Methodik
+
+### Was geliefert ist
+
+- **`block-move.ts`** — DOM-freier, unit-getesteter Mover (`moveBlockToIndex` + `moveTopLevelBlock`)
+  und die `BlockMove`-Extension mit Commands `moveBlockUp`/`moveBlockDown` und Shortcuts
+  **`Alt+Shift+↑/↓`** (nicht plain `Alt+↑/↓` — das ist auf macOS Wort-Navigation im
+  contenteditable). 12 Tests grün. Das ist der a11y-Pflichtpfad (Keyboard).
+- **`block-drag-handle.ts`** — dünner Greifer auf `@atlaskit/pragmatic-drag-and-drop` (+ auto-scroll),
+  **am Cursor-Block verankert** (Selection), zusätzlich hover-aware; Drop dispatcht **dieselbe**
+  `moveBlockToIndex`-Transaktion (DRY mit der Tastatur). Discoverability: `title`/`aria-label` nennen
+  den Shortcut.
+
+### Zwei Implementierungs-Erkenntnisse (am laufenden Editor verifiziert)
+
+1. **Greifbarkeit:** Der Greifer lebt im linken Margin, **außerhalb `view.dom`**. `view.dom`-Hover-
+   Events lassen ihn in der Lücke verschwinden, bevor man ihn greift. Lösung: Verankerung an der
+   **Cursor-Position** (überlebt Mausbewegung, funktioniert für Touch via Tap) + `document`-weiter
+   `mousemove` mit „aktiver Zone" (Editor-Box + Greifer-Reach) statt `view.dom`-`mouseleave`.
+2. **Drop-Targeting:** `view.posAtCoords` liefert **`null` im Padding/Gutter** (z. B. Drop unter dem
+   letzten Block). Ersetzt durch **Block-Geometrie-Suche** (`dropTargetIndex`): über die
+   Top-Level-Block-DOMs iterieren, Einfüge-Slot aus der Y-Koordinate (Midpoint-Regel) — robust auch
+   im Leerraum.
+
+### Bewusste Limitierungen (v1)
+
+- **Nur Top-Level-Blöcke.** Cursor/Drag in einer Liste/Tabelle/Callout bewegt den **gesamten**
+  Top-Level-Block (z. B. die ganze `bulletList`), **nicht** ein einzelnes `listItem`. Am Code-Pfad
+  verifiziert: `bulletList` wird als Anker erkannt, ganze Liste verschieben funktioniert; Item-in-Liste
+  ist außerhalb v1. **Akzeptiert** (nicht kriegsentscheidend), hier bewusst dokumentiert.
+- **Touch:** Greifer wird per Cursor-Anker sichtbar (Tap in Block), aber das **Greifen** per Touch ist
+  nicht garantiert (iOS-Long-Press wahrscheinlich ok, Android schwach — native-HTML-DnD, s. §1).
+  Keine Pauschallösung; bewusst offen.
+- **Collab-Drop-Fenster:** Drop nutzt absolute PM-Positionen (kein Relativ-Position-Mapping). Für
+  kleine Teams akzeptiert (s. §5).
+
+### Methodik-Vergleich (auf Wunsch — wie lösen es die etablierten Editoren?)
+
+- **Offizielle TipTap-Extension (`@tiptap/extension-drag-handle`)** delegiert an **ProseMirrors
+  natives Drag&Drop**: Dragstart setzt eine **`NodeSelection`** auf den Block → PM serialisiert ihn
+  als `Slice` → Drop ruft **`dropPoint(doc, pos, slice)`** auf, das die **schema-gültige** Einfüge-
+  stelle findet (inkl. verschachtelt). Block-Scope (`listItem` statt ganze Liste) liefert
+  `@tiptap/extension-node-range`. Genau diese node-range/collab-Kopplung ist der Grund, warum die
+  Extension nicht in unseren rohen y-prosemirror-Stack fällt (s. §1/§2).
+- **Lexical (`LexicalDraggableBlockPlugin`)** macht es **konzeptionell wie wir**: Hover → nächsten
+  **Top-Level-Block**, Drop-Indikator-Linie, **Midpoint-Regel** für davor/danach,
+  `insertBefore/insertAfter`. Lexicals offizielles Plugin ist **ebenfalls bewusst top-level-only** —
+  Item-in-Liste ist dort auch nicht out-of-the-box gelöst.
+- **Einordnung:** Unser v1 = die **Lexical-Methodik**, ohne Fremd-Stack. Der saubere (nicht-hacky)
+  Weg zu **Item-Granularität** ist **nicht** verschachteltes `delete+insert`, sondern `dropPoint` als
+  reine Hilfsfunktion zu nutzen — Plan in §8.
+
+---
+
+## 8. Phase-2-Plan — Item-Granularität (verschachtelte Blöcke verschieben)
+
+**Ziel:** Ein einzelnes `listItem` (und analog Blockquote-/Callout-Kind) verschieben statt immer den
+ganzen Top-Level-Block. **Aufnehmbares Ticket.**
+
+### Leitentscheidung (Methodik)
+
+**pragmatic-dnd bleibt** (kein PM-natives Drag, kein `NodeSelection`-Pfad → das würde mit
+pragmatic-dnd um den nativen Drag konkurrieren). Wir nutzen aus ProseMirror **nur `dropPoint(doc,
+pos, slice)` als reine Funktion**: pragmatic liefert die Drop-Koordinaten, wir bilden den Quell-Slice
+selbst und fragen `dropPoint` nach der **schema-gültigen** Einfügestelle. `dropPoint` ist über
+`@tiptap/pm/transform` verfügbar (verifiziert) — **keine neue Dependency**. Damit übernimmt PM die
+Schema-Validierung (Item bleibt Item, Herauslösen wird zu Paragraph etc.), statt dass wir nested
+Index-Arithmetik selbst bauen (= der Frankenstein, den wir vermeiden).
+
+### Schritte
+
+1. **`block-move.ts` verallgemeinern** — neben `moveBlockToIndex` (top-level, bleibt) eine
+   `moveNodeRange(state, fromPos, toPos)`:
+    - Quell-Node-Range aus `fromPos` bestimmen (`NodeRange`/`$pos.blockRange`), als `Slice` schneiden.
+    - Ziel über `dropPoint(state.doc, toPos, slice)` zur gültigen Position normalisieren; `null` → no-op.
+    - `delete` der Quell-Range, dann `insert` des Slice an der nach dem Delete gemappten Zielposition
+      (`tr.mapping.map`), Selektion auf den bewegten Node setzen. **DOM-frei, unit-testbar** wie jetzt.
+2. **Greifer-Anker verallgemeinern** (`block-drag-handle.ts`) — statt fix `before(1)` den **tiefsten
+   sinnvoll bewegbaren Block** unter Cursor/Pointer wählen: das ist der Block, dessen Parent mehrere
+   gleichartige Kinder hat (Listenelement in Liste), sonst Fallback auf den Top-Level-Block. Greifer
+   erscheint dann **pro Item**.
+3. **Drop-Targeting auf echte PM-Position** — `dropTargetIndex` (Y→Top-Level-Index) ersetzen/ergänzen
+   durch Y→`view.posAtCoords`/`coordsAtPos`-Suche, die auch **zwischen Items** eine Position liefert;
+   diese Position geht in `dropPoint` (Schritt 1).
+4. **UX-Regeln festlegen** (vor dem Code entscheiden, sonst Beliebigkeit):
+    - Item in derselben Liste rauf/runter — **Pflicht**.
+    - Item zwischen zwei Listen — wahrscheinlich ja (gleicher Typ).
+    - Item **aus** der Liste herauslösen (neben einen Paragraph droppen) → wird zu Paragraph? Oder
+      verboten? **Default-Vorschlag: verboten in Phase 2** (nur innerhalb Listen-Kontext bewegen),
+      Herauslösen = Phase 3.
+    - Verschachtelte Listen (Item mit Unterliste) — Slice nimmt den Teilbaum mit; via `dropPoint`
+      schema-gültig, aber explizit testen.
+5. **Drop-Indikator-Linie** — dünne Linie an der `dropPoint`-Position (statt nur Greifer-Highlight),
+   damit das Ziel bei Items sichtbar ist. `coordsAtPos(dropPos)` → absolute Linie (wie `dropcursor`,
+   aber für unseren pragmatic-Pfad).
+6. **Tests** — `moveNodeRange`: Item rauf/runter, erstes/letztes Item, zwischen Listen, Item mit
+   Unterliste, no-op (eigener Slot), ungültiges Ziel (`dropPoint`=null). DOM-frei mit Minimal-Schema
+   (`bulletList`/`listItem`/`paragraph`).
+7. **Keyboard mitziehen** — `moveBlockUp/Down` so erweitern, dass `Alt+Shift+↑/↓` mit Cursor in einem
+   Item das **Item** bewegt (innerhalb der Liste), nicht die ganze Liste. Gleiche `moveNodeRange`-Basis.
+
+### Risiken / offen
+
+- **Herauslösen-Semantik** ist die Haupt-UX-Frage (s. 4). Phase 2 bewusst eng halten.
+- **Collab:** unverändert die absolute-Position-Frage aus §5 (kein neues Problem, aber auch nicht
+  gelöst).
+- **Tabellen** bleiben außen vor (Zell-Selektion nicht kapern).
+
+### Aufwand (Schätzung)
+
+~**2–3 Tage** sauber + getestet (Schritte 1–3, 6, 7 + Live-Politur); ~**1 Tag** für einen rohen
+ersten Wurf „Item rauf/runter in derselben Liste" ohne Drop-Linie/Herauslösen. Drag-UX braucht
+Live-Iteration (v1 brauchte mehrere Runden für Greifbarkeit + Drop-im-Padding); Bandbreite eher nach
+oben offen.
