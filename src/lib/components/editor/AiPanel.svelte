@@ -67,18 +67,15 @@
 
 	const MAX_CHARS = 4000;
 
+	// Labels AND prompts are localized — a German button must insert a German
+	// prompt (a localized instruction keeps the model answering in the user's
+	// language for a same-language document).
 	const QUICK_PROMPTS = $derived([
-		{
-			label: m.ai_fix_spelling(),
-			prompt: 'Fix all spelling and grammar mistakes. Do not change the meaning or structure.',
-		},
-		{
-			label: m.ai_rewrite(),
-			prompt: 'Rewrite this to be clearer, more concise, and better structured.',
-		},
-		{ label: m.ai_summarize(), prompt: 'Write a concise summary of this.' },
-		{ label: m.ai_simplify(), prompt: 'Simplify the language so it is easy to understand.' },
-		{ label: m.ai_continue(), prompt: 'Continue writing naturally from where the text ends.' },
+		{ label: m.ai_fix_spelling(), prompt: m.ai_fix_spelling_prompt() },
+		{ label: m.ai_rewrite(), prompt: m.ai_rewrite_prompt() },
+		{ label: m.ai_summarize(), prompt: m.ai_summarize_prompt() },
+		{ label: m.ai_simplify(), prompt: m.ai_simplify_prompt() },
+		{ label: m.ai_continue(), prompt: m.ai_continue_prompt() },
 	]);
 	const charCount = $derived(message.length);
 	const hasSelection = $derived(editor !== null && !editor.state.selection.empty);
