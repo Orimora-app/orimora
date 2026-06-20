@@ -126,7 +126,7 @@ Reihenfolge nach Risiko (niedrig → hoch), jeweils eigener Commit + Test:
 6. AI-Panel-`fixed`-Layout vorerst beibehalten (wird in P3 zum Tab) **oder** direkt in die Spalte
    ziehen — je nachdem, was in P3 sauberer ist.
 
-### Phase 2.5 — AiPanel intern zerlegen (NEU — VOR P3; verhaltensneutral)
+### Phase 2.5 — AiPanel intern zerlegen (NEU — VOR P3; verhaltensneutral) — ✅ ERLEDIGT
 
 Reihenfolge-Entscheidung (2026-06-20): **erst zerlegen, dann integrieren.** Der `AiPanel` ist
 selbst ein 1677-Zeilen-Monolith — derselbe „kein Monolith"-Anspruch wie bei der doc-page gilt.
@@ -135,12 +135,30 @@ wird dadurch eine fokussierte Verhaltensänderung auf sauberer Basis statt am Mo
 Kritisch geprüft gegen „erst integrieren": Letzteres baut die Tab-Integration am Monolithen
 (riskanter) und zerlegt danach im komplexeren Tab-Kontext — B (zerlegen zuerst) gewinnt.
 
-1. **Logik → pure `.ts`** (getestet): `ai-stream` (SSE/Abort/Status-Maschine),
-   `ai-markdown` (MarkdownIt + DOMPurify → HTML/Node), Editor-Ops (Insert/Replace/Discard).
-2. **UI → Unter-Komponenten:** Kontext-Chips, Quick-Prompts, Preview, Eingabe-Zeile, Aktionen.
-3. `AiPanel` bleibt schlanke Orchestrierung **+ der Layout/Resize/Drag-Handle-Rumpf** (bewusst
-   NICHT mit-zerlegt — fällt in P3 weg, sonst Doppelarbeit).
-4. Bleibt ein fixed Panel → identisches Verhalten.
+**Umsetzung (Commits `3e770ab`, `cbd490d`):**
+
+1. **Markdown-Dedup:** AiPanel hielt eigene Kopien der Markdown-Helfer — jetzt single source in
+   `ai-insert.ts` (`markdownToSafeHtml`/`stripWrappingCodeBlock`/`looksLikeHtml`/
+   `rewriteMermaidFences`, exportiert + getestet).
+2. **Logik → Reactive-Class:** `ai-assistant.svelte.ts` (`AiAssistant`) kapselt den
+   Request-Lifecycle (message/preview/panelState/contextMode, submit/cancel/discard,
+   Insert-Varianten). Pure Entscheidungslogik (State-Transitionen, canSubmit, Context-Preview) in
+   `ai-assistant.ts` — getestet (pure-`.ts` getestet, `.svelte.ts`-Glue nicht, da vitest ohne
+   Svelte-Plugin läuft).
+3. **SSE-Dedup:** die Class nutzt das bestehende `streamAiChat()` statt einer eigenen
+   `parseSSEStream`-Kopie. `streamAiChat` behaviour-neutral erweitert (`onState('finalizing')` +
+   `AiStreamError` mit Partial-Payload). Drei Aufrufer (AiPanel/slash/selection) teilen jetzt eine
+   SSE-Quelle.
+4. AiPanel: **1677 → 1340 Z.** (davon ~696 scoped CSS, ~250 Layout/Resize-Script, ~353 Template).
+   Logik-Monolith beseitigt.
+
+**Bewusste Abweichung vom ursprünglichen Schritt 2 („UI → Unter-Komponenten"):** Der reine
+Template-Split (Kontext-Chips/Quick-Prompts/Preview/Input/Aktionen) wird **nicht** standalone
+gemacht, sondern **in P3 mitgezogen**. Begründung: In P3 wird der Panel-_Inhalt_ in den KI-Tab
+umgezogen und der Layout/Resize-Rumpf fällt weg; ein Split jetzt würde `ai` durch 5 Komponenten
+verdrahten und in P3 erneut umverdrahten (Doppel-Churn). Das eigentliche Ziel von P2.5 — kein
+Logik-Monolith mehr — ist erreicht; die Content-Subkomponenten entstehen in P3, wo sie echte
+Komplexität reduzieren.
 
 ### Phase 3 — KI als 5. Tab (korrigiert)
 
@@ -164,6 +182,24 @@ Kritisch geprüft gegen „erst integrieren": Letzteres baut die Tab-Integration
 3. Escape/Backdrop nur im Drawer (Mobile); im docked-Desktop kein Backdrop, Content interaktiv.
 4. a11y: Fokus-Management (Tab-Wechsel, Drawer-Trap nur mobil), ARIA, Touch-Targets ≥44px.
 5. Tests + kritischer lokaler Durchlauf (375/768/1280).
+
+### Phase 5 — Abschluss-Review (Qualität & Monolithen) — am Ende des Gesamt-Features
+
+Nach P4 ein expliziter Review-Durchgang über **alle** im Feature berührten/entstandenen Dateien
+(doc-page, DocSidePanel, AiPanel + `ai-*`-Module, docPanel-Store, neue Subkomponenten):
+
+1. **Monolith-Check:** Zeilenzahl + Single-Responsibility je Datei; verbliebene Groß-Templates
+   (AiPanel-Content → Subkomponenten aus P3?) und Groß-CSS prüfen.
+2. **DRY/Separation:** keine wieder eingeschlichenen Duplikate (Markdown/SSE/Resize/Insert);
+   Logik in pure `.ts` + getestet, Glue dünn.
+3. **Sicherheit:** `{@html}`-Pfade (DOMPurify), SSRF/Outbound unverändert sicher, keine
+   Secrets/PII im Log.
+4. **Verhaltensneutralität bestätigen:** Diff gegen Feature-Start, keine ungewollten UX-Änderungen.
+5. **Gates:** voller `yarn lint` (Architektur-Gates), svelte-check, Coverage-Schwellen, E2E der
+   kritischen Doc-Flows.
+
+> Vom User beauftragt (2026-06-20): „am Ende des gesamten Features alles nochmal auf Qualität,
+> Monolithen etc. prüfen."
 
 ---
 
@@ -199,4 +235,5 @@ Kritisch geprüft gegen „erst integrieren": Letzteres baut die Tab-Integration
 - Sollen Breadcrumb/Meta-Bar im docked-Desktop **nur** über der Content-Spalte stehen (empfohlen) oder
   über die volle Breite inkl. Panel? (P2)
 - Default-Tab beim ersten Öffnen pro User? (P4 — `docPanelTab`)
-- AI-Panel interne Zerlegung (1677 Z.) — eigener späterer Refactor? (Nach P3, optional)
+- ~~AI-Panel interne Zerlegung (1677 Z.)~~ — ✅ erledigt in P2.5 (Logik in `AiAssistant`-Class +
+  pure `ai-assistant.ts`; SSE/Markdown dedupliziert). Content-Subkomponenten folgen in P3.
