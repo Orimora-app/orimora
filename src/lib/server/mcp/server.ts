@@ -31,6 +31,7 @@ import {
 	emitDocumentCreated,
 	emitDocumentContentUpdated,
 } from '$lib/server/services/document-events';
+import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
 import type { ServiceActor } from '$lib/server/services/access-control';
 import { canReadDocument, canAccessCollection } from '$lib/server/services/access-control';
 import { listCollections, findCollection } from '$lib/server/services/collections';
@@ -1175,7 +1176,14 @@ export async function createMcpServer(
 			if (body.content || body.text !== undefined) {
 				const docContent = (body.content ?? existing.content ?? {}) as object;
 				const docText = body.text ?? existing.text ?? '';
-				await saveDocumentContent(db, actor, id, docContent, docText);
+				const saved = await saveDocumentContent(db, actor, id, docContent, docText);
+				// N-4: notify readers like the REST/v1 routes (gated on a real change).
+				await dispatchDocumentUpdatedForActor(
+					db,
+					actor,
+					id,
+					saved?.contentChanged ?? false
+				);
 			}
 
 			const metaUpdate: Record<string, unknown> = {};
@@ -1301,11 +1309,13 @@ export async function createMcpServer(
 	async function saveMarkdownBody(id: string, newMarkdown: string) {
 		const content = markdownToTiptapJson(newMarkdown) as Record<string, unknown>;
 		const plain = tiptapJsonToPlainText(content);
-		await saveDocumentContent(db, actor, id, content, plain);
+		const saved = await saveDocumentContent(db, actor, id, content, plain);
 		// A3-H-21: every partial-edit tool (append/prepend/insert_after_heading)
 		// routes through here, so emitting the canonical update event once covers
 		// them all — webhooks now fire for MCP body edits.
 		emitDocumentContentUpdated(db, actor.teamId, actor.userId, id);
+		// N-4: notify readers like the REST/v1 routes (gated on a real change).
+		await dispatchDocumentUpdatedForActor(db, actor, id, saved?.contentChanged ?? false);
 	}
 
 	server.registerTool(

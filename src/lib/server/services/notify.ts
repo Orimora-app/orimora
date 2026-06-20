@@ -634,6 +634,52 @@ export function dispatchDocumentUpdatedNotifications(
 }
 
 /**
+ * N-4: trigger consistency for write paths that only have a {@link ServiceActor}
+ * (no request-level user name/title) — notably the MCP tools. Looks up the doc
+ * title + the actor's display label, then fans out exactly like the REST/v1
+ * routes (same cooldown + coalescing apply). Gated on `contentChanged` so a
+ * no-op write never notifies. Without this, whether teammates were notified
+ * depended on the save path (REST/v1 yes, MCP no).
+ */
+export async function dispatchDocumentUpdatedForActor(
+	db: Db,
+	actor: { userId: string; teamId: string },
+	documentId: string,
+	contentChanged: boolean
+): Promise<void> {
+	if (!contentChanged) return;
+	try {
+		const [doc] = await db
+			.select({ title: documents.title })
+			.from(documents)
+			.where(
+				and(
+					eq(documents.id, documentId),
+					eq(documents.teamId, actor.teamId),
+					isNull(documents.deletedAt)
+				)
+			)
+			.limit(1);
+		if (!doc) return;
+		const [u] = await db
+			.select({ name: users.name, email: users.email })
+			.from(users)
+			.where(eq(users.id, actor.userId))
+			.limit(1);
+		const actorLabel = u?.name?.trim() || u?.email || 'Someone';
+		dispatchDocumentUpdatedNotifications(db, {
+			teamId: actor.teamId,
+			actorId: actor.userId,
+			actorLabel,
+			documentId,
+			documentTitle: doc.title ?? 'Untitled',
+		});
+	} catch (err) {
+		logger.warn('dispatchDocumentUpdatedForActor failed', { documentId, error: err });
+	}
+}
+
+/**
  * Notifies teammates (who can read the document) that it was published.
  */
 export function dispatchDocumentPublishedNotifications(

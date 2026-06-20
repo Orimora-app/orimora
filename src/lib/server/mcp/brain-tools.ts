@@ -22,6 +22,7 @@ import type { ValidatedApiKey } from '$lib/server/services/api-keys';
 import { hasScope } from '$lib/server/services/api-keys';
 import { documents } from '$lib/server/db/schema';
 import { createDocument, listDocuments, saveDocumentContent } from '$lib/server/services/documents';
+import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
 import {
 	emitDocumentCreated,
 	emitDocumentContentUpdated,
@@ -110,10 +111,12 @@ async function saveMarkdownBody(
 ): Promise<void> {
 	const content = markdownToTiptapJson(newMarkdown) as Record<string, unknown>;
 	const plain = tiptapJsonToPlainText(content);
-	await saveDocumentContent(db, actor, id, content, plain);
+	const saved = await saveDocumentContent(db, actor, id, content, plain);
 	// A3-H-21: brain append paths (quick_capture / journal_append into an existing
 	// doc) must fire the canonical update event like every other write surface.
 	emitDocumentContentUpdated(db, actor.teamId, actor.userId, id);
+	// N-4: notify readers like the REST/v1 routes do (gated on a real change).
+	await dispatchDocumentUpdatedForActor(db, actor, id, saved?.contentChanged ?? false);
 }
 
 function deriveTitle(content: string, fallback: string): string {
