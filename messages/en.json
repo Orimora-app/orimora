@@ -813,7 +813,6 @@
 	"settings_notifications_col_email": "Email",
 	"settings_notifications_col_push": "Push",
 	"settings_notifications_col_event": "Event",
-	"settings_notifications_email_off_hint": "Email is off by default for every event. Turn on the Email column for the events you want by mail.",
 	"settings_notifications_push_needs_subscription": "Push also requires enabling push on this device below.",
 	"settings_notifications_group_mentions": "Mentions & comments",
 	"settings_notifications_group_required": "Required reading",

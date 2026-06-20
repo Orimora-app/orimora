@@ -813,7 +813,6 @@
 	"settings_notifications_col_email": "E-Mail",
 	"settings_notifications_col_push": "Push",
 	"settings_notifications_col_event": "Ereignis",
-	"settings_notifications_email_off_hint": "E-Mail ist für jedes Ereignis standardmäßig aus. Aktiviere die E-Mail-Spalte für die Ereignisse, die du per Mail willst.",
 	"settings_notifications_push_needs_subscription": "Push erfordert außerdem, dass du Push auf diesem Gerät unten aktivierst.",
 	"settings_notifications_group_mentions": "Erwähnungen & Kommentare",
 	"settings_notifications_group_required": "Pflichtlektüre",

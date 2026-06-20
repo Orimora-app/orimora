@@ -97,8 +97,6 @@
 	<p class="page-desc">{m.settings_notifications_matrix_desc()}</p>
 
 	<div class="card">
-		<p class="email-hint">{m.settings_notifications_email_off_hint()}</p>
-
 		<form method="POST" use:enhance class="notif-form">
 			<div class="matrix-scroll">
 				<table class="matrix">
@@ -189,15 +187,6 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
 		padding: var(--space-6) var(--space-8);
-	}
-
-	.email-hint {
-		margin: 0 0 var(--space-5);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-md);
-		background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-		color: var(--color-text);
-		font-size: var(--text-sm);
 	}
 
 	.notif-form {

@@ -22,18 +22,7 @@ Wenn du den Bereich **MCP-Server** unter **Einstellungen → Entwickler** also n
 
 - **Eine:n Team-Admin** (oder die Berechtigung `developer.mcp`), um MCP einzuschalten — siehe oben.
 - **Für Cursor, Claude Desktop oder Obsidian:** nichts weiter — diese verbinden sich mit einem persönlichen **API-Key** (`kb_…`), den du unter **Einstellungen → Entwickler** erstellst.
-- **Für die Claude-Mobile-App oder claude.ai-Custom-Connectors:** dein Orimora muss unter einer **öffentlichen `https://`-Adresse** erreichbar sein. Smartphones erreichen kein `localhost`, und der OAuth-Login erfordert HTTPS. Beim Self-Hosting setzt du das über `APP_URL` (siehe Hinweis weiter unten); bei gehostetem Orimora ist das bereits so. Sonst nichts zu konfigurieren — Login und Discovery sind eingebaut, kein Key zum Kopieren.
-
-<Aside type="tip" title="Self-Hosting: welche `.env`-Settings MCP braucht">
-	**API-Key-MCP** (Cursor, Claude Desktop, Obsidian) braucht **keine MCP-spezifische `.env`** über
-	die Basis-Installation hinaus. Der **OAuth-Flow** (Claude Mobile / Custom Connectors) braucht
-	`APP_URL` auf deinem öffentlichen `https://`-Origin, und in Produktion solltest du ein eigenes
-	`MCP_OAUTH_TOKEN_SECRET` setzen. Alles andere — `MCP_OAUTH_ENABLED`, Token-/Refresh-/Code-TTLs,
-	`MCP_OAUTH_CORS_ORIGINS`, `MCP_OAUTH_ALLOWED_APP_SCHEMES`, `OAUTH_REGISTER_RATE_LIMIT_PER_HOUR`
-	— hat sinnvolle Defaults. Die vollständige Liste mit Defaults steht in [Konfiguration → MCP
-	OAuth](/de/guides/configuration/#mcp-oauth-claude-mobile--custom-connectors), und jeder Key ist
-	auch in `.env.example`.
-</Aside>
+- **Für die Claude-Mobile-App oder claude.ai-Custom-Connectors (OAuth):** dein Orimora muss unter einer **öffentlichen `https://`-Adresse** erreichbar sein, und beim Self-Hosting **musst du `APP_URL`** auf diesen öffentlichen Origin setzen — er ist der OAuth-Issuer; mit `APP_URL` auf `localhost` funktioniert der Mobile-Flow nicht. Das ist die einzige **erforderliche** Einstellung: OAuth ist standardmäßig an (`MCP_OAUTH_ENABLED`) und braucht **keinen separaten Key** zum Kopieren — das At-Rest-Token-Secret nutzt deine bestehenden Secrets, in Produktion ist ein eigenes `MCP_OAUTH_TOKEN_SECRET` aber empfohlen. Alle MCP-OAuth-Variablen samt Defaults: [Konfiguration → MCP OAuth](/de/guides/configuration/#mcp-oauth-claude-mobile--custom-connectors) (auch in `.env.example`).
 
 ## In drei Schritten einrichten
 
