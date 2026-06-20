@@ -11,6 +11,7 @@
 	import XpBar from '$lib/components/gamification/XpBar.svelte';
 	import { theme } from '$lib/stores/theme.svelte';
 	import { zen } from '$lib/stores/zen.svelte';
+	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
 	import CommandPalette from '$lib/components/ui/CommandPalette.svelte';
 	import CommandHint from '$lib/components/ui/CommandHint.svelte';
 	import NotificationBell from '$lib/components/ui/NotificationBell.svelte';
@@ -28,12 +29,15 @@
 	let drawerOpen = $state(false);
 	let isMobile = $state(false);
 
-	const SIDEBAR_WIDTH_KEY = 'sidebar-width';
-	const SIDEBAR_MIN = 200;
-	const SIDEBAR_MAX = 520;
-	const SIDEBAR_DEFAULT = 260;
-	let sidebarWidth = $state(SIDEBAR_DEFAULT);
-	let isResizing = $state(false);
+	// Resizable left sidebar — width + resizing state + persistence via the shared
+	// ResizablePanel hook (also used by the right document panel in P2).
+	const sidebar = new ResizablePanel({
+		storageKey: 'sidebar-width',
+		min: 200,
+		max: 520,
+		initial: 260,
+		side: 'left',
+	});
 	let searchValue = $state('');
 	let paletteOpen = $state(false);
 	let userMenuOpen = $state(false);
@@ -71,41 +75,14 @@
 		mq.addEventListener('change', handler);
 
 		// Restore persisted sidebar width
-		const stored = localStorage.getItem(SIDEBAR_WIDTH_KEY);
-		if (stored) {
-			const w = parseInt(stored, 10);
-			if (w >= SIDEBAR_MIN && w <= SIDEBAR_MAX) sidebarWidth = w;
-		}
+		sidebar.hydrate();
 
 		return () => mq.removeEventListener('change', handler);
 	});
 
 	function startResize(e: PointerEvent) {
 		if (isMobile || !sidebarOpen) return;
-		e.preventDefault();
-
-		const startX = e.clientX;
-		const startWidth = sidebarWidth;
-		isResizing = true;
-
-		function onMove(ev: PointerEvent) {
-			const delta = ev.clientX - startX;
-			sidebarWidth = Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, startWidth + delta));
-		}
-
-		function onUp() {
-			isResizing = false;
-			localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth));
-			window.removeEventListener('pointermove', onMove);
-			window.removeEventListener('pointerup', onUp);
-			document.body.style.cursor = '';
-			document.body.style.userSelect = '';
-		}
-
-		window.addEventListener('pointermove', onMove);
-		window.addEventListener('pointerup', onUp);
-		document.body.style.cursor = 'col-resize';
-		document.body.style.userSelect = 'none';
+		sidebar.start(e);
 	}
 
 	$effect(() => {
@@ -271,8 +248,8 @@
 	class="app-shell"
 	class:sidebar-collapsed={!isMobile && !sidebarOpen}
 	class:zen-mode={zen.active}
-	class:is-resizing={isResizing}
-	style="--sidebar-width: {sidebarWidth}px"
+	class:is-resizing={sidebar.resizing}
+	style="--sidebar-width: {sidebar.width}px"
 >
 	<!-- Mobile backdrop -->
 	{#if isMobile && drawerOpen}
