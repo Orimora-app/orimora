@@ -1026,7 +1026,11 @@
 
 	.editor-content :global(.ProseMirror ul[data-type='taskList'] li > label) {
 		flex-shrink: 0;
-		margin-top: 3px;
+		/* Vertically centre the 16px checkbox against the first text line,
+		   independent of the (large) editor font size. px fallback for browsers
+		   without the `lh` unit. */
+		margin-top: 4px;
+		margin-top: calc((1lh - 16px) / 2);
 	}
 
 	.editor-content :global(.ProseMirror ul[data-type='taskList'] li > div) {
