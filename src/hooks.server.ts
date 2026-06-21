@@ -9,9 +9,8 @@ import { env } from '$env/dynamic/private';
 import { paraglideMiddleware } from '$lib/paraglide/server.js';
 import { getDb } from '$lib/server/db';
 import { validateSession, SESSION_COOKIE } from '$lib/server/auth/session';
-import { validateApiKey } from '$lib/server/services/api-keys';
-import { validateScimToken } from '$lib/server/services/scim-tokens';
-import { checkRateLimit, peekRateLimit, recordRateLimitHit } from '$lib/server/rate-limit';
+import { checkRateLimit } from '$lib/server/rate-limit';
+import { resolveApiKeyAuth, resolveScimTokenAuth } from '$lib/server/auth/bearer-auth-gate';
 import { startWorkers, stopWorkers } from '$lib/server/queues';
 import { warmRedis } from '$lib/server/redis';
 import { closeTransporter } from '$lib/server/email';
@@ -21,7 +20,6 @@ import { pushAutoSendSubscriber } from '$lib/server/subscribers/push-auto-send.s
 import { gitMirrorFolderSubscriber } from '$lib/server/subscribers/git-mirror-folder.subscriber';
 import { handleCollabUpgrade } from '$lib/server/collaboration/hocuspocus';
 import { logger } from '$lib/server/logger';
-import { pseudonymiseIpForLogs } from '$lib/server/auth/log-pii';
 import { isProd, config, isMcpOAuthEnabled } from '$lib/server/config';
 import {
 	protectedResourceMetadata,
@@ -29,8 +27,7 @@ import {
 } from '$lib/server/auth/oauth/discovery';
 import { seedBadges, awardPoints } from '$lib/server/gamification/service';
 import { bootstrapSystemGroups } from '$lib/server/setup/bootstrapSystemGroups';
-import { users } from '$lib/server/db/schema';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
 import { runWithRequestContext, getCorrelationId } from '$lib/server/observability/request-context';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
@@ -204,19 +201,9 @@ const i18nHandle: Handle = async ({ event, resolve }) => {
 const API_RATE_LIMIT_MAX = 100;
 const API_RATE_LIMIT_WINDOW_SEC = 60;
 
-/**
- * Per-IP failure-only counter for the Bearer-token auth path (F-01-012).
- * After this many rejected API-key validations within the window, the
- * hook short-circuits subsequent attempts from that IP without doing the
- * DB lookup. A legitimate caller with a valid key is never throttled
- * because successful validations do NOT bump the counter.
- *
- * Window of 5 min × 10 fails ≈ 1 attempt every 30s before throttle —
- * harmless for any real-world misconfigured client (one retry burst on
- * deploy), brutal for any brute-force scanner.
- */
-const API_KEY_FAIL_LIMIT = 10;
-const API_KEY_FAIL_WINDOW_SEC = 300;
+// The Bearer-token brute-force gate (F-01-012) now lives in
+// `$lib/server/auth/bearer-auth-gate` (resolveApiKeyAuth / resolveScimTokenAuth)
+// so its branches are unit-testable; the hook just calls it (TA-04).
 
 const dbHandle: Handle = async ({ event, resolve }) => {
 	event.locals.db = getDb();
@@ -342,110 +329,25 @@ const authHandle: Handle = async ({ event, resolve }) => {
 		event.url.pathname === '/api/attachments.upload';
 
 	if (authHeader?.startsWith('Bearer kb_') && isApiKeyRoute) {
-		const clientIpRaw = event.getClientAddress();
-		// A3-L-18: keep the raw IP only for the (non-logged) rate-limit key; the
-		// non-redacting logger gets a pseudonymised, still-correlatable token.
-		const clientIp = pseudonymiseIpForLogs(clientIpRaw);
-		const failKey = `apikey-fail:ip:${clientIpRaw}`;
-
-		// API-key brute-force gate: fail-closed on Redis-down (F-03-012).
-		// A fail-open path here would let an attacker enumerate API keys at
-		// line speed during any Redis outage. We treat the unavailable
-		// throttle as "throttle-engaged" → skip the DB lookup, bounce the
-		// request (no apiKey on locals → 401 from the route).
-		const peek = await peekRateLimit(failKey, {
-			max: API_KEY_FAIL_LIMIT,
-			failClosed: true,
-		});
-		if (!peek.allowed) {
-			logger.warn('API key brute-force throttle hit — skipping DB lookup', {
-				clientIp,
-				failures: peek.current,
-			});
-			return resolve(event);
-		}
-
+		// Brute-force gate + validation extracted to a unit-testable module
+		// (TA-04). On throttle/failure no user is set → the route's requireUser
+		// rejects in constant time without the DB-load amplification.
 		const raw = authHeader.slice('Bearer '.length);
-		try {
-			const validated = await validateApiKey(event.locals.db, raw);
-			if (validated) {
-				const [user] = await event.locals.db
-					.select()
-					.from(users)
-					.where(and(eq(users.id, validated.userId), eq(users.teamId, validated.teamId)))
-					.limit(1);
-				if (user && !user.suspendedAt) {
-					// API-key auth intentionally does NOT preload capabilities
-					// (see /api/v1/me comment + ADR 0004). Routes that need
-					// them call requireApiOrCapability which loads on demand.
-					// The empty Set keeps the SessionUser shape satisfied.
-					event.locals.user = { ...user, capabilities: new Set<Capability>() };
-					event.locals.apiKey = validated;
-				} else if (user?.suspendedAt) {
-					await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
-					logger.warn('API key used by suspended user', { userId: user.id, clientIp });
-				} else {
-					await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
-					logger.warn('API key references missing user (orphaned key)', {
-						userId: validated.userId,
-						clientIp,
-					});
-				}
-			} else {
-				await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
-				logger.warn('API key validation failed', {
-					clientIp,
-					tokenPrefix: raw.slice(0, 8),
-				});
-			}
-		} catch (err) {
-			// H-1: an invalid key returns null; reaching here is an unexpected (most
-			// likely DB) failure → escalate, but still fail closed (record the hit).
-			await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
-			logger.error('API key validation error', { clientIp, error: err });
-			getErrorTracker().captureException(err, {
-				level: 'error',
-				transaction: 'auth.apiKey.validate',
-			});
+		const outcome = await resolveApiKeyAuth(event.locals.db, raw, event.getClientAddress());
+		if (outcome.user) {
+			event.locals.user = outcome.user;
+			event.locals.apiKey = outcome.apiKey;
 		}
 	}
 
 	// SCIM provisioning bearer token (E2.3) — `Bearer scim_…` on `/scim/v2/*`.
-	// Same fail-closed brute-force throttle as API keys; on success the token's
-	// team is exposed via `locals.scimToken` and every SCIM query scopes to it.
+	// Same fail-closed brute-force gate as API keys (extracted, TA-04); on success
+	// the token's team is exposed via `locals.scimToken` and scopes every query.
 	if (authHeader?.startsWith('Bearer scim_') && event.url.pathname.startsWith('/scim/v2')) {
-		const clientIpRaw = event.getClientAddress();
-		// A3-L-18: raw IP only for the rate-limit key; pseudonymise for the logger.
-		const clientIp = pseudonymiseIpForLogs(clientIpRaw);
-		const failKey = `scim-fail:ip:${clientIpRaw}`;
-		const peek = await peekRateLimit(failKey, { max: API_KEY_FAIL_LIMIT, failClosed: true });
-		if (!peek.allowed) {
-			logger.warn('SCIM token brute-force throttle hit — skipping DB lookup', {
-				clientIp,
-				failures: peek.current,
-			});
-			return resolve(event);
-		}
 		const raw = authHeader.slice('Bearer '.length);
-		try {
-			const validated = await validateScimToken(event.locals.db, raw);
-			if (validated) {
-				event.locals.scimToken = validated;
-			} else {
-				await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
-				logger.warn('SCIM token validation failed', {
-					clientIp,
-					tokenPrefix: raw.slice(0, 9),
-				});
-			}
-		} catch (err) {
-			// H-1: as above — escalate the unexpected (DB) failure, fail closed.
-			await recordRateLimitHit(failKey, API_KEY_FAIL_WINDOW_SEC);
-			logger.error('SCIM token validation error', { clientIp, error: err });
-			getErrorTracker().captureException(err, {
-				level: 'error',
-				transaction: 'auth.scimToken.validate',
-			});
+		const outcome = await resolveScimTokenAuth(event.locals.db, raw, event.getClientAddress());
+		if (outcome.scimToken) {
+			event.locals.scimToken = outcome.scimToken;
 		}
 	}
 

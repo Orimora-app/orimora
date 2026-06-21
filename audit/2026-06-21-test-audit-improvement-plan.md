@@ -77,13 +77,16 @@ ungetestet — thin route nach ADR 0003, aus Coverage ausgeschlossen.
 
 ### TA-04 — Brute-Force-Gate-Verdrahtung in `hooks.server.ts` ungetestet
 
-**Status: offen (Primitive bereits getestet).** Die Primitive (`peekRateLimit`,
-`recordRateLimitHit`, `failClosed`, F-01-012-Semantik) sind in
-`rate-limit.test.ts` solide abgedeckt. Ungetestet ist nur die **Verdrahtung**:
-dass ein `Bearer kb_` auf `/api/v1/*` den Gate wirklich einschaltet, dass
-erfolgreiche Validierung den Zähler **nicht** hochzählt, und dass alle
-Fehlerzweige (null / suspended / orphaned / DB-Fehler) einen Hit zählen.
-Empfehlung: testbare Naht aus der `Handle` extrahieren, dann Unit-Test.
+**Status: BEHOBEN (2026-06-21).** Die Primitive waren schon abgedeckt; die
+**Verdrahtung** saß ungetestet in der `Handle`. Beide Bearer-Gates (API-Key +
+SCIM-Token) sind jetzt in `$lib/server/auth/bearer-auth-gate.ts`
+(`resolveApiKeyAuth` / `resolveScimTokenAuth`) extrahiert — `hooks.server.ts` ruft
+sie nur noch auf (verhaltensgleich, volle Suite grün). Neue
+`bearer-auth-gate.test.ts` (echtes Redis + Test-DB) pinnt: gültiges Token
+authentifiziert **ohne** das Fehlerbudget zu verbrauchen, jeder Reject (ungültig /
+suspendierter Owner) zählt hoch, und nach `BEARER_FAIL_LIMIT` Fehlversuchen wird
+der DB-Lookup übersprungen (throttled) — auch für ein gültiges Token. Schließt
+zugleich den vom Security-Audit als P0 markierten SCIM-Token-Gate.
 
 ### TA-05 — Timing-safe Secret-Vergleiche (Reject-Pfad) — Audit-Annahme korrigiert
 
