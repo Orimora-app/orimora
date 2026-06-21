@@ -40,6 +40,28 @@ Removing a member from a group revokes capabilities that are not granted elsewhe
 	department-specific roles like "Content Team" or "Read-only Contractors".
 </Aside>
 
+## Workspace owner
+
+Every workspace has exactly one **owner** — by default the user who created it. The owner is a single, **protected** principal: they **cannot be suspended, demoted, or removed from the Admins group by anyone**, and they cannot delete their own account without transferring ownership first. This closes a gap where a second administrator could otherwise lock the founder out of their own workspace.
+
+The owner is shown with an **Owner** badge under **Settings → Members**, and member-management actions that would neutralise them are disabled there.
+
+This protection is **scoped to the owner only** — administrators can still manage each other as usual (the _last_ admin is always protected separately, so a workspace can never be left with zero admins).
+
+### Transfer ownership
+
+Only the current owner can hand the role over, under **Settings → Workspace → Transfer ownership**:
+
+- The new owner must be an existing, **active administrator** of the same workspace.
+- The action is **step-up** protected and recorded in the audit log (`team.ownership_transferred`).
+- After transferring, the previous owner becomes an ordinary administrator (and is now removable like any other).
+
+<Aside type="caution" title="Lost owner">
+	If the owner account is permanently inaccessible and nobody can transfer ownership in-app,
+	recovery is an **operator/database task**, not an in-app button — this is deliberate, so a
+	second administrator can't seize ownership. Operators: see the owner-recovery runbook.
+</Aside>
+
 ## Capabilities reference
 
 Capabilities are additive — a user has the **union** of all capabilities from all their groups.

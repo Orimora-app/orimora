@@ -61,14 +61,46 @@ Ein Workspace-Admin kann unter **Einstellungen → Workspace → Zwei-Faktor-Aut
 - **SSO-Logins sind nur ausgenommen, wenn der IdP MFA assertet** — meldet sich ein Mitglied über OIDC/SAML an und belegt die Assertion Multi-Faktor (`amr: ['mfa']`/ein anerkannter zweiter Faktor, oder ein MFA-`AuthnContextClassRef` wie die Multi-Auth-Klasse von Microsoft Entra), wird MFA an den IdP delegiert und es wird **kein** lokaler Faktor verlangt. Ein **Single-Factor**-SSO-Login gilt als noch-nicht-MFA, und das Mitglied landet wie alle anderen auf der lokalen Einrichtungsseite. Um sich auf diese Ausnahme zu verlassen, konfiguriere deinen IdP so, dass er MFA assertet.
 - Zum Aktivieren musst du selbst bereits einen zweiten Faktor haben (kein Self-Lockout); die Änderung ist **step-up**-geschützt und wird auditiert. Verliert ein Mitglied seinen Faktor, kann ein Admin dessen MFA zurücksetzen, damit es sich neu einrichten kann.
 
+## Step-Up (erneute Bestätigung)
+
+Manche Aktionen sind sensibel genug, dass eine gültige Session allein nicht ausreicht — Orimora verlangt unmittelbar davor eine **erneute Bestätigung des zweiten Faktors**, auch wenn du bereits angemeldet bist. Das begrenzt den Schaden einer geliehenen oder gekaperten Session.
+
+Step-Up schützt unter anderem: das Ändern deiner E-Mail, das Übertragen des Arbeitsbereich-Eigentums, das Wiederherstellen der E-Mail eines Mitglieds, das Umschalten der team-erzwungenen MFA, das Löschen des Arbeitsbereichs sowie das Verwalten von API-Keys / Entwickler-Einstellungen. Bei Bedarf wirst du nach einem Passkey oder einem aktuellen TOTP-/Backup-Code gefragt; die erneute Bestätigung bleibt für ein kurzes Zeitfenster gültig, sodass eine Reihe von Aktionen nicht wiederholt nachfragt.
+
+<Aside type="note">
+	Step-Up ist ein **weiches Gate** für Mitglieder **ohne** zweiten Faktor (damit Magic-Link-Nutzer
+	nie ausgesperrt werden) — _außer_ das Team erzwingt MFA, dann ist ein Faktor Pflicht. Erst das
+	Einrichten eines Passkeys oder TOTP (oben) macht Step-Up zu echtem Schutz für dein Konto.
+</Aside>
+
 ## Konto-Steuerung
 
 | Aktion                  | Wo                                                                                |
 | ----------------------- | --------------------------------------------------------------------------------- |
-| E-Mail ändern           | **Einstellungen → Profil** — bestätigt per signiertem E-Mail-Link                 |
+| E-Mail ändern           | **Einstellungen → Profil** — doppelte Bestätigung (siehe unten)                   |
 | Konto löschen           | **Einstellungen → Profil** — bestätigt per signiertem Link                        |
 | API-Keys verwalten      | **Einstellungen → Entwickler** — siehe [REST-API](/de/guides/api-overview/)       |
 | Autorisierte OAuth-Apps | **Einstellungen → Entwickler → Autorisierte Apps** — siehe [MCP](/de/guides/mcp/) |
+
+### E-Mail-Adresse ändern
+
+Die Änderung deiner E-Mail-Adresse unter **Einstellungen → Profil** erfordert die Zustimmung **beider** Postfächer, bevor sich etwas ändert — eine gekaperte Session allein kann dein Konto nicht an die Adresse eines Angreifers umbinden:
+
+1. Du gibst die neue Adresse ein. Orimora sendet **zwei** E-Mails:
+    - einen **Autorisierungs**-Link an deine **aktuelle** Adresse (zugleich Frühwarnung, mit einem _„das war ich nicht — ablehnen"_-Link), und
+    - einen **Verifizierungs**-Link an die **neue** Adresse (als Besitznachweis).
+2. Die Änderung wird **erst wirksam, wenn beide Links bestätigt sind** (in beliebiger Reihenfolge). Bis dahin bleibt deine Adresse unverändert.
+3. Nach der Umstellung geht eine Sicherheitsbenachrichtigung an deine **vorherige** Adresse.
+
+Wenn du einen zweiten Faktor hast, ist die Anforderung **Step-Up**-geschützt. Jeder Link ist einmalig nutzbar und nach 24 Stunden abgelaufen.
+
+<Aside type="note" title="E-Mail-Versand muss konfiguriert sein">
+	Das E-Mail-Wechsel-Formular ist — wie Einladungen und der Magic-Link-Login — **deaktiviert**,
+	solange der Betreiber kein SMTP konfiguriert hat. Siehe [Konfiguration →
+	SMTP](/de/guides/configuration/). Ist dein aktuelles Postfach dauerhaft unzugänglich, kann ein
+	**Systemadministrator** deine Adresse direkt unter **Einstellungen → Mitglieder** setzen
+	(Step-Up-geschützt und auditiert).
+</Aside>
 
 ## Konto oder Arbeitsbereich löschen
 
@@ -85,11 +117,12 @@ Das schützt dich vor einem einzelnen Fehlklick — und davor, dass eine Phishin
 
 Nach der Bestätigung wird dein Konto **gelöscht**, nicht nur verborgen: Name und E-Mail werden anonymisiert, sämtliche deiner Sessions werden widerrufen, deine API-Keys und Anmeldedaten werden ungültig, und jede laufende Kollaborations-Verbindung wird getrennt. Das ist ein echter DSGVO-Pfad zum Recht auf Löschung.
 
-<Aside type="caution" title="Letzter Administrator">
+<Aside type="caution" title="Letzter Administrator oder Eigentümer">
 	Wenn du der **einzige Administrator** deines Arbeitsbereichs bist, wird die Kontolöschung
-	abgelehnt — sonst bliebe der Arbeitsbereich ohne jemanden, der ihn verwalten kann. Übertrage
-	zuerst die Admin-Rechte an ein anderes Mitglied (oder lösche den Arbeitsbereich), und lösche
-	dann dein Konto.
+	abgelehnt — sonst bliebe der Arbeitsbereich ohne jemanden, der ihn verwalten kann. Dasselbe
+	gilt, wenn du der **Eigentümer** des Arbeitsbereichs bist (siehe [Berechtigungen →
+	Eigentümer](/de/guides/permissions/)): Übertrage zuerst das Eigentum (oder die Admin-Rechte) an
+	ein anderes Mitglied — oder lösche den Arbeitsbereich — und lösche dann dein Konto.
 </Aside>
 
 ### Arbeitsbereich löschen

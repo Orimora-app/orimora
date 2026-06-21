@@ -1,0 +1,69 @@
+---
+title: Team members
+description: Invite people to your workspace, manage their roles, suspend or reactivate accounts, and recover a member's email.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Manage who belongs to your workspace under **Settings → Members**. Roles and what each person can do are governed by groups and capabilities — see [Permissions & groups](/guides/permissions/). This page covers the day-to-day membership actions.
+
+## Invite a member
+
+With the **Invite Members** capability, open **Settings → Members** and send an invitation:
+
+1. Enter the person's **email address** and pick a starting role (**Member** or **Viewer** — promote to admin later via groups).
+2. Orimora emails them a **single-use invitation link** that expires after **7 days**.
+3. They accept, set up sign-in (magic link, passkey, or SSO), and join the workspace.
+
+Pending invitations are listed under the invite form, where you can **resend** (issues a fresh link) or **revoke** one.
+
+<Aside type="note" title="Email must be configured">
+	Invitations are sent by email, so the invite form is **disabled** until the operator has set up
+	SMTP. See [Configuration → SMTP](/guides/configuration/) and [Email & SMTP
+	troubleshooting](/guides/email-troubleshooting/). For automated onboarding from an identity
+	provider, use [SCIM provisioning](/guides/sso/) instead of manual invites.
+</Aside>
+
+## Roles at a glance
+
+The members list shows each person's role, their groups, and badges:
+
+- **Owner** — the protected workspace owner (one per workspace). Cannot be suspended, demoted, or removed; see [Workspace owner](/guides/permissions/#workspace-owner).
+- **You** — your own row.
+- Role label (Admin / Member / Viewer) derived from system-group membership.
+
+Change a member's role from the dropdown on their row (requires the appropriate group-management capability). You cannot change **your own** role or the **owner's** role here.
+
+## Suspend or reactivate
+
+With the **Suspend Members** capability you can **suspend** a member — they are signed out immediately (every session and credential is revoked) and cannot sign back in until reactivated. Reactivating restores access; their content and group memberships are untouched.
+
+Suspension is refused in three cases, to avoid locking the workspace out:
+
+- You cannot suspend **yourself**.
+- You cannot suspend the **last administrator**.
+- You cannot suspend the **workspace owner** (transfer ownership first).
+
+<Aside type="tip">
+	Suspension is the reversible "off switch". To permanently remove someone's personal data, they
+	run account deletion themselves (GDPR erasure) — see [Security](/guides/security/).
+</Aside>
+
+## Recover a member's email
+
+Orimora changes an email address only after [dual confirmation](/guides/security/#change-your-email-address) from both the old and the new mailbox. If a member's **old mailbox is permanently inaccessible**, they can no longer self-serve — so a **system administrator** can set their address directly:
+
+1. **Settings → Members** → the member's row → **Recover email**.
+2. Enter the new address and confirm. This is **step-up** protected.
+3. The change applies immediately (bypassing dual confirmation); the previous address is notified and the action is recorded in the audit log.
+
+<Aside type="caution">
+	This override exists for genuine lockouts. It bypasses the two-step confirmation by design, so
+	it is limited to system administrators and always audited.
+</Aside>
+
+## See also
+
+- [Permissions & groups](/guides/permissions/) — roles, capabilities, and the workspace owner
+- [Single sign-on (SSO)](/guides/sso/) — SCIM auto-provisioning and deprovisioning
+- [Security](/guides/security/) — sign-in, MFA, account controls

@@ -1,0 +1,71 @@
+---
+title: Teammitglieder
+description: Lade Personen in deinen Arbeitsbereich ein, verwalte ihre Rollen, sperre oder reaktiviere Konten und stelle die E-Mail eines Mitglieds wieder her.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Verwalte unter **Einstellungen → Mitglieder**, wer zu deinem Arbeitsbereich gehört. Rollen und was die Einzelnen tun dürfen, werden über Gruppen und Capabilities gesteuert — siehe [Berechtigungen & Gruppen](/de/guides/permissions/). Diese Seite behandelt die alltäglichen Mitglieder-Aktionen.
+
+## Ein Mitglied einladen
+
+Mit der Capability **Mitglieder einladen** öffnest du **Einstellungen → Mitglieder** und versendest eine Einladung:
+
+1. Gib die **E-Mail-Adresse** der Person ein und wähle eine Startrolle (**Mitglied** oder **Betrachter** — eine Beförderung zum Admin erfolgt später über Gruppen).
+2. Orimora sendet einen **einmalig nutzbaren Einladungslink**, der nach **7 Tagen** abläuft.
+3. Die Person nimmt an, richtet die Anmeldung ein (Magic-Link, Passkey oder SSO) und tritt dem Arbeitsbereich bei.
+
+Ausstehende Einladungen werden unter dem Einladungsformular gelistet; dort kannst du sie **erneut senden** (erzeugt einen frischen Link) oder **widerrufen**.
+
+<Aside type="note" title="E-Mail muss konfiguriert sein">
+	Einladungen werden per E-Mail versendet, daher ist das Einladungsformular **deaktiviert**,
+	solange der Betreiber kein SMTP eingerichtet hat. Siehe [Konfiguration →
+	SMTP](/de/guides/configuration/) und [E-Mail- &
+	SMTP-Fehlersuche](/de/guides/email-troubleshooting/). Für automatisiertes Onboarding aus einem
+	Identity-Provider nutze [SCIM-Provisioning](/de/guides/sso/) statt manueller Einladungen.
+</Aside>
+
+## Rollen auf einen Blick
+
+Die Mitgliederliste zeigt für jede Person Rolle, Gruppen und Badges:
+
+- **Eigentümer** — der geschützte Eigentümer des Arbeitsbereichs (einer pro Arbeitsbereich). Kann nicht suspendiert, herabgestuft oder entfernt werden; siehe [Eigentümer des Arbeitsbereichs](/de/guides/permissions/#eigentümer-des-arbeitsbereichs).
+- **Du** — deine eigene Zeile.
+- Rollen-Label (Admin / Mitglied / Betrachter), abgeleitet aus der Systemgruppen-Mitgliedschaft.
+
+Die Rolle eines Mitglieds änderst du über das Dropdown in seiner Zeile (erfordert die entsprechende Gruppen-Verwaltungs-Capability). Deine **eigene** Rolle und die des **Eigentümers** kannst du hier nicht ändern.
+
+## Sperren oder reaktivieren
+
+Mit der Capability **Mitglieder sperren** kannst du ein Mitglied **sperren** — es wird sofort abgemeldet (jede Session und jedes Anmeldedatum wird widerrufen) und kann sich erst nach Reaktivierung wieder anmelden. Die Reaktivierung stellt den Zugang wieder her; Inhalte und Gruppenmitgliedschaften bleiben unverändert.
+
+Das Sperren wird in drei Fällen verweigert, um den Arbeitsbereich nicht auszusperren:
+
+- Du kannst **dich selbst** nicht sperren.
+- Du kannst den **letzten Administrator** nicht sperren.
+- Du kannst den **Eigentümer des Arbeitsbereichs** nicht sperren (zuerst Eigentum übertragen).
+
+<Aside type="tip">
+	Sperren ist der umkehrbare „Aus-Schalter". Um personenbezogene Daten dauerhaft zu entfernen,
+	führt die Person selbst die Kontolöschung durch (DSGVO-Löschung) — siehe
+	[Sicherheit](/de/guides/security/).
+</Aside>
+
+## E-Mail eines Mitglieds wiederherstellen
+
+Orimora ändert eine E-Mail-Adresse erst nach [doppelter Bestätigung](/de/guides/security/#e-mail-adresse-ändern) durch das alte und das neue Postfach. Ist das **alte Postfach eines Mitglieds dauerhaft unzugänglich**, ist Self-Service nicht mehr möglich — daher kann ein **Systemadministrator** die Adresse direkt setzen:
+
+1. **Einstellungen → Mitglieder** → Zeile des Mitglieds → **E-Mail wiederherstellen**.
+2. Neue Adresse eingeben und bestätigen. Dies ist **Step-Up**-geschützt.
+3. Die Änderung wird sofort wirksam (umgeht die doppelte Bestätigung); die vorherige Adresse wird benachrichtigt und die Aktion im Audit-Log festgehalten.
+
+<Aside type="caution">
+	Dieser Override existiert für echte Aussperrungen. Er umgeht die zweistufige Bestätigung
+	bewusst, daher ist er auf Systemadministratoren beschränkt und stets auditiert.
+</Aside>
+
+## Siehe auch
+
+- [Berechtigungen & Gruppen](/de/guides/permissions/) — Rollen, Capabilities und der Eigentümer
+- [Single Sign-On (SSO)](/de/guides/sso/) — SCIM-Auto-Provisioning und -Deprovisioning
+- [Sicherheit](/de/guides/security/) — Anmeldung, MFA, Konto-Steuerung

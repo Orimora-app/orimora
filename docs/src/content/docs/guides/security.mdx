@@ -61,14 +61,46 @@ A workspace admin can **require** every member to hold a second factor under **S
 - **SSO logins are exempt only when the IdP asserts MFA** — if a member signs in through OIDC/SAML and the provider's assertion proves multi-factor (`amr: ['mfa']`/a recognised second factor, or an MFA `AuthnContextClassRef` such as Microsoft Entra's multi-auth class), MFA is delegated to the IdP and they are **not** asked to add a local factor. A **single-factor** SSO login is treated as not-yet-MFA, and the member is sent to the local enrollment page like everyone else. To rely on this exemption, configure your IdP to assert MFA.
 - To switch it on you must already have your own second factor (so you can't lock yourself out), and the change is **step-up** protected and audited. If a member loses their factor, an admin can reset their MFA so they can re-enroll.
 
+## Step-up (re-verification)
+
+Some actions are sensitive enough that a valid session alone isn't sufficient — Orimora asks you to **re-verify a second factor** immediately before they proceed, even if you're already signed in. This limits the damage of a borrowed or hijacked session.
+
+Step-up protects, among others: changing your email, transferring workspace ownership, recovering a member's email, toggling team-enforced MFA, deleting the workspace, and managing API keys / developer settings. When required, you're prompted for a passkey or a current TOTP/backup code; the re-verification stays valid for a short window so a burst of actions doesn't prompt repeatedly.
+
+<Aside type="note">
+	Step-up is a **soft gate** for members who have **no** second factor at all (so magic-link-only
+	users are never locked out) — _unless_ the team enforces MFA, in which case a factor is
+	mandatory. Setting up a passkey or TOTP (above) is what turns step-up into real protection for
+	your account.
+</Aside>
+
 ## Account controls
 
 | Action                | Where                                                                 |
 | --------------------- | --------------------------------------------------------------------- |
-| Change email          | **Settings → Profile** — confirmed via a signed email link            |
+| Change email          | **Settings → Profile** — dual confirmation (see below)                |
 | Delete account        | **Settings → Profile** — confirmed via a signed link                  |
 | Manage API keys       | **Settings → Developers** — see [REST API](/guides/api-overview/)     |
 | Authorized OAuth apps | **Settings → Developers → Authorized Apps** — see [MCP](/guides/mcp/) |
+
+### Change your email address
+
+Changing your email under **Settings → Profile** requires **both** mailboxes to agree before anything changes — a hijacked session alone can't re-bind your account to an attacker's address:
+
+1. You enter the new address. Orimora sends **two** emails:
+    - an **authorisation** link to your **current** address (it also doubles as an early warning, with a _"this wasn't me — reject"_ link), and
+    - a **verification** link to the **new** address (proving you control it).
+2. The change takes effect **only after both links are confirmed** (in either order). Until then, your address is unchanged.
+3. Once applied, a security notification is sent to your **previous** address.
+
+If you have a second factor, requesting the change is **step-up** protected. Each link is single-use and expires after 24 hours.
+
+<Aside type="note" title="Email sending must be configured">
+	The email-change form (like invitations and magic-link sign-in) is **disabled** until the
+	operator has configured SMTP. See [Configuration → SMTP](/guides/configuration/). If your
+	current mailbox is permanently inaccessible, a **system administrator** can set your address
+	directly under **Settings → Members** (step-up protected and audited).
+</Aside>
 
 ## Deleting your account or workspace
 
@@ -85,10 +117,11 @@ This protects you against a single mis-click — and against a phishing page sub
 
 When confirmed, your account is **erased**, not just hidden: your name and email are anonymised, every one of your sessions is revoked, your API keys and credentials are invalidated, and any live collaboration connection is dropped. This is a real GDPR right-to-erasure path.
 
-<Aside type="caution" title="Last administrator">
+<Aside type="caution" title="Last administrator or workspace owner">
 	If you are the **only administrator** of your workspace, account deletion is refused — otherwise
-	the workspace would be left with nobody who can administer it. Transfer admin rights to another
-	member (or delete the workspace) first, then delete your account.
+	the workspace would be left with nobody who can administer it. The same applies if you are the
+	**workspace owner** (see [Permissions → Workspace owner](/guides/permissions/)): transfer
+	ownership (or admin rights), or delete the workspace, first — then delete your account.
 </Aside>
 
 ### Delete the workspace

@@ -95,6 +95,11 @@ export default defineConfig({
 							slug: 'guides/configuration',
 						},
 						{
+							label: 'Email & SMTP troubleshooting',
+							translations: { de: 'E-Mail- & SMTP-Fehlersuche' },
+							slug: 'guides/email-troubleshooting',
+						},
+						{
 							label: 'Backup & Restore',
 							translations: { de: 'Backup & Wiederherstellung' },
 							slug: 'guides/backups',
@@ -220,6 +225,11 @@ export default defineConfig({
 							label: 'Send to (webhook / n8n)',
 							translations: { de: 'Senden an (Webhook / n8n)' },
 							slug: 'guides/send-to',
+						},
+						{
+							label: 'Team members',
+							translations: { de: 'Teammitglieder' },
+							slug: 'guides/team-members',
 						},
 						{
 							label: 'Permissions & groups',

@@ -83,7 +83,7 @@ Optionale dedizierte HMAC-Secrets (in Produktion für unabhängige Rotation empf
 <details class="env-details">
 <summary>SMTP-Einstellungen</summary>
 
-Wenn SMTP **ungesetzt** ist, wird keine Magic-Link-E-Mail gesendet (im Dev OAuth oder eine andere Strategie nutzen).
+Wenn SMTP **ungesetzt** ist, wird keine Magic-Link-E-Mail gesendet (im Dev OAuth oder eine andere Strategie nutzen). Ist kein echter SMTP-Server konfiguriert, werden E-Mail-abhängige Aktionen in der App — **Magic-Link-Login, Einladungen und E-Mail-Änderungen** — in der Oberfläche **deaktiviert** (mit einem Hinweis, SMTP einzurichten), statt still fehlzuschlagen. Ein Systemadministrator kann unter **Einstellungen → Admin** einen Live-Verbindungstest ausführen.
 
 | Variable        | Beschreibung                      |
 | --------------- | --------------------------------- |

@@ -40,6 +40,29 @@ Das Entfernen eines Mitglieds aus einer Gruppe entzieht Capabilities, die nicht 
 	Gruppen für abteilungsspezifische Rollen wie „Content Team“ oder „Read-only Contractors“.
 </Aside>
 
+## Eigentümer des Arbeitsbereichs
+
+Jeder Arbeitsbereich hat genau einen **Eigentümer** — standardmäßig der Nutzer, der ihn erstellt hat. Der Eigentümer ist ein einzelner, **geschützter** Principal: Er kann **von niemandem suspendiert, herabgestuft oder aus der Admins-Gruppe entfernt werden**, und er kann sein eigenes Konto nicht löschen, ohne zuvor das Eigentum zu übertragen. Das schließt eine Lücke, durch die ein zweiter Administrator sonst den Gründer aus seinem eigenen Arbeitsbereich aussperren könnte.
+
+Der Eigentümer wird unter **Einstellungen → Mitglieder** mit einem **Eigentümer**-Badge angezeigt; Verwaltungsaktionen, die ihn neutralisieren würden, sind dort deaktiviert.
+
+Dieser Schutz gilt **nur für den Eigentümer** — Administratoren können einander weiterhin wie gewohnt verwalten (der _letzte_ Admin ist ohnehin separat geschützt, sodass ein Arbeitsbereich nie ganz ohne Admin dasteht).
+
+### Eigentum übertragen
+
+Nur der aktuelle Eigentümer kann die Rolle abgeben, unter **Einstellungen → Arbeitsbereich → Eigentum übertragen**:
+
+- Der neue Eigentümer muss ein vorhandener, **aktiver Administrator** desselben Arbeitsbereichs sein.
+- Die Aktion ist **Step-Up**-geschützt und wird im Audit-Log festgehalten (`team.ownership_transferred`).
+- Nach der Übertragung wird der bisherige Eigentümer ein gewöhnlicher Administrator (und ist nun wie jeder andere entfernbar).
+
+<Aside type="caution" title="Verlorener Eigentümer">
+	Ist das Eigentümer-Konto dauerhaft unzugänglich und kann niemand das Eigentum in der App
+	übertragen, ist die Wiederherstellung eine **Betreiber-/Datenbank-Aufgabe** und kein
+	In-App-Knopf — das ist bewusst so, damit kein zweiter Administrator das Eigentum an sich reißen
+	kann. Betreiber: siehe das Owner-Recovery-Runbook.
+</Aside>
+
 ## Capabilities-Referenz
 
 Capabilities sind additiv — ein Nutzer hat die **Vereinigung** aller Capabilities aus allen seinen Gruppen.

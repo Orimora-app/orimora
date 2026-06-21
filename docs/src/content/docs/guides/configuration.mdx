@@ -83,7 +83,7 @@ Optional dedicated HMAC secrets (recommended in production for independent rotat
 <details class="env-details">
 <summary>SMTP settings</summary>
 
-If SMTP is **unset**, magic-link email is not sent (use OAuth or another strategy in dev).
+If SMTP is **unset**, magic-link email is not sent (use OAuth or another strategy in dev). When no real SMTP server is configured, email-dependent actions in the app — **magic-link sign-in, invitations, and email changes** — are **disabled in the UI** with a hint to configure SMTP, rather than silently failing. A system administrator can run a live connectivity test under **Settings → Admin**.
 
 | Variable        | Description                       |
 | --------------- | --------------------------------- |
