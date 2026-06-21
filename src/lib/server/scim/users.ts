@@ -204,26 +204,15 @@ export async function provisionUser(
 	}
 
 	if (existing) {
-		// A3-M-13: SCIM-driven deactivation is the canonical off-boarding path —
-		// revoke credentials when a user transitions active → inactive.
-		const becomingSuspended = input.active === false && existing.suspendedAt === null;
-		const [row] = await userRepository
-			.update(
-				db,
-				{ id: existing.id },
-				{
-					name,
-					externalId: externalId ?? existing.externalId,
-					suspendedAt:
-						input.active === false ? (existing.suspendedAt ?? new Date()) : null,
-				}
-			)
-			.returning(userColumns);
-		if (becomingSuspended) {
-			await revokeUserCredentials(db, existing.id);
-			// A3-M-12: kick any live collab sockets of the just-deactivated user.
-			terminateUserCollabConnections(existing.id);
-		}
+		// TA-01: route active/attribute changes for an existing user through the
+		// single guarded transition path (updateUserAttributes) so re-provisioning
+		// can't bypass the last-admin guard (A3-M-10) or skip credential revocation
+		// (A3-M-13) / collab termination (A3-M-12) on deactivation.
+		const row = await updateUserAttributes(db, teamId, existing.id, {
+			name,
+			externalId: externalId ?? existing.externalId,
+			active: input.active === false ? false : true,
+		});
 		return { row: row!, created: false };
 	}
 
@@ -246,25 +235,14 @@ export async function provisionUser(
 	return { row: row!, created: true };
 }
 
-/** Deactivate (suspend) — non-destructive; no human actor for SCIM. */
+/**
+ * Deactivate (suspend) — non-destructive; no human actor for SCIM. Delegates to
+ * the single guarded transition path (updateUserAttributes) so DELETE behaves
+ * exactly like PUT/PATCH `active:false` (TA-01): same last-admin guard, the same
+ * credential revocation and collab termination.
+ */
 export async function deactivateUser(db: Db, teamId: string, id: string): Promise<UserRow | null> {
-	const row = await db.transaction(async (tx) => {
-		// A3-M-10: refuse to deactivate the last admin (tenant lockout).
-		if (await teamWouldLoseLastAdmin(tx, teamId, id)) {
-			throw new ScimError(409, 'Cannot deactivate the last admin of the team', 'mutability');
-		}
-		const [updated] = await userRepository
-			.update(tx, { id, teamId }, { suspendedAt: new Date() })
-			.returning(userColumns);
-		if (!updated) return null;
-		// A3-M-13: SCIM deactivation must revoke credentials too, not just set the
-		// flag — this is the fired-employee off-boarding path.
-		await revokeUserCredentials(tx, id);
-		return updated;
-	});
-	// A3-M-12: post-commit, force-close the user's live collab sockets.
-	if (row) terminateUserCollabConnections(id);
-	return row;
+	return updateUserAttributes(db, teamId, id, { active: false });
 }
 
 export async function reactivateUser(db: Db, teamId: string, id: string): Promise<UserRow | null> {
@@ -323,10 +301,39 @@ export async function updateUserAttributes(
 	id: string,
 	changes: { name?: string; externalId?: string | null; active?: boolean }
 ): Promise<UserRow | null> {
+	// TA-01: the SINGLE guarded path for any active⇔suspended transition. Every
+	// SCIM verb that can flip `active` (PUT, PATCH, DELETE via deactivateUser, and
+	// the provision upsert) routes through here, so the last-admin lockout guard,
+	// credential revocation and collab termination can never be bypassed by
+	// picking a different verb.
+	const current = await getUser(db, teamId, id);
+	if (!current) return null;
+	const goingInactive = changes.active === false && current.suspendedAt === null;
+
 	const patch: Partial<typeof users.$inferInsert> = {};
 	if (changes.name !== undefined) patch.name = changes.name;
 	if (changes.externalId !== undefined) patch.externalId = changes.externalId;
-	if (changes.active !== undefined) patch.suspendedAt = changes.active ? null : new Date();
-	const [row] = await userRepository.update(db, { id, teamId }, patch).returning(userColumns);
-	return row ?? null;
+	if (changes.active !== undefined)
+		patch.suspendedAt = changes.active ? null : (current.suspendedAt ?? new Date());
+	if (Object.keys(patch).length === 0) return current; // attribute-only no-op
+
+	const row = await db.transaction(async (tx) => {
+		// A3-M-10: never let the last admin be deactivated (tenant lockout). This
+		// guard previously lived only on the DELETE path; PUT/PATCH active:false —
+		// the canonical Okta/Entra deprovisioning op — bypassed it (TA-01).
+		if (goingInactive && (await teamWouldLoseLastAdmin(tx, teamId, id))) {
+			throw new ScimError(409, 'Cannot deactivate the last admin of the team', 'mutability');
+		}
+		const [updated] = await userRepository
+			.update(tx, { id, teamId }, patch)
+			.returning(userColumns);
+		if (!updated) return null;
+		// A3-M-13: deactivation is off-boarding — revoke all credentials, not just
+		// flip the flag, so the suspended user can't keep using live sessions/keys.
+		if (goingInactive) await revokeUserCredentials(tx, id);
+		return updated;
+	});
+	// A3-M-12: post-commit, force-close the user's live collab sockets.
+	if (row && goingInactive) terminateUserCollabConnections(id);
+	return row;
 }

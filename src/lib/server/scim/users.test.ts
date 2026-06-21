@@ -1,19 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import { eq, and } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { users, groups, groupMemberships } from '$lib/server/db/schema';
+import { users, groups, groupMemberships, apiKeys } from '$lib/server/db/schema';
 import {
 	provisionUser,
 	listUsers,
 	getUser,
 	deactivateUser,
 	reactivateUser,
+	updateUserAttributes,
 	serializeUser,
 	parseUserFilter,
 	mapPatchToChanges,
 	mapEmail,
 	ScimFilterError,
 } from './users';
+import { ScimError } from './http';
 
 describe('SCIM users service (E2.3 stage b)', () => {
 	const { getDb } = useTestTransaction();
@@ -156,5 +158,82 @@ describe('mapEmail (C1 identity normalization)', () => {
 
 	it('returns null when no email is derivable', () => {
 		expect(mapEmail({ userName: 'svc-account' })).toBeNull();
+	});
+});
+
+/**
+ * TA-01: the last-admin lockout guard (A3-M-10), credential revocation (A3-M-13)
+ * and collab termination (A3-M-12) must hold on EVERY verb that can flip `active`,
+ * not just DELETE. PUT/PATCH `active:false` (the canonical Okta/Entra
+ * deprovisioning op) and the provision upsert previously bypassed all three.
+ */
+describe('SCIM deactivation guards apply on every verb (TA-01)', () => {
+	const { getDb } = useTestTransaction();
+
+	/** Seeds a team whose only admin is the seeded `isSystemAdmin` user. */
+	async function setupTeam(suffix: string) {
+		const db = getDb();
+		const { team, user: admin } = await seedTestTeam('scim-lock-' + suffix, db);
+		return { db, team, admin };
+	}
+
+	async function addRegularUser(db: ReturnType<typeof getDb>, teamId: string, email: string) {
+		const { row } = await provisionUser(db, teamId, { userName: email });
+		return row;
+	}
+
+	it('updateUserAttributes (PUT/PATCH path) refuses to deactivate the last admin', async () => {
+		const { db, team, admin } = await setupTeam('upd-admin');
+		await expect(
+			updateUserAttributes(db, team.id, admin.id, { active: false })
+		).rejects.toMatchObject({ status: 409 });
+		// Guard fired before any write — the admin stays active.
+		const after = await getUser(db, team.id, admin.id);
+		expect(after!.suspendedAt).toBeNull();
+	});
+
+	it('provisionUser (upsert path) refuses to deactivate the last admin', async () => {
+		const { db, team, admin } = await setupTeam('prov-admin');
+		await expect(
+			provisionUser(db, team.id, { userName: admin.email, active: false })
+		).rejects.toBeInstanceOf(ScimError);
+		const after = await getUser(db, team.id, admin.id);
+		expect(after!.suspendedAt).toBeNull();
+	});
+
+	it('deactivateUser (DELETE path) still refuses to deactivate the last admin', async () => {
+		const { db, team, admin } = await setupTeam('del-admin');
+		await expect(deactivateUser(db, team.id, admin.id)).rejects.toMatchObject({
+			status: 409,
+		});
+	});
+
+	it('deactivating a non-admin via updateUserAttributes suspends AND revokes credentials', async () => {
+		const { db, team } = await setupTeam('offboard');
+		const target = await addRegularUser(db, team.id, 'leaver@acme.com');
+		// A live API key that off-boarding must revoke.
+		await db.insert(apiKeys).values({
+			teamId: team.id,
+			userId: target.id,
+			name: 'test key',
+			keyHash: 'hash-' + target.id,
+			keyPrefix: 'kb_test1',
+		});
+
+		const off = await updateUserAttributes(db, team.id, target.id, { active: false });
+		expect(off!.suspendedAt).not.toBeNull();
+
+		const [key] = await db.select().from(apiKeys).where(eq(apiKeys.userId, target.id));
+		expect(key!.revokedAt).not.toBeNull(); // A3-M-13: credentials revoked, not just flagged.
+	});
+
+	it('reactivating a suspended non-admin via updateUserAttributes clears the suspension', async () => {
+		const { db, team } = await setupTeam('reactivate');
+		const target = await addRegularUser(db, team.id, 'returner@acme.com');
+		await updateUserAttributes(db, team.id, target.id, { active: false });
+
+		const on = await updateUserAttributes(db, team.id, target.id, { active: true });
+		expect(on!.suspendedAt).toBeNull();
+		expect(serializeUser(on!).active).toBe(true);
 	});
 });
