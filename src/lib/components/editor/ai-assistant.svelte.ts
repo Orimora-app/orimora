@@ -8,10 +8,14 @@
  */
 
 import type { Editor } from '@tiptap/core';
-import { createNodeFromContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode, Fragment } from '@tiptap/pm/model';
 import * as m from '$lib/paraglide/messages.js';
-import { streamAiChat, AiStreamError, markdownToSafeHtml, rewriteMermaidFences } from './ai-insert';
+import {
+	streamAiChat,
+	AiStreamError,
+	markdownToSafeHtml,
+	markdownToContentNode,
+} from './ai-insert';
 import {
 	MAX_CHARS,
 	type PanelState,
@@ -145,12 +149,7 @@ export class AiAssistant {
 	buildContentNode(): ProseMirrorNode | Fragment | null {
 		const editor = this.editor;
 		if (!editor) return null;
-		let html = markdownToSafeHtml(this.preview);
-		if (!html) return null;
-		html = rewriteMermaidFences(html);
-		return createNodeFromContent(html, editor.schema, {
-			parseOptions: { preserveWhitespace: 'full' },
-		});
+		return markdownToContentNode(this.preview, editor);
 	}
 
 	/**

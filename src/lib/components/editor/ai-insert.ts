@@ -115,13 +115,15 @@ export function htmlToContentNode(html: string, editor: Editor): ProseMirrorNode
 
 /**
  * Converts a raw LLM Markdown response to a ProseMirror node ready for
- * insertion. Returns null when the response is empty or cannot be parsed.
+ * insertion. ```mermaid fences become live Mermaid nodes (consistent across all
+ * insert paths — panel, slash command, selection). Returns null when the
+ * response is empty or cannot be parsed.
  */
 export function markdownToContentNode(
 	markdown: string,
 	editor: Editor
 ): ProseMirrorNode | Fragment | null {
-	const html = markdownToSafeHtml(markdown);
+	const html = rewriteMermaidFences(markdownToSafeHtml(markdown));
 	return htmlToContentNode(html, editor);
 }
 
