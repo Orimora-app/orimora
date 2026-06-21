@@ -143,7 +143,11 @@ oxlint (keine Errors), Prettier, TypeScript kompiliert (`strict: true`), betroff
 ### Gate 2 – Vor jedem Merge (CI)
 
 - **Alle** Unit + Integration Tests grün
-- Coverage ≥80 % Statements für `$lib/server/` · ≥60 % für `$lib/` gesamt
+- Coverage-Gate grün: erzwungen wird ein **Baseline-Ratchet** (aktueller Floor in
+  `vitest.config.ts`, Quelle der Wahrheit), der pro Quality-Sprint um ≥2pp Richtung
+  Ziel **≥80 % `$lib/server/` · ≥60 % `$lib/`** klettert. Der Floor darf bei Merge
+  nie sinken (jede Datei, die ihn unterschreitet, blockt CI). Die 80/60 sind das
+  **Ziel**, nicht der heute erzwungene Wert — siehe `TODO(coverage)` in der Config.
 - `yarn audit` ohne `high`/`critical`
 - **Architektur-Gates grün (`yarn lint`, alle blockierend):**
     - `lint:repo-boundary` (`scripts/check-repo-boundary.mjs`) — DB-Writes auf bewachte
@@ -408,8 +412,12 @@ nur auf Desktop getestet wurde.
   Idempotenz, Grenzwerte.
 - **Mocking:** DB via `pg-mem` oder Test-DB mit Rollback · Redis `ioredis-mock` · HTTP
   `vi.fn()`/`msw`. **Keine** internen Implementation-Details mocken.
-- **Coverage:** `$lib/server/` ≥80 % Statements/Branches · `$lib/` ≥60 % · darf bei Merge
-  in Main **nie** sinken.
+- **Coverage:** Ziel `$lib/server/` ≥80 % · `$lib/` ≥60 %. Heute erzwungen wird ein
+  **Baseline-Ratchet** (realer Floor in `vitest.config.ts`), der pro Sprint +≥2pp
+  Richtung Ziel klettert und bei Merge nie sinken darf. Aus der Messung ausgenommen:
+  generierte Paraglide-Kataloge, `.svelte` (E2E), `src/server.ts`/`hooks.client.ts`,
+  der MCP-Server (eigene Integration-Suite). `src/routes/**` sind dünn (ADR 0003) und
+  bleiben ausgenommen; `hooks.server.ts` wird seit TA-02 **mitgemessen**.
 - **Wann:** neue Funktion in `$lib/server/` → Unit sofort · neuer API-Endpunkt →
   Integration sofort · E2E pro Phase · Bugfix = erst Failing Test, dann Fix (TDD) ·
   Refactoring = bestehende Tests bleiben grün.

@@ -55,7 +55,10 @@ export default defineConfig({
 				// Server entrypoints are integration-level (E2E covers the cookie/CSRF
 				// path); their behaviour is verified end-to-end and including them
 				// drowns out unit-level signal for $lib/server/**.
-				'src/hooks.server.ts',
+				// TA-02: hooks.server.ts is NO LONGER excluded — its security-critical
+				// logic (the Bearer brute-force gate) was extracted to a measured,
+				// tested module ($lib/server/auth/bearer-auth-gate.ts), and measuring
+				// the remaining middleware honestly is the point of the gate.
 				'src/hooks.client.ts',
 				'src/service-worker.ts',
 				'src/server.ts',

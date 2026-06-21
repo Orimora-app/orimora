@@ -58,9 +58,14 @@ Aus Coverage **vollständig ausgeschlossen**: `src/routes/**` (ADR 0003),
 Die „80%" ist ein aspirationaler Ratchet-Plan (+2pp/Sprint), kein Gate. Wer der
 Doku vertraut, überschätzt die Absicherung um ~Faktor 1,7.
 
-**Maßnahme:** `CLAUDE.md` Gate-2-Zeile auf den realen Ratchet-Stand korrigieren
-(ehrlich dokumentieren) **oder** `hooks.server.ts` in die Messung nehmen. Keine
-Scheingenauigkeit.
+**Status: BEHOBEN (2026-06-21) — „Beides".** (1) `CLAUDE.md` Gate-2 + Testing-
+Abschnitt sagen jetzt ehrlich: erzwungen wird der Ratchet (realer Floor in
+`vitest.config.ts`), 80/60 sind das **Ziel**. (2) `hooks.server.ts` ist nicht mehr
+aus der Coverage ausgeschlossen — die sicherheitskritische Logik wurde via TA-04
+in ein gemessenes Modul (`bearer-auth-gate.ts`) extrahiert, der Rest wird jetzt
+mitgemessen. Hinweis: der lokale v8-Provider liefert auf diesem Volume 0% (kaputt);
+die echte Zahl misst die CI. Fällt der globale Floor (44%) durch die Aufnahme,
+folgt ein 1-Zeilen-Re-Pin der Thresholds auf den CI-gemessenen Stand.
 
 ### TA-03 — `adminSetUserEmail` (Admin-Override) — Audit überschätzt, Restlücken geschlossen
 
