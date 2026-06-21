@@ -361,5 +361,57 @@ describe('email-change — dual confirmation (EC-1)', () => {
 			});
 			expect('error' in result).toBe(true);
 		});
+
+		// TA-03: tenant isolation — a system admin of team A must NOT be able to
+		// rewrite the email of a user that belongs to team B. The actorTeamId scopes
+		// the lookup; a cross-team target reads as "not found", never enumerable.
+		it('refuses a target user from another team (cross-tenant)', async () => {
+			const db = getDb();
+			const foreign = await seedTestTeam('emailchange-foreign-' + Date.now(), db);
+			const foreignTarget = takeFirst(
+				await db
+					.insert(users)
+					.values({
+						email: `foreign-${Date.now()}@example.com`,
+						name: 'Foreign',
+						teamId: foreign.team.id,
+						role: 'member',
+					})
+					.returning(),
+				'email-change:foreignTarget'
+			).id;
+
+			const result = await adminSetUserEmail(db, {
+				actorIsSystemAdmin: true,
+				actorTeamId: teamId, // admin acts within their OWN team
+				targetUserId: foreignTarget, // but the target lives elsewhere
+				newEmail: `foreign-new-${Date.now()}@example.com`,
+			});
+			expect('error' in result).toBe(true);
+
+			// The foreign user's email is untouched.
+			const row = takeFirst(
+				await db
+					.select({ email: users.email })
+					.from(users)
+					.where(eq(users.id, foreignTarget))
+					.limit(1),
+				'email-change:foreignUntouched'
+			);
+			expect(row.email).toMatch(/^foreign-\d+@example\.com$/);
+		});
+
+		it('refuses a no-op set to the user’s current email', async () => {
+			const db = getDb();
+			const email = `rec-same-${Date.now()}@example.com`;
+			const target = await makeUser({ email });
+			const result = await adminSetUserEmail(db, {
+				actorIsSystemAdmin: true,
+				actorTeamId: teamId,
+				targetUserId: target,
+				newEmail: email,
+			});
+			expect('error' in result).toBe(true);
+		});
 	});
 });
