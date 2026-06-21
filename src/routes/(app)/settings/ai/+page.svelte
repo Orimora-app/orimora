@@ -129,6 +129,12 @@
 	let addSubmitting = $state(false);
 	let addError = $state<string | null>(null);
 
+	// Model discovery: load the real models an OpenAI-compatible endpoint exposes.
+	let loadedModels = $state<string[] | null>(null);
+	let loadingModels = $state(false);
+	let loadModelsError = $state<string | null>(null);
+	const MODEL_LISTABLE: AiProvider[] = ['ollama', 'custom', 'openrouter', 'openai'];
+
 	const MAX_TOKENS_MIN = 256;
 	const MAX_TOKENS_MAX = 200_000;
 
@@ -140,6 +146,17 @@
 		addProvider !== '' ? MODEL_SUGGESTIONS[addProvider as AiProvider] : []
 	);
 
+	/** Discovered models (if loaded) take precedence over the curated suggestions. */
+	const modelOptions = $derived<ModelOption[]>(
+		loadedModels
+			? loadedModels.map((id) => ({ value: id, label: id }))
+			: currentModelSuggestions
+	);
+
+	const showLoadModels = $derived(
+		addProvider !== '' && MODEL_LISTABLE.includes(addProvider as AiProvider)
+	);
+
 	const showCustomModelInput = $derived(addModelSelect === CUSTOM_VALUE);
 
 	/** The actual model string to send to the API */
@@ -149,9 +166,11 @@
 			: addModelSelect || (addProvider ? DEFAULT_MODELS[addProvider as AiProvider] : '')
 	);
 
-	/** Auto-select first suggestion when provider changes */
+	/** Auto-select first suggestion when provider changes; clear any discovered models. */
 	$effect(() => {
 		if (addProvider !== '') {
+			loadedModels = null;
+			loadModelsError = null;
 			const suggestions = MODEL_SUGGESTIONS[addProvider as AiProvider] ?? [];
 			const first = suggestions[0];
 			addModelSelect = first ? first.value : CUSTOM_VALUE;
@@ -169,7 +188,53 @@
 		addIsDefault = false;
 		addMaxTokens = '';
 		addError = null;
+		loadedModels = null;
+		loadModelsError = null;
+		loadingModels = false;
 		showAddForm = false;
+	}
+
+	/** Fetches the real models the configured endpoint exposes (OpenAI `/v1/models`). */
+	async function loadModels() {
+		if (!addProvider) return;
+		loadingModels = true;
+		loadModelsError = null;
+		try {
+			const res = await fetch('/api/ai.configs', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					action: 'listModels',
+					provider: addProvider,
+					baseUrl: addBaseUrl.trim() || null,
+					apiKey: addApiKey || null,
+				}),
+			});
+			const data = (await res.json().catch(() => ({}))) as {
+				models?: string[];
+				error?: string;
+				message?: string;
+			};
+			if (!res.ok || data.error) {
+				loadModelsError =
+					data.error ??
+					data.message ??
+					m.settings_ai_error_http({ status: String(res.status) });
+				return;
+			}
+			const models = data.models ?? [];
+			if (models.length === 0) {
+				loadModelsError = m.settings_ai_models_none();
+				return;
+			}
+			loadedModels = models;
+			addModelSelect = models[0] ?? CUSTOM_VALUE;
+			addModelCustom = '';
+		} catch {
+			loadModelsError = m.settings_ai_error_network();
+		} finally {
+			loadingModels = false;
+		}
 	}
 
 	/**
@@ -449,16 +514,16 @@
 							<label class="field-label" for="add-model"
 								>{m.settings_ai_model()}</label
 							>
-							{#if currentModelSuggestions.length > 0}
+							{#if modelOptions.length > 0}
 								<select
 									id="add-model"
 									class="field-input"
 									bind:value={addModelSelect}
 									required
 								>
-									{#each currentModelSuggestions as sug (sug.value)}
-										<option value={sug.value}
-											>{sug.label}{sug.note ? ` – ${sug.note}` : ''}</option
+									{#each modelOptions as opt (opt.value)}
+										<option value={opt.value}
+											>{opt.label}{opt.note ? ` – ${opt.note}` : ''}</option
 										>
 									{/each}
 									<option value={CUSTOM_VALUE}
@@ -466,19 +531,42 @@
 									>
 								</select>
 							{/if}
-							{#if showCustomModelInput || currentModelSuggestions.length === 0}
+							{#if showCustomModelInput || modelOptions.length === 0}
 								<input
 									id="add-model-custom"
 									class="field-input"
-									class:field-input--stacked={currentModelSuggestions.length > 0}
+									class:field-input--stacked={modelOptions.length > 0}
 									type="text"
 									bind:value={addModelCustom}
 									placeholder={m.settings_ai_custom_model_placeholder()}
 									maxlength="200"
 									autocomplete="off"
-									required={showCustomModelInput ||
-										currentModelSuggestions.length === 0}
+									required={showCustomModelInput || modelOptions.length === 0}
 								/>
+							{/if}
+							{#if showLoadModels}
+								<button
+									type="button"
+									class="btn-load-models"
+									onclick={loadModels}
+									disabled={loadingModels}
+								>
+									{loadingModels
+										? m.settings_ai_loading_models()
+										: m.settings_ai_load_models()}
+								</button>
+								{#if loadedModels}
+									<span class="field-hint"
+										>{m.settings_ai_models_loaded({
+											count: String(loadedModels.length),
+										})}</span
+									>
+								{/if}
+								{#if loadModelsError}
+									<span class="field-hint field-hint--error"
+										>{loadModelsError}</span
+									>
+								{/if}
 							{/if}
 						</div>
 					{/if}
@@ -1048,6 +1136,36 @@
 	.field-hint {
 		font-size: var(--text-xs);
 		color: var(--color-text-tertiary);
+	}
+
+	.field-hint--error {
+		color: var(--color-danger, #ef4444);
+	}
+
+	.btn-load-models {
+		align-self: flex-start;
+		margin-top: var(--space-1, 4px);
+		padding: 4px 10px;
+		border: 1px solid var(--color-border, #e5e7eb);
+		border-radius: var(--radius-sm, 6px);
+		background: transparent;
+		color: var(--color-text-secondary, #6b7280);
+		font-size: var(--text-xs);
+		font-family: inherit;
+		cursor: pointer;
+		transition:
+			background 0.1s,
+			color 0.1s;
+	}
+
+	.btn-load-models:hover:not(:disabled) {
+		background: var(--bg-hover, rgba(0, 0, 0, 0.04));
+		color: var(--color-text-primary, #1a1a1a);
+	}
+
+	.btn-load-models:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 
 	.checkbox-label {

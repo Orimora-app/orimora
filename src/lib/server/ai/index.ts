@@ -140,3 +140,64 @@ export async function testImageProviderConnection(opts: {
 		return { ok: false, error: err instanceof Error ? err.message : 'Connection failed' };
 	}
 }
+
+const OPENAI_DEFAULT_BASE = 'https://api.openai.com/v1';
+
+/** Providers that expose an OpenAI-style `GET /v1/models` listing. */
+const MODEL_LISTABLE: AiProvider[] = ['ollama', 'openrouter', 'openai', 'custom'];
+
+/**
+ * Lists the models an OpenAI-compatible endpoint exposes (`GET {base}/models`),
+ * so the UI can offer a real model picker instead of free-text. Runs through the
+ * SAME SSRF-safe path as the chat call — `allowLocalNetwork` is enabled only for
+ * Ollama (loopback/LAN + http); every other provider stays HTTPS/public-IP gated.
+ * Anthropic/Google/Replicate don't expose this endpoint and return an error.
+ */
+export async function listModels(opts: {
+	provider: AiProvider;
+	apiKey?: string;
+	baseUrl?: string | null;
+}): Promise<{ models: string[] } | { error: string }> {
+	const { provider, apiKey = '', baseUrl } = opts;
+	if (!MODEL_LISTABLE.includes(provider)) {
+		return { error: `Listing models is not supported for '${provider}'.` };
+	}
+
+	const resolved =
+		provider === 'ollama'
+			? baseUrl || OLLAMA_DEFAULT_BASE
+			: provider === 'openrouter'
+				? baseUrl || OPENROUTER_BASE
+				: provider === 'openai'
+					? baseUrl || OPENAI_DEFAULT_BASE
+					: baseUrl; // custom: required
+	if (!resolved) return { error: 'A base URL is required for this provider.' };
+	const base = resolved.replace(/\/$/, '');
+
+	const allowLocalNetwork = provider === 'ollama';
+	const key = apiKey || (provider === 'ollama' ? 'ollama' : '');
+
+	try {
+		const res = await aiProviderFetch(
+			`${base}/models`,
+			{ headers: key ? { Authorization: `Bearer ${key}` } : {} },
+			{ allowLocalNetwork, timeoutMs: 10_000 }
+		);
+		if (!res.ok) {
+			const body = await res.text().catch(() => '');
+			if (res.status === 401) return { error: 'Invalid API key for this endpoint.' };
+			return { error: `HTTP ${res.status}: ${body.slice(0, 120)}` };
+		}
+		const data = (await res.json().catch(() => null)) as {
+			data?: Array<{ id?: string }>;
+		} | null;
+		const models = (data?.data ?? [])
+			.map((entry) => entry.id)
+			.filter((id): id is string => typeof id === 'string' && id.length > 0)
+			.sort((a, b) => a.localeCompare(b));
+		if (models.length === 0) return { error: 'The endpoint returned no models.' };
+		return { models };
+	} catch (err) {
+		return { error: err instanceof Error ? err.message : 'Failed to list models.' };
+	}
+}

@@ -10,7 +10,7 @@ import {
 	deleteLlmConfig,
 } from '$lib/server/services/llm-configs';
 import { logAuditEvent } from '$lib/server/services/audit';
-import { testProviderConnection } from '$lib/server/ai';
+import { testProviderConnection, listModels } from '$lib/server/ai';
 import { getLlmConfigForUse } from '$lib/server/services/llm-configs';
 import { AI_PROVIDERS } from '$lib/server/db/schema/llm-configs';
 import { assertSafeUnfurlUrl, UnfurlError } from '$lib/server/services/url-unfurl';
@@ -54,6 +54,12 @@ const updateSchema = createSchema
 
 const deleteSchema = z.object({ id: z.string().uuid() });
 const testSchema = z.object({ id: z.string().uuid() });
+const listModelsSchema = z.object({
+	provider: z.enum(AI_PROVIDERS as unknown as [string, ...string[]]),
+	// Not `.url()`: Ollama is used with an empty base (defaults to localhost).
+	baseUrl: z.string().max(2048).optional().nullable(),
+	apiKey: z.string().max(512).optional().nullable(),
+});
 
 /** GET /api/ai.configs – list all configs for the team */
 export const GET: RequestHandler = async (event) => {
@@ -102,6 +108,19 @@ export const POST: RequestHandler = async (event) => {
 		const cfg = await getLlmConfigForUse(db, parsed.data.id, user.teamId);
 		if (!cfg) throw error(404, 'Config not found');
 		const result = await testProviderConnection(cfg);
+		return json(result);
+	}
+
+	if (action === 'listModels') {
+		const parsed = listModelsSchema.safeParse(body);
+		if (!parsed.success) throw error(400, parsed.error.issues[0]?.message ?? 'Invalid');
+		// Read-only discovery; SSRF-safe inside listModels (aiProviderFetch, with
+		// allowLocalNetwork only for Ollama). No DB write, no audit.
+		const result = await listModels({
+			provider: parsed.data.provider as (typeof AI_PROVIDERS)[number],
+			baseUrl: parsed.data.baseUrl ?? null,
+			apiKey: parsed.data.apiKey ?? undefined,
+		});
 		return json(result);
 	}
 
