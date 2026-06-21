@@ -1,26 +1,20 @@
 #!/usr/bin/env node
 /**
- * Multi-ecosystem dependency-license gate (license-compliance audit 2026-06-17).
+ * Multi-ecosystem dependency-license gate (license-compliance audit 2026-06-17;
+ * updated 2026-06-21 after the plugins/marketing site moved to their own repos).
  *
- * The old `licenses:check` only scanned the root, production-only. The monorepo
- * has six npm ecosystems with different distribution shapes, so the policy is
- * per-ecosystem:
+ * The Obsidian/Kirby plugins, the n8n node and the marketing site now live in
+ * separate repositories and run their own license gate there. Two ecosystems
+ * remain here, scanned per distribution shape:
  *
- *   - Server app (root) + the n8n node: scan PRODUCTION deps only — that is what
- *     actually ships/runs. (The n8n node's `dependencies` is empty; n8n-workflow
- *     is a peer/devDep that n8n provides at runtime and we never redistribute.)
- *   - Bundled artifacts (obsidian, kirby panel, docs + marketing static sites):
- *     scan ALL deps — the bundler can pull devDeps into the shipped output.
+ *   - Server app (root): scan PRODUCTION deps only — that is what ships/runs.
+ *   - docs static site: scan ALL deps — the bundler can pull devDeps into output.
  *
- * AGPL-3.0-compatible permissive licenses are the base allow-list. Two narrow,
- * documented exceptions are allowed ONLY where they are genuinely compatible:
+ * AGPL-3.0-compatible permissive licenses are the base allow-list. One narrow,
+ * documented exception set is allowed where genuinely compatible:
  *   - docs: EPL-2.0 (elkjs, via Mermaid's ELK layout — client-bundled, weak
  *     copyleft, aggregated; attribution carried in THIRD_PARTY_NOTICES) and
  *     LGPL-3.0-or-later (sharp/libvips — build-time image optimisation only).
- *   - marketing: LGPL-3.0-or-later (sharp/libvips, build-time only).
- *
- * PHP/composer deps are checked separately (see the audit doc): league/commonmark
- * (BSD-2-Clause) and getkirby/composer-installer (MIT) — both permissive.
  *
  * Exit code 1 on any disallowed license (CI gate).
  */
@@ -56,28 +50,15 @@ const BASE = new Set([
 const ALIAS = { Apache2: 'Apache-2.0' };
 
 /**
- * Documented per-ecosystem package exceptions (matched by name, any version).
- * The n8n node lists n8n's own SDK packages (n8n "Sustainable Use License",
- * reported as `Custom: LICENSE.md`) as peer/devDependencies — n8n provides them
- * at runtime and we NEVER bundle/redistribute them (our `dependencies` is empty,
- * `dist/` ships only our compiled code). They are therefore exempt from the gate.
+ * Documented per-ecosystem package name exceptions (matched by name, any version).
+ * None needed now that only the app + docs site are scanned here.
  */
-const PKG_EXCEPTIONS = {
-	'packages/n8n-nodes-orimora': new Set([
-		'@n8n/errors',
-		'@n8n/expression-runtime',
-		'n8n-workflow',
-	]),
-};
+const PKG_EXCEPTIONS = {};
 
 /** @type {{dir:string,label:string,production:boolean,extra:string[]}[]} */
 const ECOSYSTEMS = [
 	{ dir: '.', label: 'app (server)', production: true, extra: [] },
-	{ dir: 'packages/n8n-nodes-orimora', label: 'n8n node', production: true, extra: [] },
-	{ dir: 'obsidian', label: 'obsidian plugin', production: false, extra: [] },
-	{ dir: 'kirby', label: 'kirby panel', production: false, extra: [] },
 	{ dir: 'docs', label: 'docs site', production: false, extra: ['EPL-2.0', 'LGPL-3.0-or-later'] },
-	{ dir: 'marketing', label: 'marketing site', production: false, extra: ['LGPL-3.0-or-later'] },
 ];
 
 /** Strips the trailing `@version` to match a package name against exceptions. */

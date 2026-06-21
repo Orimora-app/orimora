@@ -323,10 +323,8 @@ jobs:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
             - run: yarn install --frozen-lockfile
-            - name: Install sub-package deps (multi-ecosystem license scan)
-              run: |
-                  for d in obsidian docs marketing; do (cd "$d" && yarn install --frozen-lockfile); done
-                  for d in kirby packages/n8n-nodes-orimora; do (cd "$d" && npm ci); done
+            - name: Install sub-package deps (docs static site — bundled output)
+              run: (cd docs && yarn install --frozen-lockfile)
             - name: Verify dependency licenses against the allow-list (all ecosystems)
               run: yarn licenses:check
             - name: Generate third-party attribution
