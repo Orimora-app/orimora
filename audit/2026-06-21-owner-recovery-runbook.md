@@ -23,33 +23,33 @@ DB-Eingriff selbst).
 
 1. Team und Kandidaten ermitteln (neuer Owner muss aktiver Admin desselben Teams sein):
 
-   ```sql
-   -- Aktueller Owner:
-   SELECT id, name, owner_user_id FROM teams WHERE id = '<TEAM_ID>';
+    ```sql
+    -- Aktueller Owner:
+    SELECT id, name, owner_user_id FROM teams WHERE id = '<TEAM_ID>';
 
-   -- Geeignete neue Owner (System-Admins, nicht suspendiert):
-   SELECT id, email, is_system_admin, suspended_at
-   FROM users
-   WHERE team_id = '<TEAM_ID>' AND suspended_at IS NULL AND is_system_admin = true;
-   ```
+    -- Geeignete neue Owner (System-Admins, nicht suspendiert):
+    SELECT id, email, is_system_admin, suspended_at
+    FROM users
+    WHERE team_id = '<TEAM_ID>' AND suspended_at IS NULL AND is_system_admin = true;
+    ```
 
 2. Eigentum umsetzen und den neuen Owner als lockout-sicheren System-Admin verankern
    (eine Transaktion):
 
-   ```sql
-   BEGIN;
-   UPDATE users SET is_system_admin = true, updated_at = now()
-     WHERE id = '<NEW_OWNER_USER_ID>' AND team_id = '<TEAM_ID>';
-   UPDATE teams SET owner_user_id = '<NEW_OWNER_USER_ID>', updated_at = now()
-     WHERE id = '<TEAM_ID>';
-   COMMIT;
-   ```
+    ```sql
+    BEGIN;
+    UPDATE users SET is_system_admin = true, updated_at = now()
+      WHERE id = '<NEW_OWNER_USER_ID>' AND team_id = '<TEAM_ID>';
+    UPDATE teams SET owner_user_id = '<NEW_OWNER_USER_ID>', updated_at = now()
+      WHERE id = '<TEAM_ID>';
+    COMMIT;
+    ```
 
 3. Verifizieren:
 
-   ```sql
-   SELECT owner_user_id FROM teams WHERE id = '<TEAM_ID>';  -- == NEW_OWNER_USER_ID
-   ```
+    ```sql
+    SELECT owner_user_id FROM teams WHERE id = '<TEAM_ID>';  -- == NEW_OWNER_USER_ID
+    ```
 
 4. Den neuen Owner informieren; im Betriebs-Logbuch dokumentieren (wer, wann, warum).
 

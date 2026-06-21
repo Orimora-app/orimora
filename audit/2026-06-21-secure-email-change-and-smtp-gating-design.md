@@ -15,12 +15,12 @@
 
 ## 1. Befunde (Ist-Zustand, am Code verifiziert)
 
-| ID    | Befund | Ort | Schwere |
-| ----- | ------ | --- | ------- |
-| EC-1  | **Die alte Adresse autorisiert nichts.** Bestätigungslink geht nur an die NEUE Adresse; alte Adresse bekommt erst NACH der Umstellung eine Benachrichtigung. Wer eine eingeloggte Session hat, übernimmt den Account, ohne Zugriff auf das alte Postfach. | `email-change.ts:23-72`, `users.requestEmailChange/+server.ts:40`, `confirm-email/+page.server.ts:43-51` | HIGH |
-| EC-2  | **Einziges vorgelagertes Gate (Step-Up) ist für Nicht-MFA-User deaktiviert.** Genau die ungeschützte Nutzergruppe ist offen für EC-1. | `users.requestEmailChange/+server.ts:19`, `auth/step-up.ts` (MFA-Exempt) | HIGH |
-| EC-3  | **Kein Recovery-Pfad.** Es gibt keinen kontrollierten Weg, eine E-Mail zu setzen, wenn das alte Postfach unzugänglich ist (Self-Service ist der einzige Pfad). | kein Admin-/System-Admin-Override gefunden | MEDIUM |
-| EC-4  | **Keine UI-Rückmeldung bei fehlender SMTP-Konfiguration.** Default `SMTP_HOST=localhost:1026` (Mailpit). Ohne echtes SMTP wird die Mail still in die Queue gelegt und scheitert; UI meldet „gesendet". Fühlt sich an wie „E-Mail-Wechsel kaputt". Gilt für alle E-Mail-Aktionen (Einladung, Magic-Link …). | `config.ts:121-127`, `queues/index.ts`, kein `isSmtpConfigured()` | MEDIUM |
+| ID   | Befund                                                                                                                                                                                                                                                                                                     | Ort                                                                                                      | Schwere |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
+| EC-1 | **Die alte Adresse autorisiert nichts.** Bestätigungslink geht nur an die NEUE Adresse; alte Adresse bekommt erst NACH der Umstellung eine Benachrichtigung. Wer eine eingeloggte Session hat, übernimmt den Account, ohne Zugriff auf das alte Postfach.                                                  | `email-change.ts:23-72`, `users.requestEmailChange/+server.ts:40`, `confirm-email/+page.server.ts:43-51` | HIGH    |
+| EC-2 | **Einziges vorgelagertes Gate (Step-Up) ist für Nicht-MFA-User deaktiviert.** Genau die ungeschützte Nutzergruppe ist offen für EC-1.                                                                                                                                                                      | `users.requestEmailChange/+server.ts:19`, `auth/step-up.ts` (MFA-Exempt)                                 | HIGH    |
+| EC-3 | **Kein Recovery-Pfad.** Es gibt keinen kontrollierten Weg, eine E-Mail zu setzen, wenn das alte Postfach unzugänglich ist (Self-Service ist der einzige Pfad).                                                                                                                                             | kein Admin-/System-Admin-Override gefunden                                                               | MEDIUM  |
+| EC-4 | **Keine UI-Rückmeldung bei fehlender SMTP-Konfiguration.** Default `SMTP_HOST=localhost:1026` (Mailpit). Ohne echtes SMTP wird die Mail still in die Queue gelegt und scheitert; UI meldet „gesendet". Fühlt sich an wie „E-Mail-Wechsel kaputt". Gilt für alle E-Mail-Aktionen (Einladung, Magic-Link …). | `config.ts:121-127`, `queues/index.ts`, kein `isSmtpConfigured()`                                        | MEDIUM  |
 
 **Leitprinzip:** Eine E-Mail-Umstellung darf erst greifen, wenn **beide** beteiligten Postfächer
 zugestimmt haben. Die alte Adresse erfährt vom Versuch **zu Beginn**, nicht erst am Ende.
@@ -131,13 +131,13 @@ Schreibzugriffe weiterhin ausschließlich über `userRepository` (Repo-Boundary-
 
 ## 8. Threat-Model (Kurz)
 
-| Angriff | Heute | Nach Umbau |
-| ------- | ----- | ---------- |
-| Geliehene/gekaperte Session, Nicht-MFA-User trägt eigene Adresse ein | **Übernahme möglich** (EC-1/EC-2) | Scheitert — Alt-Adresse muss autorisieren; Angreifer hat keinen Zugriff darauf |
-| Tippfehler / fremde fehlerhafte Adresse | Wird übernommen, User ausgesperrt | Neu-Verifizierung scheitert → kein Wechsel |
-| Alt-Postfach unzugänglich (legit) | Self-Service, aber auch Angriffsfläche | Dual-Confirm blockt; **kontrollierter** System-Admin-Override löst legit Fälle |
-| Token-Leak (ein Link) | Single-Token = ganzer Wechsel | Ein Token bestätigt nur **eine** Seite; beide nötig |
-| Spam aufs Alt-Postfach | n/a | Eigener Rate-Limit-Bucket |
+| Angriff                                                              | Heute                                  | Nach Umbau                                                                     |
+| -------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
+| Geliehene/gekaperte Session, Nicht-MFA-User trägt eigene Adresse ein | **Übernahme möglich** (EC-1/EC-2)      | Scheitert — Alt-Adresse muss autorisieren; Angreifer hat keinen Zugriff darauf |
+| Tippfehler / fremde fehlerhafte Adresse                              | Wird übernommen, User ausgesperrt      | Neu-Verifizierung scheitert → kein Wechsel                                     |
+| Alt-Postfach unzugänglich (legit)                                    | Self-Service, aber auch Angriffsfläche | Dual-Confirm blockt; **kontrollierter** System-Admin-Override löst legit Fälle |
+| Token-Leak (ein Link)                                                | Single-Token = ganzer Wechsel          | Ein Token bestätigt nur **eine** Seite; beide nötig                            |
+| Spam aufs Alt-Postfach                                               | n/a                                    | Eigener Rate-Limit-Bucket                                                      |
 
 Beibehaltene Härtung: HMAC-Hash at rest, single-use, timing-safe, 24h-TTL, atomarer Claim, Audit-Paar
 Request→Confirm, Session-Rotation bei Identitätswechsel.
