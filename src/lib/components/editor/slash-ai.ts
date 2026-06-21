@@ -10,7 +10,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { streamAiChat, insertMarkdownAtPos } from './ai-insert';
-import { el } from './inline-popup-dom';
+import { el, createInlinePopup } from './inline-popup-dom';
 import * as m from '$lib/paraglide/messages.js';
 
 export interface AiInlinePromptOptions {
@@ -56,65 +56,35 @@ export function openAiInlinePrompt(editor: Editor, opts: AiInlinePromptOptions =
 		top = coords.top - POPUP_HEIGHT_ESTIMATE - MARGIN + window.scrollY;
 	}
 
-	// ── DOM scaffold ─────────────────────────────────────────────────────────
-	const popup = el('div', 'ai-inline-popup');
-	popup.setAttribute('role', 'dialog');
-	popup.setAttribute('aria-label', m.slash_ai_popup_label());
-	popup.setAttribute('aria-modal', 'true');
-	popup.style.top = `${top}px`;
-	popup.style.left = `${left}px`;
-	popup.style.width = `${POPUP_WIDTH}px`;
-
-	// Header row
-	const header = el('div', 'ai-inline-popup__header');
-	const sparkle = el('span', undefined, '✨');
-	sparkle.setAttribute('aria-hidden', 'true');
-	const title = el('span', undefined, m.slash_ai_popup_label());
-	const closeBtn = el('button', 'ai-inline-popup__close', '✕');
-	closeBtn.type = 'button';
-	closeBtn.setAttribute('aria-label', m.slash_ai_popup_close());
-	header.append(sparkle, title, closeBtn);
-
-	// Textarea
+	// ── Body (textarea + footer) ───────────────────────────────────────────────
 	const textarea = el('textarea', 'ai-inline-popup__textarea');
 	textarea.placeholder = placeholder;
 	textarea.value = initialPrompt;
 	textarea.rows = 2;
 
-	// Status row (spinner / error message) — hidden by default via [data-visible]
-	const statusRow = el('div', 'ai-inline-popup__status');
-	statusRow.dataset.visible = 'false';
-	const statusText = el('span');
-	statusRow.appendChild(statusText);
-
-	// Footer row: send button
 	const footer = el('div', 'ai-inline-popup__footer');
 	const sendBtn = el('button', 'ai-inline-popup__primary-btn', m.slash_ai_popup_generate());
 	sendBtn.type = 'button';
 	footer.appendChild(sendBtn);
 
-	popup.append(header, textarea, statusRow, footer);
-	document.body.appendChild(popup);
-
-	// ── State ─────────────────────────────────────────────────────────────────
 	let abortController: AbortController | null = null;
-	let closed = false;
 
-	// ── Helpers ───────────────────────────────────────────────────────────────
-	function close() {
-		if (closed) return;
-		closed = true;
-		abortController?.abort();
-		popup.remove();
-		document.removeEventListener('mousedown', handleOutsideClick, true);
-		document.removeEventListener('keydown', handleEscape);
-	}
+	// Only close on outside click when there's nothing to lose — empty prompt AND
+	// no in-flight generation. Otherwise the user must explicitly close.
+	const { popup, header, statusRow, setStatus, close, mount } = createInlinePopup({
+		label: m.slash_ai_popup_label(),
+		closeLabel: m.slash_ai_popup_close(),
+		top,
+		left,
+		width: POPUP_WIDTH,
+		onClose: () => abortController?.abort(),
+		canCloseOnOutsideClick: () =>
+			textarea.value.trim().length === 0 &&
+			!(abortController !== null && !abortController.signal.aborted),
+	});
 
-	function setStatus(text: string, isError = false) {
-		statusText.textContent = text;
-		statusRow.dataset.visible = text ? 'true' : 'false';
-		statusRow.dataset.error = isError ? 'true' : 'false';
-	}
+	popup.append(header, textarea, statusRow, footer);
+	mount();
 
 	function setBusy(busy: boolean) {
 		textarea.disabled = busy;
@@ -172,7 +142,6 @@ export function openAiInlinePrompt(editor: Editor, opts: AiInlinePromptOptions =
 	}
 
 	// ── Event wiring ─────────────────────────────────────────────────────────
-	closeBtn.onclick = close;
 	sendBtn.onclick = submit;
 
 	textarea.addEventListener('keydown', (e) => {
@@ -181,31 +150,6 @@ export function openAiInlinePrompt(editor: Editor, opts: AiInlinePromptOptions =
 			void submit();
 		}
 	});
-
-	// Document-level Escape so it works no matter which child has focus.
-	function handleEscape(e: KeyboardEvent) {
-		if (e.key !== 'Escape') return;
-		if (!popup.contains(e.target as Node | null) && document.activeElement !== document.body) {
-			return;
-		}
-		e.stopPropagation();
-		close();
-	}
-
-	// Only close on outside click when there's nothing to lose — empty prompt
-	// AND no in-flight generation. Otherwise the user must explicitly close.
-	function handleOutsideClick(e: MouseEvent) {
-		if (popup.contains(e.target as Node)) return;
-		const hasContent = textarea.value.trim().length > 0;
-		const isBusy = abortController !== null && !abortController.signal.aborted;
-		if (hasContent || isBusy) return;
-		close();
-	}
-
-	setTimeout(() => {
-		document.addEventListener('mousedown', handleOutsideClick, true);
-		document.addEventListener('keydown', handleEscape);
-	}, 100);
 
 	// ── Focus & auto-submit ───────────────────────────────────────────────────
 	if (autoSubmit && initialPrompt.trim()) {

@@ -12,7 +12,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { markdownToContentNode, streamAiChat } from './ai-insert';
-import { el } from './inline-popup-dom';
+import { el, createInlinePopup } from './inline-popup-dom';
 import * as m from '$lib/paraglide/messages.js';
 
 interface QuickAction {
@@ -63,26 +63,7 @@ export function openSelectionAiPopup(editor: Editor): void {
 		top = startCoords.top - POPUP_HEIGHT_ESTIMATE - MARGIN + window.scrollY;
 	}
 
-	// ── DOM scaffold ─────────────────────────────────────────────────────────
-	const popup = el('div', 'ai-inline-popup ai-inline-popup--selection');
-	popup.setAttribute('role', 'dialog');
-	popup.setAttribute('aria-label', m.selection_ai_popup_label());
-	popup.setAttribute('aria-modal', 'true');
-	popup.style.top = `${top}px`;
-	popup.style.left = `${left}px`;
-	popup.style.width = `${POPUP_WIDTH}px`;
-
-	// Header
-	const header = el('div', 'ai-inline-popup__header');
-	const sparkle = el('span', undefined, '✨');
-	sparkle.setAttribute('aria-hidden', 'true');
-	const headerTitle = el('span', undefined, m.selection_ai_popup_label());
-	const closeBtn = el('button', 'ai-inline-popup__close', '✕');
-	closeBtn.type = 'button';
-	closeBtn.setAttribute('aria-label', m.selection_ai_popup_close());
-	header.append(sparkle, headerTitle, closeBtn);
-
-	// Quick-action chips
+	// ── Quick-action chips ─────────────────────────────────────────────────────
 	const chipsRow = el('div', 'ai-inline-popup__chips');
 	for (const action of QUICK_ACTIONS) {
 		const chip = el('button', 'ai-inline-popup__chip', action.label());
@@ -92,7 +73,7 @@ export function openSelectionAiPopup(editor: Editor): void {
 		chipsRow.appendChild(chip);
 	}
 
-	// Custom instruction row: textarea + apply button
+	// ── Custom instruction row: textarea + apply button ────────────────────────
 	const inputRow = el('div', 'ai-inline-popup__input-row');
 	const textarea = el('textarea', 'ai-inline-popup__textarea');
 	textarea.placeholder = m.selection_ai_custom_placeholder();
@@ -101,34 +82,25 @@ export function openSelectionAiPopup(editor: Editor): void {
 	applyBtn.type = 'button';
 	inputRow.append(textarea, applyBtn);
 
-	// Status row
-	const statusRow = el('div', 'ai-inline-popup__status');
-	statusRow.dataset.visible = 'false';
-	const statusText = el('span');
-	statusRow.appendChild(statusText);
+	let abortController: AbortController | null = null;
+
+	// Only close on outside click when there's nothing to lose — empty prompt AND
+	// no in-flight generation. Otherwise the user must explicitly close.
+	const { popup, header, statusRow, setStatus, close, mount } = createInlinePopup({
+		className: 'ai-inline-popup--selection',
+		label: m.selection_ai_popup_label(),
+		closeLabel: m.selection_ai_popup_close(),
+		top,
+		left,
+		width: POPUP_WIDTH,
+		onClose: () => abortController?.abort(),
+		canCloseOnOutsideClick: () =>
+			textarea.value.trim().length === 0 &&
+			!(abortController !== null && !abortController.signal.aborted),
+	});
 
 	popup.append(header, chipsRow, inputRow, statusRow);
-	document.body.appendChild(popup);
-
-	// ── State ─────────────────────────────────────────────────────────────────
-	let abortController: AbortController | null = null;
-	let closed = false;
-
-	// ── Helpers ───────────────────────────────────────────────────────────────
-	function close() {
-		if (closed) return;
-		closed = true;
-		abortController?.abort();
-		popup.remove();
-		document.removeEventListener('mousedown', handleOutsideClick, true);
-		document.removeEventListener('keydown', handleEscape);
-	}
-
-	function setStatus(text: string, isError = false) {
-		statusText.textContent = text;
-		statusRow.dataset.visible = text ? 'true' : 'false';
-		statusRow.dataset.error = isError ? 'true' : 'false';
-	}
+	mount();
 
 	function setBusy(busy: boolean) {
 		textarea.disabled = busy;
@@ -191,7 +163,6 @@ export function openSelectionAiPopup(editor: Editor): void {
 	}
 
 	// ── Event wiring ─────────────────────────────────────────────────────────
-	closeBtn.onclick = close;
 	applyBtn.onclick = () => submit();
 
 	chipsRow.addEventListener('click', (e) => {
@@ -216,29 +187,6 @@ export function openSelectionAiPopup(editor: Editor): void {
 		}
 	});
 
-	// Document-level Escape so it works no matter which child has focus.
-	function handleEscape(e: KeyboardEvent) {
-		if (e.key !== 'Escape') return;
-		if (!popup.contains(e.target as Node | null) && document.activeElement !== document.body) {
-			return;
-		}
-		e.stopPropagation();
-		close();
-	}
-
-	// Only close on outside click when there's nothing to lose — empty prompt
-	// AND no in-flight generation. Otherwise the user must explicitly close.
-	function handleOutsideClick(e: MouseEvent) {
-		if (popup.contains(e.target as Node)) return;
-		const hasContent = textarea.value.trim().length > 0;
-		const isBusy = abortController !== null && !abortController.signal.aborted;
-		if (hasContent || isBusy) return;
-		close();
-	}
-
-	setTimeout(() => {
-		document.addEventListener('mousedown', handleOutsideClick, true);
-		document.addEventListener('keydown', handleEscape);
-		textarea.focus();
-	}, 100);
+	// Focus the instruction field once the popup is mounted.
+	setTimeout(() => textarea.focus(), 100);
 }
