@@ -16,6 +16,7 @@ import {
 	markdownToSafeHtml,
 	markdownToContentNode,
 } from './ai-insert';
+import { throttle } from '$lib/utils/throttle';
 import {
 	MAX_CHARS,
 	type PanelState,
@@ -37,6 +38,11 @@ export class AiAssistant {
 	message = $state('');
 	panelState = $state<PanelState>('idle');
 	preview = $state('');
+	/**
+	 * Throttled copy of `preview` that drives the rendered HTML. Perf: avoids
+	 * re-parsing markdown + re-sanitizing (DOMPurify) on every stream delta.
+	 */
+	renderedPreview = $state('');
 	errorMessage = $state('');
 	truncated = $state(false);
 	contextMode = $state<ContextMode>('none');
@@ -45,11 +51,17 @@ export class AiAssistant {
 	// it as a plain (non-reactive) field.
 	#abortController: AbortController | null = null;
 
+	// Throttle the (expensive) markdown→HTML render during streaming — the preview
+	// stays live but bounded (~11fps) instead of one parse+sanitize per delta.
+	#renderPreview = throttle((md: string) => {
+		this.renderedPreview = md;
+	}, 90);
+
 	charCount = $derived(this.message.length);
 	canSubmit = $derived(canSubmitMessage(this.panelState, this.message, MAX_CHARS));
 	isBusy = $derived(isBusyState(this.panelState));
 	hasInsertableContent = $derived(this.preview.trim().length > 0);
-	previewHtml = $derived(markdownToSafeHtml(this.preview));
+	previewHtml = $derived(markdownToSafeHtml(this.renderedPreview));
 	hasSelection = $derived(this.editor !== null && !this.editor.state.selection.empty);
 
 	/** Text sent as context based on the current mode. */
@@ -86,6 +98,8 @@ export class AiAssistant {
 		if (!trimmed || this.panelState !== 'idle') return;
 
 		this.preview = '';
+		this.renderedPreview = '';
+		this.#renderPreview.cancel();
 		this.errorMessage = '';
 		this.truncated = false;
 		this.panelState = 'streaming';
@@ -103,6 +117,7 @@ export class AiAssistant {
 				signal: ctrl.signal,
 				onDelta: (_delta, accumulated) => {
 					this.preview = accumulated;
+					this.#renderPreview(accumulated);
 				},
 				onState: (state) => {
 					if (state === 'finalizing') this.panelState = 'finalizing';
@@ -125,6 +140,9 @@ export class AiAssistant {
 				this.panelState = 'error';
 			}
 		} finally {
+			// Render the final preview at once (drop any pending throttled render).
+			this.#renderPreview.cancel();
+			this.renderedPreview = this.preview;
 			this.#abortController = null;
 		}
 	}
@@ -136,6 +154,8 @@ export class AiAssistant {
 
 	discard(): void {
 		this.preview = '';
+		this.renderedPreview = '';
+		this.#renderPreview.cancel();
 		this.errorMessage = '';
 		this.truncated = false;
 		this.panelState = 'idle';
