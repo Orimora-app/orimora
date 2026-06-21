@@ -252,36 +252,6 @@
 		<span class="meta-btn__label">{m.editor_zen_enter()}</span>
 	</button>
 
-	<!-- Panel-Toggle: öffnet/schließt die rechte Doc-Leiste; die Tab-Wahl passiert
-		im Panel selbst. Ersetzt das frühere Panels-Dropdown + den KI-Button. -->
-	<button
-		class="meta-btn meta-btn--panels"
-		class:active={panelView !== null}
-		onclick={togglePanel}
-		aria-pressed={panelView !== null}
-		aria-label={m.doc_panels_label()}
-		title={m.doc_panels_title()}
-	>
-		<svg
-			width="13"
-			height="13"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<rect x="3" y="3" width="18" height="18" rx="2" />
-			<line x1="15" y1="3" x2="15" y2="21" />
-		</svg>
-		<span class="meta-btn__label">{m.doc_panels()}</span>
-		{#if backlinksCount > 0}
-			<span class="backlink-count">{backlinksCount}</span>
-		{/if}
-	</button>
-
 	<!-- Actions dropdown -->
 	<div class="actions-wrapper">
 		<button
@@ -555,6 +525,35 @@
 			</div>
 		{/if}
 	</div>
+
+	<!-- Panel-Toggle: öffnet/schließt die rechte Doc-Leiste; die Tab-Wahl passiert
+		im Panel selbst. Ersetzt das frühere Panels-Dropdown + den KI-Button. -->
+	<button
+		class="meta-btn meta-btn--panels"
+		class:active={panelView !== null}
+		onclick={togglePanel}
+		aria-pressed={panelView !== null}
+		aria-label={m.doc_panels_label()}
+		title={m.doc_panels_title()}
+	>
+		<svg
+			width="13"
+			height="13"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<rect x="3" y="3" width="18" height="18" rx="2" />
+			<line x1="15" y1="3" x2="15" y2="21" />
+		</svg>
+		{#if backlinksCount > 0}
+			<span class="backlink-count">{backlinksCount}</span>
+		{/if}
+	</button>
 </div>
 
 <style>

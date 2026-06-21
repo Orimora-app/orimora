@@ -90,26 +90,6 @@
 				{@render tabs()}
 			</div>
 		{/if}
-		<button
-			class="side-panel__close"
-			onclick={onclose}
-			aria-label={m.ui_close_panel_aria()}
-			type="button"
-		>
-			<svg
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				aria-hidden="true"
-			>
-				<line x1="18" y1="6" x2="6" y2="18" />
-				<line x1="6" y1="6" x2="18" y2="18" />
-			</svg>
-		</button>
 	</div>
 
 	<div class="side-panel__body">
@@ -164,17 +144,16 @@
 	}
 
 	.side-panel__header {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
+		display: flex;
 		align-items: center;
-		gap: var(--space-2, 8px);
-		padding: var(--space-2, 8px) var(--space-3, 12px) var(--space-2, 8px) var(--space-4, 16px);
+		padding: var(--space-2, 8px) var(--space-3, 12px);
 		border-bottom: 1px solid var(--color-border, var(--border, #e5e7eb));
 		flex-shrink: 0;
 	}
 
 	.side-panel__tabs {
 		display: flex;
+		flex: 1;
 		align-items: center;
 		gap: 2px;
 		min-width: 0;
@@ -189,34 +168,6 @@
 
 	.side-panel__tabs::-webkit-scrollbar {
 		height: 4px;
-	}
-
-	.side-panel__close {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
-		width: 44px;
-		height: 44px;
-		margin: calc(var(--space-1, 4px) * -1) 0;
-		border: none;
-		border-radius: var(--radius-md, 6px);
-		background: var(--color-surface, #fff);
-		color: var(--color-text-secondary, var(--text-secondary, #6b7280));
-		cursor: pointer;
-		flex-shrink: 0;
-		position: relative;
-		z-index: 2;
-		box-shadow: -10px 0 12px -4px var(--color-surface, #fff);
-		transition:
-			background var(--transition-fast, 0.1s),
-			color var(--transition-fast, 0.1s);
-	}
-
-	.side-panel__close:hover {
-		background: var(--color-bg-secondary, var(--bg-hover, rgba(0, 0, 0, 0.06)));
-		color: var(--color-text, var(--text-primary, #1a1a1a));
 	}
 
 	.side-panel__body {
