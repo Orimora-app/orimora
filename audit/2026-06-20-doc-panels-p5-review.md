@@ -37,12 +37,16 @@ pure `.ts` + dünner Runes-Glue, SSE/Markdown dedupliziert (eine Quelle, drei Au
 
 - **N1 — ✅ behoben:** Server (`api/ai.chat`) sendet bei leerem Output jetzt `done` mit leerem
   `markdown` statt `error` → Client zeigt den lokalisierten Empty-State (`m.ai_empty_response`).
-- **N2 — ⏸ bewusst aufgeschoben:** `previewHtml`-Rerender pro Delta. Bei aktuellen
-  Antwort-Größen unkritisch; reine Perf-Optimierung. Erst messen (nicht spekulativ throttlen).
-- **N3 — ◑ teilweise:** Die identische `el()`-DOM-Factory ist nach `inline-popup-dom.ts`
-  geteilt (risikofrei). Die volle `createInlineAiPopup`-Shell (close/setStatus/escape/
-  outside-click) bleibt offen — eigener, manuell zu testender Change (imperatives DOM, nicht
-  unit-testbar).
+- **N2 — ✅ behoben:** `previewHtml` rendert jetzt aus einer **gedrosselten** `renderedPreview`
+  (neue `throttle`-Util, leading+trailing+flush/cancel, getestet). Statt markdown-it+DOMPurify
+  pro Delta läuft der Render gedeckelt (~11fps) und wird beim Stream-Ende sofort geflusht —
+  bounded statt O(n²), Live-Vorschau bleibt erhalten. (debounce wäre falsch: würde während
+  kontinuierlichem Streaming gar nicht rendern.)
+- **N3 — ✅ behoben:** Volle Shell extrahiert (`createInlinePopup` in `inline-popup-dom.ts`):
+  Header, Status-Row, `close`/`setStatus`, Escape/Outside-Click + deferred Listener-Attach +
+  Abort-on-close. slash-ai/selection-ai liefern nur noch Positionierung, Body und `submit`;
+  die Markup-Reihenfolge bleibt erhalten (Caller appended die Bausteine selbst). ~40 Z./Datei
+  Dedup. Imperatives DOM → bitte beide Popups im Prod-Smoke kurz antesten.
 - **N4 — ✅ behoben:** `markdownToContentNode` rewrited jetzt Mermaid-Fences → alle Insert-Pfade
   (Panel/slash/selection) konsistent live; `buildContentNode` delegiert.
 - **N5 — ✅ behoben:** `debounce` hat `flush()`/`cancel()`; die Page flusht den Tab-Persist beim
@@ -51,7 +55,7 @@ pure `.ts` + dünner Runes-Glue, SSE/Markdown dedupliziert (eine Quelle, drei Au
   Styles) beim Unmount; Page ruft es im onMount-Cleanup.
 - **N7 — ✔ akzeptiert:** Pfeiltasten-Auto-Aktivierung der Tabs ist gültiges WAI-ARIA-Pattern.
 
-Offen bleiben damit nur **N2** (Perf, erst messen) und der **N3-Rest** (Popup-Shell-Extraktion).
+**Alle N1–N7 abgeschlossen** (N7 bewusst akzeptiert). Aus dem P5-Review bleibt nichts offen.
 
 ## Bewusst dokumentiert (pre-existing oder out-of-scope — kein Fix jetzt)
 
