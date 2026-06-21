@@ -227,20 +227,17 @@ export const POST: RequestHandler = async (event) => {
 					// - Content-Filter des Providers
 					// - Leeres Modell-Output (seltener Provider-Bug)
 					// - Das Modell hat nur Stop-Token gesendet
-					// → Als Fehler zurückgeben statt leere Box, damit der User
-					//   einen verwertbaren Hinweis bekommt.
+					// → `done` mit leerem markdown senden (nicht `error`), damit der
+					//   Client seinen lokalisierten Empty-State (m.ai_empty_response)
+					//   zeigt statt eines rohen, nicht lokalisierten Provider-Strings.
+					//   Der stop reason bleibt im Log für die Diagnose.
 					logger.warn('AI stream completed with empty content', {
 						provider: cfg.provider,
 						model: cfg.model,
 						stopReason,
 						userId: user.id,
 					});
-					send({
-						type: 'error',
-						message: `The model returned an empty response (stop reason: ${stopReason}). This can happen when the content filter blocks the request or the model has no output for this prompt. Try rephrasing your request.`,
-						markdown: '',
-						partial: false,
-					});
+					send({ type: 'done', markdown: '', partial: false, truncated });
 				} else {
 					send({ type: 'done', markdown: fullText, partial: false, truncated });
 				}
