@@ -178,6 +178,8 @@
 		align-items: center;
 		gap: 2px;
 		min-width: 0;
+		/* Container for the tab labels: icon-only when narrow, +label when wide. */
+		container-type: inline-size;
 		overflow-x: auto;
 		overflow-y: hidden;
 		-webkit-overflow-scrolling: touch;

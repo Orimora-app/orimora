@@ -606,9 +606,7 @@
 				{requestPublishChange}
 				{setViewMode}
 				{saveEmoji}
-				{toggleAiPanel}
-				{openPanel}
-				{closePanel}
+				togglePanel={() => docPanel.toggleOpen()}
 				{toggleStar}
 				{toggleFullWidth}
 				{handleDuplicate}
@@ -823,7 +821,7 @@
 					<line x1="8" y1="12" x2="21" y2="12" />
 					<line x1="8" y1="18" x2="21" y2="18" />
 				</svg>
-				{m.doc_panel_contents()}
+				<span class="panel-tab__label">{m.doc_panel_contents()}</span>
 			</button>
 			<button
 				id="panel-tab-revisions"
@@ -850,7 +848,7 @@
 					<circle cx="12" cy="12" r="10" />
 					<polyline points="12 6 12 12 16 14" />
 				</svg>
-				{m.doc_panel_history()}
+				<span class="panel-tab__label">{m.doc_panel_history()}</span>
 			</button>
 			<button
 				id="panel-tab-backlinks"
@@ -877,7 +875,7 @@
 					<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
 					<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
 				</svg>
-				{m.doc_panel_backlinks()}
+				<span class="panel-tab__label">{m.doc_panel_backlinks()}</span>
 				{#if data.backlinks.length > 0}
 					<span class="panel-tab-badge">{data.backlinks.length}</span>
 				{/if}
@@ -907,7 +905,7 @@
 				>
 					<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
 				</svg>
-				{m.doc_panel_comments()}
+				<span class="panel-tab__label">{m.doc_panel_comments()}</span>
 			</button>
 			<button
 				id="panel-tab-ai"
@@ -935,7 +933,7 @@
 					<path d="M9 3l1.5 4.5L15 9l-4.5 1.5L9 15l-1.5-4.5L3 9z" />
 					<path d="M17.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" />
 				</svg>
-				{m.doc_panel_ai()}
+				<span class="panel-tab__label">{m.doc_panel_ai()}</span>
 			</button>
 		{/snippet}
 		{#snippet children()}
@@ -1523,9 +1521,11 @@
 	:global(.panel-tab) {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		gap: 5px;
 		flex-shrink: 0;
-		padding: 6px 12px;
+		padding: 6px 10px;
+		min-width: 44px;
 		min-height: 44px;
 		border: none;
 		border-radius: 6px;
@@ -1538,6 +1538,19 @@
 			background 0.1s,
 			color 0.1s;
 		font-family: inherit;
+	}
+
+	/* Icon-only by default so all 5 tabs fit a narrow panel (≤~360px) without
+	   horizontal scroll; labels appear once the tab strip (container) is wide
+	   enough. Container-type lives on .side-panel__tabs (DocSidePanel). */
+	:global(.panel-tab__label) {
+		display: none;
+	}
+
+	@container (min-width: 400px) {
+		:global(.panel-tab__label) {
+			display: inline;
+		}
 	}
 
 	:global(.panel-tab:hover) {

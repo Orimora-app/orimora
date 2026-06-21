@@ -14,11 +14,21 @@ export type { PanelView } from './docPanel';
 
 export class DocPanel {
 	readonly tabs: readonly PanelView[] = PANEL_VIEWS;
-	view = $state<PanelView | null>(null);
+	#view = $state<PanelView | null>(null);
+	/** Last opened tab, so the meta-bar toggle can reopen where the user left off. */
+	#lastView: PanelView = 'toc';
+
+	get view(): PanelView | null {
+		return this.#view;
+	}
+	set view(next: PanelView | null) {
+		this.#view = next;
+		if (next) this.#lastView = next;
+	}
 
 	/** Whether the AI tab is the active panel. */
 	get aiOpen(): boolean {
-		return this.view === 'ai';
+		return this.#view === 'ai';
 	}
 
 	/** Set the active tab without side effects — for restoring a persisted value. */
@@ -37,11 +47,16 @@ export class DocPanel {
 
 	/** Toggle a tab: open it, or close the panel if it is already active. */
 	toggle(view: PanelView): void {
-		this.view = this.view === view ? null : view;
+		this.view = this.#view === view ? null : view;
 	}
 
 	/** Toggle the AI tab (Cmd/Ctrl+Shift+K). */
 	toggleAi(): void {
 		this.toggle('ai');
+	}
+
+	/** Open the panel at the last-used tab, or close it if already open. */
+	toggleOpen(): void {
+		this.view = this.#view ? null : this.#lastView;
 	}
 }

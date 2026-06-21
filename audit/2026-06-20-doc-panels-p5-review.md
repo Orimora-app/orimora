@@ -75,3 +75,14 @@ verlassen; als separate Tickets sinnvoll:
 - `doc/[id]/+page.svelte`: **3305 → ~1.6k Z.** (P1-Zerlegung in Stores/Komponenten).
 - Neue Module klein + fokussiert: `ai-assistant.ts` (pure, getestet), `ai-assistant.svelte.ts`
   (Glue), `docPanel.ts` (pure, getestet), `docPanel.svelte.ts` (Glue).
+
+### Offenes Ticket — Datei-Zusammensetzung genauer untersuchen
+
+Die Logik-Trennung ist erreicht, aber zwei Dateien sind noch groß (kohärent, aber prüfenswert):
+`doc/[id]/+page.svelte` (1716 Z.: 491 Script / 597 Template / 628 scoped CSS) und
+`DocMetaBar.svelte` (1123 Z.), sowie `AiPanel.svelte` (960 Z., davon 541 scoped CSS).
+**TODO:** Zusammensetzung jeder dieser Dateien Zeile-für-Zeile aufschlüsseln (Template- vs.
+CSS- vs. Script-Anteile, welche Blöcke sich als Subkomponente/co-located CSS auslagern lassen)
+und entscheiden, was sich an Auslagerung wirklich lohnt vs. kohärent bleibt. Kandidaten:
+AiPanel-Content-Subkomponenten (Preview/Chips/Input/Actions), Page-Tab-Buttons als Schleife,
+große scoped-CSS-Blöcke. Eigene Analyse, bevor weiter zerlegt wird.

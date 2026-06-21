@@ -23,9 +23,7 @@
 		requestPublishChange: (target: boolean) => void;
 		setViewMode: (next: boolean) => void;
 		saveEmoji: (next: string) => void;
-		toggleAiPanel: () => void;
-		openPanel: (view: PanelView) => void;
-		closePanel: () => void;
+		togglePanel: () => void;
 		toggleStar: () => void;
 		toggleFullWidth: () => void;
 		handleDuplicate: () => void;
@@ -52,9 +50,7 @@
 		requestPublishChange,
 		setViewMode,
 		saveEmoji,
-		toggleAiPanel,
-		openPanel,
-		closePanel,
+		togglePanel,
 		toggleStar,
 		toggleFullWidth,
 		handleDuplicate,
@@ -64,16 +60,11 @@
 		onDelete,
 	}: Props = $props();
 
-	// AI is the 'ai' side-panel tab now; the button's active state derives from it.
-	const aiPanelOpen = $derived(panelView === 'ai');
-
-	// Dropdown state is local to the meta bar; opening one closes the other.
+	// Actions dropdown state is local to the meta bar.
 	let actionsOpen = $state(false);
-	let panelsMenuOpen = $state(false);
 
 	function closeAllMenus() {
 		actionsOpen = false;
-		panelsMenuOpen = false;
 	}
 
 	function formatUpdatedAt(date: Date | string): string {
@@ -92,14 +83,14 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && (actionsOpen || panelsMenuOpen)) closeAllMenus();
+		if (e.key === 'Escape' && actionsOpen) closeAllMenus();
 	}
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-<!-- Close dropdowns on outside click -->
-{#if actionsOpen || panelsMenuOpen}
+<!-- Close dropdown on outside click -->
+{#if actionsOpen}
 	<div
 		class="overlay-dismiss"
 		role="presentation"
@@ -234,31 +225,6 @@
 		</EmojiPicker>
 	{/if}
 
-	<button
-		class="meta-btn meta-btn--ai"
-		class:active={aiPanelOpen}
-		onclick={toggleAiPanel}
-		aria-label={m.doc_ai_label()}
-		aria-pressed={aiPanelOpen}
-		title={m.doc_ai_title()}
-	>
-		<svg
-			width="13"
-			height="13"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
-			<path d="M5 3l.9 2.1L8 6l-2.1.9L5 9l-.9-2.1L2 6l2.1-.9z" />
-		</svg>
-		<span class="meta-btn__label">{m.doc_ai()}</span>
-	</button>
-
 	<!-- Fokus-Modus: direkter Meta-Button. Bringt auf Mobile wie Desktop
 		signifikant mehr Lesefläche (kein Header, keine Sidebar, keine
 		Meta-Zeile). -->
@@ -286,183 +252,41 @@
 		<span class="meta-btn__label">{m.editor_zen_enter()}</span>
 	</button>
 
-	<!-- Panels-Menü: bündelt Inhalt/Verlauf/Rückverweise/Kommentare in EIN
-		Dropdown. Klick auf einen Eintrag öffnet direkt den gewählten Panel-Tab. -->
-	<div class="panels-wrapper">
-		<button
-			class="meta-btn meta-btn--panels"
-			class:active={panelView !== null || panelsMenuOpen}
-			onclick={() => {
-				actionsOpen = false;
-				panelsMenuOpen = !panelsMenuOpen;
-			}}
-			aria-haspopup="menu"
-			aria-expanded={panelsMenuOpen}
-			aria-label={m.doc_panels_label()}
-			title={m.doc_panels_title()}
+	<!-- Panel-Toggle: öffnet/schließt die rechte Doc-Leiste; die Tab-Wahl passiert
+		im Panel selbst. Ersetzt das frühere Panels-Dropdown + den KI-Button. -->
+	<button
+		class="meta-btn meta-btn--panels"
+		class:active={panelView !== null}
+		onclick={togglePanel}
+		aria-pressed={panelView !== null}
+		aria-label={m.doc_panels_label()}
+		title={m.doc_panels_title()}
+	>
+		<svg
+			width="13"
+			height="13"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
 		>
-			<svg
-				width="13"
-				height="13"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<rect x="3" y="3" width="18" height="18" rx="2" />
-				<line x1="15" y1="3" x2="15" y2="21" />
-			</svg>
-			<span class="meta-btn__label">{m.doc_panels()}</span>
-			{#if backlinksCount > 0}
-				<span class="backlink-count">{backlinksCount}</span>
-			{/if}
-		</button>
-
-		{#if panelsMenuOpen}
-			<div class="actions-menu panels-menu" role="menu">
-				<button
-					class="menu-item"
-					class:menu-item--active={panelView === 'toc'}
-					role="menuitemradio"
-					aria-checked={panelView === 'toc'}
-					onclick={() => {
-						panelsMenuOpen = false;
-						openPanel('toc');
-					}}
-				>
-					<svg
-						width="14"
-						height="14"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						aria-hidden="true"
-					>
-						<line x1="3" y1="6" x2="21" y2="6" />
-						<line x1="8" y1="12" x2="21" y2="12" />
-						<line x1="8" y1="18" x2="21" y2="18" />
-					</svg>
-					{m.doc_panel_contents()}
-				</button>
-				<button
-					class="menu-item"
-					class:menu-item--active={panelView === 'revisions'}
-					role="menuitemradio"
-					aria-checked={panelView === 'revisions'}
-					onclick={() => {
-						panelsMenuOpen = false;
-						openPanel('revisions');
-					}}
-				>
-					<svg
-						width="14"
-						height="14"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						aria-hidden="true"
-					>
-						<circle cx="12" cy="12" r="10" />
-						<polyline points="12 6 12 12 16 14" />
-					</svg>
-					{m.doc_panel_history()}
-				</button>
-				<button
-					class="menu-item"
-					class:menu-item--active={panelView === 'backlinks'}
-					role="menuitemradio"
-					aria-checked={panelView === 'backlinks'}
-					onclick={() => {
-						panelsMenuOpen = false;
-						openPanel('backlinks');
-					}}
-				>
-					<svg
-						width="14"
-						height="14"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						aria-hidden="true"
-					>
-						<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-						<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-					</svg>
-					<span class="menu-item__label">{m.doc_panel_backlinks()}</span>
-					{#if backlinksCount > 0}
-						<span class="menu-item__badge">{backlinksCount}</span>
-					{/if}
-				</button>
-				<button
-					class="menu-item"
-					class:menu-item--active={panelView === 'comments'}
-					role="menuitemradio"
-					aria-checked={panelView === 'comments'}
-					onclick={() => {
-						panelsMenuOpen = false;
-						openPanel('comments');
-					}}
-				>
-					<svg
-						width="14"
-						height="14"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-					</svg>
-					{m.doc_panel_comments()}
-				</button>
-				{#if panelView !== null}
-					<div class="menu-divider" role="separator"></div>
-					<button
-						class="menu-item"
-						role="menuitem"
-						onclick={() => {
-							panelsMenuOpen = false;
-							closePanel();
-						}}
-					>
-						<svg
-							width="14"
-							height="14"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							aria-hidden="true"
-						>
-							<line x1="18" y1="6" x2="6" y2="18" />
-							<line x1="6" y1="6" x2="18" y2="18" />
-						</svg>
-						{m.doc_panels_close()}
-					</button>
-				{/if}
-			</div>
+			<rect x="3" y="3" width="18" height="18" rx="2" />
+			<line x1="15" y1="3" x2="15" y2="21" />
+		</svg>
+		<span class="meta-btn__label">{m.doc_panels()}</span>
+		{#if backlinksCount > 0}
+			<span class="backlink-count">{backlinksCount}</span>
 		{/if}
-	</div>
+	</button>
 
 	<!-- Actions dropdown -->
 	<div class="actions-wrapper">
 		<button
 			class="meta-btn"
 			onclick={() => {
-				panelsMenuOpen = false;
 				actionsOpen = !actionsOpen;
 			}}
 			aria-haspopup="menu"
@@ -746,7 +570,7 @@
 		justify-content: flex-end;
 		position: sticky;
 		top: 36px; /* park directly below .doc-sticky-bar */
-		/* Keep --z-dropdown so child dropdowns (.actions-menu, .panels-menu) remain
+		/* Keep --z-dropdown so the actions dropdown (.actions-menu) remains
 		   accessible above the side panel. */
 		z-index: var(--z-dropdown, 100);
 		background: var(--color-bg, #fff);
@@ -900,31 +724,14 @@
 		}
 	}
 
-	.meta-btn--ai {
-		color: var(--color-accent);
-		border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
-		background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-
-		&:hover:not(:disabled) {
-			background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-			color: var(--color-accent);
-		}
-	}
-
 	.meta-btn__emoji {
 		font-size: 15px;
 		line-height: 1;
 	}
 
-	/* ── Actions & Panels dropdowns ── */
-	.actions-wrapper,
-	.panels-wrapper {
+	/* ── Actions dropdown ── */
+	.actions-wrapper {
 		position: relative;
-	}
-
-	.panels-menu {
-		/* Etwas breiter als das Aktionen-Menü, damit "Rückverweise (12)" nicht umbricht. */
-		min-width: 200px;
 	}
 
 	.overlay-dismiss {
@@ -997,30 +804,6 @@
 
 	.menu-item--active:hover {
 		background: var(--color-accent-tint-hover, rgba(59, 130, 246, 0.16));
-	}
-
-	.menu-item__label {
-		flex: 1;
-	}
-
-	.menu-item__badge {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 20px;
-		height: 20px;
-		padding: 0 6px;
-		border-radius: 10px;
-		background: var(--color-bg-secondary, #f3f4f6);
-		color: var(--color-text-secondary, #6b7280);
-		font-size: 11px;
-		font-weight: 600;
-		line-height: 1;
-	}
-
-	.menu-item--active .menu-item__badge {
-		background: var(--color-accent, #3b82f6);
-		color: #fff;
 	}
 
 	.menu-divider {
