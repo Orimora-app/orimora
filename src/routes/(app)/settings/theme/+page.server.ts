@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { requireAuth } from '$lib/server/api-helpers';
-import { parsePalette } from '$lib/types/theme-palette';
+import { parsePalette, parseCustomColors } from '$lib/types/theme-palette';
 
 export const load: PageServerLoad = async (event) => {
 	const { user } = requireAuth(event);
@@ -14,6 +14,7 @@ export const load: PageServerLoad = async (event) => {
 
 	return {
 		palette: parsePalette(prefs),
+		customColors: parseCustomColors(prefs),
 		themeMode:
 			themeMode === 'light' || themeMode === 'dark' || themeMode === 'system'
 				? themeMode

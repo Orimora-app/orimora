@@ -211,58 +211,58 @@
  * sets NO attribute, so the stock look is preserved untouched.
  */
 [data-palette='warm'][data-theme='light'] {
-	--color-bg: #f4ecd8;
-	--color-bg-secondary: #efe5cd;
-	--color-bg-tertiary: #e8dcc0;
+	--color-bg: #f9f2e1;
+	--color-bg-secondary: #f3ebd6;
+	--color-bg-tertiary: #ece1c8;
 	--color-bg-overlay: rgba(59, 42, 30, 0.05);
 
-	--color-surface: #faf4e6;
-	--color-surface-raised: #fdf8ed;
-	--color-surface-overlay: #fdf8ed;
+	--color-surface: #fdf9f0;
+	--color-surface-raised: #fffdf8;
+	--color-surface-overlay: #fffdf8;
 
-	--color-border: #e0d3b8;
-	--color-border-strong: #cbb98f;
+	--color-border: #e7dcc3;
+	--color-border-strong: #d3c39a;
 
 	--color-scrollbar-thumb: rgba(59, 42, 30, 0.2);
 	--color-scrollbar-thumb-hover: rgba(59, 42, 30, 0.35);
 
-	--color-text: #3b2a1e;
+	--color-text: #3a2a1d;
 	--color-text-secondary: #6b5743;
 	--color-text-tertiary: #8a7560;
 	--color-text-disabled: #a8957f;
-	--color-text-inverse: #faf4e6;
+	--color-text-inverse: #fdf9f0;
 
-	--color-sidebar-bg: #efe6d0;
-	--color-sidebar-item-hover: #e8dcc0;
-	--color-sidebar-item-active: #e0d3b8;
+	--color-sidebar-bg: #f3ecda;
+	--color-sidebar-item-hover: #ece1c8;
+	--color-sidebar-item-active: #e7dcc3;
 	--color-sidebar-text: #4a3826;
 }
 
 [data-palette='warm'][data-theme='dark'] {
-	--color-bg: #1c1712;
-	--color-bg-secondary: #241d16;
-	--color-bg-tertiary: #2c241b;
+	--color-bg: #16110b;
+	--color-bg-secondary: #1d1710;
+	--color-bg-tertiary: #251d14;
 	--color-bg-overlay: rgba(255, 255, 255, 0.05);
 
-	--color-surface: #241d16;
-	--color-surface-raised: #2c241b;
-	--color-surface-overlay: #342a20;
+	--color-surface: #1d1710;
+	--color-surface-raised: #251d14;
+	--color-surface-overlay: #2c2318;
 
-	--color-border: #3a2f24;
-	--color-border-strong: #544637;
+	--color-border: #322820;
+	--color-border-strong: #4d4030;
 
 	--color-scrollbar-thumb: rgba(236, 224, 205, 0.18);
 	--color-scrollbar-thumb-hover: rgba(236, 224, 205, 0.32);
 
 	--color-text: #ece0cd;
-	--color-text-secondary: #b9a994;
-	--color-text-tertiary: #9c8c77;
-	--color-text-disabled: #6e6051;
-	--color-text-inverse: #1c1712;
+	--color-text-secondary: #b4a48f;
+	--color-text-tertiary: #94846f;
+	--color-text-disabled: #685b4c;
+	--color-text-inverse: #16110b;
 
-	--color-sidebar-bg: #1f1813;
-	--color-sidebar-item-hover: #2c241b;
-	--color-sidebar-item-active: #342a20;
+	--color-sidebar-bg: #18130d;
+	--color-sidebar-item-hover: #251d14;
+	--color-sidebar-item-active: #2c2318;
 	--color-sidebar-text: #d4c6b2;
 }
 
@@ -320,4 +320,225 @@
 	--color-sidebar-item-hover: #1f2935;
 	--color-sidebar-item-active: #273340;
 	--color-sidebar-text: #c4d2e0;
+}
+
+/*
+ * Branded palettes (Dracula, Everforest) carry their SIGNATURE accent in
+ * addition to surface/text/border — that accent is the theme's identity. A
+ * team's brandColor is applied as an inline style on <html> and therefore still
+ * overrides these (inline > stylesheet). --color-selection follows --color-accent
+ * automatically (defined once via color-mix in the base block).
+ */
+[data-palette='dracula'][data-theme='light'] {
+	/* Alucard — Dracula's light counterpart. */
+	--color-bg: #f4f3f0;
+	--color-bg-secondary: #ecebe6;
+	--color-bg-tertiary: #e4e2db;
+	--color-bg-overlay: rgba(40, 42, 54, 0.05);
+
+	--color-surface: #fbfaf8;
+	--color-surface-raised: #ffffff;
+	--color-surface-overlay: #ffffff;
+
+	--color-border: #e2e0d8;
+	--color-border-strong: #c9c6ba;
+
+	--color-scrollbar-thumb: rgba(40, 42, 54, 0.2);
+	--color-scrollbar-thumb-hover: rgba(40, 42, 54, 0.35);
+
+	--color-text: #282a36;
+	--color-text-secondary: #565869;
+	--color-text-tertiary: #7c7e90;
+	--color-text-disabled: #a0a2b0;
+	--color-text-inverse: #f4f3f0;
+
+	--color-sidebar-bg: #ecebe6;
+	--color-sidebar-item-hover: #e4e2db;
+	--color-sidebar-item-active: #e2e0d8;
+	--color-sidebar-text: #3a3b49;
+
+	--color-accent: #7c3aed;
+	--color-accent-hover: #6d28d9;
+	--color-accent-subtle: #ede4fb;
+}
+
+[data-palette='dracula'][data-theme='dark'] {
+	--color-bg: #282a36;
+	--color-bg-secondary: #2d303e;
+	--color-bg-tertiary: #343746;
+	--color-bg-overlay: rgba(255, 255, 255, 0.05);
+
+	--color-surface: #282a36;
+	--color-surface-raised: #343746;
+	--color-surface-overlay: #3c3f51;
+
+	--color-border: #383a4a;
+	--color-border-strong: #44475a;
+
+	--color-scrollbar-thumb: rgba(248, 248, 242, 0.18);
+	--color-scrollbar-thumb-hover: rgba(248, 248, 242, 0.32);
+
+	--color-text: #f8f8f2;
+	--color-text-secondary: #b8bbcc;
+	--color-text-tertiary: #8a8fa6;
+	--color-text-disabled: #5f6377;
+	--color-text-inverse: #282a36;
+
+	--color-sidebar-bg: #21222c;
+	--color-sidebar-item-hover: #2d303e;
+	--color-sidebar-item-active: #383a4a;
+	--color-sidebar-text: #d5d6e0;
+
+	--color-accent: #bd93f9;
+	--color-accent-hover: #cba6fb;
+	--color-accent-subtle: #2c2640;
+}
+
+[data-palette='everforest'][data-theme='light'] {
+	--color-bg: #f3f5e9;
+	--color-bg-secondary: #ecefdf;
+	--color-bg-tertiary: #e3e8d4;
+	--color-bg-overlay: rgba(64, 77, 68, 0.05);
+
+	--color-surface: #f7f9ee;
+	--color-surface-raised: #fdfdf6;
+	--color-surface-overlay: #fdfdf6;
+
+	--color-border: #e0e5d2;
+	--color-border-strong: #c5cdb3;
+
+	--color-scrollbar-thumb: rgba(64, 77, 68, 0.2);
+	--color-scrollbar-thumb-hover: rgba(64, 77, 68, 0.35);
+
+	--color-text: #3c4841;
+	--color-text-secondary: #5c6a60;
+	--color-text-tertiary: #7e8b7a;
+	--color-text-disabled: #a3ab9c;
+	--color-text-inverse: #f3f5e9;
+
+	--color-sidebar-bg: #ecefdf;
+	--color-sidebar-item-hover: #e3e8d4;
+	--color-sidebar-item-active: #e0e5d2;
+	--color-sidebar-text: #46554b;
+
+	--color-accent: #8da101;
+	--color-accent-hover: #748a00;
+	--color-accent-subtle: #e9efcf;
+}
+
+[data-palette='everforest'][data-theme='dark'] {
+	--color-bg: #2d353b;
+	--color-bg-secondary: #343f44;
+	--color-bg-tertiary: #3d484d;
+	--color-bg-overlay: rgba(255, 255, 255, 0.05);
+
+	--color-surface: #2d353b;
+	--color-surface-raised: #343f44;
+	--color-surface-overlay: #3d484d;
+
+	--color-border: #3d484d;
+	--color-border-strong: #4f585e;
+
+	--color-scrollbar-thumb: rgba(211, 198, 170, 0.18);
+	--color-scrollbar-thumb-hover: rgba(211, 198, 170, 0.32);
+
+	--color-text: #d3c6aa;
+	--color-text-secondary: #a6b0a0;
+	--color-text-tertiary: #859289;
+	--color-text-disabled: #6b7771;
+	--color-text-inverse: #2d353b;
+
+	--color-sidebar-bg: #272e33;
+	--color-sidebar-item-hover: #343f44;
+	--color-sidebar-item-active: #3d484d;
+	--color-sidebar-text: #c0c8bc;
+
+	--color-accent: #a7c080;
+	--color-accent-hover: #b8cd97;
+	--color-accent-subtle: #333d34;
+}
+
+/*
+ * Custom palette — fully derived from two user-chosen anchors:
+ *   --custom-bg   (background)   and   --custom-text (text)
+ * set inline on <html> by the theme store / SSR init. Every token is a
+ * `color-mix` PROPORTION between those anchors, so the scheme stays coherent
+ * regardless of whether the chosen background is light or dark. The var()
+ * fallbacks keep the app readable if the inline vars are ever missing.
+ * Brightness toggle is irrelevant here (custom defines its own), so a single
+ * block (no [data-theme] split) is intentional.
+ */
+[data-palette='custom'] {
+	--custom-bg: var(--custom-bg, #ffffff);
+	--custom-text: var(--custom-text, #1a1a1a);
+
+	--color-bg: var(--custom-bg, #ffffff);
+	--color-bg-secondary: color-mix(
+		in srgb,
+		var(--custom-bg, #fff) 95%,
+		var(--custom-text, #1a1a1a)
+	);
+	--color-bg-tertiary: color-mix(
+		in srgb,
+		var(--custom-bg, #fff) 90%,
+		var(--custom-text, #1a1a1a)
+	);
+	--color-bg-overlay: color-mix(in srgb, var(--custom-text, #1a1a1a) 5%, transparent);
+
+	--color-surface: color-mix(in srgb, var(--custom-bg, #fff) 98%, var(--custom-text, #1a1a1a));
+	--color-surface-raised: color-mix(
+		in srgb,
+		var(--custom-bg, #fff) 96%,
+		var(--custom-text, #1a1a1a)
+	);
+	--color-surface-overlay: color-mix(
+		in srgb,
+		var(--custom-bg, #fff) 96%,
+		var(--custom-text, #1a1a1a)
+	);
+
+	--color-border: color-mix(in srgb, var(--custom-bg, #fff) 82%, var(--custom-text, #1a1a1a));
+	--color-border-strong: color-mix(
+		in srgb,
+		var(--custom-bg, #fff) 68%,
+		var(--custom-text, #1a1a1a)
+	);
+
+	--color-scrollbar-thumb: color-mix(in srgb, var(--custom-text, #1a1a1a) 20%, transparent);
+	--color-scrollbar-thumb-hover: color-mix(in srgb, var(--custom-text, #1a1a1a) 35%, transparent);
+
+	--color-text: var(--custom-text, #1a1a1a);
+	--color-text-secondary: color-mix(
+		in srgb,
+		var(--custom-text, #1a1a1a) 72%,
+		var(--custom-bg, #fff)
+	);
+	--color-text-tertiary: color-mix(
+		in srgb,
+		var(--custom-text, #1a1a1a) 54%,
+		var(--custom-bg, #fff)
+	);
+	--color-text-disabled: color-mix(
+		in srgb,
+		var(--custom-text, #1a1a1a) 40%,
+		var(--custom-bg, #fff)
+	);
+	--color-text-inverse: var(--custom-bg, #ffffff);
+
+	--color-sidebar-bg: color-mix(in srgb, var(--custom-bg, #fff) 96%, var(--custom-text, #1a1a1a));
+	--color-sidebar-item-hover: color-mix(
+		in srgb,
+		var(--custom-bg, #fff) 90%,
+		var(--custom-text, #1a1a1a)
+	);
+	--color-sidebar-item-active: color-mix(
+		in srgb,
+		var(--custom-bg, #fff) 84%,
+		var(--custom-text, #1a1a1a)
+	);
+	--color-sidebar-text: color-mix(
+		in srgb,
+		var(--custom-text, #1a1a1a) 82%,
+		var(--custom-bg, #fff)
+	);
 }

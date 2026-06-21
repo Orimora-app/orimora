@@ -294,7 +294,16 @@ export const preferencesPatchSchema = z
 	.object({
 		theme: z.enum(['light', 'dark', 'system']).optional(),
 		/** Colour palette / tint axis (orthogonal to light/dark). See theme-palette.ts. */
-		palette: z.enum(['neutral', 'warm', 'cool', 'custom']).optional(),
+		palette: z.enum(['neutral', 'warm', 'cool', 'dracula', 'everforest', 'custom']).optional(),
+		/** Custom palette anchors (#rrggbb); shades are derived from these in CSS. */
+		customBg: z
+			.string()
+			.regex(/^#[0-9a-fA-F]{6}$/)
+			.optional(),
+		customText: z
+			.string()
+			.regex(/^#[0-9a-fA-F]{6}$/)
+			.optional(),
 		/** TipTap Focus extension: outline on the active block in the document editor */
 		editorBlockFocusHighlight: z.boolean().optional(),
 		/**

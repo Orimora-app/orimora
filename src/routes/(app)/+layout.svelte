@@ -95,6 +95,8 @@
 				? JSON.stringify({
 						theme: (prefs as Record<string, unknown>).theme ?? null,
 						palette: (prefs as Record<string, unknown>).palette ?? null,
+						customBg: (prefs as Record<string, unknown>).customBg ?? null,
+						customText: (prefs as Record<string, unknown>).customText ?? null,
 					})
 				: 'null';
 		if (themeKey === lastSyncedThemeKey) return;

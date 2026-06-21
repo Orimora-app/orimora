@@ -1,7 +1,19 @@
-import { type Palette, PALETTES, DEFAULT_PALETTE, paletteAttr } from '$lib/types/theme-palette';
+import {
+	type Palette,
+	type CustomColors,
+	PALETTES,
+	DEFAULT_PALETTE,
+	DEFAULT_CUSTOM_COLORS,
+	paletteAttr,
+	parseCustomColors,
+	customColorsToVars,
+	isHexColor,
+} from '$lib/types/theme-palette';
 
 const STORAGE_KEY = 'kb-theme';
 const STORAGE_KEY_PALETTE = 'kb-palette';
+const STORAGE_KEY_CUSTOM_BG = 'kb-custom-bg';
+const STORAGE_KEY_CUSTOM_TEXT = 'kb-custom-text';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 type EffectiveTheme = 'light' | 'dark';
@@ -28,6 +40,7 @@ function createThemeStore() {
 	let mode = $state<ThemeMode>('system');
 	let effective = $state<EffectiveTheme>('light');
 	let palette = $state<Palette>(DEFAULT_PALETTE);
+	let customColors = $state<CustomColors>(DEFAULT_CUSTOM_COLORS);
 	let systemListenerAttached = false;
 	/** Ensures we read localStorage only once per SPA session (before server sync). */
 	let bootstrappedFromStorage = false;
@@ -39,17 +52,36 @@ function createThemeStore() {
 		}
 	}
 
+	function applyCustomVars() {
+		if (typeof document === 'undefined') return;
+		const el = document.documentElement;
+		for (const [prop, val] of customColorsToVars(customColors)) {
+			el.style.setProperty(prop, val);
+		}
+	}
+
 	function applyPalette(next: Palette) {
 		palette = next;
 		if (typeof document === 'undefined') return;
 		const attr = paletteAttr(next);
 		if (attr) document.documentElement.dataset.palette = attr;
 		else delete document.documentElement.dataset.palette;
+		// Custom derives its tokens from two inline anchor vars — keep them current.
+		if (next === 'custom') applyCustomVars();
 	}
 
 	function persistPalette() {
 		try {
 			localStorage.setItem(STORAGE_KEY_PALETTE, palette);
+		} catch {
+			// localStorage unavailable
+		}
+	}
+
+	function persistCustom() {
+		try {
+			localStorage.setItem(STORAGE_KEY_CUSTOM_BG, customColors.bg);
+			localStorage.setItem(STORAGE_KEY_CUSTOM_TEXT, customColors.text);
 		} catch {
 			// localStorage unavailable
 		}
@@ -64,6 +96,18 @@ function createThemeStore() {
 			// localStorage unavailable
 		}
 		return null;
+	}
+
+	/** Per-field stored custom anchors (null when unset/invalid). */
+	function readStoredCustom(): { bg: string | null; text: string | null } {
+		if (typeof window === 'undefined') return { bg: null, text: null };
+		try {
+			const bg = localStorage.getItem(STORAGE_KEY_CUSTOM_BG);
+			const text = localStorage.getItem(STORAGE_KEY_CUSTOM_TEXT);
+			return { bg: isHexColor(bg) ? bg : null, text: isHexColor(text) ? text : null };
+		} catch {
+			return { bg: null, text: null };
+		}
 	}
 
 	function syncEffectiveFromMode() {
@@ -124,6 +168,11 @@ function createThemeStore() {
 		persistMode();
 		attachSystemListener();
 
+		const storedCustom = readStoredCustom();
+		customColors = {
+			bg: storedCustom.bg ?? DEFAULT_CUSTOM_COLORS.bg,
+			text: storedCustom.text ?? DEFAULT_CUSTOM_COLORS.text,
+		};
 		applyPalette(readStoredPalette() ?? DEFAULT_PALETTE);
 	}
 
@@ -146,6 +195,17 @@ function createThemeStore() {
 		// fall back to the account preference. No "system" concept for the tint.
 		const palettePref = parseServerPalettePref(preferences);
 		if (palettePref !== null) {
+			// Custom anchors: localStorage wins per-field, else the account value.
+			const serverCustom = parseCustomColors(
+				preferences && typeof preferences === 'object' && !Array.isArray(preferences)
+					? (preferences as Record<string, unknown>)
+					: {}
+			);
+			const storedCustom = readStoredCustom();
+			customColors = {
+				bg: storedCustom.bg ?? serverCustom.bg,
+				text: storedCustom.text ?? serverCustom.text,
+			};
 			applyPalette(readStoredPalette() ?? palettePref);
 		}
 
@@ -188,6 +248,12 @@ function createThemeStore() {
 		persistPalette();
 	}
 
+	function setCustomColors(next: CustomColors) {
+		customColors = next;
+		if (palette === 'custom') applyCustomVars();
+		persistCustom();
+	}
+
 	return {
 		get mode() {
 			return mode;
@@ -201,12 +267,16 @@ function createThemeStore() {
 		get palette() {
 			return palette;
 		},
+		get customColors() {
+			return customColors;
+		},
 		init,
 		bootstrapFromStorageOnce,
 		syncFromServer,
 		cycle,
 		set,
 		setPalette,
+		setCustomColors,
 	};
 }
 

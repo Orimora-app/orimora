@@ -279,15 +279,22 @@
 			<div class="field">
 				<label for="brand-color" class="field-label">Akzentfarbe</label>
 				<div class="brand-color-row">
+					<!--
+						The submitted field is the TEXT input, not the color picker:
+						a `type="color"` input cannot hold an empty value (the browser
+						coerces it to #000000), so binding `name` to it would persist
+						black instead of clearing on reset. The picker stays a purely
+						visual control synced via bind:value.
+					-->
 					<input
 						id="brand-color"
-						name="brandColor"
 						type="color"
 						class="brand-color-picker"
 						bind:value={brandColor}
 					/>
 					<input
 						type="text"
+						name="brandColor"
 						class="field-input brand-color-hex"
 						bind:value={brandColor}
 						placeholder="#0069db"

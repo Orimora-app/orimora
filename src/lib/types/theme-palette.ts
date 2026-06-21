@@ -19,15 +19,15 @@
  * content, markdown serialisation or any export path.
  */
 
-export const PALETTES = ['neutral', 'warm', 'cool', 'custom'] as const;
+export const PALETTES = ['neutral', 'warm', 'cool', 'dracula', 'everforest', 'custom'] as const;
 export type Palette = (typeof PALETTES)[number];
 
 interface PaletteMeta {
 	label: string;
 	description: string;
-	/** Representative swatches for the settings card preview: [bg, surface, text, accentish]. */
-	swatch: { bg: string; surface: string; text: string };
-	/** Hidden from the picker until its feature ships (Phase 2). */
+	/** Representative swatches for the settings card preview. */
+	swatch: { bg: string; surface: string; text: string; accent: string };
+	/** Hidden from the picker until its feature ships. */
 	comingSoon?: boolean;
 }
 
@@ -35,23 +35,32 @@ export const PALETTE_META: Record<Palette, PaletteMeta> = {
 	neutral: {
 		label: 'Neutral',
 		description: 'Der Standard — klares Schwarz auf Weiß bzw. Dunkelgrau.',
-		swatch: { bg: '#ffffff', surface: '#f8f9fa', text: '#1a1a1a' },
+		swatch: { bg: '#ffffff', surface: '#f8f9fa', text: '#1a1a1a', accent: '#0069db' },
 	},
 	warm: {
 		label: 'Warm',
 		description: 'Papyrustöne mit sehr dunklem Braun als Schrift.',
-		swatch: { bg: '#f4ecd8', surface: '#faf4e6', text: '#3b2a1e' },
+		swatch: { bg: '#f9f2e1', surface: '#fdf9f0', text: '#3a2a1d', accent: '#0069db' },
 	},
 	cool: {
 		label: 'Kühl',
 		description: 'Ruhige Blaugrau-Töne mit dunklem Schiefer als Schrift.',
-		swatch: { bg: '#eef2f6', surface: '#f4f7fa', text: '#1b2733' },
+		swatch: { bg: '#eef2f6', surface: '#f4f7fa', text: '#1b2733', accent: '#0069db' },
+	},
+	dracula: {
+		label: 'Dracula',
+		description: 'Das ikonische Dark-Theme mit lila Akzent (hell: Alucard).',
+		swatch: { bg: '#282a36', surface: '#343746', text: '#f8f8f2', accent: '#bd93f9' },
+	},
+	everforest: {
+		label: 'Everforest',
+		description: 'Weiches Waldgrün, augenschonend (hell + dunkel).',
+		swatch: { bg: '#2d353b', surface: '#343f44', text: '#d3c6aa', accent: '#a7c080' },
 	},
 	custom: {
 		label: 'Eigene Farben',
 		description: 'Hintergrund- und Schriftfarbe selbst wählen.',
-		swatch: { bg: '#ffffff', surface: '#f8f9fa', text: '#1a1a1a' },
-		comingSoon: true,
+		swatch: { bg: '#ffffff', surface: '#f8f9fa', text: '#1a1a1a', accent: '#0069db' },
 	},
 };
 
@@ -70,4 +79,63 @@ export function parsePalette(prefs: Record<string, unknown>): Palette {
  */
 export function paletteAttr(palette: Palette): string | null {
 	return palette === 'neutral' ? null : palette;
+}
+
+/* ── Custom palette (Phase 2) ──────────────────────────────────────────────────
+ * The user picks two anchor colours — background + text. Every other token is
+ * derived in tokens.css (`[data-palette='custom']`) as a `color-mix` PROPORTION
+ * between those two anchors, so the result is coherent whether the chosen
+ * background is light or dark. Only these two inline vars cross the JS↔CSS
+ * boundary; the derivation lives entirely in CSS.
+ */
+
+export interface CustomColors {
+	/** Background anchor (#rrggbb). */
+	bg: string;
+	/** Text anchor (#rrggbb). */
+	text: string;
+}
+
+export const DEFAULT_CUSTOM_COLORS: CustomColors = { bg: '#ffffff', text: '#1a1a1a' };
+
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+export function isHexColor(value: unknown): value is string {
+	return typeof value === 'string' && HEX_RE.test(value);
+}
+
+/** Safely extracts the two custom anchor colours from the preferences blob. */
+export function parseCustomColors(prefs: Record<string, unknown>): CustomColors {
+	return {
+		bg: isHexColor(prefs.customBg) ? prefs.customBg : DEFAULT_CUSTOM_COLORS.bg,
+		text: isHexColor(prefs.customText) ? prefs.customText : DEFAULT_CUSTOM_COLORS.text,
+	};
+}
+
+/** The two inline custom-properties to set on <html> for a custom palette. */
+export function customColorsToVars(colors: CustomColors): [string, string][] {
+	return [
+		['--custom-bg', colors.bg],
+		['--custom-text', colors.text],
+	];
+}
+
+/** Relative luminance (sRGB, WCAG formula) in 0..1 for a #rrggbb hex. */
+export function luminance(hex: string): number {
+	const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+	if (!m) return 1;
+	const channel = (h: string) => {
+		const c = parseInt(h, 16) / 255;
+		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * channel(m[1]!) + 0.7152 * channel(m[2]!) + 0.0722 * channel(m[3]!);
+}
+
+/**
+ * Suggests a readable text anchor (near-black or near-white) for a chosen
+ * background — the "Auto" harmony helper. Not a hard WCAG gate (custom is an
+ * individual, freely-resettable choice), just a sensible starting point.
+ */
+export function readableTextFor(bgHex: string): string {
+	return luminance(bgHex) > 0.45 ? '#1a1a1a' : '#f5f5f5';
 }

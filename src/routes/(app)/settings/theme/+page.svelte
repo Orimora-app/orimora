@@ -1,9 +1,22 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
+	import { untrack } from 'svelte';
 	import { theme } from '$lib/stores/theme.svelte';
-	import { PALETTE_META, type Palette } from '$lib/types/theme-palette';
+	import { PALETTE_META, readableTextFor, type Palette } from '$lib/types/theme-palette';
 	import { toast } from '$lib/stores/toast.svelte';
 	import type { ThemeMode as Mode } from '$lib/stores/theme.svelte';
+	import type { PageData } from './$types';
+
+	interface Props {
+		data: PageData;
+	}
+	let { data }: Props = $props();
+
+	// Custom anchors: seeded from server data (SSR-correct), then the live source
+	// while editing. Applied to the store on input (instant preview), persisted on
+	// commit (change) to avoid spamming the API while dragging the picker.
+	let customBg = $state(untrack(() => data.customColors.bg));
+	let customText = $state(untrack(() => data.customColors.text));
 
 	// The store is the canonical source after hydration (bootstrapped in the app
 	// layout); the server `data` only seeds the very first SSR paint. We read the
@@ -14,8 +27,25 @@
 		{ value: 'dark', label: () => m.settings_theme_scheme_dark() },
 	];
 
-	// Palettes offered now (custom ships in Phase 2 — PALETTE_META.comingSoon).
-	const palettes: Palette[] = ['neutral', 'warm', 'cool', 'custom'];
+	// Custom is kept last; comingSoon entries (if any) render disabled.
+	const palettes: Palette[] = ['neutral', 'warm', 'cool', 'dracula', 'everforest', 'custom'];
+
+	const paletteLabels: Record<Palette, () => string> = {
+		neutral: m.settings_theme_palette_neutral,
+		warm: m.settings_theme_palette_warm,
+		cool: m.settings_theme_palette_cool,
+		dracula: m.settings_theme_palette_dracula,
+		everforest: m.settings_theme_palette_everforest,
+		custom: m.settings_theme_palette_custom,
+	};
+	const paletteDescs: Record<Palette, () => string> = {
+		neutral: m.settings_theme_palette_neutral_desc,
+		warm: m.settings_theme_palette_warm_desc,
+		cool: m.settings_theme_palette_cool_desc,
+		dracula: m.settings_theme_palette_dracula_desc,
+		everforest: m.settings_theme_palette_everforest_desc,
+		custom: m.settings_theme_palette_custom_desc,
+	};
 
 	async function persist(patch: Record<string, unknown>) {
 		try {
@@ -38,7 +68,25 @@
 	function selectPalette(p: Palette) {
 		if (PALETTE_META[p].comingSoon) return;
 		theme.setPalette(p);
-		void persist({ palette: p });
+		// Selecting custom carries the current anchors so the server has them too.
+		if (p === 'custom') void persist({ palette: p, customBg, customText });
+		else void persist({ palette: p });
+	}
+
+	/** Live preview while dragging the picker — store only, no network. */
+	function previewCustom() {
+		theme.setCustomColors({ bg: customBg, text: customText });
+	}
+
+	/** Commit on `change`: apply + persist to the account. */
+	function commitCustom() {
+		theme.setCustomColors({ bg: customBg, text: customText });
+		void persist({ palette: 'custom', customBg, customText });
+	}
+
+	function autoText() {
+		customText = readableTextFor(customBg);
+		commitCustom();
 	}
 </script>
 
@@ -85,34 +133,61 @@
 						<span class="sw" style="background:{meta.swatch.bg}"></span>
 						<span class="sw" style="background:{meta.swatch.surface}"></span>
 						<span class="sw sw--text" style="background:{meta.swatch.text}"></span>
-						<span class="sw sw--accent"></span>
+						<span class="sw sw--accent" style="background:{meta.swatch.accent}"></span>
 					</span>
 					<span class="palette-card__body">
 						<span class="palette-card__label">
-							{p === 'neutral'
-								? m.settings_theme_palette_neutral()
-								: p === 'warm'
-									? m.settings_theme_palette_warm()
-									: p === 'cool'
-										? m.settings_theme_palette_cool()
-										: m.settings_theme_palette_custom()}
+							{paletteLabels[p]()}
 							{#if meta.comingSoon}
 								<span class="badge">{m.settings_theme_coming_soon()}</span>
 							{/if}
 						</span>
-						<span class="palette-card__desc">
-							{p === 'neutral'
-								? m.settings_theme_palette_neutral_desc()
-								: p === 'warm'
-									? m.settings_theme_palette_warm_desc()
-									: p === 'cool'
-										? m.settings_theme_palette_cool_desc()
-										: m.settings_theme_palette_custom_desc()}
-						</span>
+						<span class="palette-card__desc">{paletteDescs[p]()}</span>
 					</span>
 				</button>
 			{/each}
 		</div>
+
+		{#if theme.palette === 'custom'}
+			<div class="custom-editor">
+				<div class="custom-field">
+					<label class="custom-field__label" for="custom-bg">
+						{m.settings_theme_custom_bg()}
+					</label>
+					<div class="custom-field__control">
+						<input
+							id="custom-bg"
+							type="color"
+							bind:value={customBg}
+							oninput={previewCustom}
+							onchange={commitCustom}
+						/>
+						<span class="custom-field__hex">{customBg}</span>
+					</div>
+				</div>
+
+				<div class="custom-field">
+					<label class="custom-field__label" for="custom-text">
+						{m.settings_theme_custom_text()}
+					</label>
+					<div class="custom-field__control">
+						<input
+							id="custom-text"
+							type="color"
+							bind:value={customText}
+							oninput={previewCustom}
+							onchange={commitCustom}
+						/>
+						<span class="custom-field__hex">{customText}</span>
+					</div>
+				</div>
+
+				<button type="button" class="custom-auto" onclick={autoText}>
+					{m.settings_theme_custom_auto()}
+				</button>
+			</div>
+		{/if}
+
 		<p class="hint">{m.settings_theme_accent_hint()}</p>
 	</section>
 </div>
@@ -296,5 +371,75 @@
 		margin: var(--space-3) 0 0;
 		font-size: var(--text-xs);
 		color: var(--color-text-tertiary);
+	}
+
+	/* Custom palette editor */
+	.custom-editor {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--space-4);
+		margin-top: var(--space-4);
+		padding: var(--space-4);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-bg-secondary);
+	}
+
+	.custom-field {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	.custom-field__label {
+		font-size: var(--text-xs);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-text-secondary);
+	}
+
+	.custom-field__control {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.custom-field__control input[type='color'] {
+		width: 44px;
+		height: 36px;
+		padding: 0;
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-md);
+		background: none;
+		cursor: pointer;
+	}
+
+	.custom-field__hex {
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		color: var(--color-text-secondary);
+		text-transform: uppercase;
+	}
+
+	.custom-auto {
+		min-height: 36px;
+		padding: 0 var(--space-4);
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-md);
+		background: var(--color-surface);
+		color: var(--color-text);
+		font-family: inherit;
+		font-size: var(--text-sm);
+		cursor: pointer;
+		transition: background var(--transition-fast);
+	}
+
+	.custom-auto:hover {
+		background: var(--color-bg-tertiary);
+	}
+
+	.custom-auto:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
 	}
 </style>
