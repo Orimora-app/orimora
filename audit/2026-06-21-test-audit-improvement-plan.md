@@ -125,21 +125,40 @@ bereits getestet) und **`/api/metrics`** (war ungetestet). Neue `metrics.test.ts
 pinnt den Token-Gate: 404 disabled, 401 bei fehlendem/falschem Token (gleiche und
 abweichende Länge), 200 + `no-store` bei korrektem Token.
 
-### TA-06 — Schein-Sicherheit: Attrappen-Tests greifen nicht
+### TA-06 — „Attrappen-Tests greifen nicht" — Audit überstellt, geprüft
 
-**Status: offen.**
+**Status: GEPRÜFT — Audit-Befund hält nicht stand, keine Änderung.** Alle drei
+beanstandeten Tests sind bei Durchsicht legitim und behavioral:
 
-- `yjs-history.test.ts` — künstlicher Yjs-Manager, Dummy-State `{tag:'s1'}`;
-  testet die Attrappe, nicht die echte Historie.
-- `audit-mcp.test.ts` — teils tautologisch: Form gegen das **gemockte**
-  `logAuditEvent`.
-- `buildDocumentMenuItems`/`buildCollectionMenuItems.test.ts` — nur Item-IDs,
-  nicht Labels/Icons/i18n (kaputte Übersetzung fiele nicht auf).
+- `yjs-history.test.ts` — testet die **echte** Extension-Logik
+  (`YjsHistory.config.addCommands`): Command gibt false ohne Handler / wenn nichts
+  zu undo/redo, true ohne Mutation beim `can()`-Probe, ruft den y-prosemirror-Helper
+  nur bei echtem dispatch. Der „Dummy-State" ist das opake PM-State, das der Command
+  gar nicht inspiziert — korrekt durchgereicht, keine Attrappe.
+- `audit-mcp.test.ts` — testet die **Transformations-Logik** von `logMcpMutation`
+  (Mapping auth→teamId/actorId, Metadata-Anreicherung apiKeyId/mcpTool/source,
+  resourceId-Auslassung, DB-Fehler-Swallow + warn). `logAuditEvent` ist korrekt als
+  **Boundary** gemockt — das ist Standard, nicht tautologisch. `resourceType` ist
+  hartkodiert `'document'` → kein ungetesteter Zweig.
+- `buildCollectionMenuItems.test.ts` — testet onSelect-**Verdrahtung** mit korrekten
+  Args (`onDelete(id, name)`, `onExport(id, 'zip'/'html')`, …), Icons, testids,
+  bedingte Items (rename/manage-access/share-folder), destructive/disabled-Flags.
+  Weit mehr als „nur IDs".
 
-### TA-07 — Step-up/MFA-Deny-Pfad nur Happy-Path
+### TA-07 — „Deny-Pfade nur Happy-Path" — Audit überstellt, geprüft
 
-**Status: offen.** „falscher Faktor wird abgelehnt" fehlt; Soft-Delete-Deny nur
-über den Lint-Gate, kein E2E/Integration der die 404/leer-Antwort beweist.
+**Status: GEPRÜFT — Audit-Befund hält nicht stand, keine Änderung.**
+
+- **Step-up** (`step-up.test.ts`): tampered/leere/abgelaufene Tokens abgelehnt,
+  kein Cross-Session-Replay, factor-loser Caller unter enforce-MFA **BLOCKED**
+  (A3-M-4), Faktor-Nutzer braucht trotzdem gültiges Step-up-Cookie. Deny-Pfade da.
+- **MFA** (`mfa.test.ts`): Replay-Code abgelehnt (High-Water-Mark), Disable braucht
+  gültigen Code und lehnt falschen ab, Login-Replay getestet.
+- **Soft-Delete-Deny**: reich am Service-Level (dem richtigen Layer) — hocuspocus
+  liefert null für getrashte Docs, backlinks P0-1/P0-2 (keine soft-deleted
+  Source/Target), notify ignoriert getrashte, permissions=false bei soft-deleted,
+  listComments-Tombstone. Der Lint-Gate ist Defense-in-Depth **obendrauf**, nicht der
+  einzige Schutz. Einziger echter (kleiner) Rest: ein E2E-Level-Deny-Test — LOW.
 
 ### TA-08 — Redis-Warm-up fehlt in der vitest-Suite
 
@@ -187,13 +206,33 @@ Event-basierte Waits + stabile `data-testid`.
 
 ---
 
-## Bearbeitungsreihenfolge
+## Meta-Befund: das Audit war bei „Testqualität" systematisch pessimistisch
+
+Bei der Abarbeitung zeigte sich ein Muster: Die **Tiefe/Qualitäts-Befunde** des
+Explore-Audits (TA-03, TA-05, TA-06, TA-07) hielten der Code-Prüfung **nicht**
+stand — die beanstandeten Tests waren überwiegend bereits legitim und behavioral.
+Echten Wert hatten die **Fakten-/Wiring-Befunde**: TA-01 (echter Bug), TA-04 (echte
+Wiring-Lücke), TA-08 (reproduzierter Flake) und vor allem **TA-13** (kritisch: das
+Coverage-Gate misst überall 0%). Konsequenz: keine Scheinhärtung bereits guter
+Tests; Fokus auf die echten Lücken.
+
+Direkte Antwort auf die Ausgangsfrage „greifen die Tests wirklich, sind sie
+sinnvoll und aktuell?": Die Unit-/Integration-Tests **greifen** (Deny-Pfade,
+Tenant-Isolation, Soft-Delete-Deny, Auth-Reject sind real abgedeckt) und sind
+aktuell (Staleness-Strang clean). Die gravierende Schwäche liegt **nicht** in den
+Tests selbst, sondern im **Coverage-Gate** (TA-13) und in der E2E-CI-Abdeckung
+(TA-09).
+
+## Bearbeitungsreihenfolge / Status
 
 1. **TA-01** (echter Security-Bug) — BEHOBEN.
-2. **TA-03** + **TA-05** — BEHOBEN (beide vom Audit überschätzt; reale Restlücken
-   geschlossen: Cross-Tenant-Isolation `adminSetUserEmail`, `/api/metrics`-Gate).
-3. **TA-04** (Brute-Force-Verdrahtung).
-4. **TA-02** (Coverage-Doku ehrlich machen) + **TA-08** (Redis-Warm-up).
-5. **TA-06/07** (Attrappen-Tests härten, Deny-Pfade).
-6. **TA-09/10/11/12** (E2E-Härtung, Flakiness) — größerer Brocken, eigene Phase.
+2. **TA-03** + **TA-05** — BEHOBEN (Audit überschätzt; reale Restlücken geschlossen:
+   Cross-Tenant-Isolation `adminSetUserEmail`, `/api/metrics`-Gate).
+3. **TA-04** (Brute-Force-Verdrahtung) — BEHOBEN (extrahiert + getestet).
+4. **TA-02** (Coverage-Doku) — Doku behoben; Messung blockiert durch TA-13.
+5. **TA-08** (Redis-Flake) — BEHOBEN.
+6. **TA-06/07** — GEPRÜFT, Audit überstellt, keine Änderung nötig.
+7. **TA-13** (Coverage-Gate misst 0%) — OFFEN, kritisch, eigener Task (User-Wunsch:
+   nach TA-06/07).
+8. **TA-09/10/11/12** (E2E-Härtung, Flakiness) — OFFEN, größerer Brocken, eigene Phase.
    </content>
