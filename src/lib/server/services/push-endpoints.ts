@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 import type { DbOrTx } from '$lib/server/db';
 import {
 	pushEndpoints,
@@ -468,7 +468,7 @@ export async function executePushDelivery(db: DbOrTx, job: PushDeliveryJob): Pro
 		const [col] = await db
 			.select({ name: collections.name })
 			.from(collections)
-			.where(eq(collections.id, doc.collectionId))
+			.where(and(eq(collections.id, doc.collectionId), isNull(collections.deletedAt)))
 			.limit(1);
 		collectionName = col?.name ?? null;
 	}

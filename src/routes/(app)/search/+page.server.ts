@@ -2,7 +2,7 @@ import type { PageServerLoad } from './$types';
 import { searchDocuments, type SearchOptions } from '$lib/server/services/search';
 import { requirePageUser } from '$lib/server/api-helpers';
 import { collections, tags } from '$lib/server/db/schema';
-import { eq, asc } from 'drizzle-orm';
+import { eq, asc, and, isNull } from 'drizzle-orm';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	const user = requirePageUser(locals, url);
@@ -35,7 +35,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		db
 			.select({ id: collections.id, name: collections.name, icon: collections.icon })
 			.from(collections)
-			.where(eq(collections.teamId, teamId))
+			.where(and(eq(collections.teamId, teamId), isNull(collections.deletedAt)))
 			.orderBy(asc(collections.name)),
 		db
 			.select({ id: tags.id, name: tags.name, color: tags.color })

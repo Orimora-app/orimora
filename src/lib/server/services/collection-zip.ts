@@ -324,7 +324,13 @@ export async function buildTeamExportZip(
 		db
 			.select({ id: collections.id, name: collections.name })
 			.from(collections)
-			.where(and(eq(collections.teamId, teamId), isNull(collections.archivedAt)))
+			.where(
+				and(
+					eq(collections.teamId, teamId),
+					isNull(collections.deletedAt),
+					isNull(collections.archivedAt)
+				)
+			)
 			.orderBy(asc(collections.name)),
 		db
 			.select()
@@ -467,11 +473,17 @@ export async function importCollectionFromZip(
 	collectionId: string,
 	zipBuffer: Buffer
 ): Promise<ImportResult> {
-	// Validate collection ownership
+	// Validate collection ownership (SDL-18: reject trashed collections as import targets)
 	const [col] = await db
 		.select({ id: collections.id })
 		.from(collections)
-		.where(and(eq(collections.id, collectionId), eq(collections.teamId, teamId)))
+		.where(
+			and(
+				eq(collections.id, collectionId),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt)
+			)
+		)
 		.limit(1);
 
 	if (!col) throw new Error('Collection not found');

@@ -63,7 +63,13 @@ async function resolveDefaultCollectionId(
 	const [col] = await db
 		.select({ id: collections.id })
 		.from(collections)
-		.where(and(eq(collections.id, defaultCollectionId), eq(collections.teamId, teamId)))
+		.where(
+			and(
+				eq(collections.id, defaultCollectionId),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt)
+			)
+		)
 		.limit(1);
 	return col?.id ?? null;
 }

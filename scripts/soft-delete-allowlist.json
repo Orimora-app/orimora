@@ -1,5 +1,5 @@
 {
-	"_comment": "Files that read from(documents) but legitimately need no deletedAt filter. Each entry MUST carry a reason. Verified in audit/2026-06-19-umsetzungsplan.md §2.1. Keep this list small — prefer adding isNull(documents.deletedAt) over an allowlist entry.",
+	"_comment": "Files that read from(documents) or from(collections) but legitimately need no deletedAt filter. Each entry MUST carry a reason. Verified in audit/2026-06-19-umsetzungsplan.md §2.1 and audit/2026-06-21-archaudit-findings.md §1. Keep this list small — prefer adding isNull(<table>.deletedAt) over an allowlist entry.",
 	"files": {
 		"src/lib/server/services/tag-filter.ts": "Predicate builder (buildAllTagsPredicate); the only `from(documents)` is in a doc comment, runs no query.",
 		"src/lib/server/services/api-key-access.ts": "Team-validation existence check before deleting an API-key override — no read-leak (F-06-012).",
@@ -8,7 +8,8 @@
 		"src/routes/api/ai.images.generate/+server.ts": "Team-validation existence check that documentId belongs to the team before attaching a generated image.",
 		"src/routes/api/attachments.upload/+server.ts": "Team-validation existence check that the upload target document belongs to the caller's team.",
 		"src/lib/server/subscribers/git-mirror-folder.subscriber.ts": "Reads collectionId only, gated on the document.published event.",
-		"src/lib/server/services/access-control.ts": "Permission layer (buildDocumentReadAccessPredicate / canReadDocument) is deliberately lifecycle-agnostic — callers compose isNull(deletedAt) (finding C3). To be unified in documentRepository (Phase 3).",
+		"src/lib/server/services/access-control.ts": "Permission layer (buildDocumentReadAccessPredicate / canReadDocument / loadResourceOwnerInfo[Bulk]) is deliberately lifecycle-agnostic for BOTH documents and collections — callers compose isNull(deletedAt) (finding C3; restore needs trashed targets to pass the existence check). The export path that consumes it is deletedAt-filtered upstream (collection-zip.ts, SDL-17). To be unified in document/collectionRepository (Phase 3).",
+		"src/lib/server/services/backup.ts": "DR backup (runMarkdownExport) intentionally exports ALL collections incl. soft-deleted, system-actor scoped per row; a backup that dropped trash/retention rows would be defective (SDL-14). The inner documents query is deletedAt-filtered.",
 		"src/routes/uploads/attachments/[teamId]/[filename]/+server.ts": "Permission-gated direct retrieval surface (canReadDocument), not a discovery surface; an authorized user may still fetch a trashed document's attachment binary until permanent delete."
 	}
 }

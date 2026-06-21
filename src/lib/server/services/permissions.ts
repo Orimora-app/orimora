@@ -83,7 +83,13 @@ async function resourceBelongsToTeam(
 		const [row] = await db
 			.select({ id: collections.id })
 			.from(collections)
-			.where(and(eq(collections.id, resourceId), eq(collections.teamId, teamId)))
+			.where(
+				and(
+					eq(collections.id, resourceId),
+					eq(collections.teamId, teamId),
+					isNull(collections.deletedAt)
+				)
+			)
 			.limit(1);
 		return !!row;
 	}

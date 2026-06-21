@@ -81,7 +81,13 @@ export async function createFolderShare(
 	const [collection] = await db
 		.select({ name: collections.name })
 		.from(collections)
-		.where(and(eq(collections.id, input.collectionId), eq(collections.teamId, actor.teamId)))
+		.where(
+			and(
+				eq(collections.id, input.collectionId),
+				eq(collections.teamId, actor.teamId),
+				isNull(collections.deletedAt)
+			)
+		)
 		.limit(1);
 	if (!collection) {
 		throw new AccessDeniedError('NOT_FOUND', { kind: 'collection', id: input.collectionId });

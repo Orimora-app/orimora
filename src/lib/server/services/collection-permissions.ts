@@ -1,4 +1,4 @@
-import { eq, and, or, inArray } from 'drizzle-orm';
+import { eq, and, or, inArray, isNull } from 'drizzle-orm';
 import { collections, collectionPermissions, users, groups } from '$lib/server/db/schema';
 import type { PermissionLevel } from '$lib/server/db/schema/permissions';
 
@@ -26,7 +26,13 @@ export async function getCollectionPermissions(
 	const col = await db
 		.select({ id: collections.id })
 		.from(collections)
-		.where(and(eq(collections.id, collectionId), eq(collections.teamId, teamId)))
+		.where(
+			and(
+				eq(collections.id, collectionId),
+				eq(collections.teamId, teamId),
+				isNull(collections.deletedAt)
+			)
+		)
 		.limit(1);
 
 	if (col.length === 0) return [];
@@ -73,7 +79,13 @@ export async function setCollectionRestricted(
 		const col = await tx
 			.select({ id: collections.id })
 			.from(collections)
-			.where(and(eq(collections.id, collectionId), eq(collections.teamId, teamId)))
+			.where(
+				and(
+					eq(collections.id, collectionId),
+					eq(collections.teamId, teamId),
+					isNull(collections.deletedAt)
+				)
+			)
 			.limit(1);
 
 		if (col.length === 0) return;

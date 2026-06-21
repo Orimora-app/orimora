@@ -41,7 +41,13 @@ export async function getTeamDashboardStats(
 			db
 				.select({ total: count() })
 				.from(collections)
-				.where(and(eq(collections.teamId, teamId), isNull(collections.archivedAt))),
+				.where(
+					and(
+						eq(collections.teamId, teamId),
+						isNull(collections.deletedAt),
+						isNull(collections.archivedAt)
+					)
+				),
 			db
 				.select({ total: count() })
 				.from(sessions)

@@ -537,7 +537,8 @@ export async function createDocument(db: Db, input: CreateDocumentInput) {
 				.where(
 					and(
 						eq(collections.id, templateDefaultCollection),
-						eq(collections.teamId, input.teamId)
+						eq(collections.teamId, input.teamId),
+						isNull(collections.deletedAt)
 					)
 				)
 				.limit(1);
@@ -1175,7 +1176,13 @@ export async function togglePublish(db: Db, actor: ServiceActor, id: string) {
 	const [doc] = await db
 		.select({ publishedAt: documents.publishedAt })
 		.from(documents)
-		.where(and(eq(documents.id, id), eq(documents.teamId, actor.teamId)))
+		.where(
+			and(
+				eq(documents.id, id),
+				eq(documents.teamId, actor.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
 		.limit(1);
 	if (!doc) return null;
 
@@ -1183,7 +1190,13 @@ export async function togglePublish(db: Db, actor: ServiceActor, id: string) {
 	const [updated] = await db
 		.update(documents)
 		.set({ publishedAt: newPublishedAt, updatedAt: new Date() })
-		.where(and(eq(documents.id, id), eq(documents.teamId, actor.teamId)))
+		.where(
+			and(
+				eq(documents.id, id),
+				eq(documents.teamId, actor.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
 		.returning({ id: documents.id, publishedAt: documents.publishedAt });
 	return updated ?? null;
 }
@@ -1209,7 +1222,13 @@ export async function duplicateDocument(db: Db, actor: ServiceActor, id: string)
 	const [source] = await db
 		.select()
 		.from(documents)
-		.where(and(eq(documents.id, id), eq(documents.teamId, actor.teamId)))
+		.where(
+			and(
+				eq(documents.id, id),
+				eq(documents.teamId, actor.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
 		.limit(1);
 	if (!source) return null;
 
@@ -1869,7 +1888,13 @@ export async function getDocumentBreadcrumb(
 				createdById: documents.createdById,
 			})
 			.from(documents)
-			.where(and(eq(documents.id, currentId), eq(documents.teamId, teamId)))
+			.where(
+				and(
+					eq(documents.id, currentId),
+					eq(documents.teamId, teamId),
+					isNull(documents.deletedAt)
+				)
+			)
 			.limit(1);
 
 		if (!row) break;
@@ -1908,7 +1933,13 @@ export async function getDocumentBreadcrumb(
 			const [col] = await db
 				.select({ id: collections.id, name: collections.name })
 				.from(collections)
-				.where(and(eq(collections.id, collectionId), eq(collections.teamId, teamId)))
+				.where(
+					and(
+						eq(collections.id, collectionId),
+						eq(collections.teamId, teamId),
+						isNull(collections.deletedAt)
+					)
+				)
 				.limit(1);
 
 			if (col) {

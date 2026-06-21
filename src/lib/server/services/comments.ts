@@ -47,9 +47,16 @@ export async function listComments(db: DbOrTx, actor: ServiceActor, documentId: 
 			createdById: documents.createdById,
 		})
 		.from(documents)
-		.where(and(eq(documents.id, documentId), eq(documents.teamId, actor.teamId)))
+		.where(
+			and(
+				eq(documents.id, documentId),
+				eq(documents.teamId, actor.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
 		.limit(1);
-	// A team-scoped miss is indistinguishable from "no read access" (NOT_FOUND).
+	// A team-scoped miss (or a trashed document) is indistinguishable from
+	// "no read access" (NOT_FOUND) — SDL-20: don't list comments on trashed docs.
 	if (!doc) throw new AccessDeniedError('NOT_FOUND', { kind: 'document', id: documentId });
 	await assertDocumentReadable(db, actor, doc);
 

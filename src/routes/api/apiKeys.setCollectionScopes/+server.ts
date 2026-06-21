@@ -5,7 +5,7 @@ import { API_KEY_ACCESS_LEVELS, apiKeys, collections } from '$lib/server/db/sche
 import { setCollectionScopes } from '$lib/server/services/api-key-access';
 import { clearMcpAccessMap } from '$lib/server/mcp/access-map-store';
 import { canAccessCollection } from '$lib/server/services/access-control';
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, isNull } from 'drizzle-orm';
 import { logAuditEvent } from '$lib/server/services/audit';
 
 const Schema = z.object({
@@ -37,7 +37,13 @@ export const POST: RequestHandler = async (event) => {
 		const validRows = await event.locals.db
 			.select({ id: collections.id })
 			.from(collections)
-			.where(and(eq(collections.teamId, user.teamId), inArray(collections.id, requestedIds)));
+			.where(
+				and(
+					eq(collections.teamId, user.teamId),
+					inArray(collections.id, requestedIds),
+					isNull(collections.deletedAt)
+				)
+			);
 		const validIds = new Set(validRows.map((r) => r.id));
 		const invalid = requestedIds.filter((id) => !validIds.has(id));
 		if (invalid.length > 0) {
