@@ -46,4 +46,33 @@ describe('debounce', () => {
 		vi.advanceTimersByTime(100);
 		expect(fn).toHaveBeenCalledTimes(2);
 	});
+
+	it('flush() runs a pending call immediately with the latest args', () => {
+		const fn = vi.fn();
+		const d = debounce(fn, 100);
+		d('a');
+		d('b');
+		d.flush();
+		expect(fn).toHaveBeenCalledTimes(1);
+		expect(fn).toHaveBeenCalledWith('b');
+		// the timer is cleared — no double-fire when the window would have elapsed
+		vi.advanceTimersByTime(100);
+		expect(fn).toHaveBeenCalledTimes(1);
+	});
+
+	it('flush() is a no-op when nothing is pending', () => {
+		const fn = vi.fn();
+		const d = debounce(fn, 100);
+		d.flush();
+		expect(fn).not.toHaveBeenCalled();
+	});
+
+	it('cancel() drops a pending call', () => {
+		const fn = vi.fn();
+		const d = debounce(fn, 100);
+		d('x');
+		d.cancel();
+		vi.advanceTimersByTime(100);
+		expect(fn).not.toHaveBeenCalled();
+	});
 });

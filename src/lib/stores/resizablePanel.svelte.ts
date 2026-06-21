@@ -23,6 +23,8 @@ export class ResizablePanel {
 	/** True while a pointer-drag resize is in progress (disable transitions). */
 	resizing = $state(false);
 	#opts: ResizablePanelOptions;
+	/** Tears down an in-flight drag (listeners + body styles); null when idle. */
+	#endDrag: (() => void) | null = null;
 
 	constructor(opts: ResizablePanelOptions) {
 		this.#opts = opts;
@@ -56,19 +58,32 @@ export class ResizablePanel {
 				this.#opts.max
 			);
 		};
-		const onUp = () => {
-			this.resizing = false;
-			this.#persist();
+		this.#endDrag = () => {
 			window.removeEventListener('pointermove', onMove);
 			window.removeEventListener('pointerup', onUp);
 			document.body.style.cursor = '';
 			document.body.style.userSelect = '';
+			this.#endDrag = null;
+		};
+		const onUp = () => {
+			this.resizing = false;
+			this.#persist();
+			this.#endDrag?.();
 		};
 
 		window.addEventListener('pointermove', onMove);
 		window.addEventListener('pointerup', onUp);
 		document.body.style.cursor = 'col-resize';
 		document.body.style.userSelect = 'none';
+	}
+
+	/**
+	 * Release any in-flight drag — call from the host's onDestroy so a component
+	 * unmounted mid-drag doesn't leak window listeners or leave body styles set.
+	 */
+	dispose(): void {
+		this.resizing = false;
+		this.#endDrag?.();
 	}
 
 	/** Keyboard resize (WAI-ARIA separator) — wire to the handle's onkeydown. */

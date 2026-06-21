@@ -76,6 +76,9 @@
 			window.removeEventListener('pagehide', handlePageHide);
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			desktopMq.removeEventListener('change', onDesktopChange);
+			// Flush a pending tab-persist so a change <500ms before SPA-nav isn't lost.
+			persistPanelTab.flush();
+			docPanelResize.dispose();
 		};
 	});
 
