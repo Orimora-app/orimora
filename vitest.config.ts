@@ -1,9 +1,14 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, configDefaults } from 'vitest/config';
 import { resolve } from 'path';
 
 export default defineConfig({
 	test: {
-		include: ['src/**/*.test.ts', '!src/**/*+*.test.ts'],
+		// TA-13: a negation pattern in `include` (`!src/**/*+*.test.ts`) silently
+		// zeroes v8 coverage under vitest 4 / tinyglobby — the whole gate measured
+		// 0% and thus never enforced. Exclude the SvelteKit-style `+`-named test
+		// files via `exclude` instead (same intent, coverage intact).
+		include: ['src/**/*.test.ts'],
+		exclude: [...configDefaults.exclude, 'src/**/*+*.test.ts'],
 		environment: 'node',
 		globals: false,
 		reporters: ['verbose'],
@@ -73,7 +78,7 @@ export default defineConfig({
 			thresholds: {
 				/**
 				 * Baseline-ratchet thresholds (F-12-005). Pinned to the ACTUAL
-				 * measured floor as of 2026-05, two percentage points below
+				 * measured floor (re-measured 2026-06 after TA-13), ~2pp below
 				 * baseline so the gate passes today and CATCHES regressions
 				 * immediately on any single-file slip.
 				 *
@@ -85,9 +90,11 @@ export default defineConfig({
 				 *   REGRESSIONS to "block CI" while keeping FORWARD progress
 				 *   unblocked. New tests can only push the floor up.
 				 *
-				 * Measured 2026-05 (after route + paraglide + svelte exclude):
-				 *   global       lines 44.43, funcs 52.33, branches 79.18
-				 *   $lib/server  lines 50.93, funcs 51.41, branches 79.55
+				 * TA-13 (2026-06): the old 2026-05 numbers + 77/79% branch floors were
+				 * FICTION — a negation in `test.include` zeroed v8 coverage under
+				 * vitest 4, so the gate read 0% and was never enforced. REAL now:
+				 *   global       lines 56.90, statements 56.06, funcs 56.02, branches 52.60
+				 *   $lib/server  lines 66.01, statements 64.78, funcs 63.50, branches 58.18
 				 *
 				 * A3-M-39 ratchet (2026-06): the audit-round-3 remediation sprint
 				 * added ~20 server/route test files (auth/MFA, ACL, atomicity,
@@ -100,15 +107,15 @@ export default defineConfig({
 				 * until workspace target reached (80/80/80/80 globally,
 				 * stricter for $lib/server/**). See quality-gates.mdc Gate 2.
 				 */
-				lines: 44,
-				statements: 44,
-				functions: 52,
-				branches: 77,
+				lines: 54,
+				statements: 54,
+				functions: 54,
+				branches: 50,
 				'src/lib/server/**': {
-					lines: 50,
-					statements: 50,
-					functions: 50,
-					branches: 77,
+					lines: 63,
+					statements: 62,
+					functions: 61,
+					branches: 55,
 				},
 			},
 		},

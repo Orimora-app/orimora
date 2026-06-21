@@ -34,10 +34,16 @@ Die Config-Kommentare nennen Mai-2026-Messwerte (global lines 44.43), es lief al
 einmal — vermutlich vor dem Bump auf **Vitest 4.1.6 / Vite 8** (neuer Module-Runner).
 Verdächtig, aber noch nicht bestätigt; Peer-Ranges passen (vite ^8 erlaubt).
 
-**Maßnahme:** Coverage-Collection unter Vitest 4 reparieren (Config-Diagnose,
-ggf. Version-Pin/Provider-Wechsel — Dependency-Änderung kritisch prüfen). Bis dahin
-ist **jede** Coverage-Aussage (80%, Ratchet, TA-02) gegenstandslos. Höchste
-Priorität, weil ein grünes-aber-blindes Gate gefährlicher ist als gar keins.
+**Status: BEHOBEN (2026-06-21) — Wurzel gefunden, reiner Config-Fix.** Per Bisect
+(Minimal-Config, die funktioniert, schrittweise zur Projekt-Config erweitert):
+Ursache ist die **Negations-Glob `'!src/**/_+_.test.ts'`in`test.include`**. Unter
+Vitest 4 / tinyglobby nullt ein `!`-Pattern in `include`die gesamte v8-Coverage
+(mit Beweis: dieselbe Config ohne die Negation misst rate-limit.ts mit 97%). Es gibt
+aktuell **null**`_+_.test.ts`-Dateien — die Negation war rein defensiv. Fix: Muster
+nach `test.exclude` verschoben (`[...configDefaults.exclude, 'src/**/*+*.test.ts']`),
+Coverage wieder intakt. **Keine Dependency-Änderung nötig.** Damit greifen die
+echten Thresholds wieder; Re-Pin auf den real gemessenen Floor (inkl. des in TA-02
+mitgemessenen `hooks.server.ts`).
 
 ### TA-01 — SCIM Last-Admin-/Off-Boarding-Schutz wird per PUT/PATCH umgangen (echter Bug)
 
@@ -79,15 +85,14 @@ Aus Coverage **vollständig ausgeschlossen**: `src/routes/**` (ADR 0003),
 Die „80%" ist ein aspirationaler Ratchet-Plan (+2pp/Sprint), kein Gate. Wer der
 Doku vertraut, überschätzt die Absicherung um ~Faktor 1,7.
 
-**Status: TEILWEISE — Doku behoben, Messung blockiert durch TA-13.** (1)
-`CLAUDE.md` Gate-2 + Testing-Abschnitt sagen jetzt ehrlich: erzwungen wird der
-Ratchet, 80/60 sind das **Ziel**. (2) `hooks.server.ts` aus dem Exclude genommen.
-**Aber:** beim Verifizieren stellte sich heraus, dass das Coverage-Gate **überall
-0% misst** (lokal UND in der CI mit Node 24) — siehe **TA-13**. Die Annahme „die
-CI misst die echte Zahl" war falsch; die CI misst ebenfalls nichts (`exit 0` ist
-Falsch-Grün, weil bei 0 Gesamtzeilen `pct` „Unknown" ist und die Thresholds nie
-ausgewertet werden). Die Doku-Ehrlichkeit gilt unverändert; die tatsächliche
-Messung von `hooks.server.ts` (und allem anderen) hängt an der Reparatur von TA-13.
+**Status: BEHOBEN (2026-06-21) — nach TA-13-Fix vollständig.** (1) `CLAUDE.md`
+Gate-2 + Testing-Abschnitt ehrlich gemacht (Ratchet erzwungen, 80/60 = Ziel).
+(2) `hooks.server.ts` aus dem Exclude genommen — wird jetzt mitgemessen (0%, da
+unit-seitig nicht importiert). (3) Nach dem TA-13-Fix misst die Coverage wieder
+echt; die Thresholds sind auf den real gemessenen Floor (~2pp unter Ist)
+re-gepinnt: global L54/S54/F54/B50, `$lib/server` L63/S62/F61/B55. Volle Suite
+grün (exit 0). Damit fängt das Gate ab jetzt echte Regressionen — und das Projekt
+hat real ~57% global / ~66% Server-Lines, deutlich besser als die alte „44%"-Fiktion.
 
 ### TA-03 — `adminSetUserEmail` (Admin-Override) — Audit überschätzt, Restlücken geschlossen
 
@@ -232,7 +237,7 @@ Tests selbst, sondern im **Coverage-Gate** (TA-13) und in der E2E-CI-Abdeckung
 4. **TA-02** (Coverage-Doku) — Doku behoben; Messung blockiert durch TA-13.
 5. **TA-08** (Redis-Flake) — BEHOBEN.
 6. **TA-06/07** — GEPRÜFT, Audit überstellt, keine Änderung nötig.
-7. **TA-13** (Coverage-Gate misst 0%) — OFFEN, kritisch, eigener Task (User-Wunsch:
-   nach TA-06/07).
+7. **TA-13** (Coverage-Gate misst 0%) — BEHOBEN (Negations-Glob in `test.include`
+   war die Wurzel; Config-Fix + ehrlicher Threshold-Re-Pin, Gate misst wieder echt).
 8. **TA-09/10/11/12** (E2E-Härtung, Flakiness) — OFFEN, größerer Brocken, eigene Phase.
    </content>
