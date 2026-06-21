@@ -168,6 +168,75 @@ test.describe('Editor – Bubble Menu', () => {
 	});
 });
 
+test.describe('Editor – Bubble Turn-into', () => {
+	test('turn-into dropdown converts the selection into a heading', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Make me a heading');
+		await editor.press('Control+a');
+
+		const bubble = page.locator('.bubble-menu');
+		await expect(bubble).toBeVisible({ timeout: 3_000 });
+
+		// Open the "Turn into" dropdown and pick Heading 1.
+		await bubble.locator('.bubble-btn--turn-into').click();
+		const dropdown = page.locator('.bubble-dropdown');
+		await expect(dropdown).toBeVisible();
+		await dropdown.getByRole('menuitem', { name: 'Heading 1' }).click();
+
+		await expect(editor.locator('h1')).toContainText('Make me a heading');
+	});
+});
+
+test.describe('Editor – Block Context Menu', () => {
+	test('right-click on a block opens the block menu and duplicates it', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Duplicate me');
+
+		await editor.locator('p', { hasText: 'Duplicate me' }).click({ button: 'right' });
+		const menu = page.locator('.ctx-menu');
+		await expect(menu).toBeVisible({ timeout: 3_000 });
+
+		await menu.getByText('Duplicate', { exact: true }).click();
+		await expect(editor.locator('p', { hasText: 'Duplicate me' })).toHaveCount(2);
+	});
+
+	test('delete block removes the targeted block', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('First block');
+		await editor.press('Enter');
+		await editor.pressSequentially('Second block');
+
+		await editor.locator('p', { hasText: 'First block' }).click({ button: 'right' });
+		const menu = page.locator('.ctx-menu');
+		await expect(menu).toBeVisible({ timeout: 3_000 });
+
+		await menu.getByText('Delete block', { exact: true }).click();
+		await expect(editor.locator('p', { hasText: 'First block' })).toHaveCount(0);
+		await expect(editor.locator('p', { hasText: 'Second block' })).toHaveCount(1);
+	});
+
+	test('heading context menu offers copy-link and turn-into', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		// Markdown shortcut turns "# " into an H1.
+		await editor.pressSequentially('# A heading');
+
+		await editor.locator('h1', { hasText: 'A heading' }).click({ button: 'right' });
+		const menu = page.locator('.ctx-menu');
+		await expect(menu).toBeVisible({ timeout: 3_000 });
+
+		await expect(menu.getByText('Copy link to heading', { exact: true })).toBeVisible();
+		await expect(menu.getByText('Turn into', { exact: true })).toBeVisible();
+	});
+});
+
 test.describe('Editor – Keyboard Shortcuts', () => {
 	test('Ctrl+B applies bold', async ({ page }) => {
 		await openNewDocument(page);
@@ -214,7 +283,6 @@ test.describe('Editor – View Mode', () => {
 	test('published document shows read-only editor with edit button', async ({ page }) => {
 		// Create a document first
 		await openNewDocument(page);
-		const url = page.url();
 
 		const editor = page.locator('.ProseMirror');
 		await editor.pressSequentially('Published content');

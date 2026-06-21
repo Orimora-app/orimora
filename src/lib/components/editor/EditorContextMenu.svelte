@@ -1,0 +1,242 @@
+<script lang="ts">
+	/**
+	 * Right-click + Shift+F10 context menu for editor blocks. Mirrors the sidebar
+	 * context-menu pattern (bits-ui `ContextMenu` + global `.ctx-menu*` classes)
+	 * for visual parity, but is BLOCK/NODE-focused — it complements the bubble
+	 * menu (inline marks) rather than duplicating it.
+	 *
+	 * Conditional native fallback: a capture-phase `contextmenu` listener on the
+	 * ProseMirror DOM decides whether our menu opens at all. When the click is not
+	 * on an actionable top-level block (read-only, no block, or inside a table —
+	 * which has its own float menu) it stops the event WITHOUT preventDefault, so
+	 * it never reaches the bits-ui Trigger on the wrapper and the browser's native
+	 * menu (spellcheck, paste, …) shows instead.
+	 */
+	import { ContextMenu } from 'bits-ui';
+	import type { Snippet } from 'svelte';
+	import type { Editor } from '@tiptap/core';
+	import * as m from '$lib/paraglide/messages.js';
+	import MenuIcon from '../sidebar/MenuIcon.svelte';
+	import {
+		topLevelBlockAt,
+		slugifyHeading,
+		collectHeadingIds,
+		ensureUniqueId,
+	} from './block-actions';
+	import { copyTextToClipboard } from '$lib/browser/clipboard';
+	import { toast } from '$lib/stores/toast.svelte';
+
+	interface TriggerArgs {
+		props: Record<string, unknown>;
+	}
+	interface Props {
+		editor: Editor | null;
+		documentId: string | null;
+		trigger: Snippet<[TriggerArgs]>;
+	}
+	let { editor, documentId, trigger }: Props = $props();
+
+	// Document position of the block under the last right-click. Set by the
+	// capture-phase listener BEFORE the event reaches the bits-ui Trigger.
+	let targetPos = $state<number | null>(null);
+
+	const block = $derived.by(() => {
+		if (!editor || targetPos === null) return null;
+		const info = topLevelBlockAt(editor.state, targetPos);
+		if (!info) return null;
+		const typeName = info.node.type.name;
+		return {
+			pos: targetPos,
+			typeName,
+			isTextblock: typeName === 'paragraph' || typeName === 'heading',
+			isHeading: typeName === 'heading',
+			level: typeName === 'heading' ? (info.node.attrs.level as number) : null,
+			canDelete: editor.state.doc.childCount > 1,
+		};
+	});
+
+	$effect(() => {
+		const view = editor?.view;
+		if (!view) return;
+		const dom = view.dom;
+		const onContextMenu = (e: MouseEvent) => {
+			if (!editor?.isEditable) return; // read mode → native menu
+			const coords = view.posAtCoords({ left: e.clientX, top: e.clientY });
+			const info = coords ? topLevelBlockAt(editor.state, coords.pos) : null;
+			if (!info || info.node.type.name === 'table') {
+				e.stopImmediatePropagation();
+				return;
+			}
+			targetPos = coords!.pos;
+			// fall through: event bubbles to the bits-ui Trigger, which opens the
+			// menu anchored at the pointer.
+		};
+		dom.addEventListener('contextmenu', onContextMenu, true);
+		return () => dom.removeEventListener('contextmenu', onContextMenu, true);
+	});
+
+	function turnIntoParagraph() {
+		if (block) editor?.chain().focus().setTextSelection(block.pos).setParagraph().run();
+	}
+	function turnIntoHeading(level: 1 | 2 | 3) {
+		if (block) editor?.chain().focus().setTextSelection(block.pos).setHeading({ level }).run();
+	}
+	function duplicate() {
+		if (block) editor?.commands.duplicateBlockAt(block.pos);
+	}
+	function remove() {
+		if (block?.canDelete) editor?.commands.deleteBlockAt(block.pos);
+	}
+	async function copyHeadingLink() {
+		if (!editor || !block?.isHeading || !documentId) return;
+		const info = topLevelBlockAt(editor.state, block.pos);
+		if (!info) return;
+		let id = typeof info.node.attrs.id === 'string' ? info.node.attrs.id : null;
+		if (!id) {
+			// Headings created in the editor have no anchor yet — mint a stable,
+			// unique slug so the copied link actually resolves.
+			id = ensureUniqueId(
+				slugifyHeading(info.node.textContent),
+				collectHeadingIds(editor.state.doc)
+			);
+			editor
+				.chain()
+				.focus()
+				.setTextSelection(block.pos)
+				.updateAttributes('heading', { id })
+				.run();
+		}
+		const url = `${window.location.origin}/doc/${documentId}#${id}`;
+		const ok = await copyTextToClipboard(url);
+		if (ok) toast.success(m.editor_ctx_copy_link_success());
+		else toast.error(m.editor_ctx_copy_link_error());
+	}
+</script>
+
+<ContextMenu.Root>
+	<ContextMenu.Trigger>
+		{#snippet child({ props })}
+			{@render trigger({ props })}
+		{/snippet}
+	</ContextMenu.Trigger>
+
+	<ContextMenu.Portal>
+		<ContextMenu.Content class="ctx-menu" aria-label={m.editor_ctx_aria()}>
+			{#if block}
+				<ContextMenu.Item class="ctx-menu__item" onSelect={duplicate}>
+					<MenuIcon name="duplicate" />
+					{m.editor_ctx_duplicate()}
+				</ContextMenu.Item>
+
+				{#if block.isTextblock}
+					<ContextMenu.Sub>
+						<ContextMenu.SubTrigger class="ctx-menu__item">
+							<svg
+								width="13"
+								height="13"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								aria-hidden="true"
+							>
+								<path d="M6 4v16" />
+								<path d="M18 4v16" />
+								<path d="M6 12h12" />
+							</svg>
+							{m.editor_bubble_turn_into()}
+							<svg
+								width="12"
+								height="12"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+								style="margin-left:auto;opacity:0.5"
+							>
+								<path d="m9 18 6-6-6-6" />
+							</svg>
+						</ContextMenu.SubTrigger>
+						<ContextMenu.SubContent class="ctx-menu">
+							<ContextMenu.Item class="ctx-menu__item" onSelect={turnIntoParagraph}>
+								<span class="ctx-glyph">¶</span>
+								{m.editor_bubble_paragraph()}
+								{#if block.typeName === 'paragraph'}<span class="ctx-check">✓</span
+									>{/if}
+							</ContextMenu.Item>
+							<ContextMenu.Item
+								class="ctx-menu__item"
+								onSelect={() => turnIntoHeading(1)}
+							>
+								<span class="ctx-glyph">H1</span>
+								{m.editor_toolbar_heading_1()}
+								{#if block.level === 1}<span class="ctx-check">✓</span>{/if}
+							</ContextMenu.Item>
+							<ContextMenu.Item
+								class="ctx-menu__item"
+								onSelect={() => turnIntoHeading(2)}
+							>
+								<span class="ctx-glyph">H2</span>
+								{m.editor_toolbar_heading_2()}
+								{#if block.level === 2}<span class="ctx-check">✓</span>{/if}
+							</ContextMenu.Item>
+							<ContextMenu.Item
+								class="ctx-menu__item"
+								onSelect={() => turnIntoHeading(3)}
+							>
+								<span class="ctx-glyph">H3</span>
+								{m.editor_toolbar_heading_3()}
+								{#if block.level === 3}<span class="ctx-check">✓</span>{/if}
+							</ContextMenu.Item>
+						</ContextMenu.SubContent>
+					</ContextMenu.Sub>
+				{/if}
+
+				{#if block.isHeading && documentId}
+					<ContextMenu.Item
+						class="ctx-menu__item"
+						onSelect={() => void copyHeadingLink()}
+					>
+						<MenuIcon name="link" />
+						{m.editor_ctx_copy_link()}
+					</ContextMenu.Item>
+				{/if}
+
+				<ContextMenu.Separator class="ctx-menu__separator" />
+				<ContextMenu.Item
+					class="ctx-menu__item ctx-menu__item--danger"
+					disabled={!block.canDelete}
+					onSelect={remove}
+				>
+					<MenuIcon name="trash" />
+					{m.editor_ctx_delete()}
+				</ContextMenu.Item>
+			{/if}
+		</ContextMenu.Content>
+	</ContextMenu.Portal>
+</ContextMenu.Root>
+
+<style>
+	/*
+	 * Scoped to this component but the menu items live inside bits-ui's portalled
+	 * Content, so these helpers target the small inline spans we render directly.
+	 * The :global wrapper is needed because the spans sit inside library nodes.
+	 */
+	:global(.ctx-glyph) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 22px;
+		font-size: 11px;
+		font-weight: 600;
+		opacity: 0.7;
+	}
+	:global(.ctx-check) {
+		margin-left: auto;
+		color: var(--accent, #3b82f6);
+	}
+</style>

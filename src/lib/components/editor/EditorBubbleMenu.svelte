@@ -14,6 +14,37 @@
 	let { editor, tick, el = $bindable(), onLinkClick, onAddComment }: Props = $props();
 
 	/**
+	 * The "Turn into" block-type dropdown. Hand-rolled (no bits-ui / Portal) on
+	 * purpose: the bubble menu relies on `mousedown.preventDefault()` (see
+	 * toolbarMouseDown) to keep the ProseMirror selection alive while the toolbar
+	 * is clicked. A portalled menu would render outside this <div>, lose that
+	 * guard, and collapse the selection — so the dropdown stays a child of the
+	 * toolbar and inherits the same focus protection.
+	 */
+	let turnIntoOpen = $state(false);
+
+	// `tick` bumps on every editor transaction; reading it makes this label
+	// recompute as the cursor moves between blocks.
+	const currentBlockLabel = $derived.by(() => {
+		void tick;
+		if (!editor) return m.editor_bubble_paragraph();
+		if (editor.isActive('heading', { level: 1 })) return 'H1';
+		if (editor.isActive('heading', { level: 2 })) return 'H2';
+		if (editor.isActive('heading', { level: 3 })) return 'H3';
+		return m.editor_bubble_paragraph();
+	});
+
+	function setParagraph() {
+		editor?.chain().focus().setParagraph().run();
+		turnIntoOpen = false;
+	}
+
+	function setHeading(level: 1 | 2 | 3) {
+		editor?.chain().focus().toggleHeading({ level }).run();
+		turnIntoOpen = false;
+	}
+
+	/**
 	 * Prevents editor blur when the user clicks any part of the toolbar.
 	 *
 	 * WHY mousedown, NOT pointerdown:
@@ -30,6 +61,27 @@
 	function toolbarMouseDown(e: MouseEvent) {
 		e.preventDefault();
 	}
+
+	// Close the Turn-into dropdown on outside click or Escape. Clicks inside the
+	// toolbar are ignored so the toggle button and the menu items keep working;
+	// `preventDefault` on the toolbar doesn't stop propagation, so this window
+	// listener still sees in-toolbar pointerdowns and must guard against them.
+	$effect(() => {
+		if (!turnIntoOpen) return;
+		const onPointerDown = (e: PointerEvent) => {
+			if (el && e.target instanceof Node && el.contains(e.target)) return;
+			turnIntoOpen = false;
+		};
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') turnIntoOpen = false;
+		};
+		window.addEventListener('pointerdown', onPointerDown, true);
+		window.addEventListener('keydown', onKeyDown);
+		return () => {
+			window.removeEventListener('pointerdown', onPointerDown, true);
+			window.removeEventListener('keydown', onKeyDown);
+		};
+	});
 </script>
 
 <div
@@ -40,6 +92,73 @@
 	aria-label={m.editor_toolbar_aria()}
 	onmousedown={toolbarMouseDown}
 >
+	<div class="bubble-turn-into">
+		<button
+			class="bubble-btn bubble-btn--turn-into"
+			class:active={turnIntoOpen}
+			onclick={() => (turnIntoOpen = !turnIntoOpen)}
+			title={m.editor_bubble_turn_into()}
+			aria-label={m.editor_bubble_turn_into()}
+			aria-haspopup="menu"
+			aria-expanded={turnIntoOpen}
+		>
+			<span class="bubble-turn-into__label">{currentBlockLabel}</span>
+			<svg
+				width="9"
+				height="9"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="3"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="m6 9 6 6 6-6" />
+			</svg>
+		</button>
+		{#if turnIntoOpen}
+			<div class="bubble-dropdown" role="menu" aria-label={m.editor_bubble_turn_into()}>
+				<button
+					class="bubble-dropdown__item"
+					class:active={tick >= 0 && editor?.isActive('paragraph')}
+					role="menuitem"
+					onclick={setParagraph}
+				>
+					<span class="bubble-dropdown__icon">¶</span>
+					{m.editor_bubble_paragraph()}
+				</button>
+				<button
+					class="bubble-dropdown__item"
+					class:active={tick >= 0 && editor?.isActive('heading', { level: 1 })}
+					role="menuitem"
+					onclick={() => setHeading(1)}
+				>
+					<span class="bubble-dropdown__icon">H1</span>
+					{m.editor_toolbar_heading_1()}
+				</button>
+				<button
+					class="bubble-dropdown__item"
+					class:active={tick >= 0 && editor?.isActive('heading', { level: 2 })}
+					role="menuitem"
+					onclick={() => setHeading(2)}
+				>
+					<span class="bubble-dropdown__icon">H2</span>
+					{m.editor_toolbar_heading_2()}
+				</button>
+				<button
+					class="bubble-dropdown__item"
+					class:active={tick >= 0 && editor?.isActive('heading', { level: 3 })}
+					role="menuitem"
+					onclick={() => setHeading(3)}
+				>
+					<span class="bubble-dropdown__icon">H3</span>
+					{m.editor_toolbar_heading_3()}
+				</button>
+			</div>
+		{/if}
+	</div>
+	<div class="bubble-divider" aria-hidden="true"></div>
 	<button
 		class="bubble-btn"
 		class:active={tick >= 0 && editor?.isActive('bold')}
@@ -252,6 +371,85 @@
 		background: var(--border, #e5e7eb);
 		margin: 0 2px;
 		flex-shrink: 0;
+	}
+
+	.bubble-turn-into {
+		position: relative;
+		display: inline-flex;
+	}
+
+	.bubble-btn--turn-into {
+		gap: 3px;
+		padding: 0 8px;
+		font-size: 12px;
+		font-weight: 600;
+	}
+
+	.bubble-turn-into__label {
+		min-width: 18px;
+		text-align: center;
+	}
+
+	/*
+	 * Anchored to the toolbar (which is `position: fixed`). The bubble menu floats
+	 * above the selection, so there is room below for the dropdown to open
+	 * downward. It lives inside the toolbar <div>, so the toolbar's
+	 * mousedown.preventDefault keeps the editor selection intact while choosing.
+	 */
+	.bubble-dropdown {
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 0;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 160px;
+		padding: 4px;
+		background: var(--bg-elevated, #fff);
+		border: 1px solid var(--border, #e5e7eb);
+		border-radius: 6px;
+		box-shadow:
+			0 4px 12px rgba(0, 0, 0, 0.1),
+			0 1px 3px rgba(0, 0, 0, 0.08);
+	}
+
+	.bubble-dropdown__item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 32px;
+		padding: 6px 8px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-primary, #1a1a1a);
+		font-family: inherit;
+		font-size: 13px;
+		text-align: left;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background 0.1s;
+	}
+
+	.bubble-dropdown__item:hover {
+		background: var(--bg-hover, rgba(0, 0, 0, 0.06));
+	}
+
+	.bubble-dropdown__item.active {
+		background: var(--accent-tint, rgba(59, 130, 246, 0.12));
+		color: var(--accent, #3b82f6);
+	}
+
+	.bubble-dropdown__icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 22px;
+		font-size: 11px;
+		font-weight: 600;
+		opacity: 0.7;
 	}
 
 	.bubble-btn--ai {

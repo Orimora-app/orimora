@@ -22,6 +22,7 @@
 	import { logger } from '$lib/logger';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import EditorBubbleMenu from './EditorBubbleMenu.svelte';
+	import EditorContextMenu from './EditorContextMenu.svelte';
 	import EditorTableMenu from './EditorTableMenu.svelte';
 	import EditorDialogs from './EditorDialogs.svelte';
 	import { insertImageFromFile } from './image-upload';
@@ -470,7 +471,11 @@
 	<EditorDialogs />
 
 	<div class="editor-main" style="position: relative">
-		<div class="editor-content" bind:this={editorEl}></div>
+		<EditorContextMenu {editor} {documentId}>
+			{#snippet trigger({ props })}
+				<div class="editor-content" {...props} bind:this={editorEl}></div>
+			{/snippet}
+		</EditorContextMenu>
 		{#if footnotePopover}
 			<FootnotePopover
 				content={footnotePopover.content}

@@ -27,6 +27,7 @@ import { CommentMark } from './comment-mark';
 import { FootnoteExtension } from './footnote-extension';
 import { HeadingId } from './heading-id';
 import { BlockMove } from './block-move';
+import { BlockActions } from './block-actions';
 import { BlockDragHandle } from './block-drag-handle';
 import { PasteSanitizer } from './paste-sanitizer';
 import { YjsHistory } from './yjs-history';
@@ -68,6 +69,7 @@ export function buildEditorExtensions(
 	return [
 		PasteSanitizer,
 		BlockMove,
+		BlockActions,
 		BlockDragHandle,
 		StarterKit.configure({
 			codeBlock: false,
