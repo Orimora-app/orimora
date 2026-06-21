@@ -20,30 +20,27 @@
 
 ### TA-13 — Das Coverage-Gate misst überall 0% (Gate ist wirkungslos)
 
-**Status: OFFEN — kritisch, beim TA-02-Verifizieren entdeckt.**
+**Status: BEHOBEN (2026-06-21) — beim TA-02-Verifizieren entdeckt, Wurzel
+gefunden, reiner Config-Fix.**
 
-`yarn test:coverage` meldet `All files | 0 | 0 | 0 | 0` — **lokal und in der CI
-(Node 24)**, mit **beiden** Providern (v8 und istanbul), bei **jeder** include-Glob.
-Die Roh-Datei `coverage-final.json` ist `{}` (0 Einträge): es werden gar keine
-Ausführungsdaten erfasst, kein Mapping-Problem. Folge: Bei 0 Gesamtzeilen wird
-`pct` zu „Unknown", die Thresholds (44/50%) werden **nie ausgewertet**, und der Lauf
-endet mit `exit 0` — ein **Falsch-Grün**. Das gesamte Gate-2-Coverage-Gate ist
-faktisch wirkungslos; der „Ratchet" in `vitest.config.ts` läuft ins Leere.
+Das Symptom: `yarn test:coverage` meldete `All files | 0 | 0 | 0 | 0` — lokal und
+in der CI (Node 24), mit beiden Providern (v8 und istanbul), bei jeder
+include-Glob. Die Roh-Datei `coverage-final.json` war `{}` (0 Einträge). Folge:
+bei 0 Gesamtzeilen wird `pct` zu „Unknown", die Thresholds werden **nie
+ausgewertet**, der Lauf endet mit `exit 0` — ein **Falsch-Grün**. Das gesamte
+Gate-2-Coverage-Gate war wirkungslos; der Ratchet lief ins Leere.
 
-Die Config-Kommentare nennen Mai-2026-Messwerte (global lines 44.43), es lief also
-einmal — vermutlich vor dem Bump auf **Vitest 4.1.6 / Vite 8** (neuer Module-Runner).
-Verdächtig, aber noch nicht bestätigt; Peer-Ranges passen (vite ^8 erlaubt).
+Die Wurzel (per Bisect von einer funktionierenden Minimal-Config zur
+Projekt-Config): eine **Negations-Glob in `test.include`** (das `!`-Pattern, das
+die `+`-benannten Testdateien ausschließen sollte). Unter Vitest 4 / tinyglobby
+nullt eine Negation in `include` die gesamte v8-Coverage — Beweis: dieselbe Config
+ohne die Negation misst `rate-limit.ts` mit 97%. Es gibt aktuell **null** solcher
+`+`-Testdateien; die Negation war rein defensiv.
 
-**Status: BEHOBEN (2026-06-21) — Wurzel gefunden, reiner Config-Fix.** Per Bisect
-(Minimal-Config, die funktioniert, schrittweise zur Projekt-Config erweitert):
-Ursache ist die **Negations-Glob `'!src/**/_+_.test.ts'`in`test.include`**. Unter
-Vitest 4 / tinyglobby nullt ein `!`-Pattern in `include`die gesamte v8-Coverage
-(mit Beweis: dieselbe Config ohne die Negation misst rate-limit.ts mit 97%). Es gibt
-aktuell **null**`_+_.test.ts`-Dateien — die Negation war rein defensiv. Fix: Muster
-nach `test.exclude` verschoben (`[...configDefaults.exclude, 'src/**/*+*.test.ts']`),
-Coverage wieder intakt. **Keine Dependency-Änderung nötig.** Damit greifen die
-echten Thresholds wieder; Re-Pin auf den real gemessenen Floor (inkl. des in TA-02
-mitgemessenen `hooks.server.ts`).
+Fix: das Muster nach `test.exclude` verschoben
+(`[...configDefaults.exclude, ...]`), Coverage wieder intakt. **Keine
+Dependency-Änderung nötig.** Danach Threshold-Re-Pin auf den real gemessenen Floor
+(~2pp unter Ist) — siehe TA-02. Volle Suite grün (exit 0).
 
 ### TA-01 — SCIM Last-Admin-/Off-Boarding-Schutz wird per PUT/PATCH umgangen (echter Bug)
 
