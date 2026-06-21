@@ -153,6 +153,9 @@ oxlint (keine Errors), Prettier, TypeScript kompiliert (`strict: true`), betroff
       `src/routes/**` (Transport-Schicht bleibt DB-frei).
     - `lint:soft-delete` (`scripts/check-soft-delete-readers.mjs`) — kein ungefilterter
       Dokument-Reader (Soft-Delete-`deletedAt`-Filter erzwungen; versionierte Allow-Liste).
+    - `lint:file-size` (`scripts/check-file-size.mjs`) — Monolithen-Budget: neue Dateien
+      über 500 Zeilen blocken; Bestandssünder sind in `scripts/file-size-baseline.json`
+      eingefroren (Ratchet, dürfen nur schrumpfen). Nach Refactor `--write` neu seeden.
 - `yarn licenses:check` grün – `scripts/check-licenses.mjs` prüft **alle** npm-Ökosysteme (App,
   obsidian, kirby, docs, marketing, n8n-node) gegen die AGPL-kompatible Allow-List. Nicht
   permissive/inkompatible Lizenzen (GPL-2.0-only, SSPL, „Custom/UNKNOWN") blocken den Build;

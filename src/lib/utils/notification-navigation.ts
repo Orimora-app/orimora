@@ -1,6 +1,7 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/stores';
 import { get } from 'svelte/store';
+import { logger } from '$lib/logger';
 
 /**
  * Navigiert zum Ziel einer Benachrichtigung und kümmert sich um den
@@ -50,7 +51,7 @@ export async function navigateToNotification(url: string): Promise<void> {
 		// wir fallen auf einen harten Navigation-Fallback zurück, damit der
 		// Klick nie als No-Op endet.
 		const errorMessage = err instanceof Error ? err.message : String(err);
-		console.error('[notification-navigation] goto failed', { url, errorMessage });
+		logger.error('[notification-navigation] goto failed', { url, errorMessage });
 		window.location.assign(url);
 	}
 }
