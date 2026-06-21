@@ -199,3 +199,125 @@
 	--text-code: #e4e6ea;
 	--color-surface-muted: var(--color-bg-secondary);
 }
+
+/*
+ * ── Palette overlays (tint axis) ─────────────────────────────────────────────
+ * These OVERRIDE only the surface/text/border tokens on top of the active
+ * light/dark base (compound `[data-palette][data-theme]` specificity wins over
+ * the base `[data-theme]`). Accent, semantic colours, shadows, spacing, type and
+ * all var()-based legacy aliases (--text-primary, --bg-surface, --accent, …) are
+ * intentionally inherited from the base block — they reference --color-* via
+ * var(), so they re-resolve to the overridden values automatically. `neutral`
+ * sets NO attribute, so the stock look is preserved untouched.
+ */
+[data-palette='warm'][data-theme='light'] {
+	--color-bg: #f4ecd8;
+	--color-bg-secondary: #efe5cd;
+	--color-bg-tertiary: #e8dcc0;
+	--color-bg-overlay: rgba(59, 42, 30, 0.05);
+
+	--color-surface: #faf4e6;
+	--color-surface-raised: #fdf8ed;
+	--color-surface-overlay: #fdf8ed;
+
+	--color-border: #e0d3b8;
+	--color-border-strong: #cbb98f;
+
+	--color-scrollbar-thumb: rgba(59, 42, 30, 0.2);
+	--color-scrollbar-thumb-hover: rgba(59, 42, 30, 0.35);
+
+	--color-text: #3b2a1e;
+	--color-text-secondary: #6b5743;
+	--color-text-tertiary: #8a7560;
+	--color-text-disabled: #a8957f;
+	--color-text-inverse: #faf4e6;
+
+	--color-sidebar-bg: #efe6d0;
+	--color-sidebar-item-hover: #e8dcc0;
+	--color-sidebar-item-active: #e0d3b8;
+	--color-sidebar-text: #4a3826;
+}
+
+[data-palette='warm'][data-theme='dark'] {
+	--color-bg: #1c1712;
+	--color-bg-secondary: #241d16;
+	--color-bg-tertiary: #2c241b;
+	--color-bg-overlay: rgba(255, 255, 255, 0.05);
+
+	--color-surface: #241d16;
+	--color-surface-raised: #2c241b;
+	--color-surface-overlay: #342a20;
+
+	--color-border: #3a2f24;
+	--color-border-strong: #544637;
+
+	--color-scrollbar-thumb: rgba(236, 224, 205, 0.18);
+	--color-scrollbar-thumb-hover: rgba(236, 224, 205, 0.32);
+
+	--color-text: #ece0cd;
+	--color-text-secondary: #b9a994;
+	--color-text-tertiary: #9c8c77;
+	--color-text-disabled: #6e6051;
+	--color-text-inverse: #1c1712;
+
+	--color-sidebar-bg: #1f1813;
+	--color-sidebar-item-hover: #2c241b;
+	--color-sidebar-item-active: #342a20;
+	--color-sidebar-text: #d4c6b2;
+}
+
+[data-palette='cool'][data-theme='light'] {
+	--color-bg: #eef2f6;
+	--color-bg-secondary: #e4eaf0;
+	--color-bg-tertiary: #d8e1ea;
+	--color-bg-overlay: rgba(27, 39, 51, 0.05);
+
+	--color-surface: #f4f7fa;
+	--color-surface-raised: #fbfdff;
+	--color-surface-overlay: #fbfdff;
+
+	--color-border: #d3dde6;
+	--color-border-strong: #b0bfce;
+
+	--color-scrollbar-thumb: rgba(27, 39, 51, 0.2);
+	--color-scrollbar-thumb-hover: rgba(27, 39, 51, 0.35);
+
+	--color-text: #1b2733;
+	--color-text-secondary: #45566a;
+	--color-text-tertiary: #6b7c90;
+	--color-text-disabled: #93a1b1;
+	--color-text-inverse: #f4f7fa;
+
+	--color-sidebar-bg: #e8eef4;
+	--color-sidebar-item-hover: #d8e1ea;
+	--color-sidebar-item-active: #d3dde6;
+	--color-sidebar-text: #34465a;
+}
+
+[data-palette='cool'][data-theme='dark'] {
+	--color-bg: #121820;
+	--color-bg-secondary: #18202a;
+	--color-bg-tertiary: #1f2935;
+	--color-bg-overlay: rgba(255, 255, 255, 0.05);
+
+	--color-surface: #18202a;
+	--color-surface-raised: #1f2935;
+	--color-surface-overlay: #273340;
+
+	--color-border: #2a3744;
+	--color-border-strong: #415163;
+
+	--color-scrollbar-thumb: rgba(221, 230, 240, 0.18);
+	--color-scrollbar-thumb-hover: rgba(221, 230, 240, 0.32);
+
+	--color-text: #dde6f0;
+	--color-text-secondary: #9aacc0;
+	--color-text-tertiary: #7e90a4;
+	--color-text-disabled: #5a6776;
+	--color-text-inverse: #121820;
+
+	--color-sidebar-bg: #141b23;
+	--color-sidebar-item-hover: #1f2935;
+	--color-sidebar-item-active: #273340;
+	--color-sidebar-text: #c4d2e0;
+}

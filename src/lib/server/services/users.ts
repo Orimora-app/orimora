@@ -293,6 +293,8 @@ const TYPE_SCALES = [1.125, 1.2, 1.25, 1.333, 1.414] as const;
 export const preferencesPatchSchema = z
 	.object({
 		theme: z.enum(['light', 'dark', 'system']).optional(),
+		/** Colour palette / tint axis (orthogonal to light/dark). See theme-palette.ts. */
+		palette: z.enum(['neutral', 'warm', 'cool', 'custom']).optional(),
 		/** TipTap Focus extension: outline on the active block in the document editor */
 		editorBlockFocusHighlight: z.boolean().optional(),
 		/**

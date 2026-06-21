@@ -92,7 +92,10 @@
 		const prefs = data.user?.preferences;
 		const themeKey =
 			prefs && typeof prefs === 'object' && !Array.isArray(prefs)
-				? JSON.stringify((prefs as Record<string, unknown>).theme ?? null)
+				? JSON.stringify({
+						theme: (prefs as Record<string, unknown>).theme ?? null,
+						palette: (prefs as Record<string, unknown>).palette ?? null,
+					})
 				: 'null';
 		if (themeKey === lastSyncedThemeKey) return;
 		lastSyncedThemeKey = themeKey;

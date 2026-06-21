@@ -1,4 +1,7 @@
+import { type Palette, PALETTES, DEFAULT_PALETTE, paletteAttr } from '$lib/types/theme-palette';
+
 const STORAGE_KEY = 'kb-theme';
+const STORAGE_KEY_PALETTE = 'kb-palette';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 type EffectiveTheme = 'light' | 'dark';
@@ -10,6 +13,12 @@ function parseServerThemePref(preferences: unknown): ThemeMode | null {
 	return null;
 }
 
+function parseServerPalettePref(preferences: unknown): Palette | null {
+	if (!preferences || typeof preferences !== 'object' || Array.isArray(preferences)) return null;
+	const p = (preferences as Record<string, unknown>).palette;
+	return PALETTES.includes(p as Palette) ? (p as Palette) : null;
+}
+
 function readSystemPrefersDark(): boolean {
 	if (typeof window === 'undefined') return false;
 	return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -18,6 +27,7 @@ function readSystemPrefersDark(): boolean {
 function createThemeStore() {
 	let mode = $state<ThemeMode>('system');
 	let effective = $state<EffectiveTheme>('light');
+	let palette = $state<Palette>(DEFAULT_PALETTE);
 	let systemListenerAttached = false;
 	/** Ensures we read localStorage only once per SPA session (before server sync). */
 	let bootstrappedFromStorage = false;
@@ -27,6 +37,33 @@ function createThemeStore() {
 		if (typeof document !== 'undefined') {
 			document.documentElement.dataset.theme = next;
 		}
+	}
+
+	function applyPalette(next: Palette) {
+		palette = next;
+		if (typeof document === 'undefined') return;
+		const attr = paletteAttr(next);
+		if (attr) document.documentElement.dataset.palette = attr;
+		else delete document.documentElement.dataset.palette;
+	}
+
+	function persistPalette() {
+		try {
+			localStorage.setItem(STORAGE_KEY_PALETTE, palette);
+		} catch {
+			// localStorage unavailable
+		}
+	}
+
+	function readStoredPalette(): Palette | null {
+		if (typeof window === 'undefined') return null;
+		try {
+			const s = localStorage.getItem(STORAGE_KEY_PALETTE);
+			if (PALETTES.includes(s as Palette)) return s as Palette;
+		} catch {
+			// localStorage unavailable
+		}
+		return null;
 	}
 
 	function syncEffectiveFromMode() {
@@ -86,6 +123,8 @@ function createThemeStore() {
 		syncEffectiveFromMode();
 		persistMode();
 		attachSystemListener();
+
+		applyPalette(readStoredPalette() ?? DEFAULT_PALETTE);
 	}
 
 	/**
@@ -102,6 +141,14 @@ function createThemeStore() {
 	 */
 	function syncFromServer(preferences: unknown) {
 		if (typeof window === 'undefined') return;
+
+		// Palette: a value chosen on THIS device (localStorage) wins; otherwise
+		// fall back to the account preference. No "system" concept for the tint.
+		const palettePref = parseServerPalettePref(preferences);
+		if (palettePref !== null) {
+			applyPalette(readStoredPalette() ?? palettePref);
+		}
+
 		const pref = parseServerThemePref(preferences);
 		if (pref === null) return;
 
@@ -136,6 +183,11 @@ function createThemeStore() {
 		attachSystemListener();
 	}
 
+	function setPalette(next: Palette) {
+		applyPalette(next);
+		persistPalette();
+	}
+
 	return {
 		get mode() {
 			return mode;
@@ -146,11 +198,15 @@ function createThemeStore() {
 		get current() {
 			return effective;
 		},
+		get palette() {
+			return palette;
+		},
 		init,
 		bootstrapFromStorageOnce,
 		syncFromServer,
 		cycle,
 		set,
+		setPalette,
 	};
 }
 
