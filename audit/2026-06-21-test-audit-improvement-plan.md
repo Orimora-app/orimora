@@ -181,30 +181,49 @@ unerreichbar machen — deterministisch und asserted, kein Flake.
 
 ### TA-09 — E2E faktisch fast nicht in CI
 
-**Status: offen (bewusste Strategie, aber Lücke).** Nur `@smoke` (≈ `auth.spec.ts`)
-gated. Feature-Specs (collections/documents/editor/groups/settings) sind lokal-only
-→ ein PR kann ein kaputtes Feature nach main mergen. Neue UI ohne E2E:
-AI-Settings (Modelle laden), E-Mail-Wechsel-Flow, Owner/Member-UI.
+**Status: OFFEN — Strategie-Entscheidung, blockt auf TA-11.** Nur `@smoke`
+(≈ `auth.spec.ts`) gated; Feature-Specs (collections/documents/editor/groups/
+settings) sind lokal-only → ein PR kann ein kaputtes Feature nach main mergen. Das
+Gaten weiterer Specs setzt voraus, dass sie zuerst stabil sind (stabile
+`data-testid`, event-basierte Waits — TA-11) und in CI reproduzierbar laufen (E2E-
+Stack-Wiring: eigener isolierter Mailpit/SMTP, Port-Konflikte mit anderen Projekten
+auflösen). Sinnvoll als eigener, fokussierter E2E-Sprint, nicht als Blind-Push.
 
 ---
 
 ## LOW
 
-### TA-10 — Echte Zeit-Waits statt Fake-Timers
+### TA-10 — Zeit-Waits in `session.test.ts` — geprüft, keine Änderung
 
-`session.test.ts:630,661` pollt DB-Throttle mit festen 25/200 ms → unter CI-Last
-Flake-Risiko. `vi.useFakeTimers()` nirgends genutzt. Umstellen auf `vi.waitFor`.
+**Status: GEPRÜFT — größtenteils überstellt.** (Die Audit-Zeilennummern 630/661
+existieren nicht; real 266-298.) Muster #1 (Z.266-280) ist ein Poll-mit-Deadline +
+**Early-Exit** — kein fixer Sleep, also nicht flaky; `vi.waitFor` wäre nur
+kosmetisch. Muster #2 (Z.298, fixer 200 ms) ist eine **Negativ-Assertion** („der
+gedrosselte UPDATE feuert NICHT"); der Bump ist ein inline `void db.update().catch()`
+in `validateSession`, nicht spybar ohne Prod-Refactor → kein sauberer event-basierter
+Fix. Keine Cosmetic-Churn an robustem Code.
 
-### TA-11 — E2E-Flakiness-Quellen
+### TA-11 — E2E-Flakiness — teilweise gehärtet (beweisbar-sicher), Rest braucht Stack-Lauf
 
-Harte `waitForTimeout(600/1500)` (`documents.spec.ts:34,54`), i18n-Regex-Selektoren
-(`collections.spec.ts:32`), Skips bei leerem Workspace (sehen grün aus).
-Event-basierte Waits + stabile `data-testid`.
+**Status: TEILWEISE.** Real bestätigt: harte `waitForTimeout` + fragile Selektoren.
+Gehärtet (korrekt-by-construction, da Playwright web-first Assertions auto-warten):
+`documents.spec.ts:34` und `editor.spec.ts:75` — redundante Debounce-Sleeps entfernt
+(die folgende Assertion subsumiert sie). **Bewusst nicht angefasst:**
+`documents.spec.ts:54` (beforeAll-Persistenz-Wait ohne folgende Assertion =
+load-bearing; korrekter Fix bräuchte ein verifizierbares Save-/Index-Signal) und die
+`data-testid`-Migration der fragilen Text-Selektoren. Grund: Die Feature-Specs laufen
+**nicht** in CI (kein Sicherheitsnetz) und der lokale E2E-Stack ist hier nicht
+zuverlässig hochzufahren — Orimoras Mailpit-Port (`:8025/9025`) ist von einem anderen
+Docker-Projekt (outline-fork) belegt, SMTP ist in `.env` leer; eine Umkonfiguration
+würde fremde laufende Projekte gefährden. Saubere TA-11-Vollendung = eigener Lauf mit
+hochgefahrenem, isoliertem E2E-Stack (dann auch TA-09 sinnvoll).
 
-### TA-12 — Mock-Blindstellen
+### TA-12 — „Mock-Blindstellen" — gegenstandslos, geprüft
 
-`app-stores.ts` `page.data = {}` leer → Route-Daten-Tests laufen ins Leere.
-`app-navigation.ts` unvollständig (`beforeNavigate`/`onNavigate` fehlen).
+**Status: GEPRÜFT — Nicht-Befund.** Kein Test importiert `$app/stores` oder liest
+den `page.data`-Mock; die `.data`-Zugriffe in Tests lesen Return-Werte von
+load-Funktionen/API-Responses, nicht den Store-Mock. `page.data` zu befüllen wäre
+Busywork ohne Nutzen.
 
 ---
 
@@ -236,5 +255,8 @@ Tests selbst, sondern im **Coverage-Gate** (TA-13) und in der E2E-CI-Abdeckung
 6. **TA-06/07** — GEPRÜFT, Audit überstellt, keine Änderung nötig.
 7. **TA-13** (Coverage-Gate misst 0%) — BEHOBEN (Negations-Glob in `test.include`
    war die Wurzel; Config-Fix + ehrlicher Threshold-Re-Pin, Gate misst wieder echt).
-8. **TA-09/10/11/12** (E2E-Härtung, Flakiness) — OFFEN, größerer Brocken, eigene Phase.
+8. **Härtungsphase TA-09–12** — geprüft: **TA-12** gegenstandslos, **TA-10**
+   robust/keine Änderung, **TA-11** teilweise gehärtet (2 beweisbar-sichere
+   Fixes), **TA-09** + Rest-TA-11 brauchen einen isolierten E2E-Stack (eigener
+   Sprint). Der Audit war auch bei den LOW-Findings überwiegend überstellt.
    </content>

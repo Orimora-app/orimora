@@ -72,8 +72,9 @@ test.describe('Editor – Document Title', () => {
 		await expect(titleInput).toBeVisible();
 
 		await titleInput.fill('My E2E Document Title');
-		await page.waitForTimeout(500); // debounce
-
+		// TA-11: no debounce sleep — `fill` sets the value synchronously and the
+		// web-first `toHaveValue` assertion auto-retries; the save debounce is
+		// irrelevant to asserting the input's own value.
 		await expect(titleInput).toHaveValue('My E2E Document Title');
 	});
 });

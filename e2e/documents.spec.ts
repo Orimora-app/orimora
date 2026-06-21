@@ -30,11 +30,11 @@ test.describe('Document CRUD Smoke Tests', () => {
 
 		const titleInput = page.locator('input.doc-title-input, input[placeholder*="title" i]');
 		await titleInput.fill('E2E Test Document');
-		// Kurz warten auf Autosave-Debounce
-		await page.waitForTimeout(600);
 
+		// TA-11: no fixed debounce sleep — the web-first assertion below already
+		// auto-retries up to its timeout, which subsumes the autosave debounce.
 		// Titel soll im Sidebar erscheinen oder in der Seite
-		await expect(page.locator('text=E2E Test Document').first()).toBeVisible({ timeout: 5000 });
+		await expect(page.locator('text=E2E Test Document').first()).toBeVisible({ timeout: 8000 });
 	});
 
 	// F-18-003: search test creates its own seeded document so it does not
