@@ -589,6 +589,7 @@
 	"groups_caps_no_changes": "No changes",
 	"groups_caps_saving": "Saving…",
 	"settings_members_manage_groups_btn": "Groups",
+	"settings_members_promote_admin_confirm": "Promote this member to Admin? Admins get full access to all workspace settings, members, and data, and can manage other members. You can change this again later.",
 	"settings_members_owner_badge": "Owner",
 	"settings_members_owner_hint": "The team owner cannot be suspended, demoted or removed. Ownership can be transferred in Team settings.",
 	"settings_members_recover_email_btn": "Recover email",

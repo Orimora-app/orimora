@@ -50,6 +50,20 @@
 		return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 	}
 
+	// Promoting to Admin grants full workspace access — confirm before submitting
+	// (you don't create an admin directly; you promote a member here).
+	function handleRoleChange(e: Event, currentRole: 'admin' | 'member' | 'viewer' | null) {
+		const select = e.currentTarget as HTMLSelectElement;
+		if (
+			select.value === 'admin' &&
+			!window.confirm(m.settings_members_promote_admin_confirm())
+		) {
+			select.value = currentRole ?? 'member';
+			return;
+		}
+		select.closest('form')?.requestSubmit();
+	}
+
 	// ── Group management state ──
 	let managingGroupsMember = $state<string | null>(null);
 	let groupsBeingUpdated = $state(new Set<string>());
@@ -192,12 +206,7 @@
 										name="role"
 										class="role-select"
 										value={memberRole ?? 'member'}
-										onchange={(e) =>
-											(
-												e.currentTarget.closest(
-													'form'
-												) as HTMLFormElement | null
-											)?.requestSubmit()}
+										onchange={(e) => handleRoleChange(e, memberRole)}
 										aria-label={m.settings_members_role_aria({
 											name: member.name || member.email,
 										})}

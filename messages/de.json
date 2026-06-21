@@ -589,6 +589,7 @@
 	"groups_caps_no_changes": "Keine Änderungen",
 	"groups_caps_saving": "Speichern…",
 	"settings_members_manage_groups_btn": "Gruppen",
+	"settings_members_promote_admin_confirm": "Dieses Mitglied zum Admin befördern? Admins erhalten vollen Zugriff auf alle Arbeitsbereich-Einstellungen, Mitglieder und Daten und können andere Mitglieder verwalten. Du kannst das später wieder ändern.",
 	"settings_members_owner_badge": "Eigentümer",
 	"settings_members_owner_hint": "Der Team-Eigentümer kann nicht suspendiert, herabgestuft oder entfernt werden. Das Eigentum lässt sich in den Team-Einstellungen übertragen.",
 	"settings_members_recover_email_btn": "E-Mail wiederherstellen",

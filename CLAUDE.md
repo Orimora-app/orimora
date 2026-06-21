@@ -435,7 +435,8 @@ nur auf Desktop getestet wurde.
 - **Required Vars:** `DATABASE_URL`, `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `APP_URL`,
   `REDIS_URL`.
 - **`docker-entrypoint.sh`:** einfach/robust, Migration via `node run-migrations.mjs` (NICHT
-  drizzle-kit), Migrationsfehler non-fatal, kein ENV-Sourcing/wait-for-db nötig.
+  drizzle-kit), **fail-closed** (Migrationsfehler ⇒ Server startet NICHT, `exit $code`; DR-9 zieht
+  vorher einen verifizierten Pre-Migration-Snapshot), kein ENV-Sourcing/wait-for-db nötig.
 - **Workflow:** `git push main` → Coolify Webhook → Build → Rolling Update. Watch Paths
   setzen (orimora-app: `src/`, `package.json`, `Dockerfile`, `docker-compose.yaml`;
   orimora-docs: `docs/`).
