@@ -113,12 +113,20 @@ abweichende Länge), 200 + `no-store` bei korrektem Token.
 
 ### TA-08 — Redis-Warm-up fehlt in der vitest-Suite
 
-**Status: offen — empirisch bestätigt.** Beim vollen Suite-Lauf während dieser
-Arbeit fiel **ein** Test mit „Stream isn't writeable and enableOfflineQueue
-options is false" aus; der identische Re-Run war grün — also genau dieser Flake.
-`enableOfflineQueue:false` → erster Redis-Befehl wirft bis Socket `ready`.
-`warmRedis()` läuft nur in `hooks.server.ts`, nicht im Test-Setup. Nur
-`rate-limit.test.ts` wärmt selbst. Fix: globaler `beforeAll`-Warm-up.
+**Status: BEHOBEN (2026-06-21).** Empirisch bestätigt: ein voller Lauf fiel mit
+„Stream isn't writeable and enableOfflineQueue options is false" aus, der Re-Run
+war grün — genau dieser Flake. Ursache: `enableOfflineQueue:false` lässt den
+ersten Redis-Befehl pro Worker werfen, bis der Socket `ready` ist; `warmRedis()`
+läuft nur in `hooks.server.ts`, nicht im Test-Setup.
+
+Statt einer breiten globalen Warm-up (würde jeden Worker — auch reine Unit-Tests
+ohne Redis — zu einer Verbindung zwingen und bei Redis-down 5 s/Worker warten) der
+Wurzel-Fix in `redis.ts`: `enableOfflineQueue: config.nodeEnv === 'test'`. Im
+Test-Runner wartet das erste Kommando auf den Handshake statt zu flaken;
+Produktion/Dev bleiben fail-fast. Verifiziert über 4 volle Läufe (0 Fehler). Die
+verbleibenden „Stream isn't writeable"-Logzeilen stammen aus den absichtlichen
+fail-closed-Tests (`webauthn-challenge-store.test.ts`), die Redis bewusst
+unerreichbar machen — deterministisch und asserted, kein Flake.
 
 ### TA-09 — E2E faktisch fast nicht in CI
 

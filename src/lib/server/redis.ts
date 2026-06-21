@@ -10,7 +10,9 @@
  * Configuration is intentionally conservative:
  * - `enableOfflineQueue: false` — fail fast if Redis is down rather than
  *   queueing commands that would only land late or out-of-order. Callers
- *   decide their own fail-open / fail-closed policy.
+ *   decide their own fail-open / fail-closed policy. (Exception: the vitest
+ *   runner uses `true` so the first command per worker waits for the handshake
+ *   instead of flaking with "Stream isn't writeable" — TA-08.)
  * - `maxRetriesPerRequest: 2` — bounded retry budget to avoid pile-up
  *   during prolonged outages.
  * - `retryStrategy` — exponential-ish backoff capped at 5s.
@@ -38,7 +40,14 @@ let _redis: Redis | null = null;
 export function getRedis(): Redis {
 	if (!_redis) {
 		_redis = new Redis(config.redisUrl, {
-			enableOfflineQueue: false,
+			// Production/dev fail fast (callers own their fail-open/closed policy).
+			// TA-08: under the vitest runner the lazy connection races the first
+			// command — each worker's FIRST redis command throws "Stream isn't
+			// writeable" before the socket is `ready` (warmRedis runs only in
+			// hooks.server.ts, not the test setup). Nothing waits on fail-fast in
+			// tests, so let the first command queue until the handshake completes
+			// instead of flaking. Production stays fail-fast.
+			enableOfflineQueue: config.nodeEnv === 'test',
 			maxRetriesPerRequest: 2,
 			retryStrategy: (times) => Math.min(times * 500, 5000),
 			reconnectOnError: () => true,
