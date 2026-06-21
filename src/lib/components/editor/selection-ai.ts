@@ -12,6 +12,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { markdownToContentNode, streamAiChat } from './ai-insert';
+import { el } from './inline-popup-dom';
 import * as m from '$lib/paraglide/messages.js';
 
 interface QuickAction {
@@ -32,18 +33,6 @@ const QUICK_ACTIONS: QuickAction[] = [
 		isTranslate: true,
 	},
 ];
-
-/** Tiny element factory keeping the DOM-building code readable. */
-function el<K extends keyof HTMLElementTagNameMap>(
-	tag: K,
-	className?: string,
-	text?: string
-): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-}
 
 /**
  * Opens the selection-AI popup for the current editor selection.

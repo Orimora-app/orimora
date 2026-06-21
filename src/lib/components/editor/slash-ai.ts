@@ -10,6 +10,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { streamAiChat, insertMarkdownAtPos } from './ai-insert';
+import { el } from './inline-popup-dom';
 import * as m from '$lib/paraglide/messages.js';
 
 export interface AiInlinePromptOptions {
@@ -21,18 +22,6 @@ export interface AiInlinePromptOptions {
 	placeholder?: string;
 	/** Context to pass to the AI. Defaults to the full document text. */
 	contextType?: 'none' | 'document';
-}
-
-/** Tiny element factory keeping the DOM-building code readable. */
-function el<K extends keyof HTMLElementTagNameMap>(
-	tag: K,
-	className?: string,
-	text?: string
-): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
 }
 
 /**
