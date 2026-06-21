@@ -18,6 +18,27 @@
 
 ## HIGH
 
+### TA-13 — Das Coverage-Gate misst überall 0% (Gate ist wirkungslos)
+
+**Status: OFFEN — kritisch, beim TA-02-Verifizieren entdeckt.**
+
+`yarn test:coverage` meldet `All files | 0 | 0 | 0 | 0` — **lokal und in der CI
+(Node 24)**, mit **beiden** Providern (v8 und istanbul), bei **jeder** include-Glob.
+Die Roh-Datei `coverage-final.json` ist `{}` (0 Einträge): es werden gar keine
+Ausführungsdaten erfasst, kein Mapping-Problem. Folge: Bei 0 Gesamtzeilen wird
+`pct` zu „Unknown", die Thresholds (44/50%) werden **nie ausgewertet**, und der Lauf
+endet mit `exit 0` — ein **Falsch-Grün**. Das gesamte Gate-2-Coverage-Gate ist
+faktisch wirkungslos; der „Ratchet" in `vitest.config.ts` läuft ins Leere.
+
+Die Config-Kommentare nennen Mai-2026-Messwerte (global lines 44.43), es lief also
+einmal — vermutlich vor dem Bump auf **Vitest 4.1.6 / Vite 8** (neuer Module-Runner).
+Verdächtig, aber noch nicht bestätigt; Peer-Ranges passen (vite ^8 erlaubt).
+
+**Maßnahme:** Coverage-Collection unter Vitest 4 reparieren (Config-Diagnose,
+ggf. Version-Pin/Provider-Wechsel — Dependency-Änderung kritisch prüfen). Bis dahin
+ist **jede** Coverage-Aussage (80%, Ratchet, TA-02) gegenstandslos. Höchste
+Priorität, weil ein grünes-aber-blindes Gate gefährlicher ist als gar keins.
+
 ### TA-01 — SCIM Last-Admin-/Off-Boarding-Schutz wird per PUT/PATCH umgangen (echter Bug)
 
 **Status: BEHOBEN (2026-06-21).**
@@ -58,14 +79,15 @@ Aus Coverage **vollständig ausgeschlossen**: `src/routes/**` (ADR 0003),
 Die „80%" ist ein aspirationaler Ratchet-Plan (+2pp/Sprint), kein Gate. Wer der
 Doku vertraut, überschätzt die Absicherung um ~Faktor 1,7.
 
-**Status: BEHOBEN (2026-06-21) — „Beides".** (1) `CLAUDE.md` Gate-2 + Testing-
-Abschnitt sagen jetzt ehrlich: erzwungen wird der Ratchet (realer Floor in
-`vitest.config.ts`), 80/60 sind das **Ziel**. (2) `hooks.server.ts` ist nicht mehr
-aus der Coverage ausgeschlossen — die sicherheitskritische Logik wurde via TA-04
-in ein gemessenes Modul (`bearer-auth-gate.ts`) extrahiert, der Rest wird jetzt
-mitgemessen. Hinweis: der lokale v8-Provider liefert auf diesem Volume 0% (kaputt);
-die echte Zahl misst die CI. Fällt der globale Floor (44%) durch die Aufnahme,
-folgt ein 1-Zeilen-Re-Pin der Thresholds auf den CI-gemessenen Stand.
+**Status: TEILWEISE — Doku behoben, Messung blockiert durch TA-13.** (1)
+`CLAUDE.md` Gate-2 + Testing-Abschnitt sagen jetzt ehrlich: erzwungen wird der
+Ratchet, 80/60 sind das **Ziel**. (2) `hooks.server.ts` aus dem Exclude genommen.
+**Aber:** beim Verifizieren stellte sich heraus, dass das Coverage-Gate **überall
+0% misst** (lokal UND in der CI mit Node 24) — siehe **TA-13**. Die Annahme „die
+CI misst die echte Zahl" war falsch; die CI misst ebenfalls nichts (`exit 0` ist
+Falsch-Grün, weil bei 0 Gesamtzeilen `pct` „Unknown" ist und die Thresholds nie
+ausgewertet werden). Die Doku-Ehrlichkeit gilt unverändert; die tatsächliche
+Messung von `hooks.server.ts` (und allem anderen) hängt an der Reparatur von TA-13.
 
 ### TA-03 — `adminSetUserEmail` (Admin-Override) — Audit überschätzt, Restlücken geschlossen
 
