@@ -33,6 +33,26 @@ pure `.ts` + dünner Runes-Glue, SSE/Markdown dedupliziert (eine Quelle, drei Au
 | P5-5 | LOW      | Veraltete Kommentare („mutual-exclusion", „AI open") nach Tab-Umbau                                     | Aktualisiert                                                              |
 | P5-6 | LOW      | `streamAiChat`-SSE-Loop (jetzt geteilte Quelle) ungetestet                                              | 8 Unit-Tests (delta/done/finalizing/cancelled/error+partial/!ok)          |
 
+## Aufarbeitung N1–N7 (2026-06-21)
+
+- **N1 — ✅ behoben:** Server (`api/ai.chat`) sendet bei leerem Output jetzt `done` mit leerem
+  `markdown` statt `error` → Client zeigt den lokalisierten Empty-State (`m.ai_empty_response`).
+- **N2 — ⏸ bewusst aufgeschoben:** `previewHtml`-Rerender pro Delta. Bei aktuellen
+  Antwort-Größen unkritisch; reine Perf-Optimierung. Erst messen (nicht spekulativ throttlen).
+- **N3 — ◑ teilweise:** Die identische `el()`-DOM-Factory ist nach `inline-popup-dom.ts`
+  geteilt (risikofrei). Die volle `createInlineAiPopup`-Shell (close/setStatus/escape/
+  outside-click) bleibt offen — eigener, manuell zu testender Change (imperatives DOM, nicht
+  unit-testbar).
+- **N4 — ✅ behoben:** `markdownToContentNode` rewrited jetzt Mermaid-Fences → alle Insert-Pfade
+  (Panel/slash/selection) konsistent live; `buildContentNode` delegiert.
+- **N5 — ✅ behoben:** `debounce` hat `flush()`/`cancel()`; die Page flusht den Tab-Persist beim
+  Unmount (kein Verlust bei SPA-Nav <500 ms).
+- **N6 — ✅ behoben:** `ResizablePanel.dispose()` löst einen laufenden Drag (Listener + Body-
+  Styles) beim Unmount; Page ruft es im onMount-Cleanup.
+- **N7 — ✔ akzeptiert:** Pfeiltasten-Auto-Aktivierung der Tabs ist gültiges WAI-ARIA-Pattern.
+
+Offen bleiben damit nur **N2** (Perf, erst messen) und der **N3-Rest** (Popup-Shell-Extraktion).
+
 ## Bewusst dokumentiert (pre-existing oder out-of-scope — kein Fix jetzt)
 
 Diese sind **nicht** durch dieses Feature entstanden bzw. würden die Verhaltensneutralität
