@@ -2,6 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { suspendUser, LastAdminError } from '$lib/server/services/users';
+import { OwnerProtectedError } from '$lib/server/services/member-protection';
 import { logAuditEvent } from '$lib/server/services/audit';
 import { z } from 'zod';
 
@@ -25,6 +26,8 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		updated = await suspendUser(event.locals.db, parsed.data.userId, user.teamId, user.id);
 	} catch (err) {
+		// OWN-2: the protected owner cannot be suspended by anyone.
+		if (err instanceof OwnerProtectedError) return fail(err.message, 422);
 		// A3-M-10: refuse to suspend the last admin (tenant lockout) with a clear 422.
 		if (err instanceof LastAdminError) return fail(err.message, 422);
 		throw err;

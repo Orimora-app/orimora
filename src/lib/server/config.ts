@@ -607,6 +607,22 @@ export function isWebPushConfigured(): boolean {
 	);
 }
 
+/**
+ * EC-4: heuristic "is a real SMTP server wired up?" used to gate email-dependent
+ * UI (email change, invites, magic-link settings). It's a config-presence check,
+ * not a liveness probe — `verifySmtpConnection()` in `email/index.ts` does the
+ * actual connect when certainty is needed. The default `localhost:1026` is the
+ * Mailpit dev placeholder: in production it means "unconfigured" (gate the UI),
+ * but in dev Mailpit genuinely delivers, so mail features stay usable.
+ */
+export function isSmtpConfigured(): boolean {
+	const host = config.smtp.host.trim();
+	if (host.length === 0) return false;
+	const isPlaceholder = host === 'localhost' || host === '127.0.0.1';
+	if (isPlaceholder && config.nodeEnv === 'production') return false;
+	return true;
+}
+
 /** True when the MCP OAuth 2.1 authorization server is enabled. */
 export function isMcpOAuthEnabled(): boolean {
 	return config.oauth.enabled;

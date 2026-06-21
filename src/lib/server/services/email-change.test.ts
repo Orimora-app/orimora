@@ -1,31 +1,32 @@
 /**
- * Integration tests for `confirmEmailChange` — focuses on the F-01-003 fix
- * (Account-Takeover-Vector: previous email never notified about a change).
+ * Tests for the EC-1 dual-confirmation email change.
  *
- * Pre-fix behaviour: `confirmEmailChange` returned `{ newEmail }` only.
- * Callers had no information about the previous email, making it
- * impossible to send the security signal to the displaced address.
+ * The change applies ONLY after BOTH the new address (ownership) and the old
+ * address (authorisation) confirm. A single token confirms one side; a hijacked
+ * session alone can't complete the swap. Recovery (`adminSetUserEmail`) is the
+ * system-admin escape hatch for an inaccessible old mailbox.
  *
- * Post-fix invariants asserted here:
- *   1. Successful confirmation returns `previousEmail`, `userName`,
- *      `locale` in addition to `newEmail`, so the route layer can dispatch
- *      the F-01-003 notification mail.
- *   2. The user's OLD email is captured BEFORE the UPDATE — proves we
- *      grab it from the row read inside the same transaction window
- *      (no race vs. the UPDATE).
- *   3. Locale defaults to 'en' if for some reason the column is empty
- *      (defence-in-depth — column is NOT NULL with default 'en' but the
- *      service still applies the same fallback).
- *   4. Display-name defaults to 'there' if the user has no name set
- *      (matches the fallback used elsewhere for greetings).
+ * Invariants asserted:
+ *   1. One-sided confirmation does NOT apply the change (awaiting the other).
+ *   2. Both sides confirmed (either order) → applies once, returns the F-01-003
+ *      contract (previousEmail, userName, locale, newEmail) for the notification.
+ *   3. Tokens are single-use — replay after completion is rejected.
+ *   4. Expiry / conflict / invalid-token paths clear state and never leak.
+ *   5. Reject-by-token aborts a pending change without a session.
+ *   6. Recovery requires a system admin and is conflict-safe.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { requestEmailChange, confirmEmailChange } from './email-change';
+import {
+	requestEmailChange,
+	confirmEmailChange,
+	cancelEmailChangeByToken,
+	adminSetUserEmail,
+} from './email-change';
 import { users } from '$lib/server/db/schema';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 
-describe('confirmEmailChange — F-01-003 regression (notify-previous-address)', () => {
+describe('email-change — dual confirmation (EC-1)', () => {
 	const { getDb } = useTestTransaction();
 	let teamId: string;
 
@@ -56,10 +57,57 @@ describe('confirmEmailChange — F-01-003 regression (notify-previous-address)',
 		return u.id;
 	}
 
-	it('returns previousEmail + userName + locale on success (the F-01-003 contract)', async () => {
+	async function request(userId: string, newEmail: string) {
+		const req = await requestEmailChange(getDb(), userId, newEmail);
+		expect('error' in req).toBe(false);
+		return req as { oldToken: string; newToken: string };
+	}
+
+	it('does NOT apply the change when only the NEW address confirms', async () => {
+		const db = getDb();
+		const userId = await makeUser({ email: `new-only-${Date.now()}@example.com` });
+		const newEmail = `new-only-target-${Date.now()}@example.com`;
+		const { newToken } = await request(userId, newEmail);
+
+		const result = await confirmEmailChange(db, newToken);
+		expect(result).toMatchObject({ ok: true, status: 'awaiting_old' });
+
+		const row = takeFirst(
+			await db
+				.select({ email: users.email, pendingEmail: users.pendingEmail })
+				.from(users)
+				.where(eq(users.id, userId))
+				.limit(1),
+			'email-change:newOnly'
+		);
+		expect(row.email).not.toBe(newEmail);
+		expect(row.pendingEmail).toBe(newEmail);
+	});
+
+	it('does NOT apply the change when only the OLD address confirms', async () => {
+		const db = getDb();
+		const userId = await makeUser({ email: `old-only-${Date.now()}@example.com` });
+		const newEmail = `old-only-target-${Date.now()}@example.com`;
+		const { oldToken } = await request(userId, newEmail);
+
+		const result = await confirmEmailChange(db, oldToken);
+		expect(result).toMatchObject({ ok: true, status: 'awaiting_new' });
+
+		const row = takeFirst(
+			await db
+				.select({ email: users.email })
+				.from(users)
+				.where(eq(users.id, userId))
+				.limit(1),
+			'email-change:oldOnly'
+		);
+		expect(row.email).not.toBe(newEmail);
+	});
+
+	it('applies the change once BOTH addresses confirm and returns the F-01-003 contract', async () => {
 		const db = getDb();
 		const userId = await makeUser({
-			email: `old-${Date.now()}@example.com`,
+			email: `both-${Date.now()}@example.com`,
 			name: 'Alice Owner',
 			locale: 'de',
 		});
@@ -69,26 +117,20 @@ describe('confirmEmailChange — F-01-003 regression (notify-previous-address)',
 			.where(eq(users.id, userId))
 			.limit(1)
 			.then((r) => r[0]?.email ?? '');
-		expect(oldEmail).toContain('old-');
+		const newEmail = `both-target-${Date.now()}@example.com`;
+		const { oldToken, newToken } = await request(userId, newEmail);
 
-		const newEmail = `new-${Date.now()}@example.com`;
-		const req = await requestEmailChange(db, userId, newEmail);
-		expect('error' in req).toBe(false);
-		const token = (req as { token: string }).token;
+		const first = await confirmEmailChange(db, newToken);
+		expect(first).toMatchObject({ ok: true, status: 'awaiting_old' });
 
-		const result = await confirmEmailChange(db, token);
-		expect('error' in result).toBe(false);
-		const success = result as {
-			newEmail: string;
-			previousEmail: string;
-			userName: string;
-			locale: string;
-		};
-
-		expect(success.newEmail).toBe(newEmail);
-		expect(success.previousEmail).toBe(oldEmail);
-		expect(success.userName).toBe('Alice Owner');
-		expect(success.locale).toBe('de');
+		const second = await confirmEmailChange(db, oldToken);
+		expect(second.ok).toBe(true);
+		if (!second.ok || second.status !== 'completed') throw new Error('expected completed');
+		expect(second.success).toBeDefined();
+		expect(second.success?.newEmail).toBe(newEmail);
+		expect(second.success?.previousEmail).toBe(oldEmail);
+		expect(second.success?.userName).toBe('Alice Owner');
+		expect(second.success?.locale).toBe('de');
 
 		const updated = takeFirst(
 			await db
@@ -96,105 +138,228 @@ describe('confirmEmailChange — F-01-003 regression (notify-previous-address)',
 				.from(users)
 				.where(eq(users.id, userId))
 				.limit(1),
-			'email-change:updatedUser'
+			'email-change:both'
 		);
 		expect(updated.email).toBe(newEmail);
 		expect(updated.pendingEmail).toBeNull();
 	});
 
+	it('applies regardless of confirmation order (old first, then new)', async () => {
+		const db = getDb();
+		const userId = await makeUser({ email: `order-${Date.now()}@example.com` });
+		const newEmail = `order-target-${Date.now()}@example.com`;
+		const { oldToken, newToken } = await request(userId, newEmail);
+
+		expect(await confirmEmailChange(db, oldToken)).toMatchObject({ status: 'awaiting_new' });
+		const done = await confirmEmailChange(db, newToken);
+		expect(done).toMatchObject({ ok: true, status: 'completed' });
+
+		const updated = takeFirst(
+			await db
+				.select({ email: users.email })
+				.from(users)
+				.where(eq(users.id, userId))
+				.limit(1),
+			'email-change:order'
+		);
+		expect(updated.email).toBe(newEmail);
+	});
+
 	it("falls back userName to 'there' when name is empty", async () => {
 		const db = getDb();
-		const userId = await makeUser({
-			email: `noname-${Date.now()}@example.com`,
-			name: '',
-		});
+		const userId = await makeUser({ email: `noname-${Date.now()}@example.com`, name: '' });
 		const newEmail = `noname-new-${Date.now()}@example.com`;
-		const req = await requestEmailChange(db, userId, newEmail);
-		const token = (req as { token: string }).token;
-
-		const result = await confirmEmailChange(db, token);
-		expect('error' in result).toBe(false);
-		const success = result as { userName: string };
-		expect(success.userName).toBe('there');
+		const { oldToken, newToken } = await request(userId, newEmail);
+		await confirmEmailChange(db, newToken);
+		const result = await confirmEmailChange(db, oldToken);
+		if (!result.ok || result.status !== 'completed') throw new Error('expected completed');
+		expect(result.success?.userName).toBe('there');
 	});
 
-	it('returns error on invalid token (no previousEmail leak via error path)', async () => {
+	it('rejects an invalid token without leaking', async () => {
+		const result = await confirmEmailChange(getDb(), 'not-a-valid-token-' + Date.now());
+		expect(result.ok).toBe(false);
+		if (result.ok) throw new Error('expected failure');
+		expect(result.error).toMatch(/Invalid or expired/i);
+	});
+
+	it('clears the request and rejects when the token has expired', async () => {
 		const db = getDb();
-		const result = await confirmEmailChange(db, 'not-a-valid-token-' + Date.now());
-		expect('error' in result).toBe(true);
-		const fail = result as { error: string };
-		expect(fail.error).toMatch(/Invalid or expired/i);
+		const userId = await makeUser({ email: `exp-${Date.now()}@example.com` });
+		const newEmail = `exp-new-${Date.now()}@example.com`;
+		const { newToken } = await request(userId, newEmail);
+
+		await db
+			.update(users)
+			.set({ emailChangeTokenExpiresAt: new Date(Date.now() - 1000) })
+			.where(eq(users.id, userId));
+
+		const result = await confirmEmailChange(db, newToken);
+		expect(result.ok).toBe(false);
+		if (result.ok) throw new Error('expected failure');
+		expect(result.error).toMatch(/expired/i);
+
+		const row = takeFirst(
+			await db
+				.select({ pendingEmail: users.pendingEmail })
+				.from(users)
+				.where(eq(users.id, userId))
+				.limit(1),
+			'email-change:expired'
+		);
+		expect(row.pendingEmail).toBeNull();
 	});
 
-	it('returns error when target email is already taken by another user (no leak via error path)', async () => {
+	it('rejects when the target email is taken before both confirmations complete', async () => {
 		const db = getDb();
 		const taker = await makeUser({ email: `taker-${Date.now()}@example.com` });
-		const userId = await makeUser({
-			email: `victim-${Date.now()}@example.com`,
-			name: 'Victim',
-		});
-		const targetEmail = await db
+		const userId = await makeUser({ email: `victim-${Date.now()}@example.com` });
+		const takenEmail = await db
 			.select({ email: users.email })
 			.from(users)
 			.where(eq(users.id, taker))
 			.limit(1)
 			.then((r) => r[0]?.email ?? '');
 
-		// First, request a different email that's free.
 		const freeEmail = `free-${Date.now()}@example.com`;
-		const req = await requestEmailChange(db, userId, freeEmail);
-		const token = (req as { token: string }).token;
+		const { oldToken, newToken } = await request(userId, freeEmail);
+		await confirmEmailChange(db, newToken); // awaiting_old
 
-		// Race condition: another user (`taker`) takes the target email
-		// between request and confirm. We simulate this by manually pointing
-		// the pending email to the taken one.
-		await db.update(users).set({ pendingEmail: targetEmail }).where(eq(users.id, userId));
+		// Simulate the target being claimed between request and final confirm.
+		await db.update(users).set({ pendingEmail: takenEmail }).where(eq(users.id, userId));
 
-		const result = await confirmEmailChange(db, token);
-		expect('error' in result).toBe(true);
-		expect((result as { error: string }).error).toMatch(/already in use/i);
+		const result = await confirmEmailChange(db, oldToken);
+		expect(result.ok).toBe(false);
+		if (result.ok) throw new Error('expected failure');
+		expect(result.error).toMatch(/already in use/i);
 
-		// Pending state cleared even on conflict.
 		const post = takeFirst(
 			await db
 				.select({ pendingEmail: users.pendingEmail, email: users.email })
 				.from(users)
 				.where(eq(users.id, userId))
 				.limit(1),
-			'email-change:postConflict'
+			'email-change:conflict'
 		);
 		expect(post.pendingEmail).toBeNull();
-		expect(post.email).not.toBe(targetEmail);
+		expect(post.email).not.toBe(takenEmail);
 	});
 
-	it('A3-L-2: a confirmation token is single-use — the second confirm is rejected', async () => {
+	it('A3-L-2: tokens are single-use — replay after completion is rejected', async () => {
 		const db = getDb();
-		const userId = await makeUser({
-			email: `su-${Date.now()}@example.com`,
-			name: 'Single Use',
-		});
+		const userId = await makeUser({ email: `su-${Date.now()}@example.com` });
 		const newEmail = `su-new-${Date.now()}@example.com`;
-		const req = await requestEmailChange(db, userId, newEmail);
-		const token = (req as { token: string }).token;
+		const { oldToken, newToken } = await request(userId, newEmail);
 
-		// First confirm wins and applies the change.
-		const first = await confirmEmailChange(db, token);
-		expect('error' in first).toBe(false);
+		await confirmEmailChange(db, newToken);
+		const done = await confirmEmailChange(db, oldToken);
+		expect(done).toMatchObject({ ok: true, status: 'completed' });
 
-		// Replaying the SAME token within its window must NOT re-apply / succeed —
-		// the atomic claim cleared the token on the first use.
-		const second = await confirmEmailChange(db, token);
-		expect('error' in second).toBe(true);
+		// Tokens were cleared on apply — replaying either side now fails.
+		expect((await confirmEmailChange(db, newToken)).ok).toBe(false);
+		expect((await confirmEmailChange(db, oldToken)).ok).toBe(false);
 
 		const after = takeFirst(
 			await db
-				.select({ email: users.email, token: users.emailChangeToken })
+				.select({ email: users.email, newToken: users.emailChangeNewToken })
 				.from(users)
 				.where(eq(users.id, userId))
 				.limit(1),
 			'email-change:singleUse'
 		);
 		expect(after.email).toBe(newEmail);
-		expect(after.token).toBeNull();
+		expect(after.newToken).toBeNull();
+	});
+
+	it('reject-by-token aborts a pending change (no session needed)', async () => {
+		const db = getDb();
+		const userId = await makeUser({ email: `rej-${Date.now()}@example.com` });
+		const oldEmail = await db
+			.select({ email: users.email })
+			.from(users)
+			.where(eq(users.id, userId))
+			.limit(1)
+			.then((r) => r[0]?.email ?? '');
+		const { oldToken, newToken } = await request(userId, `rej-new-${Date.now()}@example.com`);
+
+		const rejected = await cancelEmailChangeByToken(db, oldToken);
+		expect(rejected.ok).toBe(true);
+
+		// After reject, confirming the (now cleared) new token must not apply.
+		expect((await confirmEmailChange(db, newToken)).ok).toBe(false);
+
+		const row = takeFirst(
+			await db
+				.select({ email: users.email, pendingEmail: users.pendingEmail })
+				.from(users)
+				.where(eq(users.id, userId))
+				.limit(1),
+			'email-change:reject'
+		);
+		expect(row.email).toBe(oldEmail);
+		expect(row.pendingEmail).toBeNull();
+	});
+
+	describe('adminSetUserEmail — EC-3 recovery', () => {
+		it('refuses a non-system-admin caller', async () => {
+			const db = getDb();
+			const target = await makeUser({ email: `rec-target-${Date.now()}@example.com` });
+			const result = await adminSetUserEmail(db, {
+				actorIsSystemAdmin: false,
+				actorTeamId: teamId,
+				targetUserId: target,
+				newEmail: `rec-new-${Date.now()}@example.com`,
+			});
+			expect('error' in result).toBe(true);
+		});
+
+		it('sets the email directly for a system admin and returns the contract', async () => {
+			const db = getDb();
+			const target = await makeUser({
+				email: `rec2-${Date.now()}@example.com`,
+				name: 'Locked Out',
+			});
+			const newEmail = `rec2-new-${Date.now()}@example.com`;
+			const result = await adminSetUserEmail(db, {
+				actorIsSystemAdmin: true,
+				actorTeamId: teamId,
+				targetUserId: target,
+				newEmail,
+			});
+			expect('error' in result).toBe(false);
+			if ('error' in result) throw new Error('expected success');
+			expect(result.newEmail).toBe(newEmail);
+			expect(result.userName).toBe('Locked Out');
+
+			const row = takeFirst(
+				await db
+					.select({ email: users.email })
+					.from(users)
+					.where(eq(users.id, target))
+					.limit(1),
+				'email-change:recoverySet'
+			);
+			expect(row.email).toBe(newEmail);
+		});
+
+		it('refuses when the new email is taken by another user', async () => {
+			const db = getDb();
+			const other = await makeUser({ email: `rec-other-${Date.now()}@example.com` });
+			const otherEmail = await db
+				.select({ email: users.email })
+				.from(users)
+				.where(eq(users.id, other))
+				.limit(1)
+				.then((r) => r[0]?.email ?? '');
+			const target = await makeUser({ email: `rec3-${Date.now()}@example.com` });
+
+			const result = await adminSetUserEmail(db, {
+				actorIsSystemAdmin: true,
+				actorTeamId: teamId,
+				targetUserId: target,
+				newEmail: otherEmail,
+			});
+			expect('error' in result).toBe(true);
+		});
 	});
 });

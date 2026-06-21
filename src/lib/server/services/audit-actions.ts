@@ -67,6 +67,7 @@ export const AUDIT_ACTIONS = {
 	'invitation.revoke': 'invitation',
 	'team.update': 'team',
 	'team.delete': 'team',
+	'team.ownership_transferred': 'team',
 	'team.mfa_enforcement_enabled': 'team',
 	'team.mfa_enforcement_disabled': 'team',
 

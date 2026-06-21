@@ -69,6 +69,17 @@ export const teams = pgTable('teams', {
 	 * need a URL-string round-trip.
 	 */
 	logoStorageObjectId: uuid('logo_storage_object_id'),
+	/**
+	 * OWN-1: the team's protected owner — the one principal that cannot be
+	 * suspended, demoted or removed by anyone except via an explicit ownership
+	 * transfer (`services/team-ownership.ts`). Deliberately distinct from
+	 * `users.isSystemAdmin` (capability bypass for lockout recovery): owner =
+	 * protection-from-removal, isSystemAdmin = power. FK lives in the SQL
+	 * migration only (schema-side avoidance of the circular import
+	 * `teams ↔ users`); ON DELETE SET NULL is a backstop — the neutralisation
+	 * guard blocks deleting the owner before transfer anyway.
+	 */
+	ownerUserId: uuid('owner_user_id'),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

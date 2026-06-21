@@ -57,9 +57,26 @@ export const users = pgTable(
 		externalId: text('external_id'),
 		/** New email address pending confirmation (not yet active). */
 		pendingEmail: text('pending_email'),
-		/** HMAC token for confirming an email change. */
-		emailChangeToken: text('email_change_token'),
-		/** Expiry timestamp for emailChangeToken. */
+		/**
+		 * EC-1: dual-confirmation email change. The change applies only after BOTH
+		 * the NEW address (proves the user controls the destination mailbox) AND the
+		 * OLD address (authorises the change + early-warns the legitimate owner)
+		 * have confirmed. A single leaked link confirms only one side, so a hijacked
+		 * session alone can no longer re-bind the account. Both tokens are
+		 * HMAC-hashed at rest with `config.emailChangeSecret`; single-use.
+		 */
+		emailChangeNewToken: text('email_change_new_token'),
+		/** Set when the NEW address confirmed ownership. NULL ⇒ still pending. */
+		emailChangeNewConfirmedAt: timestamp('email_change_new_confirmed_at', {
+			withTimezone: true,
+		}),
+		/** HMAC token sent to the OLD (current) address to authorise the change. */
+		emailChangeOldToken: text('email_change_old_token'),
+		/** Set when the OLD address authorised the change. NULL ⇒ still pending. */
+		emailChangeOldConfirmedAt: timestamp('email_change_old_confirmed_at', {
+			withTimezone: true,
+		}),
+		/** Shared expiry for both email-change tokens (24 h). */
 		emailChangeTokenExpiresAt: timestamp('email_change_token_expires_at', {
 			withTimezone: true,
 		}),

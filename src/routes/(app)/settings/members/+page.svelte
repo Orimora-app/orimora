@@ -60,6 +60,44 @@
 		groupError = null;
 	}
 
+	// ── Email recovery (EC-3, system admin only) ──
+	const isSystemAdmin = $derived(data.user.isSystemAdmin ?? false);
+	let recoveringMember = $state<string | null>(null);
+	let recoverEmailInput = $state('');
+	let recoverBusy = $state(false);
+	let recoverMsg = $state<{ type: 'success' | 'error'; text: string } | null>(null);
+
+	function toggleRecoverEmail(userId: string) {
+		recoveringMember = recoveringMember === userId ? null : userId;
+		recoverEmailInput = '';
+		recoverMsg = null;
+	}
+
+	async function submitRecoverEmail(userId: string) {
+		if (!recoverEmailInput.trim()) return;
+		recoverBusy = true;
+		recoverMsg = null;
+		try {
+			const res = await fetchWithStepUp('/api/users.adminSetEmail', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ userId, email: recoverEmailInput.trim() }),
+			});
+			const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+			if (!res.ok || !json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+			recoverMsg = { type: 'success', text: m.settings_members_recover_email_done() };
+			await invalidateAll();
+		} catch (err) {
+			recoverMsg = {
+				type: 'error',
+				text:
+					err instanceof Error ? err.message : m.settings_members_recover_email_failed(),
+			};
+		} finally {
+			recoverBusy = false;
+		}
+	}
+
 	async function toggleGroupMembership(userId: string, groupId: string, currentlyIn: boolean) {
 		groupsBeingUpdated = new Set([...groupsBeingUpdated, groupId]);
 		groupError = null;
@@ -118,6 +156,13 @@
 								{#if member.id === data.user.id}
 									<span class="you-badge">{m.settings_members_you()}</span>
 								{/if}
+								{#if member.id === data.ownerUserId}
+									<span
+										class="owner-badge"
+										title={m.settings_members_owner_hint()}
+										>{m.settings_members_owner_badge()}</span
+									>
+								{/if}
 							</span>
 							<span class="member-email">{member.email}</span>
 							{#if (data.memberGroupsMap?.[member.id]?.length ?? 0) > 0}
@@ -135,7 +180,7 @@
 							{/if}
 						</div>
 						<div class="member-meta">
-							{#if isAdmin && member.id !== data.user.id}
+							{#if isAdmin && member.id !== data.user.id && member.id !== data.ownerUserId}
 								<form
 									method="POST"
 									action="?/updateMemberRole"
@@ -190,8 +235,59 @@
 									{m.settings_members_manage_groups_btn()}
 								</button>
 							{/if}
+							{#if isSystemAdmin && member.id !== data.user.id}
+								<button
+									type="button"
+									class="btn-sm btn-recover-email"
+									onclick={() => toggleRecoverEmail(member.id)}
+									aria-expanded={recoveringMember === member.id}
+								>
+									{m.settings_members_recover_email_btn()}
+								</button>
+							{/if}
 						</div>
 					</div>
+
+					{#if recoveringMember === member.id}
+						<div class="recover-email-panel" role="region">
+							<p class="recover-email-title">
+								{m.settings_members_recover_email_title({
+									name: member.name || member.email,
+								})}
+							</p>
+							<p class="recover-email-hint">
+								{m.settings_members_recover_email_hint()}
+							</p>
+							<div class="recover-email-row">
+								<input
+									type="email"
+									class="field-input"
+									placeholder={m.settings_members_recover_email_placeholder()}
+									bind:value={recoverEmailInput}
+									disabled={recoverBusy}
+									autocomplete="off"
+								/>
+								<button
+									type="button"
+									class="btn-sm btn-done"
+									onclick={() => submitRecoverEmail(member.id)}
+									disabled={recoverBusy || !recoverEmailInput.trim()}
+								>
+									{m.settings_members_recover_email_submit()}
+								</button>
+							</div>
+							{#if recoverMsg}
+								<p
+									class="form-msg"
+									class:form-msg--success={recoverMsg.type === 'success'}
+									class:form-msg--error={recoverMsg.type === 'error'}
+									role={recoverMsg.type === 'error' ? 'alert' : 'status'}
+								>
+									{recoverMsg.text}
+								</p>
+							{/if}
+						</div>
+					{/if}
 
 					{#if managingGroupsMember === member.id}
 						<div
@@ -286,6 +382,11 @@
 		<section class="card">
 			<h2 class="card-title">{m.settings_members_invite_title()}</h2>
 
+			{#if !data.smtpConfigured}
+				<p class="form-msg form-msg--warning" role="note">
+					{m.email_smtp_not_configured()}
+				</p>
+			{/if}
 			<form method="POST" action="?/inviteMember" use:enhance class="invite-form">
 				<div class="invite-row">
 					<input
@@ -294,12 +395,13 @@
 						class="field-input invite-email"
 						placeholder={m.settings_members_invite_placeholder()}
 						required
+						disabled={!data.smtpConfigured}
 					/>
-					<select name="role" class="role-select">
+					<select name="role" class="role-select" disabled={!data.smtpConfigured}>
 						<option value="member">{m.settings_members_role_member()}</option>
 						<option value="viewer">{m.settings_members_role_viewer()}</option>
 					</select>
-					<button type="submit" class="btn-primary"
+					<button type="submit" class="btn-primary" disabled={!data.smtpConfigured}
 						>{m.settings_members_invite_send()}</button
 					>
 				</div>
@@ -468,6 +570,10 @@
 
 	.form-msg--success {
 		color: var(--color-success);
+	}
+
+	.form-msg--warning {
+		color: var(--color-warning, #b45309);
 	}
 
 	/* ── Buttons ── */
@@ -647,6 +753,16 @@
 		color: var(--color-accent);
 	}
 
+	.owner-badge {
+		font-size: 10px;
+		font-weight: 600;
+		padding: 1px 5px;
+		border-radius: 3px;
+		background: color-mix(in srgb, var(--color-warning, #b45309) 14%, transparent);
+		color: var(--color-warning, #b45309);
+		cursor: help;
+	}
+
 	/* ── Invite ── */
 	.invite-form {
 		display: flex;
@@ -814,6 +930,37 @@
 		margin: 0 0 var(--space-3);
 		font-size: var(--text-sm);
 		color: var(--color-text-tertiary);
+	}
+
+	.recover-email-panel {
+		padding: var(--space-3) var(--space-4) var(--space-4);
+		background: var(--color-bg-secondary);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		margin: 0 var(--space-2) var(--space-2);
+	}
+
+	.recover-email-title {
+		margin: 0 0 var(--space-1);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--color-text-secondary);
+	}
+
+	.recover-email-hint {
+		margin: 0 0 var(--space-3);
+		font-size: var(--text-xs);
+		color: var(--color-text-tertiary);
+	}
+
+	.recover-email-row {
+		display: flex;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+	}
+
+	.recover-email-row .field-input {
+		flex: 1 1 200px;
 	}
 
 	.group-checklist {

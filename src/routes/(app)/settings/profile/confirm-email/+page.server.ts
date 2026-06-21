@@ -1,4 +1,3 @@
-import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { confirmEmailChange } from '$lib/server/services/email-change';
 import { renderEmailChangedNotificationEmail } from '$lib/server/email';
@@ -11,58 +10,64 @@ export const load: PageServerLoad = async ({ url, locals, getClientAddress }) =>
 	const token = url.searchParams.get('token');
 
 	if (!token) {
-		return { success: false, error: 'Missing confirmation token.' };
+		return { state: 'error' as const, error: 'Missing confirmation token.' };
 	}
 
 	const result = await confirmEmailChange(locals.db, token);
 
-	if ('error' in result) {
-		return { success: false, error: result.error };
+	if (!result.ok) {
+		return { state: 'error' as const, error: result.error };
 	}
 
-	// F-06-001: audit trail for the actual email change. Pairs with the
-	// account.email_change_requested event so forensics can see request→confirm
-	// timelines. previousEmail captured for forensic correlation.
-	await logAuditEvent(locals.db, {
-		teamId: result.teamId,
-		actorId: result.userId,
-		action: 'account.email_changed',
-		resourceType: 'user',
-		resourceId: result.userId,
-		metadata: { previousEmail: result.previousEmail, newEmail: result.newEmail },
-		ipAddress: getClientAddress(),
-	}).catch(() => {});
+	// EC-1: only ONE side confirmed so far — the change is not applied yet. Tell
+	// the user the other address still has to confirm; nothing else to do here.
+	if (result.status !== 'completed') {
+		return { state: 'pending' as const };
+	}
 
-	// Closes F-01-003 (P0 — Account-Takeover-Vector):
-	//   Always notify the PREVIOUS email address that the change happened.
-	//   We dispatch through the regular email queue so transient SMTP errors
-	//   don't block the redirect — but we also DO NOT swallow the error
-	//   silently: the route only logs and continues. The notification mail
-	//   itself is the user-facing audit trail; if it fails to send, the
-	//   user can still recover via the standard support channel.
-	const { subject, html, text } = renderEmailChangedNotificationEmail({
-		userName: result.userName,
-		previousEmail: result.previousEmail,
-		newEmail: result.newEmail,
-		supportUrl: config.appUrl,
-		locale: result.locale,
-	});
-	try {
-		await queueEmail(result.previousEmail, subject, html, text);
-	} catch (err) {
-		// Email queue is BullMQ-backed; queueing failure is rare but
-		// possible (Redis blip). The DB change has already committed, so we
-		// log and continue rather than rolling back the user's confirmed
-		// change. The user sees the success redirect either way.
-		logger.error('Failed to queue email-change notification to previous address', {
-			userId: locals.user?.id,
-			error: err,
+	// Both sides confirmed → the change has been applied. `success` is present
+	// only for the request that actually applied it (so the notification +
+	// audit fire exactly once, never on a concurrent duplicate confirmation).
+	if (result.success) {
+		const s = result.success;
+
+		// F-06-001: audit trail for the actual email change. previousEmail
+		// captured for forensic correlation with the request event.
+		await logAuditEvent(locals.db, {
+			teamId: s.teamId,
+			actorId: s.userId,
+			action: 'account.email_changed',
+			resourceType: 'user',
+			resourceId: s.userId,
+			metadata: { previousEmail: s.previousEmail, newEmail: s.newEmail },
+			ipAddress: getClientAddress(),
+		}).catch(() => {});
+
+		// Closes F-01-003 (P0): always notify the PREVIOUS address that the
+		// change completed. Dispatched through the queue so a transient SMTP
+		// error doesn't break the page; logged (not swallowed) if queueing fails.
+		const { subject, html, text } = renderEmailChangedNotificationEmail({
+			userName: s.userName,
+			previousEmail: s.previousEmail,
+			newEmail: s.newEmail,
+			supportUrl: config.appUrl,
+			locale: s.locale,
 		});
+		try {
+			await queueEmail(s.previousEmail, subject, html, text);
+		} catch (err) {
+			logger.error('Failed to queue email-change notification to previous address', {
+				userId: s.userId,
+				error: err,
+			});
+		}
+
+		// Keep the live session's email in sync when the confirming user is the
+		// account owner (the confirmation may also arrive from the other mailbox).
+		if (locals.user && locals.user.id === s.userId) {
+			locals.user = { ...locals.user, email: s.newEmail };
+		}
 	}
 
-	if (locals.user) {
-		locals.user = { ...locals.user, email: result.newEmail };
-	}
-
-	redirect(303, '/settings/profile?emailChanged=1');
+	return { state: 'success' as const };
 };

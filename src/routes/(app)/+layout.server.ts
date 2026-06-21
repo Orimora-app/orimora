@@ -17,6 +17,7 @@ import {
 } from '$lib/server/gamification/service';
 import { listTemplatesForTeam } from '$lib/server/services/templates';
 import { getTeamPreferences } from '$lib/server/services/teams';
+import { isSmtpConfigured } from '$lib/server/config';
 import {
 	getUserStorageStatus,
 	getTeamStorageStatus,
@@ -93,6 +94,7 @@ export const load: LayoutServerLoad = async ({ locals, url, depends }) => {
 	if (!locals.user.teamId) {
 		return {
 			user: locals.user,
+			smtpConfigured: isSmtpConfigured(),
 			collections: [],
 			tags: [] as Array<{
 				id: string;
@@ -233,6 +235,11 @@ export const load: LayoutServerLoad = async ({ locals, url, depends }) => {
 
 	return {
 		user: locals.user,
+		/**
+		 * EC-4: single source for gating email-dependent UI (email change, invites,
+		 * magic-link). Every (app) page inherits this — no per-page recompute.
+		 */
+		smtpConfigured: isSmtpConfigured(),
 		/** Whether the current user can manage collection access (write capability). */
 		canManageCollectionAccess: isSystemAdmin || userGroupIds.length > 0,
 		collections: collectionsWithDocs,

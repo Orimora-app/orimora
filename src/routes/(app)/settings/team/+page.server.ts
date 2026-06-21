@@ -10,6 +10,8 @@ import {
 	deleteTeam,
 } from '$lib/server/services/teams';
 import { listCollections } from '$lib/server/services/collections';
+import { listTeamUsers } from '$lib/server/services/users';
+import { getTeamOwnerId } from '$lib/server/services/member-protection';
 import { z } from 'zod';
 import { can } from '$lib/server/policies';
 import { capabilityUserFromLocals } from '$lib/server/api-helpers';
@@ -41,12 +43,34 @@ export const load: PageServerLoad = async ({ locals }) => {
 	}
 
 	const prefs = getTeamPreferences(team.preferences);
+
+	// OWN: only the protected owner sees the ownership-transfer control. Eligible
+	// targets are the team's other system admins (the authoritative admin check
+	// runs again server-side in transferTeamOwnership).
+	const isOwner = (await getTeamOwnerId(locals.db, teamId)) === locals.user.id;
+	let transferableAdmins: Array<{ id: string; name: string; email: string }> = [];
+	if (isOwner) {
+		const members = await listTeamUsers(locals.db, teamId, { includeEmail: true });
+		transferableAdmins = members
+			.filter(
+				(memberUser) =>
+					memberUser.id !== locals.user!.id && memberUser.systemGroup === 'Admins'
+			)
+			.map((memberUser) => ({
+				id: memberUser.id,
+				name: memberUser.name,
+				email: memberUser.email ?? '',
+			}));
+	}
+
 	return {
 		team,
 		collections: collectionList,
 		maxRevisionsPerDocument: getMaxRevisions(prefs),
 		brandColor: prefs.brandColor ?? null,
 		logoUrl: prefs.logoUrl ?? null,
+		isOwner,
+		transferableAdmins,
 	};
 };
 

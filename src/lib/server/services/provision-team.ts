@@ -54,7 +54,9 @@ export async function provisionTeamForOwner(
 	return db.transaction(async (tx) => {
 		const team = firstRowOrThrow(
 			await teamRepository
-				.insert(tx, { name: input.teamName, slug })
+				// OWN-1: the provisioning owner is the team's protected owner from the
+				// start (the user row already exists — it's `input.ownerId`).
+				.insert(tx, { name: input.teamName, slug, ownerUserId: input.ownerId })
 				.returning({ id: teams.id }),
 			'provisionTeamForOwner:team'
 		);

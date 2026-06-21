@@ -75,6 +75,25 @@ export function closeTransporter(): void {
 	}
 }
 
+/**
+ * EC-4: live SMTP connectivity probe (connect + greeting + auth, no mail sent).
+ * Backs the admin "test SMTP" action. Unlike `isSmtpConfigured()` (config
+ * presence) this proves the server actually accepts a connection with the
+ * given credentials. Never throws — returns a typed result for the route.
+ */
+export async function verifySmtpConnection(): Promise<{ ok: true } | { ok: false; error: string }> {
+	try {
+		await getTransporter().verify();
+		return { ok: true };
+	} catch (err) {
+		logger.warn('SMTP verification failed', { error: err });
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : 'SMTP verification failed',
+		};
+	}
+}
+
 export interface SendEmailOptions {
 	to: string;
 	subject: string;
@@ -218,6 +237,39 @@ export function renderEmailChangeEmail(
 	`;
 	const html = wrapEmailLayout(body, { locale, brandColor, logoUrl, hidePreferences: true });
 	const text = `${emailT(locale, 'email_change_heading')}\n\n${emailT(locale, 'email_change_body', p, 'text')}\n\n${confirmUrl}\n\n${emailT(locale, 'email_change_footer')}`;
+	return { subject, html, text };
+}
+
+// ── Email Change Authorise (sent to the OLD/current address) ─
+
+/**
+ * EC-1: renders the AUTHORISATION email sent to the user's CURRENT address when
+ * an email change is requested. This is the security pivot of the dual-confirm
+ * flow — the change cannot apply unless the old mailbox approves it here, so a
+ * hijacked session alone can't re-bind the account. It doubles as an early
+ * warning (a "reject" link is included), unlike the post-hoc notification which
+ * only fires after the change already happened.
+ */
+export function renderEmailChangeAuthorizeEmail(
+	opts: {
+		userName: string;
+		newEmail: string;
+		authorizeUrl: string;
+		rejectUrl: string;
+	} & EmailBranding
+): EmailResult {
+	const { userName, newEmail, authorizeUrl, rejectUrl, locale, brandColor, logoUrl } = opts;
+	const p = { userName, newEmail };
+	const subject = emailT(locale, 'email_change_authorize_subject');
+	const body = `
+		<h1 style="font-size:22px;font-weight:600;margin:0 0 8px;color:#1a202c;" class="email-text">${emailT(locale, 'email_change_authorize_heading')}</h1>
+		<p style="color:#4a5568;margin:0 0 28px;line-height:1.6;" class="email-text-secondary">${emailT(locale, 'email_change_authorize_body', p)}</p>
+		${emailButton(authorizeUrl, emailT(locale, 'email_change_authorize_cta'), brandColor)}
+		<p style="margin:20px 0 0;line-height:1.5;"><a href="${rejectUrl}" style="color:#dc2626;font-size:14px;">${emailT(locale, 'email_change_authorize_reject')}</a></p>
+		<p style="color:#9ca3af;font-size:13px;margin:28px 0 0;line-height:1.5;" class="email-text-muted">${emailT(locale, 'email_change_authorize_footer')}</p>
+	`;
+	const html = wrapEmailLayout(body, { locale, brandColor, logoUrl, hidePreferences: true });
+	const text = `${emailT(locale, 'email_change_authorize_heading')}\n\n${emailT(locale, 'email_change_authorize_body', p, 'text')}\n\n${emailT(locale, 'email_change_authorize_cta')}: ${authorizeUrl}\n\n${emailT(locale, 'email_change_authorize_reject')} ${rejectUrl}\n\n${emailT(locale, 'email_change_authorize_footer')}`;
 	return { subject, html, text };
 }
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { firstRowOrThrow, type DbOrTx } from '../db';
 import { groups, groupMemberships, groupCapabilities, users } from '../db/schema';
 import { SYSTEM_GROUP_NAMES, type SystemGroupName } from '../policies/capabilities';
+import { isProtectedOwner } from './member-protection';
 
 const ADMIN_CAPABILITY = 'settings.team_edit' as const;
 
@@ -266,7 +267,7 @@ export async function removeGroupMember(
 	groupId: string,
 	userId: string,
 	teamId: string
-): Promise<{ success: boolean; reason?: 'not_found' | 'last_admin' }> {
+): Promise<{ success: boolean; reason?: 'not_found' | 'last_admin' | 'owner_protected' }> {
 	const [groupRow] = await db
 		.select({ id: groups.id })
 		.from(groups)
@@ -289,6 +290,10 @@ export async function removeGroupMember(
 		.limit(1);
 
 	if (adminCap) {
+		// OWN-3: the protected owner cannot be stripped of an admin-granting group.
+		if (await isProtectedOwner(db, teamId, userId)) {
+			return { success: false, reason: 'owner_protected' };
+		}
 		const remaining = await countTeamAdmins(db, teamId, {
 			excludeMembership: { userId, groupId },
 		});
@@ -372,7 +377,10 @@ export type UpdateUserSystemGroupResult =
 			success: true;
 			user: { id: string; teamId: string; systemGroup: SystemGroupName };
 	  }
-	| { success: false; reason: 'user_not_found' | 'group_not_found' | 'last_admin' };
+	| {
+			success: false;
+			reason: 'user_not_found' | 'group_not_found' | 'last_admin' | 'owner_protected';
+	  };
 
 export async function updateUserSystemGroup(
 	db: DbOrTx,
@@ -432,6 +440,10 @@ export async function updateUserSystemGroup(
 	const willLeaveAdmins = isCurrentlyInAdmins && targetSystemGroupName !== 'Admins';
 
 	if (willLeaveAdmins && adminsGroup) {
+		// OWN-3: the protected owner can never be demoted out of the Admins group.
+		if (await isProtectedOwner(db, teamId, userId)) {
+			return { success: false, reason: 'owner_protected' };
+		}
 		const remaining = await countTeamAdmins(db, teamId, {
 			excludeMembership: { userId, groupId: adminsGroup.id },
 		});

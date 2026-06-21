@@ -29,6 +29,8 @@ export const POST: RequestHandler = async (event) => {
 	);
 	if (!result.success) {
 		if (result.reason === 'last_admin') return fail('Cannot remove the last admin', 409);
+		if (result.reason === 'owner_protected')
+			return fail('The team owner cannot be removed from an admin group.', 409);
 		return fail('Member not found', 404);
 	}
 

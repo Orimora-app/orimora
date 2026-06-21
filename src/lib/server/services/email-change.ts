@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
 import type { DbOrTx } from '../db';
 import { users, teams } from '../db/schema';
 import { config } from '../config';
@@ -15,16 +15,45 @@ function hashToken(token: string): string {
 	return createHmac('sha256', config.emailChangeSecret).update(token).digest('hex');
 }
 
+/** Constant-time compare of two hex hashes. */
+function tokenMatches(storedHash: string | null, providedHash: string): boolean {
+	if (!storedHash) return false;
+	const a = Buffer.from(storedHash, 'utf-8');
+	const b = Buffer.from(providedHash, 'utf-8');
+	if (a.length !== b.length) return false;
+	return timingSafeEqual(a, b);
+}
+
+/** Clears every email-change field on a user row (cancel / expiry / apply cleanup). */
+async function clearEmailChange(db: DbOrTx, userId: string): Promise<void> {
+	await userRepository.update(
+		db,
+		{ id: userId },
+		{
+			pendingEmail: null,
+			emailChangeOldToken: null,
+			emailChangeNewToken: null,
+			emailChangeOldConfirmedAt: null,
+			emailChangeNewConfirmedAt: null,
+			emailChangeTokenExpiresAt: null,
+		}
+	);
+}
+
 /**
- * Initiates an email change request.
- * Stores the new address + hashed token on the user record.
- * Returns the raw token to embed in the confirmation URL (never stored).
+ * EC-1: initiates a dual-confirmation email change.
+ *
+ * Mints TWO single-use tokens: one for the OLD address (authorises the change +
+ * early-warns the legitimate owner) and one for the NEW address (proves the user
+ * controls the destination mailbox). Both are hashed at rest; the raw tokens are
+ * returned to the caller to embed in the two confirmation emails and never stored.
+ * The change applies only once BOTH have been confirmed (see {@link confirmEmailChange}).
  */
 export async function requestEmailChange(
 	db: DbOrTx,
 	userId: string,
 	newEmail: string
-): Promise<{ token: string } | { error: string }> {
+): Promise<{ oldToken: string; newToken: string } | { error: string }> {
 	const normalised = normalizeEmail(newEmail);
 
 	const [existing] = await db
@@ -54,8 +83,8 @@ export async function requestEmailChange(
 		return { error: "This email address is not in your team's allowed domains." };
 	}
 
-	const token = randomBytes(32).toString('hex');
-	const tokenHash = hashToken(token);
+	const oldToken = randomBytes(32).toString('hex');
+	const newToken = randomBytes(32).toString('hex');
 	const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MS);
 
 	await userRepository.update(
@@ -63,12 +92,15 @@ export async function requestEmailChange(
 		{ id: userId },
 		{
 			pendingEmail: normalised,
-			emailChangeToken: tokenHash,
+			emailChangeOldToken: hashToken(oldToken),
+			emailChangeOldConfirmedAt: null,
+			emailChangeNewToken: hashToken(newToken),
+			emailChangeNewConfirmedAt: null,
 			emailChangeTokenExpiresAt: expiresAt,
 		}
 	);
 
-	return { token };
+	return { oldToken, newToken };
 }
 
 /**
@@ -92,15 +124,38 @@ export interface EmailChangeSuccess {
 	teamId: string;
 }
 
+export type ConfirmEmailChangeResult =
+	/** One side confirmed; still waiting on the other before the change applies. */
+	| { ok: true; status: 'awaiting_old' | 'awaiting_new' }
+	/**
+	 * Both sides confirmed and the change is applied. `success` is present for the
+	 * request that actually applied it (so it dispatches exactly one notification);
+	 * absent if a concurrent confirmation applied it first.
+	 */
+	| { ok: true; status: 'completed'; success?: EmailChangeSuccess }
+	| { ok: false; error: string };
+
+type EmailChangeRow = {
+	id: string;
+	email: string;
+	name: string;
+	locale: string;
+	teamId: string;
+	pendingEmail: string;
+	emailChangeOldToken: string | null;
+	emailChangeNewToken: string | null;
+};
+
 /**
- * Verifies the email change token and applies the new email.
- * Returns the updated user email + previous email on success so the caller
- * can notify the previous address (F-01-003 mitigation).
+ * Verifies one email-change token and records that side's confirmation. Once
+ * BOTH the old and the new address have confirmed, the new email is applied
+ * atomically (A3-L-2 single-use claim) and the previous email is returned so
+ * the caller can notify it. A single token only ever confirms its own side.
  */
 export async function confirmEmailChange(
 	db: DbOrTx,
 	token: string
-): Promise<EmailChangeSuccess | { error: string }> {
+): Promise<ConfirmEmailChangeResult> {
 	const tokenHash = hashToken(token);
 
 	const [user] = await db
@@ -111,78 +166,134 @@ export async function confirmEmailChange(
 			locale: users.locale,
 			teamId: users.teamId,
 			pendingEmail: users.pendingEmail,
-			emailChangeToken: users.emailChangeToken,
+			emailChangeOldToken: users.emailChangeOldToken,
+			emailChangeNewToken: users.emailChangeNewToken,
+			emailChangeOldConfirmedAt: users.emailChangeOldConfirmedAt,
+			emailChangeNewConfirmedAt: users.emailChangeNewConfirmedAt,
 			emailChangeTokenExpiresAt: users.emailChangeTokenExpiresAt,
 		})
 		.from(users)
-		.where(eq(users.emailChangeToken, tokenHash))
+		.where(
+			or(eq(users.emailChangeOldToken, tokenHash), eq(users.emailChangeNewToken, tokenHash))
+		)
 		.limit(1);
 
-	if (
-		!user ||
-		!user.pendingEmail ||
-		!user.emailChangeToken ||
-		!user.emailChangeTokenExpiresAt ||
-		!user.teamId
-	) {
-		return { error: 'Invalid or expired confirmation link.' };
+	if (!user || !user.pendingEmail || !user.emailChangeTokenExpiresAt || !user.teamId) {
+		return { ok: false, error: 'Invalid or expired confirmation link.' };
 	}
 
-	const storedHash = Buffer.from(user.emailChangeToken, 'utf-8');
-	const providedHash = Buffer.from(tokenHash, 'utf-8');
-	const maxLen = Math.max(storedHash.length, providedHash.length);
-	const a = Buffer.concat([storedHash, Buffer.alloc(maxLen - storedHash.length)]);
-	const b = Buffer.concat([providedHash, Buffer.alloc(maxLen - providedHash.length)]);
-	if (!timingSafeEqual(a, b)) {
-		return { error: 'Invalid or expired confirmation link.' };
+	const isOld = tokenMatches(user.emailChangeOldToken, tokenHash);
+	const isNew = tokenMatches(user.emailChangeNewToken, tokenHash);
+	if (!isOld && !isNew) {
+		return { ok: false, error: 'Invalid or expired confirmation link.' };
 	}
 
+	// Expiry — clear the whole request so a stale link can't linger.
 	if (user.emailChangeTokenExpiresAt < new Date()) {
-		await userRepository.update(
-			db,
-			{ id: user.id },
-			{ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null }
-		);
-		return { error: 'Confirmation link has expired. Please request a new one.' };
+		await clearEmailChange(db, user.id);
+		return { ok: false, error: 'Confirmation link has expired. Please request a new one.' };
+	}
+
+	const now = new Date();
+	let oldConfirmedAt = user.emailChangeOldConfirmedAt;
+	let newConfirmedAt = user.emailChangeNewConfirmedAt;
+
+	// Persist this side's confirmation and read back the AUTHORITATIVE state of
+	// both sides via RETURNING. Concurrent confirmations serialize on the row
+	// lock, so whichever commits second observes both sides set and applies —
+	// the read-then-decide race ("both saw the other as still null") can't drop
+	// the apply.
+	if (isOld && !oldConfirmedAt) {
+		const [row] = await userRepository
+			.update(db, { id: user.id }, { emailChangeOldConfirmedAt: now })
+			.returning({
+				oldC: users.emailChangeOldConfirmedAt,
+				newC: users.emailChangeNewConfirmedAt,
+			});
+		oldConfirmedAt = row?.oldC ?? now;
+		newConfirmedAt = row?.newC ?? newConfirmedAt;
+	} else if (isNew && !newConfirmedAt) {
+		const [row] = await userRepository
+			.update(db, { id: user.id }, { emailChangeNewConfirmedAt: now })
+			.returning({
+				oldC: users.emailChangeOldConfirmedAt,
+				newC: users.emailChangeNewConfirmedAt,
+			});
+		newConfirmedAt = row?.newC ?? now;
+		oldConfirmedAt = row?.oldC ?? oldConfirmedAt;
+	}
+
+	if (!oldConfirmedAt) return { ok: true, status: 'awaiting_old' };
+	if (!newConfirmedAt) return { ok: true, status: 'awaiting_new' };
+
+	// `pendingEmail` / `teamId` are control-flow-narrowed to non-null by the guard
+	// above; build the explicitly-typed row so the apply helper sees no nulls.
+	return applyEmailChange(db, {
+		id: user.id,
+		email: user.email,
+		name: user.name,
+		locale: user.locale,
+		teamId: user.teamId,
+		pendingEmail: user.pendingEmail,
+		emailChangeOldToken: user.emailChangeOldToken,
+		emailChangeNewToken: user.emailChangeNewToken,
+	});
+}
+
+async function applyEmailChange(
+	db: DbOrTx,
+	user: EmailChangeRow
+): Promise<ConfirmEmailChangeResult> {
+	if (!user.emailChangeOldToken || !user.emailChangeNewToken) {
+		return { ok: false, error: 'Invalid or expired confirmation link.' };
 	}
 
 	const newEmail = user.pendingEmail;
 	const previousEmail = user.email;
 
+	// Conflict: the target address was claimed since the request was made.
 	const [conflict] = await db
 		.select({ id: users.id })
 		.from(users)
 		.where(eq(users.email, newEmail))
 		.limit(1);
-
 	if (conflict) {
-		await userRepository.update(
-			db,
-			{ id: user.id },
-			{ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null }
-		);
-		return { error: 'This email address is already in use.' };
+		await clearEmailChange(db, user.id);
+		return { ok: false, error: 'This email address is already in use.' };
 	}
 
-	// A3-L-2: atomic single-use claim. The token must still be present on the row
-	// for THIS update to match — a concurrent/replayed confirmation within the 24h
-	// window finds the token already cleared (0 rows) and is rejected, instead of
-	// the prior non-atomic select-then-update which both requests could pass.
+	// A3-L-2: atomic single-use claim. The match requires BOTH tokens still
+	// present AND both confirmations recorded — a concurrent/replayed apply
+	// within the window finds the tokens already cleared (0 rows) and is a no-op.
 	const claimed = await userRepository
-		.updateWhere(db, and(eq(users.id, user.id), eq(users.emailChangeToken, tokenHash)), {
-			email: newEmail,
-			pendingEmail: null,
-			emailChangeToken: null,
-			emailChangeTokenExpiresAt: null,
-		})
+		.updateWhere(
+			db,
+			and(
+				eq(users.id, user.id),
+				eq(users.emailChangeOldToken, user.emailChangeOldToken),
+				eq(users.emailChangeNewToken, user.emailChangeNewToken),
+				isNotNull(users.emailChangeOldConfirmedAt),
+				isNotNull(users.emailChangeNewConfirmedAt)
+			),
+			{
+				email: newEmail,
+				pendingEmail: null,
+				emailChangeOldToken: null,
+				emailChangeNewToken: null,
+				emailChangeOldConfirmedAt: null,
+				emailChangeNewConfirmedAt: null,
+				emailChangeTokenExpiresAt: null,
+			}
+		)
 		.returning({ id: users.id });
 
 	if (claimed.length === 0) {
-		return { error: 'Invalid or expired confirmation link.' };
+		// A concurrent confirmation applied it first — done, but THIS request
+		// must not send a duplicate previous-address notification.
+		return { ok: true, status: 'completed' };
 	}
 
-	// F-20-005: pseudonymise email before logging (consistent with email/index.ts
-	// and the F-01-016 PII-in-logs policy).
+	// F-20-005: pseudonymise email before logging (F-01-016 PII-in-logs policy).
 	logger.info('Email address changed', {
 		userId: user.id,
 		newEmailHash: pseudonymiseEmailForLogs(newEmail),
@@ -190,24 +301,140 @@ export async function confirmEmailChange(
 
 	const trimmedName = user.name?.trim() ?? '';
 	return {
-		newEmail,
-		previousEmail,
-		userName: trimmedName.length > 0 ? trimmedName : 'there',
-		locale: user.locale && user.locale.length > 0 ? user.locale : 'en',
-		userId: user.id,
-		teamId: user.teamId,
+		ok: true,
+		status: 'completed',
+		success: {
+			newEmail,
+			previousEmail,
+			userName: trimmedName.length > 0 ? trimmedName : 'there',
+			locale: user.locale && user.locale.length > 0 ? user.locale : 'en',
+			userId: user.id,
+			teamId: user.teamId,
+		},
 	};
 }
 
-/** Cancels a pending email change request. */
+/** Cancels a pending email change request (authenticated self-service). */
 export async function cancelEmailChange(db: DbOrTx, userId: string): Promise<void> {
+	await clearEmailChange(db, userId);
+}
+
+/**
+ * Cancels a pending email change via a token from the OLD-address email
+ * ("this wasn't me — reject"). No session required: possession of the
+ * old-mailbox token is sufficient to abort. Idempotent.
+ */
+export async function cancelEmailChangeByToken(
+	db: DbOrTx,
+	token: string
+): Promise<{ ok: boolean }> {
+	const tokenHash = hashToken(token);
+	const cleared = await userRepository
+		.updateWhere(
+			db,
+			or(eq(users.emailChangeOldToken, tokenHash), eq(users.emailChangeNewToken, tokenHash)),
+			{
+				pendingEmail: null,
+				emailChangeOldToken: null,
+				emailChangeNewToken: null,
+				emailChangeOldConfirmedAt: null,
+				emailChangeNewConfirmedAt: null,
+				emailChangeTokenExpiresAt: null,
+			}
+		)
+		.returning({ id: users.id });
+	return { ok: cleared.length > 0 };
+}
+
+export interface AdminSetEmailResult {
+	previousEmail: string;
+	newEmail: string;
+	userName: string;
+	locale: string;
+	userId: string;
+	teamId: string;
+}
+
+/**
+ * EC-3 recovery: a system admin sets a user's email directly, bypassing
+ * dual-confirmation. This is the escape hatch for an inaccessible old mailbox
+ * (which would otherwise permanently block self-service). System-admin only,
+ * team-scoped; the route layer additionally enforces step-up + audit.
+ */
+export async function adminSetUserEmail(
+	db: DbOrTx,
+	opts: {
+		actorIsSystemAdmin: boolean;
+		actorTeamId: string;
+		targetUserId: string;
+		newEmail: string;
+	}
+): Promise<AdminSetEmailResult | { error: string }> {
+	if (!opts.actorIsSystemAdmin) {
+		return { error: 'Only a system administrator can set a user’s email.' };
+	}
+	const normalised = normalizeEmail(opts.newEmail);
+
+	const [existing] = await db
+		.select({ id: users.id })
+		.from(users)
+		.where(eq(users.email, normalised))
+		.limit(1);
+	if (existing && existing.id !== opts.targetUserId) {
+		return { error: 'This email address is already in use.' };
+	}
+
+	const [target] = await db
+		.select({
+			id: users.id,
+			email: users.email,
+			name: users.name,
+			locale: users.locale,
+			teamId: users.teamId,
+		})
+		.from(users)
+		.where(and(eq(users.id, opts.targetUserId), eq(users.teamId, opts.actorTeamId)))
+		.limit(1);
+	if (!target || !target.teamId) return { error: 'User not found.' };
+	if (normalizeEmail(target.email) === normalised) {
+		return { error: 'This is already the user’s email address.' };
+	}
+
 	await userRepository.update(
 		db,
-		{ id: userId },
-		{ pendingEmail: null, emailChangeToken: null, emailChangeTokenExpiresAt: null }
+		{ id: target.id, teamId: opts.actorTeamId },
+		{
+			email: normalised,
+			pendingEmail: null,
+			emailChangeOldToken: null,
+			emailChangeNewToken: null,
+			emailChangeOldConfirmedAt: null,
+			emailChangeNewConfirmedAt: null,
+			emailChangeTokenExpiresAt: null,
+		}
 	);
+
+	logger.info('Email address set by system admin (recovery)', {
+		actorTeamId: opts.actorTeamId,
+		targetUserId: target.id,
+		newEmailHash: pseudonymiseEmailForLogs(normalised),
+	});
+
+	const trimmedName = target.name?.trim() ?? '';
+	return {
+		previousEmail: target.email,
+		newEmail: normalised,
+		userName: trimmedName.length > 0 ? trimmedName : 'there',
+		locale: target.locale && target.locale.length > 0 ? target.locale : 'en',
+		userId: target.id,
+		teamId: target.teamId,
+	};
 }
 
 export function buildEmailChangeUrl(token: string): string {
 	return `${config.appUrl}/settings/profile/confirm-email?token=${encodeURIComponent(token)}`;
+}
+
+export function buildEmailRejectUrl(token: string): string {
+	return `${config.appUrl}/settings/profile/reject-email-change?token=${encodeURIComponent(token)}`;
 }

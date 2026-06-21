@@ -540,6 +540,20 @@
 			"when": 1781798700000,
 			"tag": "0090_drop_notification_legacy_columns",
 			"breakpoints": true
+		},
+		{
+			"idx": 77,
+			"version": "7",
+			"when": 1781798800000,
+			"tag": "0091_email_change_dual_confirm",
+			"breakpoints": true
+		},
+		{
+			"idx": 78,
+			"version": "7",
+			"when": 1781798900000,
+			"tag": "0092_team_owner",
+			"breakpoints": true
 		}
 	]
 }

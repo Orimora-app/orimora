@@ -34,6 +34,7 @@ import { userRepository } from '../repositories/userRepository';
 import { config } from '../config';
 import { logger } from '../logger';
 import { deleteUserAccount, teamWouldLoseLastAdmin } from './users';
+import { isProtectedOwner } from './member-protection';
 
 /** Token lifetime in milliseconds (1 hour). */
 const TOKEN_EXPIRY_MS = 60 * 60 * 1000;
@@ -221,6 +222,17 @@ export async function confirmAccountDeletion(
 	// (covers the race where another admin left between request and confirm).
 	// The token is already burned above, so the user re-requests after handing
 	// admin to someone else — at which point the request-time check passes.
+	// OWN-2: the protected owner must transfer ownership before deleting their
+	// account — otherwise the team would be left without its anchor principal.
+	if (await isProtectedOwner(db, claimed.teamId, claimed.id)) {
+		logger.warn('Account-deletion blocked: user is the protected team owner', {
+			userId: claimed.id,
+		});
+		return {
+			error: 'You are the owner of your workspace. Transfer ownership to another admin (or delete the workspace) before deleting your account.',
+		};
+	}
+
 	if (await teamWouldLoseLastAdmin(db, claimed.teamId, claimed.id)) {
 		logger.warn('Account-deletion blocked: would leave the team without an admin', {
 			userId: claimed.id,

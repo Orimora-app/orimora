@@ -457,20 +457,25 @@
 			</div>
 		{:else}
 			<p class="field-hint">{m.settings_profile_email_current({ email: data.user.email })}</p>
+			{#if !data.smtpConfigured}
+				<p class="field-hint field-hint--warning" role="note">
+					{m.email_smtp_not_configured()}
+				</p>
+			{/if}
 			<div class="email-change-form">
 				<input
 					type="email"
 					class="field-input"
 					placeholder={m.settings_profile_email_new_placeholder()}
 					bind:value={newEmailInput}
-					disabled={emailChangeLoading}
+					disabled={emailChangeLoading || !data.smtpConfigured}
 					autocomplete="email"
 				/>
 				<button
 					type="button"
 					class="btn-primary"
 					onclick={handleRequestEmailChange}
-					disabled={emailChangeLoading || !newEmailInput.trim()}
+					disabled={emailChangeLoading || !newEmailInput.trim() || !data.smtpConfigured}
 				>
 					{emailChangeLoading
 						? m.settings_profile_email_sending()
@@ -930,6 +935,11 @@
 		margin: 0;
 		font-size: var(--text-xs);
 		color: var(--color-text-secondary);
+	}
+
+	.field-hint--warning {
+		margin-block: var(--space-2);
+		color: var(--color-warning, #b45309);
 	}
 
 	.field {

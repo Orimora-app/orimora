@@ -9,7 +9,7 @@
 </svelte:head>
 
 <div class="confirm-page">
-	{#if data.error}
+	{#if data.state === 'error'}
 		<div class="confirm-card confirm-card--error">
 			<svg
 				width="40"
@@ -27,6 +27,44 @@
 			</svg>
 			<h1>{m.settings_confirm_email_failed()}</h1>
 			<p>{data.error}</p>
+			<a href="/settings/profile" class="btn-primary">{m.settings_confirm_email_back()}</a>
+		</div>
+	{:else if data.state === 'pending'}
+		<div class="confirm-card confirm-card--pending">
+			<svg
+				width="40"
+				height="40"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.5"
+				stroke-linecap="round"
+				aria-hidden="true"
+			>
+				<circle cx="12" cy="12" r="10" />
+				<polyline points="12 6 12 12 16 14" />
+			</svg>
+			<h1>{m.settings_confirm_email_pending_title()}</h1>
+			<p>{m.settings_confirm_email_pending_body()}</p>
+			<a href="/settings/profile" class="btn-primary">{m.settings_confirm_email_back()}</a>
+		</div>
+	{:else}
+		<div class="confirm-card confirm-card--success">
+			<svg
+				width="40"
+				height="40"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.5"
+				stroke-linecap="round"
+				aria-hidden="true"
+			>
+				<circle cx="12" cy="12" r="10" />
+				<polyline points="9 12 11.5 14.5 16 9.5" />
+			</svg>
+			<h1>{m.settings_confirm_email_success_title()}</h1>
+			<p>{m.settings_confirm_email_success_body()}</p>
 			<a href="/settings/profile" class="btn-primary">{m.settings_confirm_email_back()}</a>
 		</div>
 	{/if}
@@ -57,6 +95,16 @@
 	.confirm-card--error {
 		border-color: rgba(239, 68, 68, 0.3);
 		color: var(--color-danger, #ef4444);
+	}
+
+	.confirm-card--pending {
+		border-color: rgba(245, 158, 11, 0.3);
+		color: var(--color-warning, #f59e0b);
+	}
+
+	.confirm-card--success {
+		border-color: rgba(34, 197, 94, 0.3);
+		color: var(--color-success, #22c55e);
 	}
 
 	.confirm-card h1 {

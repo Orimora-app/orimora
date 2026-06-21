@@ -69,6 +69,8 @@ export const POST: RequestHandler = async (event) => {
 		if (result.reason === 'group_not_found')
 			return fail('System group not provisioned for this team', 422);
 		if (result.reason === 'last_admin') return fail('Cannot remove the last admin', 422);
+		if (result.reason === 'owner_protected')
+			return fail('The team owner cannot be demoted. Transfer ownership first.', 422);
 	}
 
 	// F-06-001: audit trail — system-group changes are THE primary

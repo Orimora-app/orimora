@@ -64,7 +64,8 @@ describe('user-export service (E1.5)', () => {
 		const { db, user } = await seedUserWithContent('secrets');
 		const exp = await collectUserExport(db, user.id);
 		const keys = Object.keys(exp.profile ?? {});
-		expect(keys).not.toContain('emailChangeToken');
+		expect(keys).not.toContain('emailChangeNewToken');
+		expect(keys).not.toContain('emailChangeOldToken');
 		expect(keys).not.toContain('accountDeletionToken');
 		expect(keys).toContain('email');
 		expect(keys).toContain('preferences');

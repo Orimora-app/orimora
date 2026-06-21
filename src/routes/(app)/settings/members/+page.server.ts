@@ -21,6 +21,7 @@ import {
 	updateUserSystemGroup,
 	LEGACY_ROLE_TO_SYSTEM_GROUP,
 } from '$lib/server/services/groups';
+import { getTeamOwnerId } from '$lib/server/services/member-protection';
 
 const InviteSchema = z.object({
 	email: z.string().email('Invalid email'),
@@ -41,7 +42,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	const canManageGroups = can(cu, 'member.manage_groups');
 
-	const [members, pendingInvites, allGroups, memberGroupRows] = await Promise.all([
+	const [members, pendingInvites, allGroups, memberGroupRows, ownerUserId] = await Promise.all([
 		// Settings page: caller passes own caps below; the page itself is
 		// the members-admin surface and needs full emails for the list.
 		listTeamUsers(locals.db, teamId, { includeEmail: true }),
@@ -58,6 +59,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.from(groupMemberships)
 			.innerJoin(groups, eq(groupMemberships.groupId, groups.id))
 			.where(eq(groups.teamId, teamId)),
+		getTeamOwnerId(locals.db, teamId),
 	]);
 
 	// Index memberships by userId for O(1) lookups in template
@@ -74,7 +76,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 		});
 	}
 
-	return { members, pendingInvites, canInvite, canManageGroups, allGroups, memberGroupsMap };
+	return {
+		members,
+		pendingInvites,
+		canInvite,
+		canManageGroups,
+		allGroups,
+		memberGroupsMap,
+		ownerUserId,
+	};
 };
 
 export const actions: Actions = {
@@ -228,6 +238,8 @@ export const actions: Actions = {
 				return { roleError: 'System group not provisioned for this team' };
 			if (result.reason === 'last_admin')
 				return { roleError: 'Cannot remove the last admin' };
+			if (result.reason === 'owner_protected')
+				return { roleError: 'The team owner cannot be demoted. Transfer ownership first.' };
 		}
 		return { roleSuccess: true };
 	},

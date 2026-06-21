@@ -20,6 +20,7 @@ import { SYSTEM_GROUP_NAMES, type SystemGroupName } from '$lib/server/policies/c
 import { deleteAllSessionsForUser } from '$lib/server/auth/session';
 import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
 import { countTeamAdmins } from './groups';
+import { assertNotProtectedOwner } from './member-protection';
 import { userRepository } from '../repositories/userRepository';
 import { apiKeyRepository } from '../repositories/apiKeyRepository';
 import { notificationRepository } from '../repositories/notificationRepository';
@@ -399,6 +400,9 @@ export async function suspendUser(
 	suspendedById: string
 ) {
 	const result = await db.transaction(async (tx) => {
+		// OWN-2: the protected owner can never be suspended by anyone (this path
+		// also covers SCIM deprovisioning, which routes through suspendUser).
+		await assertNotProtectedOwner(tx, teamId, targetUserId);
 		// A3-M-10: refuse to suspend the last admin — would lock the tenant out.
 		if (await teamWouldLoseLastAdmin(tx, teamId, targetUserId)) throw new LastAdminError();
 
@@ -447,7 +451,10 @@ export async function deleteUserAccount(db: Db, userId: string, teamId: string) 
 					teamId: null,
 					suspendedAt: new Date(),
 					pendingEmail: null,
-					emailChangeToken: null,
+					emailChangeNewToken: null,
+					emailChangeNewConfirmedAt: null,
+					emailChangeOldToken: null,
+					emailChangeOldConfirmedAt: null,
 					emailChangeTokenExpiresAt: null,
 					externalId: null,
 					avatarUrl: null,

@@ -34,14 +34,24 @@ const en = {
 	invite_reminder_cta: 'Accept invitation',
 	invite_reminder_footer: "If you didn't expect this email, you can ignore it.",
 
-	// Email Change
+	// Email Change — verification (sent to the NEW address)
 	email_change_subject: 'Confirm your new email address',
 	email_change_heading: 'Confirm email change',
 	email_change_body:
-		'Hi {userName}, you requested to change your email address for Orimora. Click the button below to confirm.',
+		'Hi {userName}, you requested to use this address for your Orimora account. Confirm below to verify it. For your security, the change also has to be authorised from your current email address — it only takes effect once both are confirmed.',
 	email_change_cta: 'Confirm new email address',
 	email_change_footer:
 		"This link expires in 24 hours. If you didn't request this, you can safely ignore this email.",
+
+	// Email Change — authorisation (sent to the OLD/current address)
+	email_change_authorize_subject: 'Authorise the email change on your Orimora account',
+	email_change_authorize_heading: 'Authorise email change',
+	email_change_authorize_body:
+		'Hi {userName}, a request was made to change the email address on your Orimora account to <strong>{newEmail}</strong>. For your security this change needs your approval from this address. If this was you, authorise it below — the change only takes effect once the new address is also confirmed.',
+	email_change_authorize_cta: 'Authorise change',
+	email_change_authorize_reject: "This wasn't you? Reject this change.",
+	email_change_authorize_footer:
+		"This link expires in 24 hours. If you didn't request this, reject it above — without approval from both addresses the change cannot complete.",
 
 	// Email Changed (notification to PREVIOUS address — security signal)
 	email_changed_notif_subject: 'Security alert: your Orimora email was changed',
@@ -155,14 +165,24 @@ const de: Record<keyof typeof en, string> = {
 	invite_reminder_cta: 'Einladung annehmen',
 	invite_reminder_footer: 'Falls du diese E-Mail nicht erwartet hast, kannst du sie ignorieren.',
 
-	// Email Change
+	// Email Change — Verifizierung (an die NEUE Adresse)
 	email_change_subject: 'Bestätige deine neue E-Mail-Adresse',
 	email_change_heading: 'E-Mail-Änderung bestätigen',
 	email_change_body:
-		'Hallo {userName}, du hast eine Änderung deiner E-Mail-Adresse für Orimora angefordert. Klicke auf den Button, um die Änderung zu bestätigen.',
+		'Hallo {userName}, du möchtest diese Adresse für dein Orimora-Konto verwenden. Bestätige sie unten. Zu deiner Sicherheit muss die Änderung zusätzlich von deiner aktuellen E-Mail-Adresse autorisiert werden — sie wird erst wirksam, wenn beide bestätigt sind.',
 	email_change_cta: 'Neue E-Mail bestätigen',
 	email_change_footer:
 		'Dieser Link ist 24 Stunden gültig. Falls du das nicht angefordert hast, kannst du diese E-Mail ignorieren.',
+
+	// Email Change — Autorisierung (an die ALTE/aktuelle Adresse)
+	email_change_authorize_subject: 'Autorisiere die E-Mail-Änderung deines Orimora-Kontos',
+	email_change_authorize_heading: 'E-Mail-Änderung autorisieren',
+	email_change_authorize_body:
+		'Hallo {userName}, es wurde angefordert, die E-Mail-Adresse deines Orimora-Kontos auf <strong>{newEmail}</strong> zu ändern. Zu deiner Sicherheit muss diese Änderung von dieser Adresse freigegeben werden. Wenn du das warst, autorisiere sie unten — die Änderung wird erst wirksam, wenn auch die neue Adresse bestätigt ist.',
+	email_change_authorize_cta: 'Änderung autorisieren',
+	email_change_authorize_reject: 'Warst du das nicht? Änderung ablehnen.',
+	email_change_authorize_footer:
+		'Dieser Link ist 24 Stunden gültig. Falls du das nicht angefordert hast, lehne die Änderung oben ab — ohne Freigabe beider Adressen kann sie nicht abgeschlossen werden.',
 
 	// Email Changed (Benachrichtigung an die ALTE Adresse — Sicherheitssignal)
 	email_changed_notif_subject: 'Sicherheitswarnung: Deine Orimora-E-Mail wurde geändert',

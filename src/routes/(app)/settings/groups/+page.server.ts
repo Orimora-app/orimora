@@ -184,6 +184,10 @@ export const actions: Actions = {
 		if (!result.success) {
 			if (result.reason === 'last_admin')
 				return fail(409, { error: 'Cannot remove the last admin' });
+			if (result.reason === 'owner_protected')
+				return fail(409, {
+					error: 'The team owner cannot be removed from an admin group.',
+				});
 			return fail(404, { error: 'Member not found' });
 		}
 		return { success: true, action: 'removeMember' };

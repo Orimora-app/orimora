@@ -1,11 +1,40 @@
 <script lang="ts">
 	import { enhance, deserialize } from '$app/forms';
-	import { invalidate } from '$app/navigation';
+	import { invalidate, invalidateAll } from '$app/navigation';
 	import * as m from '$lib/paraglide/messages.js';
-	import { reverifyStepUp } from '$lib/client/step-up';
+	import { reverifyStepUp, fetchWithStepUp } from '$lib/client/step-up';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// --- Ownership transfer (owner-only; step-up gated via fetchWithStepUp) ---
+	let transferTarget = $state('');
+	let transferBusy = $state(false);
+	let transferMsg = $state<{ type: 'success' | 'error'; text: string } | null>(null);
+
+	async function submitTransfer() {
+		if (!transferTarget) return;
+		transferBusy = true;
+		transferMsg = null;
+		try {
+			const res = await fetchWithStepUp('/api/team.transferOwnership', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ newOwnerUserId: transferTarget }),
+			});
+			const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+			if (!res.ok || !json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+			transferMsg = { type: 'success', text: m.settings_team_transfer_done() };
+			await invalidateAll();
+		} catch (err) {
+			transferMsg = {
+				type: 'error',
+				text: err instanceof Error ? err.message : m.settings_team_transfer_failed(),
+			};
+		} finally {
+			transferBusy = false;
+		}
+	}
 
 	// --- Team-enforced MFA toggle (step-up gated; passkey-aware retry) ---
 	let mfaEnabled = $state(data.team.enforceMfa);
@@ -461,6 +490,50 @@
 		</div>
 	</section>
 
+	{#if data.isOwner}
+		<section class="card">
+			<h2 class="card-title">{m.settings_team_transfer_title()}</h2>
+			<p class="card-description">{m.settings_team_transfer_description()}</p>
+			{#if data.transferableAdmins.length === 0}
+				<p class="form-msg" role="note">{m.settings_team_transfer_no_admins()}</p>
+			{:else}
+				<div class="transfer-row">
+					<select
+						class="field-input"
+						bind:value={transferTarget}
+						disabled={transferBusy}
+						aria-label={m.settings_team_transfer_select()}
+					>
+						<option value="" disabled>{m.settings_team_transfer_select()}</option>
+						{#each data.transferableAdmins as admin (admin.id)}
+							<option value={admin.id}
+								>{admin.name || admin.email} ({admin.email})</option
+							>
+						{/each}
+					</select>
+					<button
+						type="button"
+						class="btn-primary"
+						onclick={submitTransfer}
+						disabled={transferBusy || !transferTarget}
+					>
+						{m.settings_team_transfer_button()}
+					</button>
+				</div>
+				{#if transferMsg}
+					<p
+						class="form-msg"
+						class:form-msg--success={transferMsg.type === 'success'}
+						class:form-msg--error={transferMsg.type === 'error'}
+						role={transferMsg.type === 'error' ? 'alert' : 'status'}
+					>
+						{transferMsg.text}
+					</p>
+				{/if}
+			{/if}
+		</section>
+	{/if}
+
 	<!-- Danger zone -->
 	<section class="card card--danger">
 		<h2 class="card-title card-title--danger">{m.settings_workspace_danger_zone()}</h2>
@@ -625,6 +698,17 @@
 
 	.form-actions {
 		padding-top: var(--space-2);
+	}
+
+	.transfer-row {
+		display: flex;
+		gap: var(--space-3);
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.transfer-row .field-input {
+		flex: 1 1 240px;
 	}
 
 	.btn-primary {
