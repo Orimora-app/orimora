@@ -189,6 +189,9 @@ Gaten weiterer Specs setzt voraus, dass sie zuerst stabil sind (stabile
 Stack-Wiring: eigener isolierter Mailpit/SMTP, Port-Konflikte mit anderen Projekten
 auflösen). Sinnvoll als eigener, fokussierter E2E-Sprint, nicht als Blind-Push.
 
+→ **Geplant + dokumentiert** in `audit/2026-06-22-e2e-stack-and-dev-instance-plan.md`
+(isolierter lokaler E2E-Stack + deploybare Dev-Instanz; Umsetzung beizeiten).
+
 ---
 
 ## LOW
