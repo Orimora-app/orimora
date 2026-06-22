@@ -179,15 +179,8 @@ jobs:
                   push: false
                   load: true
                   tags: ${{ steps.lc.outputs.image }}:scan-${{ github.sha }}
-                  # Build the published artifact from scratch — NO layer cache.
-                  # buildx's gha cache repeatedly served a stale `yarn install`
-                  # layer (undici 6.25.0, CVE-2026-12151) even with an isolated
-                  # cache scope and a content-changed lockfile. A verified-clean
-                  # local `docker build --no-cache` proved the current lockfile
-                  # yields only undici 8.5.0 / 7.28.0, so a cache-free build is
-                  # both the fix and the right policy for a published release image
-                  # (reproducible, no stale layers).
-                  no-cache: true
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
 
             - name: Trivy vulnerability scan
               uses: aquasecurity/trivy-action@v0.36.0
@@ -208,9 +201,13 @@ jobs:
                   platforms: linux/amd64,linux/arm64
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
-                  # Cache-free, like the scan build above, so the published image is
-                  # the same clean build Trivy verified (no stale gha layers).
-                  no-cache: true
+                  # Layer cache restored: the undici CVE came from the base image's
+                  # bundled npm (now removed in the Dockerfile), NOT from a stale
+                  # cached app layer — so caching is safe again and keeps the
+                  # multi-arch arm64/QEMU build from exhausting the runner (a
+                  # from-scratch no-cache build OOM-killed it).
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
 
             - name: Create GitHub Release
               uses: softprops/action-gh-release@v3
