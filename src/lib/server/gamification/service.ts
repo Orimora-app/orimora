@@ -259,7 +259,7 @@ export async function awardPoints(
 					return {
 						...EMPTY_RESULT,
 						blocked: true,
-						blockReason: `Cooldown aktiv (${rule.cooldownMinutes} Min.)`,
+						blockReason: `Cooldown active (${rule.cooldownMinutes} min)`,
 					};
 				}
 			}
@@ -283,7 +283,7 @@ export async function awardPoints(
 				return {
 					...EMPTY_RESULT,
 					blocked: true,
-					blockReason: `Tageslimit erreicht (${rule.maxPerDay}×/Tag)`,
+					blockReason: `Daily limit reached (${rule.maxPerDay}/day)`,
 				};
 			}
 		}

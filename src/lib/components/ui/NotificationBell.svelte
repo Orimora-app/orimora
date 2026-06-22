@@ -351,10 +351,10 @@
 		animation: panel-in 0.12s ease;
 	}
 
-	/* Mobile: Bell-Button steht NICHT am rechten Rand des Viewports
-	   (Theme-Toggle + Avatar folgen). Mit `position: absolute; right: 0` zum
-	   Wrapper kann das 360 px-Panel links aus dem Viewport ragen. Auf Mobile
-	   daher viewport-fix verankern, mit kleinem Außenabstand. */
+	/* Mobile: the bell button is NOT at the right edge of the viewport
+	   (theme toggle + avatar follow it). With `position: absolute; right: 0`
+	   relative to the wrapper, the 360px panel can extend off the left of the
+	   viewport. On mobile, anchor it to the viewport instead, with a small margin. */
 	@media (max-width: 639px) {
 		.panel {
 			position: fixed;

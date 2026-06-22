@@ -600,10 +600,10 @@
 		background: var(--bg-hover, rgba(0, 0, 0, 0.03));
 	}
 
-	/* Collapse-Strategie: Wenn zu, wird der Toolbar-Container per {#if}
-	   gar nicht erst gerendert. Das ist zuverlässiger als CSS-Tricks
-	   (max-height/visibility), die auf Mobile mit overflow-x: auto kollidieren
-	   und durch HMR-/Specificity-Probleme undicht werden können. */
+	/* Collapse strategy: when closed, the toolbar container is not rendered
+	   at all via {#if}. This is more reliable than CSS tricks
+	   (max-height/visibility), which collide with overflow-x: auto on mobile
+	   and can leak through HMR/specificity problems. */
 	.toolbar-slide {
 		display: block;
 	}
@@ -922,42 +922,42 @@
 	/* ── Collaboration cursors & selections ─────────────────────────────────
 	   Builder: collaboration-provider.ts (orimoraCursorBuilder /
 	   orimoraSelectionBuilder). Palette: hocuspocus.ts (8 × Hex).
-	   
-	   Alle States (Selection, Caret, Chip) nutzen dieselbe `--user-color`
-	   Custom Property → konsistentes "dunkler Ton auf hellem Hintergrund
-	   derselben Hue" über Absatz, Liste, Heading, Code-Block.            */
 
-	/* Selection-Bereich: dezenter Hintergrund, kein Inline-Style-Override
-	   mehr (orimoraSelectionBuilder gibt Klasse + CSS-Var zurück) */
+	   All states (selection, caret, chip) use the same `--user-color`
+	   custom property → a consistent "darker tone on a light background
+	   of the same hue" across paragraph, list, heading, code block.       */
+
+	/* Selection area: subtle background, no more inline-style override
+	   (orimoraSelectionBuilder returns a class + CSS var) */
 	.editor-content :global(.orimora-collab-selection) {
 		background: color-mix(in srgb, var(--user-color, #6b7280) 16%, transparent);
 		border-radius: 1px;
 	}
 
-	/* Caret-Span: nur die senkrechte Linie, kein Platz-Reservieren */
+	/* Caret span: just the vertical line, no space reservation */
 	.editor-content :global(.orimora-collab-cursor) {
 		position: relative;
-		/* overflow: visible ist Pflicht, damit der Chip aus dem Span
-		   herausragen kann (insb. bei Headings mit großer font-size) */
+		/* overflow: visible is required so the chip can extend out of the
+		   span (especially for headings with a large font-size) */
 		overflow: visible;
 		margin-left: -1px;
 		border-left: 2px solid var(--user-color, #6b7280);
 		word-break: normal;
 		pointer-events: none;
-		/* font-size auf 0 setzen: der Span hat keinen eigenen Text-Inhalt
-		   (nur Word-Joiner U+2060), soll die Zeilenhöhe aber nicht vergrößern.
-		   Der Chip nutzt px-Größen, ist also font-size-unabhängig. */
+		/* Set font-size to 0: the span has no text content of its own
+		   (only a word joiner U+2060), but must not increase the line height.
+		   The chip uses px sizes, so it is independent of font-size. */
 		font-size: 0;
 	}
 
-	/* Name-Chip: konstante Größe unabhängig vom Kontext (Heading, Absatz…) */
+	/* Name chip: constant size independent of context (heading, paragraph…) */
 	.editor-content :global(.orimora-collab-cursor__chip) {
 		position: absolute;
-		/* Immer linksbündig an der Caret-Linie */
+		/* Always left-aligned to the caret line */
 		left: -2px;
-		/* Über der aktuellen Zeile, egal wie groß der Heading-Font ist.
-		   Wir verwenden einen fixen px-Abstand weil font-size: 0 auf dem
-		   Parent keine em-Basis mehr bietet. 20px ≈ eine normale Textzeile. */
+		/* Above the current line, no matter how large the heading font is.
+		   We use a fixed px offset because font-size: 0 on the parent no
+		   longer provides an em base. 20px ≈ one normal text line. */
 		bottom: 20px;
 		padding: 1px 5px 2px;
 		font-size: 10px;
@@ -974,7 +974,7 @@
 		z-index: 10;
 		user-select: none;
 		pointer-events: none;
-		/* Blip-Animation: einmal beim DOM-Mount einblenden, dann ausblenden */
+		/* Blip animation: fade in once on DOM mount, then fade out */
 		animation: orimora-chip-blip 2s ease-out forwards;
 	}
 

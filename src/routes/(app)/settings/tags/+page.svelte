@@ -1049,9 +1049,9 @@
 		white-space: nowrap;
 	}
 
-	/* In schrumpfbaren Kontexten (Mobile-Card, Drawer-Header) muss die Pill
-	   ihre Innenbreite begrenzen können – sonst überdeckt der Tag-Name die
-	   benachbarten Action-Buttons. */
+	/* In shrinkable contexts (mobile card, drawer header) the pill must be able
+	   to cap its inner width — otherwise the tag name overlaps the adjacent
+	   action buttons. */
 	.tag-pill--truncate {
 		min-width: 0;
 		overflow: hidden;

@@ -66,9 +66,9 @@
 	inert={!open}
 	aria-label={m.ui_doc_panel_aria()}
 >
-	<!-- Resize-Handle: nur Desktop (via CSS ausgeblendet <1024px). role="separator"
-		 + tabindex ist das WAI-ARIA-Pattern für fokussierbare Resize-Griffe,
-		 Svelte markiert das fälschlich als nicht-interaktiv. -->
+	<!-- Resize handle: desktop only (hidden via CSS <1024px). role="separator"
+		 + tabindex is the WAI-ARIA pattern for focusable resize handles,
+		 which Svelte incorrectly flags as non-interactive. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div

@@ -34,7 +34,7 @@ import type { StorageObjectKind } from '$lib/server/db/schema/storage-objects';
  *           `storage_notice_acknowledged_at IS NULL`
  *           → ALLOW upload, set `storage_notice_acknowledged_at = NOW()`.
  *           Returns `{ noticeIssued: true }` so the route can surface a
- *           one-shot "Du hast dein Limit überschritten" banner.
+ *           one-shot "You have exceeded your limit" banner.
  *       (b) Upload would push user total > soft limit AND
  *           `storage_notice_acknowledged_at IS NOT NULL`
  *           → REJECT with `QuotaExceededError({ scope: 'user', state: 'block' })`.
@@ -64,7 +64,7 @@ export class QuotaExceededError extends DomainError {
 			usedBytes: number;
 			quotaBytes: number;
 			incomingBytes: number;
-			/** Human-readable hint, e.g. "Bitte ein Bild im Workspace löschen." */
+			/** Human-readable hint, e.g. "Please delete an image in the workspace." */
 			hint: string;
 		}
 	) {
@@ -80,7 +80,7 @@ export interface TeamStorageStatus {
 	isCustomQuota: boolean;
 	percent: number;
 	state: QuotaState;
-	/** Per-kind breakdown for the admin UI ("Anhänge / Avatare / Logo"). */
+	/** Per-kind breakdown for the admin UI ("Attachments / Avatars / Logo"). */
 	byKind: Record<StorageObjectKind, number>;
 }
 
@@ -224,7 +224,7 @@ export async function assertCanUpload(
 			usedBytes: teamStatus.usedBytes,
 			quotaBytes: teamStatus.quotaBytes,
 			incomingBytes,
-			hint: 'Workspace-Speicher voll. Bitte löschen oder Quota erhöhen.',
+			hint: 'Workspace storage is full. Please delete files or increase the quota.',
 		});
 	}
 
@@ -236,7 +236,7 @@ export async function assertCanUpload(
 				usedBytes: userStatus.usedBytes,
 				quotaBytes: userStatus.softLimitBytes,
 				incomingBytes,
-				hint: 'Dein persönliches Speicherlimit ist erreicht. Bitte ältere Uploads löschen.',
+				hint: 'Your personal storage limit has been reached. Please delete older uploads.',
 			});
 		}
 		if (wouldExceed && !userStatus.noticeAcknowledged) {
