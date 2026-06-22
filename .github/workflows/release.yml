@@ -179,8 +179,13 @@ jobs:
                   push: false
                   load: true
                   tags: ${{ steps.lc.outputs.image }}:scan-${{ github.sha }}
-                  cache-from: type=gha
-                  cache-to: type=gha,mode=max
+                  # Dedicated release cache scope — the default `type=gha` scope is
+                  # shared with the main CI "Docker Build" job, which had cached a
+                  # stale `yarn install` layer (undici 6.25.0, CVE-2026-12151) from
+                  # before the dependency was bumped to 8.5.0, poisoning the scanned
+                  # image. A release-only scope starts clean and isolates the publish.
+                  cache-from: type=gha,scope=release
+                  cache-to: type=gha,mode=max,scope=release
 
             - name: Trivy vulnerability scan
               uses: aquasecurity/trivy-action@v0.36.0
@@ -201,8 +206,11 @@ jobs:
                   platforms: linux/amd64,linux/arm64
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
-                  cache-from: type=gha
-                  cache-to: type=gha,mode=max
+                  # Same dedicated release scope as the scan build (see above) so the
+                  # published image is built from the same clean layers that Trivy
+                  # scanned, not the poisoned shared cache.
+                  cache-from: type=gha,scope=release
+                  cache-to: type=gha,mode=max,scope=release
 
             - name: Create GitHub Release
               uses: softprops/action-gh-release@v3
