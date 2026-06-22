@@ -15,6 +15,54 @@ once we exit the pre-release window.
 
 ## [Unreleased]
 
+## [0.1.0-beta.22] — 2026-06-22
+
+### Added
+
+- **Secure email-change flow (dual confirmation)** — changing your account email now requires confirming from **both** the old address (to authorize) and the new address (to verify) before it takes effect. The old mailbox gets an early-warning email with a one-click reject link plus a notification after the change. A system-admin recovery override exists for the case where the old mailbox is no longer reachable.
+- **SMTP gating** — email-dependent UI (email change, invitations) now reflects whether SMTP is actually configured and reachable, instead of failing silently. Admins get a live "test SMTP connection" action under settings.
+- **Workspace owner protection** — each workspace now has an explicit, protected owner (distinct from system-admin). The owner can't be suspended, removed, demoted, or deleted out from under the team, and ownership can be transferred (owner-only, step-up protected, audited) from team settings.
+- **Per-type × per-channel notification matrix** — the three global notification toggles plus mute list are replaced by a transparent grid of every event type × {In-app, Email, Push}. Each cell shows the _resolved_ state the send path actually uses. **Email and push are now off by default** and opt-in per event; in-app stays on.
+- **AI is now the 5th document side-panel tab** — the assistant moved from a separate floating panel into a tab alongside Contents / History / Backlinks / Comments in one dockable right rail. The running stream and your typed prompt survive switching tabs; `Cmd/Ctrl+Shift+K` toggles it, and your open tab is remembered per account.
+- **AI model discovery for OpenAI-compatible endpoints (BYOK)** — Settings → AI gains a "Load available models" button that queries the endpoint's `/v1/models` and fills the dropdown with real model names instead of typing exact tags by hand (Ollama / OpenRouter / OpenAI / custom).
+- **Editor: block reordering** — top-level blocks can be moved with a drag handle (mouse and touch) or by keyboard (`Alt/Option + Shift + ↑/↓`).
+- **Editor: "Turn into" + right-click context menu** — the bubble menu gains a "Turn into" dropdown (Text / H1–H3), and blocks have a right-click menu with Duplicate, Turn into, Copy link to heading, and Delete block.
+- **Editor: single-row formatting toolbar** — the two-row toolbar is consolidated into one centered row with a block-type dropdown, a list dropdown (bullet / numbered / task), inline styles, and standalone image/link/table/rule icons. Task-list checkbox alignment is fixed.
+- **Theme: warm/cool palettes and new themes** — a tint axis (neutral / warm / cool) sits orthogonal to light/dark under the new **Settings → Appearance** group. Added Dracula/Alucard and Everforest themes, plus a custom palette (pick a background + text anchor, the rest is derived).
+- **Rename collections from the sidebar** — via the context menu and kebab dropdown (gated on write access).
+- **Settings pages fully localized (EN + DE)** — pages that were partly or entirely German-only (notably Admin → Storage) are now fully localized; English users no longer see German strings.
+
+### Changed
+
+- **AI panel decomposed and faster** — refactored out of one large component into a tested reactive core; streaming preview rendering is throttled (no more O(n²) re-parsing on long responses), and Mermaid fences render consistently across panel / slash / selection-insert paths.
+- **Document side panel is a real layout column** — on desktop, opening the right panel shrinks the content column natively (CSS grid) instead of overlaying it; stays a drawer on mobile. Resizable (pointer + keyboard) with persisted width; collapses to a single icon-only toggle down to 360px.
+- **Notification noise reduced** — a server-side cooldown plus in-app coalescing and a content-equality gate kill the autosave notification storm (one fan-out per editing burst, no duplicate unread rows, no-op saves don't notify). MCP-driven edits now notify readers too, matching the REST/v1 paths.
+- **Promoting a member to Admin now asks for confirmation** (it grants full workspace access). Member/Viewer changes are unaffected.
+- **SSO discovery rate limiting is now per-email** (5/min) with the IP bucket reduced to a coarse DoS guard — a shared office IP behind CGNAT can no longer lock everyone out of SSO discovery.
+- **Localized AI prompts and empty states** — German quick-prompt buttons insert German prompts (previously English), and an empty model response shows a localized empty-state instead of a raw provider error.
+- **Obsidian wording corrected** — docs and README describe the plugin as explicit push/pull commands, not a continuous two-way sync.
+- _Internal:_ test-suite audit + hardening; the coverage gate was repaired (it had been silently measuring 0% everywhere and passing vacuously) and re-pinned to honest thresholds; new blocking lint gates (repository write-boundary, no-DB-in-routes layering, soft-delete readers, file-size budget, conventional-commit + secret pre-commit hooks); oxlint warnings are now hard CI failures; code comments and test titles translated to English; docs upgraded to Starlight 0.40 / Astro 6.4.8.
+
+### Fixed
+
+- **Soft-deleted documents and collections no longer leak (P0-1…P0-7)** — trashed items were still surfacing in backlinks (panel + link index), the collaborative editor, notification fan-out, template conversion, collection export/import, dashboard counts, breadcrumbs, and search. All readers now filter `deletedAt`, and a CI gate prevents new unfiltered readers. No cross-tenant exposure was involved.
+- **Team-branding reset** persisted black (`#000000`) instead of clearing the brand color; reset now clears it so buttons follow the active theme again.
+- **Unsaved tab/panel state on navigation** — a tab change made just before navigating away (and an in-progress panel resize on unmount) could be lost; both are now flushed/released on cleanup.
+
+### Security
+
+- **SCIM deactivation hardened (off-boarding + last-admin)** — the last-admin lockout guard, credential revocation, and collab-socket termination previously ran only on the SCIM `DELETE` verb. `PATCH/PUT active:false` (the canonical Okta/Entra deprovisioning op) and provisioning bypassed all three, allowing tenant lockout and "deactivated" users keeping live sessions, API keys, and OAuth tokens. Every active⇔suspended transition now goes through one guarded path.
+- **Unified SSO provisioning + cross-tenant guard** — the JIT team-binding and cross-tenant account-takeover guard, previously duplicated inline (and untested) in the OIDC and SAML callbacks, are unified into one provisioning use-case so the two security-critical paths can't drift apart. Pinned by characterization tests.
+- **Infrastructure failures are no longer silently swallowed** — across ~190 audited catch blocks, DB/Redis/storage/queue faults during sign-in, SSO callbacks, search, backups, queue health, and step-up now escalate to the error tracker instead of being logged-and-continued. Magic-link send failures return a neutral 503 and alert rather than faking success.
+- **Email-change tokens** are hashed at rest with a dedicated secret, single-use, and race-safe; the apply is transactional.
+- **Dependency advisories cleared** — `yarn audit` is clean again (notably nodemailer → 9.x for a CRLF/TLS issue, plus dompurify, vite, undici, ws, hono, markdown-it patches).
+
+### Migration notes
+
+- **Migrations 0089–0092** run automatically on deploy (`docker-entrypoint.sh`): `0089` adds the sparse notification `channels` column with a privacy backfill, `0090` drops the legacy notification columns (expand-contract, safe for a rolling deploy), `0091` adds the dual-confirmation email-change tokens, `0092` adds the protected `teams.ownerUserId`.
+- **Behavioral default change:** after upgrade, **email and push notifications are OFF by default** for every user (the 0089 backfill); users opt back in per event in the new notification matrix. In-app notifications are preserved.
+- **No new required env var.** The email-change secret falls back to existing secrets (a dedicated `EMAIL_CHANGE_SECRET` is recommended in production). The only `.env.example` additions are the optional, commented `ADDRESS_HEADER` / `XFF_DEPTH` trusted-proxy settings (for correct client IPs / rate-limiting behind a reverse proxy outside the Coolify path).
+
 ## [0.1.0-beta.21] — 2026-06-17
 
 ### Added
