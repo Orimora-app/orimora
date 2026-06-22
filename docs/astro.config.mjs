@@ -90,6 +90,11 @@ export default defineConfig({
 					translations: { de: 'Konfiguration & Betrieb' },
 					items: [
 						{
+							label: 'Updating Orimora',
+							translations: { de: 'Orimora aktualisieren' },
+							slug: 'guides/updating',
+						},
+						{
 							label: 'Configuration',
 							translations: { de: 'Konfiguration' },
 							slug: 'guides/configuration',
