@@ -193,19 +193,21 @@ jobs:
                   scanners: vuln
                   format: table
 
-            - name: Build and push multi-arch image
+            - name: Build and push image
               uses: docker/build-push-action@v7
               with:
                   context: .
                   push: true
-                  platforms: linux/amd64,linux/arm64
+                  # amd64-only: the production target (Coolify on Hetzner) is amd64,
+                  # and building linux/arm64 under QEMU emulation on the hosted runner
+                  # exhausted it (the job was killed ~20 min into the arm64 stage,
+                  # both with and without cache) — arm64 multi-arch has never built
+                  # successfully here. Re-add arm64 later via a NATIVE arm64 runner
+                  # (a matrix build), not QEMU. The undici CVE is handled by the
+                  # Dockerfile npm removal, independent of platform.
+                  platforms: linux/amd64
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
-                  # Layer cache restored: the undici CVE came from the base image's
-                  # bundled npm (now removed in the Dockerfile), NOT from a stale
-                  # cached app layer — so caching is safe again and keeps the
-                  # multi-arch arm64/QEMU build from exhausting the runner (a
-                  # from-scratch no-cache build OOM-killed it).
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
 
