@@ -27,6 +27,14 @@ FROM node:24-alpine AS production
 # WebDAV/…) and `age` encrypts everything that leaves the host (off-site +
 # download) to the operator's public key.
 RUN apk add --no-cache tini curl git postgresql16-client age rclone
+
+# node:*-alpine ships npm, which vendors its own (older) undici — Trivy flags it
+# for CVE-2026-12151 (HIGH, DoS) even though it's the base image's npm, not an app
+# dependency (the app's undici is 8.5.0 / 7.28.0, both fixed). The runtime never
+# uses npm/npx (it runs the prebuilt server via `node`), so remove npm to drop the
+# bundled-undici CVE and shrink the runtime attack surface.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 WORKDIR /app
 
 # Use the unprivileged `node` user (UID/GID 1000) shipped with node:*-alpine.
