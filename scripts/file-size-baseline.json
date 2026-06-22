@@ -1,6 +1,6 @@
 {
 	"files": {
-		"src/hooks.server.ts": 757,
+		"src/hooks.server.ts": 659,
 		"src/lib/components/doc/DocMetaBar.svelte": 905,
 		"src/lib/components/doc/NestedDocuments.svelte": 501,
 		"src/lib/components/editor/AiPanel.svelte": 960,
@@ -49,16 +49,16 @@
 		"src/routes/(app)/settings/admin/gamification/+page.svelte": 1431,
 		"src/routes/(app)/settings/admin/identity/+page.svelte": 599,
 		"src/routes/(app)/settings/admin/required-reading/+page.svelte": 768,
-		"src/routes/(app)/settings/admin/storage/+page.svelte": 1152,
+		"src/routes/(app)/settings/admin/storage/+page.svelte": 1182,
 		"src/routes/(app)/settings/ai/+page.svelte": 1527,
 		"src/routes/(app)/settings/developers/+page.svelte": 1241,
 		"src/routes/(app)/settings/developers/scopes/+page.svelte": 569,
-		"src/routes/(app)/settings/groups/+page.svelte": 2048,
+		"src/routes/(app)/settings/groups/+page.svelte": 2052,
 		"src/routes/(app)/settings/members/+page.svelte": 1061,
-		"src/routes/(app)/settings/profile/+page.svelte": 1426,
+		"src/routes/(app)/settings/profile/+page.svelte": 1425,
 		"src/routes/(app)/settings/security/+page.svelte": 595,
 		"src/routes/(app)/settings/tags/+page.svelte": 1580,
-		"src/routes/(app)/settings/team/+page.svelte": 909,
+		"src/routes/(app)/settings/team/+page.svelte": 915,
 		"src/routes/(app)/settings/templates/+page.svelte": 605,
 		"src/routes/(app)/settings/typography/+page.svelte": 694
 	}
