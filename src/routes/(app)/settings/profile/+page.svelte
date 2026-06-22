@@ -684,15 +684,15 @@
 
 	<!-- F-03-021: Storage usage display -->
 	<div class="card">
-		<h2 class="card-title">Speicher</h2>
+		<h2 class="card-title">{m.settings_profile_storage_title()}</h2>
 		<div class="storage-info">
 			<div class="storage-row">
-				<span class="storage-label">Mein Verbrauch</span>
+				<span class="storage-label">{m.settings_profile_storage_my_usage()}</span>
 				<span class="storage-value">{data.storageStatus.user.usedFormatted}</span>
 			</div>
 			{#if data.storageStatus.user.softLimitBytes}
 				<div class="storage-row">
-					<span class="storage-label">Persönliches Limit</span>
+					<span class="storage-label">{m.settings_profile_storage_personal_limit()}</span>
 					<span
 						class="storage-value"
 						class:storage-value--warn={data.storageStatus.user.state === 'warn'}
@@ -715,7 +715,7 @@
 				</div>
 			{/if}
 			<div class="storage-row storage-row--team">
-				<span class="storage-label">Team-Speicher gesamt</span>
+				<span class="storage-label">{m.settings_profile_storage_team_total()}</span>
 				<span
 					class="storage-value"
 					class:storage-value--warn={data.storageStatus.team.state === 'warn'}
@@ -736,8 +736,7 @@
 			</div>
 			{#if data.storageStatus.user.noticeActive}
 				<p class="storage-notice">
-					Du hast dein persönliches Speicherlimit überschritten. Weitere Uploads werden
-					blockiert bis du Dateien löschst oder ein Administrator dein Limit erhöht.
+					{m.settings_profile_storage_notice()}
 				</p>
 			{/if}
 		</div>

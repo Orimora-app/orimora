@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import * as m from '$lib/paraglide/messages';
 
 	const GiB = 1024 * 1024 * 1024;
 
@@ -111,7 +112,7 @@
 				};
 			}
 		} catch (err) {
-			loadError = err instanceof Error ? err.message : 'Fehler beim Laden der Speicherdaten';
+			loadError = err instanceof Error ? err.message : m.settings_admin_storage_load_failed();
 		} finally {
 			loading = false;
 		}
@@ -120,7 +121,7 @@
 	async function saveTeamQuota(): Promise<void> {
 		const bytes = gibStringToBytes(teamQuotaGib);
 		if (bytes === null) {
-			quotaError = 'Bitte eine gültige Zahl eingeben (z. B. 10 für 10 GiB)';
+			quotaError = m.settings_admin_storage_invalid_number_example();
 			return;
 		}
 		quotaSaving = true;
@@ -139,7 +140,8 @@
 			}, 2000);
 			await loadStatus();
 		} catch (err) {
-			quotaError = err instanceof Error ? err.message : 'Speichern fehlgeschlagen';
+			quotaError =
+				err instanceof Error ? err.message : m.settings_admin_storage_save_failed();
 		} finally {
 			quotaSaving = false;
 		}
@@ -163,7 +165,8 @@
 			await loadStatus();
 			teamQuotaGib = bytesToGibString(teamStatus.quotaBytes);
 		} catch (err) {
-			quotaError = err instanceof Error ? err.message : 'Zurücksetzen fehlgeschlagen';
+			quotaError =
+				err instanceof Error ? err.message : m.settings_admin_storage_reset_failed();
 		} finally {
 			quotaSaving = false;
 		}
@@ -173,7 +176,7 @@
 		const edit = getMemberEdit(userId);
 		const bytes = gibStringToBytes(edit.softLimitGib);
 		if (bytes === null) {
-			edit.error = 'Bitte eine gültige Zahl eingeben';
+			edit.error = m.settings_admin_storage_invalid_number();
 			return;
 		}
 		edit.saving = true;
@@ -192,7 +195,8 @@
 			}, 2000);
 			await loadStatus();
 		} catch (err) {
-			edit.error = err instanceof Error ? err.message : 'Speichern fehlgeschlagen';
+			edit.error =
+				err instanceof Error ? err.message : m.settings_admin_storage_save_failed();
 		} finally {
 			edit.saving = false;
 		}
@@ -217,7 +221,8 @@
 			}, 2000);
 			await loadStatus();
 		} catch (err) {
-			edit.error = err instanceof Error ? err.message : 'Entfernen fehlgeschlagen';
+			edit.error =
+				err instanceof Error ? err.message : m.settings_admin_storage_remove_failed();
 		} finally {
 			edit.saving = false;
 		}
@@ -241,7 +246,8 @@
 			}, 2000);
 			await loadStatus();
 		} catch (err) {
-			edit.error = err instanceof Error ? err.message : 'Zurücksetzen fehlgeschlagen';
+			edit.error =
+				err instanceof Error ? err.message : m.settings_admin_storage_reset_failed();
 		} finally {
 			edit.saving = false;
 		}
@@ -253,15 +259,15 @@
 </script>
 
 <svelte:head>
-	<title>Speicherverwaltung – Orimora</title>
+	<title>{m.settings_admin_storage_page_title()}</title>
 </svelte:head>
 
 <div class="storage-page">
-	<h1 class="page-title">Speicherverwaltung</h1>
+	<h1 class="page-title">{m.settings_admin_storage_heading()}</h1>
 
 	<!-- Team Storage Status -->
 	<section class="card">
-		<h2 class="card-title">Team-Speicher</h2>
+		<h2 class="card-title">{m.settings_admin_storage_team_storage()}</h2>
 
 		<div class="quota-bar-wrap">
 			<div
@@ -273,27 +279,33 @@
 				aria-valuenow={teamStatus.percent}
 				aria-valuemin={0}
 				aria-valuemax={100}
-				aria-label="Teamverbrauch: {teamStatus.percent}%"
+				aria-label={m.settings_admin_storage_team_usage_aria({
+					percent: teamStatus.percent,
+				})}
 			>
 				<div class="quota-bar__fill"></div>
 			</div>
 			<div class="quota-bar-labels">
-				<span class="quota-bar-used">{teamStatus.usedFormatted} verwendet</span>
-				<span class="quota-bar-total">{teamStatus.quotaFormatted} Limit</span>
+				<span class="quota-bar-used"
+					>{m.settings_admin_storage_used({ used: teamStatus.usedFormatted })}</span
+				>
+				<span class="quota-bar-total"
+					>{m.settings_admin_storage_limit({ quota: teamStatus.quotaFormatted })}</span
+				>
 			</div>
 		</div>
 
 		<div class="kind-breakdown">
 			<div class="kind-item">
-				<span class="kind-label">Anhänge</span>
+				<span class="kind-label">{m.settings_admin_storage_kind_attachments()}</span>
 				<span class="kind-value">{teamStatus.byKind.attachmentFormatted}</span>
 			</div>
 			<div class="kind-item">
-				<span class="kind-label">Avatare</span>
+				<span class="kind-label">{m.settings_admin_storage_kind_avatars()}</span>
 				<span class="kind-value">{teamStatus.byKind.avatarFormatted}</span>
 			</div>
 			<div class="kind-item">
-				<span class="kind-label">Team-Logo</span>
+				<span class="kind-label">{m.settings_admin_storage_kind_team_logo()}</span>
 				<span class="kind-value">{teamStatus.byKind.teamLogoFormatted}</span>
 			</div>
 		</div>
@@ -301,12 +313,18 @@
 
 	<!-- Team Quota Edit -->
 	<section class="card">
-		<h2 class="card-title">Team-Quota bearbeiten</h2>
+		<h2 class="card-title">{m.settings_admin_storage_edit_quota()}</h2>
 		{#if teamStatus.isCustomQuota}
-			<p class="quota-hint">Eigene Quota aktiv. Standard: {data.defaultQuotaFormatted}</p>
+			<p class="quota-hint">
+				{m.settings_admin_storage_custom_quota_active({
+					quota: data.defaultQuotaFormatted,
+				})}
+			</p>
 		{:else}
 			<p class="quota-hint">
-				Standard-Quota ({data.defaultQuotaFormatted}) aktiv. Hier anpassen:
+				{m.settings_admin_storage_default_quota_active({
+					quota: data.defaultQuotaFormatted,
+				})}
 			</p>
 		{/if}
 
@@ -318,7 +336,9 @@
 			}}
 		>
 			<div class="form-field">
-				<label for="team-quota-gib" class="form-label">Quota in GiB</label>
+				<label for="team-quota-gib" class="form-label"
+					>{m.settings_admin_storage_quota_in_gib()}</label
+				>
 				<div class="input-row">
 					<input
 						id="team-quota-gib"
@@ -331,7 +351,9 @@
 						aria-describedby={quotaError ? 'quota-error' : undefined}
 					/>
 					<button class="btn btn--primary" type="submit" disabled={quotaSaving}>
-						{quotaSaving ? 'Speichern…' : 'Speichern'}
+						{quotaSaving
+							? m.settings_admin_storage_saving()
+							: m.settings_admin_storage_save()}
 					</button>
 					{#if teamStatus.isCustomQuota}
 						<button
@@ -340,11 +362,13 @@
 							onclick={() => void resetTeamQuota()}
 							disabled={quotaSaving}
 						>
-							Standard wiederherstellen
+							{m.settings_admin_storage_restore_default()}
 						</button>
 					{/if}
 					{#if quotaSuccess}
-						<span class="success-note" aria-live="polite">Gespeichert ✓</span>
+						<span class="success-note" aria-live="polite"
+							>{m.settings_admin_storage_saved_check()}</span
+						>
 					{/if}
 				</div>
 			</div>
@@ -357,13 +381,13 @@
 	<!-- Per-member usage -->
 	<section class="card">
 		<div class="card-header">
-			<h2 class="card-title-inline">Speicher pro Mitglied</h2>
+			<h2 class="card-title-inline">{m.settings_admin_storage_per_member()}</h2>
 			<button
 				class="btn-refresh"
 				type="button"
 				onclick={() => void loadStatus()}
 				disabled={loading}
-				aria-label="Mitgliederdaten aktualisieren"
+				aria-label={m.settings_admin_storage_refresh_aria()}
 			>
 				<svg
 					width="13"
@@ -379,14 +403,18 @@
 					<polyline points="23 4 23 10 17 10" />
 					<path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
 				</svg>
-				{loading ? 'Lädt…' : 'Aktualisieren'}
+				{loading ? m.settings_admin_storage_loading() : m.settings_admin_storage_refresh()}
 			</button>
 		</div>
 
 		{#if loadError}
 			<p class="load-error" role="alert">{loadError}</p>
 		{:else if loading && members.length === 0}
-			<div class="skeleton-list" aria-busy="true" aria-label="Lade Mitgliederdaten…">
+			<div
+				class="skeleton-list"
+				aria-busy="true"
+				aria-label={m.settings_admin_storage_loading_members_aria()}
+			>
 				{#each { length: 4 } as _, i (i)}
 					<div class="skeleton-row">
 						<div class="skeleton skeleton--avatar"></div>
@@ -400,17 +428,17 @@
 				{/each}
 			</div>
 		{:else if members.length === 0}
-			<p class="empty-note">Keine Mitglieder gefunden.</p>
+			<p class="empty-note">{m.settings_admin_storage_no_members()}</p>
 		{:else}
 			<div class="table-wrap">
 				<table class="members-table">
 					<thead>
 						<tr>
-							<th scope="col">Name / E-Mail</th>
-							<th scope="col">Verbrauch</th>
-							<th scope="col">Soft-Limit</th>
-							<th scope="col">Status</th>
-							<th scope="col">Aktionen</th>
+							<th scope="col">{m.settings_admin_storage_th_name_email()}</th>
+							<th scope="col">{m.settings_admin_storage_th_usage()}</th>
+							<th scope="col">{m.settings_admin_storage_th_soft_limit()}</th>
+							<th scope="col">{m.settings_admin_storage_th_status()}</th>
+							<th scope="col">{m.settings_admin_storage_th_actions()}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -467,10 +495,12 @@
 											type="number"
 											min="0"
 											step="0.5"
-											placeholder="GiB (kein Limit)"
+											placeholder={m.settings_admin_storage_soft_limit_placeholder()}
 											bind:value={edit.softLimitGib}
 											disabled={edit.saving}
-											aria-label="Soft-Limit für {member.name} in GiB"
+											aria-label={m.settings_admin_storage_soft_limit_aria({
+												name: member.name,
+											})}
 										/>
 										<button
 											class="btn btn--sm btn--primary"
@@ -478,7 +508,7 @@
 											onclick={() => void saveSoftLimit(member.id)}
 											disabled={edit.saving}
 										>
-											Speichern
+											{m.settings_admin_storage_save()}
 										</button>
 										{#if member.softLimitBytes !== null}
 											<button
@@ -487,7 +517,7 @@
 												onclick={() => void removeSoftLimit(member.id)}
 												disabled={edit.saving}
 											>
-												Entfernen
+												{m.settings_admin_storage_remove()}
 											</button>
 										{/if}
 										{#if edit.success}
@@ -506,11 +536,11 @@
 										class:badge--over={member.state === 'over'}
 									>
 										{#if member.state === 'ok'}
-											OK
+											{m.settings_admin_storage_status_ok()}
 										{:else if member.state === 'warn'}
-											Warnung
+											{m.settings_admin_storage_status_warn()}
 										{:else}
-											Überschritten
+											{m.settings_admin_storage_status_over()}
 										{/if}
 									</span>
 								</td>
@@ -522,7 +552,7 @@
 											onclick={() => void resetNotice(member.id)}
 											disabled={edit.saving}
 										>
-											Benachrichtigung zurücksetzen
+											{m.settings_admin_storage_reset_notice()}
 										</button>
 									{:else}
 										<span class="no-action">–</span>

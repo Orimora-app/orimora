@@ -196,7 +196,9 @@
 			});
 			if (!res.ok) {
 				const err = await res.json().catch(() => ({}));
-				drawerError = (err as { error?: string }).error ?? `Fehler ${res.status}`;
+				drawerError =
+					(err as { error?: string }).error ??
+					m.settings_groups_load_error({ status: res.status });
 				return;
 			}
 			const body = (await res.json()) as {
@@ -209,7 +211,7 @@
 			capabilitiesDraft.clear();
 			for (const cap of caps) capabilitiesDraft.add(cap);
 		} catch {
-			drawerError = 'Netzwerkfehler beim Laden der Gruppendetails.';
+			drawerError = m.settings_groups_load_network_error();
 		} finally {
 			drawerMembersLoading = false;
 		}
@@ -762,7 +764,7 @@
 												addMemberUserId = '';
 												addMemberDropdownOpen = true;
 											}}
-											aria-label="Mitglied suchen"
+											aria-label={m.settings_groups_search_member_aria()}
 											aria-expanded={addMemberDropdownOpen}
 											aria-haspopup="listbox"
 											autocomplete="off"
@@ -776,7 +778,7 @@
 													addMemberUserId = '';
 													addMemberDropdownOpen = false;
 												}}
-												aria-label="Suche zurücksetzen"
+												aria-label={m.settings_groups_search_reset_aria()}
 											>
 												<svg
 													width="12"
@@ -805,7 +807,7 @@
 									<div
 										class="member-dropdown"
 										role="listbox"
-										aria-label="Verfügbare Mitglieder"
+										aria-label={m.settings_groups_available_members_aria()}
 										onmousedown={(e) => e.preventDefault()}
 									>
 										{#each availableMembers.slice(0, 12) as member (member.id)}
@@ -1000,7 +1002,9 @@
 								{/if}
 								{#if capsSaved}
 									<p class="form-msg form-msg--success" role="status">
-										{m.groups_tab_capabilities()} gespeichert.
+										{m.settings_groups_caps_saved({
+											label: m.groups_tab_capabilities(),
+										})}
 									</p>
 								{/if}
 								<button

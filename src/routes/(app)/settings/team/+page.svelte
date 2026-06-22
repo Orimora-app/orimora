@@ -287,10 +287,9 @@
 	</section>
 
 	<section class="card">
-		<h2 class="card-title">Branding</h2>
+		<h2 class="card-title">{m.settings_team_branding_title()}</h2>
 		<p class="card-description">
-			Passe die Akzentfarbe und das Logo deines Workspaces an. Diese werden in der Navigation,
-			in E-Mails und auf öffentlichen Seiten verwendet.
+			{m.settings_team_branding_desc()}
 		</p>
 
 		<form
@@ -306,7 +305,8 @@
 			class="form-stack"
 		>
 			<div class="field">
-				<label for="brand-color" class="field-label">Akzentfarbe</label>
+				<label for="brand-color" class="field-label">{m.settings_team_accent_color()}</label
+				>
 				<div class="brand-color-row">
 					<!--
 						The submitted field is the TEXT input, not the color picker:
@@ -337,18 +337,20 @@
 								brandColor = '';
 							}}
 						>
-							Zurücksetzen
+							{m.settings_team_reset()}
 						</button>
 					{/if}
 				</div>
-				<span class="field-hint">Leer lassen für den Standard-Blauton.</span>
+				<span class="field-hint">{m.settings_team_accent_color_hint()}</span>
 			</div>
 
 			{#if form?.brandError}
 				<p class="form-msg form-msg--error" role="alert">{form.brandError}</p>
 			{/if}
 			{#if form?.brandSuccess}
-				<p class="form-msg form-msg--success" role="status">Branding gespeichert.</p>
+				<p class="form-msg form-msg--success" role="status">
+					{m.settings_team_branding_saved()}
+				</p>
 			{/if}
 			<div class="form-actions">
 				<button type="submit" class="btn-primary">{m.save()}</button>
@@ -356,12 +358,16 @@
 		</form>
 
 		<div class="brand-logo-section">
-			<span class="field-label" id="brand-logo-label">Logo</span>
+			<span class="field-label" id="brand-logo-label">{m.settings_team_logo_label()}</span>
 			<div class="brand-logo-row">
 				{#if logoUrl}
-					<img src={logoUrl} alt="Team logo" class="brand-logo-preview" />
+					<img
+						src={logoUrl}
+						alt={m.settings_team_logo_alt()}
+						class="brand-logo-preview"
+					/>
 					<button type="button" class="brand-color-reset" onclick={removeLogo}
-						>Entfernen</button
+						>{m.settings_team_logo_remove()}</button
 					>
 				{:else}
 					<div class="brand-logo-placeholder">
@@ -395,7 +401,9 @@
 							points="17 8 12 3 7 8"
 						/><line x1="12" y1="3" x2="12" y2="15" /></svg
 					>
-					{logoUploading ? 'Lädt…' : 'Logo hochladen'}
+					{logoUploading
+						? m.settings_team_logo_uploading()
+						: m.settings_team_logo_upload()}
 					<input
 						type="file"
 						accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -408,9 +416,7 @@
 			{#if logoError}
 				<p class="form-msg form-msg--error">{logoError}</p>
 			{/if}
-			<span class="field-hint"
-				>PNG, JPG, WebP oder SVG, max. 2 MB. Wird im Header und in E-Mails angezeigt.</span
-			>
+			<span class="field-hint">{m.settings_team_logo_hint()}</span>
 		</div>
 	</section>
 
