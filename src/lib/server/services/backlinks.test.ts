@@ -26,7 +26,7 @@ function docLinkingTo(targetId: string): Record<string, unknown> {
 
 // ── Unit Tests: Link extraction ───────────────────────────────────────────────
 
-describe('extractLinkedIds (über updateDocumentLinks)', () => {
+describe('extractLinkedIds (via updateDocumentLinks)', () => {
 	// We test the extraction indirectly via updateDocumentLinks + getBacklinks.
 	// The regex logic is covered by various content formats.
 	const { getDb } = useTestTransaction();
@@ -44,7 +44,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		collectionId = col.id;
 	});
 
-	it('extrahiert einen einfachen /doc/<uuid> Link', async () => {
+	it('extracts a simple /doc/<uuid> link', async () => {
 		const db = getDb();
 		const target = await createDocument(db, {
 			teamId,
@@ -81,7 +81,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(backlinks.some((b) => b.id === source.id)).toBe(true);
 	});
 
-	it('extrahiert eine Dokument-@-Mention (doc:<uuid>)', async () => {
+	it('extracts a document @-mention (doc:<uuid>)', async () => {
 		const db = getDb();
 		const target = await createDocument(db, {
 			teamId,
@@ -124,7 +124,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(backlinks.some((b) => b.id === source.id)).toBe(true);
 	});
 
-	it('ignoriert User-Mentions (user:<uuid>)', async () => {
+	it('ignores user mentions (user:<uuid>)', async () => {
 		const db = getDb();
 		const source = await createDocument(db, {
 			teamId,
@@ -155,7 +155,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(backlinks.some((b) => b.id === source.id)).toBe(false);
 	});
 
-	it('extrahiert mehrere Links in einem Dokument', async () => {
+	it('extracts multiple links in a single document', async () => {
 		const db = getDb();
 		const t1 = await createDocument(db, {
 			teamId,
@@ -186,7 +186,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(bl2.some((b) => b.id === source.id)).toBe(true);
 	});
 
-	it('ignoriert Selbst-Links (source === target)', async () => {
+	it('ignores self-links (source === target)', async () => {
 		const db = getDb();
 		const doc = await createDocument(db, {
 			teamId,
@@ -201,7 +201,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(backlinks.every((b) => b.id !== doc.id)).toBe(true);
 	});
 
-	it('ignoriert UUIDs von anderen Teams (Security)', async () => {
+	it('ignores UUIDs from other teams (security)', async () => {
 		const db = getDb();
 		// A foreign UUID that does not exist in this team
 		const fakeId = '00000000-dead-beef-0000-000000000001';
@@ -218,7 +218,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(backlinks).toHaveLength(0);
 	});
 
-	it('löscht veraltete Links beim Update', async () => {
+	it('deletes stale links on update', async () => {
 		const db = getDb();
 		const old = await createDocument(db, {
 			teamId,
@@ -253,7 +253,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(blNew.some((b) => b.id === source.id)).toBe(true);
 	});
 
-	it('gibt leere Liste zurück wenn kein Dokument verlinkt', async () => {
+	it('returns an empty list when no document links to it', async () => {
 		const db = getDb();
 		const target = await createDocument(db, {
 			teamId,
@@ -266,7 +266,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 		expect(backlinks).toHaveLength(0);
 	});
 
-	it('gibt korrekten Titel + Emoji im Ergebnis zurück', async () => {
+	it('returns the correct title + emoji in the result', async () => {
 		const db = getDb();
 		const target = await createDocument(db, {
 			teamId,

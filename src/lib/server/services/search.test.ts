@@ -100,20 +100,20 @@ describe('Search Service (Integration)', () => {
 		germanDocId = german.id;
 	});
 
-	describe('Basis-Suche', () => {
-		it('findet Dokument anhand Titel-Keyword', async () => {
+	describe('basic search', () => {
+		it('finds a document by a title keyword', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'Searchable Published');
 			expect(results.some((r) => r.id === pubDocId)).toBe(true);
 		});
 
-		it('gibt leere Liste bei keinem Treffer zurück', async () => {
+		it('returns an empty list when there is no match', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'xyznotexistingword99999');
 			expect(results).toHaveLength(0);
 		});
 
-		it('gibt keine Ergebnisse aus anderen Teams zurück', async () => {
+		it('does not return results from other teams', async () => {
 			const db = getDb();
 			const { team: other, user: otherUser } = await seedTestTeam(
 				'search-other-' + Date.now(),
@@ -136,14 +136,14 @@ describe('Search Service (Integration)', () => {
 		});
 	});
 
-	describe('Deutsche Suche (zweisprachige FTS)', () => {
-		it('findet ein Dokument per deutschem Stemming (Vertrag → Verträge)', async () => {
+	describe('German search (bilingual FTS)', () => {
+		it('finds a document via German stemming (Vertrag → Verträge)', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'Vertrag');
 			expect(results.some((r) => r.id === germanDocId)).toBe(true);
 		});
 
-		it('findet einen deutschen Umlaut-Plural per Singular (Haus → Häuser)', async () => {
+		it('finds a German umlaut plural via the singular (Haus → Häuser)', async () => {
 			// "Haus" reaches "Häuser" only through the German tsvector — English
 			// FTS does not stem German, and the umlaut change keeps the trigram
 			// similarity below the fuzzy threshold. So a hit here proves the
@@ -153,21 +153,21 @@ describe('Search Service (Integration)', () => {
 			expect(results.some((r) => r.id === germanDocId)).toBe(true);
 		});
 
-		it('englische Suche bleibt unverändert (Nicht-Regression)', async () => {
+		it('English search is unchanged (no regression)', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'dragons');
 			expect(results.some((r) => r.id === pubDocId)).toBe(true);
 		});
 
-		it('liefert keine Treffer für ein unsinniges Wort in beiden Sprachen', async () => {
+		it('returns no matches for a nonsense word in both languages', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'qwertzzz99999');
 			expect(results).toHaveLength(0);
 		});
 	});
 
-	describe('Status-Filter', () => {
-		it('filtert auf published wenn status=published', async () => {
+	describe('status filter', () => {
+		it('filters to published when status=published', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'Searchable', {
 				status: 'published',
@@ -177,7 +177,7 @@ describe('Search Service (Integration)', () => {
 			expect(results.every((r) => r.publishedAt !== null)).toBe(true);
 		});
 
-		it('filtert auf draft wenn status=draft', async () => {
+		it('filters to draft when status=draft', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'Searchable', { status: 'draft' });
 
@@ -186,8 +186,8 @@ describe('Search Service (Integration)', () => {
 		});
 	});
 
-	describe('Collection-Filter', () => {
-		it('filtert auf Collection A', async () => {
+	describe('collection filter', () => {
+		it('filters to collection A', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'Searchable', {
 				collectionId: colAId,
@@ -197,7 +197,7 @@ describe('Search Service (Integration)', () => {
 			expect(results.some((r) => r.id === draftDocId)).toBe(false); // ColB doc excluded
 		});
 
-		it('filtert auf Collection B', async () => {
+		it('filters to collection B', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'Searchable', {
 				collectionId: colBId,
@@ -206,8 +206,8 @@ describe('Search Service (Integration)', () => {
 		});
 	});
 
-	describe('Tag-Filter', () => {
-		it('findet nur Dokumente mit dem angegebenen Tag', async () => {
+	describe('tag filter', () => {
+		it('finds only documents with the given tag', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, '', { tagName: 'search-test-tag' });
 
@@ -215,7 +215,7 @@ describe('Search Service (Integration)', () => {
 			expect(results.every((r) => r.id !== pubDocId || r.id !== draftDocId)).toBe(true);
 		});
 
-		it('findet ein Dokument auch über die plurale tagNames-Option', async () => {
+		it('also finds a document via the plural tagNames option', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, '', {
 				tagNames: ['search-test-tag'],
@@ -224,7 +224,7 @@ describe('Search Service (Integration)', () => {
 		});
 	});
 
-	describe('Multi-Tag-AND-Filter', () => {
+	describe('multi-tag AND filter', () => {
 		// "Users in department A *and* B" — a page must carry every requested tag.
 		let docAB: string;
 		let docAOnly: string;
@@ -308,16 +308,16 @@ describe('Search Service (Integration)', () => {
 		});
 	});
 
-	describe('Limit', () => {
-		it('respektiert das limit-Argument', async () => {
+	describe('limit', () => {
+		it('respects the limit argument', async () => {
 			const db = getDb();
 			const results = await searchDocuments(db, teamId, 'Searchable', { limit: 1 });
 			expect(results.length).toBeLessThanOrEqual(1);
 		});
 	});
 
-	describe('Fuzzy (pg_trgm)', () => {
-		it('findet Inhalt bei leicht falsch geschriebenem Suchbegriff', async () => {
+	describe('fuzzy (pg_trgm)', () => {
+		it('finds content with a slightly misspelled search term', async () => {
 			const db = getDb();
 			const fuzzy = await createDocument(db, {
 				title: 'Fuzzy Doc Marker',

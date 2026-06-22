@@ -602,7 +602,7 @@ describe('footnotes — round-trip (backlog: MCP Footnote-Roundtrip)', () => {
 	});
 });
 
-describe('editor-node-parität Tier 1 — inline marks + emoji', () => {
+describe('editor node parity Tier 1 — inline marks + emoji', () => {
 	/** First text node carrying a mark of the given type. */
 	function markedText(doc: PMNode, mark: string): PMNode | undefined {
 		return findAll(doc, 'text').find((n) => n.marks?.some((m) => m.type === mark));
@@ -642,7 +642,7 @@ describe('editor-node-parität Tier 1 — inline marks + emoji', () => {
 	});
 });
 
-describe('editor-node-parität Tier 2 — heading ids', () => {
+describe('editor node parity Tier 2 — heading ids', () => {
 	it('round-trips `### Title {#anchor}` to a heading id', () => {
 		const doc = markdownToTiptapJson('### Title {#anchor}') as PMNode;
 		const heading = findNode(doc, 'heading');

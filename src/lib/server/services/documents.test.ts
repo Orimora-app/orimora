@@ -55,7 +55,7 @@ describe('Documents Service (Integration)', () => {
 	});
 
 	describe('createDocument', () => {
-		it('erstellt Dokument als Entwurf (unpublished)', async () => {
+		it('creates a document as a draft (unpublished)', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -83,7 +83,7 @@ describe('Documents Service (Integration)', () => {
 			).rejects.toThrow(TEMPLATE_NOT_FOUND);
 		});
 
-		it('erstellt Dokument mit benutzerdefiniertem Titel', async () => {
+		it('creates a document with a custom title', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -96,7 +96,7 @@ describe('Documents Service (Integration)', () => {
 			expect(doc.title).toBe('Mein Erstes Dokument');
 		});
 
-		it('erstellt Kind-Dokument mit parentDocumentId', async () => {
+		it('creates a child document with parentDocumentId', async () => {
 			const db = getDb();
 
 			const parent = await createDocument(db, {
@@ -117,7 +117,7 @@ describe('Documents Service (Integration)', () => {
 			expect(child.parentDocumentId).toBe(parent.id);
 		});
 
-		it('weist automatisch aufsteigende sortOrder zu', async () => {
+		it('automatically assigns an ascending sortOrder', async () => {
 			const db = getDb();
 
 			const doc1 = await createDocument(db, { teamId, createdById: userId, collectionId });
@@ -128,7 +128,7 @@ describe('Documents Service (Integration)', () => {
 	});
 
 	describe('findDocument', () => {
-		it('findet Dokument anhand ID', async () => {
+		it('finds a document by ID', async () => {
 			const db = getDb();
 
 			const created = await createDocument(db, {
@@ -143,13 +143,13 @@ describe('Documents Service (Integration)', () => {
 			expect(found?.title).toBe('Find Me');
 		});
 
-		it('gibt null zurück wenn ID nicht existiert', async () => {
+		it('returns null when the ID does not exist', async () => {
 			const db = getDb();
 			const result = await findDocument(db, '00000000-0000-0000-0000-000000000000', teamId);
 			expect(result).toBeNull();
 		});
 
-		it('gibt null zurück bei falschem teamId', async () => {
+		it('returns null for a wrong teamId', async () => {
 			const db = getDb();
 
 			const created = await createDocument(db, {
@@ -168,7 +168,7 @@ describe('Documents Service (Integration)', () => {
 	});
 
 	describe('listDocuments', () => {
-		it('listet aktive Dokumente einer Collection', async () => {
+		it('lists active documents of a collection', async () => {
 			const db = getDb();
 
 			const before = await listDocuments(db, teamId, { collectionId });
@@ -183,7 +183,7 @@ describe('Documents Service (Integration)', () => {
 			expect(after.length).toBe(before.length + 1);
 		});
 
-		it('schließt soft-gelöschte Dokumente aus', async () => {
+		it('excludes soft-deleted documents', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -204,7 +204,7 @@ describe('Documents Service (Integration)', () => {
 			expect(found).toBeUndefined();
 		});
 
-		it('filtert nach parentDocumentId = null (Top-Level)', async () => {
+		it('filters by parentDocumentId = null (top level)', async () => {
 			const db = getDb();
 
 			const parent = await createDocument(db, {
@@ -454,8 +454,8 @@ describe('Documents Service (Integration)', () => {
 		});
 	});
 
-	describe('deleteDocument und restoreDocument', () => {
-		it('soft-löscht Dokument', async () => {
+	describe('deleteDocument and restoreDocument', () => {
+		it('soft-deletes a document', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -476,7 +476,7 @@ describe('Documents Service (Integration)', () => {
 			expect(found?.deletedAt).not.toBeNull();
 		});
 
-		it('erscheint nach Delete in listDeletedDocuments', async () => {
+		it('appears in listDeletedDocuments after delete', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -498,7 +498,7 @@ describe('Documents Service (Integration)', () => {
 			expect(found?.deletedAt).not.toBeNull();
 		});
 
-		it('stellt Dokument wieder her', async () => {
+		it('restores a document', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -523,7 +523,7 @@ describe('Documents Service (Integration)', () => {
 			expect(restored?.deletedAt).toBeNull();
 		});
 
-		it('gibt null zurück wenn nicht-gelöschtes Dokument restored wird', async () => {
+		it('returns null when a non-deleted document is restored', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -792,7 +792,7 @@ describe('Documents Service (Integration)', () => {
 	});
 
 	describe('archiveDocument, listArchivedDocuments, unarchiveDocument', () => {
-		it('archiviert, listet und stellt wieder her', async () => {
+		it('archives, lists and restores', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {
@@ -1371,7 +1371,7 @@ describe('Documents Service (Integration)', () => {
 	});
 
 	describe('saveDocumentContent', () => {
-		it('speichert TipTap-JSON und Plaintext', async () => {
+		it('saves TipTap JSON and plaintext', async () => {
 			const db = getDb();
 
 			const doc = await createDocument(db, {

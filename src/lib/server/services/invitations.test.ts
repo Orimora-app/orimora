@@ -21,12 +21,12 @@ import { eq } from 'drizzle-orm';
 // ── Unit Tests: buildInviteUrl ────────────────────────────────────────────────
 
 describe('buildInviteUrl', () => {
-	it('gibt eine gültige URL zurück', () => {
+	it('returns a valid URL', () => {
 		const url = buildInviteUrl('abc123');
 		expect(url).toContain('/invite?token=abc123');
 	});
 
-	it('enthält den vollständigen Token', () => {
+	it('includes the full token', () => {
 		const token = 'a'.repeat(64);
 		expect(buildInviteUrl(token)).toContain(encodeURIComponent(token));
 	});
@@ -35,18 +35,18 @@ describe('buildInviteUrl', () => {
 describe('signInvitationId / verifyInvitationIdSignature', () => {
 	const id = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
 
-	it('akzeptiert gültige Signatur', () => {
+	it('accepts a valid signature', () => {
 		const sig = signInvitationId(id);
 		expect(sig).toHaveLength(64);
 		expect(verifyInvitationIdSignature(id, sig)).toBe(true);
 	});
 
-	it('lehnt falsche Signatur ab', () => {
+	it('rejects an invalid signature', () => {
 		const wrong = 'b'.repeat(64);
 		expect(verifyInvitationIdSignature(id, wrong)).toBe(false);
 	});
 
-	it('lehnt manipulierte Länge ab', () => {
+	it('rejects a tampered length', () => {
 		expect(verifyInvitationIdSignature(id, 'abc')).toBe(false);
 	});
 });
@@ -71,7 +71,7 @@ describe('Invitations Service (Integration)', () => {
 	});
 
 	describe('createInvitation', () => {
-		it('erstellt eine Einladung und gibt Token zurück', async () => {
+		it('creates an invitation and returns a token', async () => {
 			const db = getDb();
 			const { token, email, id } = await createInvitation(
 				db,
@@ -85,7 +85,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 		});
 
-		it('normalisiert E-Mail zu lowercase', async () => {
+		it('normalizes the email to lowercase', async () => {
 			const db = getDb();
 			const { email } = await createInvitation(db, teamId, userId, 'UPPER@Example.COM');
 			expect(email).toBe('upper@example.com');
@@ -109,7 +109,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(ok.email).toBe('alice@acme.com');
 		});
 
-		it('wirft Fehler wenn E-Mail bereits Mitglied', async () => {
+		it('throws an error when the email is already a member', async () => {
 			const db = getDb();
 			// userId belongs to teamId → already a member
 			const { users } = await import('$lib/server/db/schema');
@@ -124,7 +124,7 @@ describe('Invitations Service (Integration)', () => {
 			);
 		});
 
-		it('widerruft vorherige pending-Einladung für dieselbe E-Mail', async () => {
+		it('revokes a previous pending invitation for the same email', async () => {
 			const db = getDb();
 			const email = `dup-${Date.now()}@example.com`;
 
@@ -139,7 +139,7 @@ describe('Invitations Service (Integration)', () => {
 	});
 
 	describe('verifyInviteToken', () => {
-		it('gibt InvitationDetails für gültiges Token zurück', async () => {
+		it('returns InvitationDetails for a valid token', async () => {
 			const db = getDb();
 			const { token } = await createInvitation(
 				db,
@@ -154,12 +154,12 @@ describe('Invitations Service (Integration)', () => {
 			expect(details?.role).toBe('member');
 		});
 
-		it('gibt null für unbekanntes Token zurück', async () => {
+		it('returns null for an unknown token', async () => {
 			const db = getDb();
 			expect(await verifyInviteToken(db, 'nonexistent-token')).toBeNull();
 		});
 
-		it('respektiert die role-Option', async () => {
+		it('respects the role option', async () => {
 			const db = getDb();
 			const { token } = await createInvitation(
 				db,
@@ -174,7 +174,7 @@ describe('Invitations Service (Integration)', () => {
 	});
 
 	describe('acceptInvitation', () => {
-		it('erstellt neuen User und gibt userId zurück', async () => {
+		it('creates a new user and returns the userId', async () => {
 			const db = getDb();
 			const email = `accept-${Date.now()}@example.com`;
 			const { token } = await createInvitation(db, teamId, userId, email);
@@ -211,7 +211,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(u.teamId).toBe(other.team.id);
 		});
 
-		it('markiert das Token als verwendet (single-use)', async () => {
+		it('marks the token as used (single-use)', async () => {
 			const db = getDb();
 			const { token } = await createInvitation(
 				db,
@@ -227,7 +227,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(result).toBeNull();
 		});
 
-		it('gibt null für ungültiges Token zurück', async () => {
+		it('returns null for an invalid token', async () => {
 			const db = getDb();
 			expect(await acceptInvitation(db, 'bogus')).toBeNull();
 		});
@@ -235,7 +235,7 @@ describe('Invitations Service (Integration)', () => {
 		// F-03-018b regression guard: invitation-accept must not write the
 		// deprecated `users.role` column (blocks v0.2.0 DROP COLUMN). The
 		// system-group membership is the source of truth from Phase 1.3+.
-		it('lässt users.role NULL und legt korrekte System-Group-Membership an (F-03-018b)', async () => {
+		it('leaves users.role NULL and creates the correct system-group membership (F-03-018b)', async () => {
 			const db = getDb();
 			const email = `f018b-member-${Date.now()}@example.com`;
 			const { token } = await createInvitation(db, teamId, userId, email, 'member');
@@ -262,7 +262,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(memberships[0]?.groupName).toBe('Members');
 		});
 
-		it('lässt users.role NULL auch für viewer-Invites (F-03-018b)', async () => {
+		it('leaves users.role NULL for viewer invites too (F-03-018b)', async () => {
 			const db = getDb();
 			const email = `f018b-viewer-${Date.now()}@example.com`;
 			const { token } = await createInvitation(db, teamId, userId, email, 'viewer');
@@ -289,7 +289,7 @@ describe('Invitations Service (Integration)', () => {
 	});
 
 	describe('acceptInvitationBySignedLink', () => {
-		it('akzeptiert Einladung per signiertem Link', async () => {
+		it('accepts an invitation via a signed link', async () => {
 			const db = getDb();
 			const email = `signed-${Date.now()}@example.com`;
 			const { id } = await createInvitation(db, teamId, userId, email);
@@ -310,7 +310,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(u.teamId).toBe(teamId);
 		});
 
-		it('gibt null bei falscher Signatur zurück', async () => {
+		it('returns null for an invalid signature', async () => {
 			const db = getDb();
 			const email = `bad-sig-${Date.now()}@example.com`;
 			const { id } = await createInvitation(db, teamId, userId, email);
@@ -320,7 +320,7 @@ describe('Invitations Service (Integration)', () => {
 	});
 
 	describe('listPendingInvitations', () => {
-		it('listet nur pending Einladungen des Teams', async () => {
+		it('lists only pending invitations of the team', async () => {
 			const db = getDb();
 			const email = `list-${Date.now()}@example.com`;
 			await createInvitation(db, teamId, userId, email);
@@ -330,7 +330,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(pending.every((i) => i.role !== undefined)).toBe(true);
 		});
 
-		it('zeigt akzeptierte Einladungen nicht an', async () => {
+		it('does not show accepted invitations', async () => {
 			const db = getDb();
 			const email = `accepted-${Date.now()}@example.com`;
 			const { token } = await createInvitation(db, teamId, userId, email);
@@ -342,7 +342,7 @@ describe('Invitations Service (Integration)', () => {
 	});
 
 	describe('revokeInvitation', () => {
-		it('widerruft eine Einladung', async () => {
+		it('revokes an invitation', async () => {
 			const db = getDb();
 			const email = `revoke-${Date.now()}@example.com`;
 			const { token } = await createInvitation(db, teamId, userId, email);
@@ -358,7 +358,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(await verifyInviteToken(db, token)).toBeNull();
 		});
 
-		it('gibt false zurück für nicht existierende ID', async () => {
+		it('returns false for a non-existent ID', async () => {
 			const db = getDb();
 			const result = await revokeInvitation(
 				db,

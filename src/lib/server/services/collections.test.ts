@@ -19,13 +19,13 @@ describe('Collections Service (Integration)', () => {
 		userId = user.id;
 	});
 
-	it('seedTestTeam – erstellt Team und User', () => {
+	it('seedTestTeam – creates a team and user', () => {
 		expect(teamId).toBeTruthy();
 		expect(userId).toBeTruthy();
 	});
 
 	describe('createCollection', () => {
-		it('erstellt Collection mit Pflichtfeldern', async () => {
+		it('creates a collection with required fields', async () => {
 			const db = getDb();
 
 			const collection = await createCollection(db, {
@@ -40,7 +40,7 @@ describe('Collections Service (Integration)', () => {
 			expect(collection.deletedAt).toBeNull();
 		});
 
-		it('erstellt Collection mit Icon und Farbe', async () => {
+		it('creates a collection with icon and color', async () => {
 			const db = getDb();
 
 			const collection = await createCollection(db, {
@@ -57,7 +57,7 @@ describe('Collections Service (Integration)', () => {
 	});
 
 	describe('listCollections', () => {
-		it('gibt Collections des Teams zurück', async () => {
+		it('returns the team’s collections', async () => {
 			const db = getDb();
 
 			const collections = await listCollections(db, teamId);
@@ -65,7 +65,7 @@ describe('Collections Service (Integration)', () => {
 			expect(collections.every((c) => c.teamId === teamId)).toBe(true);
 		});
 
-		it('gibt keine soft-gelöschten Collections zurück', async () => {
+		it('does not return soft-deleted collections', async () => {
 			const db = getDb();
 
 			const toDelete = await createCollection(db, {
@@ -81,7 +81,7 @@ describe('Collections Service (Integration)', () => {
 			expect(found).toBeUndefined();
 		});
 
-		it('gibt Collections anderer Teams nicht zurück', async () => {
+		it('does not return collections of other teams', async () => {
 			const db = getDb();
 
 			const { team: otherTeam, user: otherUser } = await seedTestTeam(
@@ -102,7 +102,7 @@ describe('Collections Service (Integration)', () => {
 	});
 
 	describe('updateCollection', () => {
-		it('aktualisiert Name und Icon', async () => {
+		it('updates name and icon', async () => {
 			const db = getDb();
 
 			const col = await createCollection(db, {
@@ -120,7 +120,7 @@ describe('Collections Service (Integration)', () => {
 			expect(updated?.icon).toBe('📁');
 		});
 
-		it('gibt null zurück wenn Collection nicht existiert', async () => {
+		it('returns null when the collection does not exist', async () => {
 			const db = getDb();
 
 			const result = await updateCollection(
@@ -135,7 +135,7 @@ describe('Collections Service (Integration)', () => {
 	});
 
 	describe('deleteCollection', () => {
-		it('soft-löscht Collection', async () => {
+		it('soft-deletes a collection', async () => {
 			const db = getDb();
 
 			const col = await createCollection(db, {
@@ -153,7 +153,7 @@ describe('Collections Service (Integration)', () => {
 			expect(found).toBeNull();
 		});
 
-		it('gibt null zurück bei doppeltem Delete', async () => {
+		it('returns null on a double delete', async () => {
 			const db = getDb();
 
 			const col = await createCollection(db, {

@@ -71,14 +71,14 @@ describe('Tags Service (Integration)', () => {
 	});
 
 	describe('createTag', () => {
-		it('erstellt neuen Tag', async () => {
+		it('creates a new tag', async () => {
 			const db = getDb();
 			const tag = await createTag(db, actor, 'Engineering');
 			expect(tag.name).toBe('engineering');
 			expect(tag.teamId).toBe(teamId);
 		});
 
-		it('gibt existierenden Tag zurück (idempotent)', async () => {
+		it('returns the existing tag (idempotent)', async () => {
 			const db = getDb();
 			const t1 = await createTag(db, actor, 'idempotent');
 			const t2 = await createTag(db, actor, 'Idempotent');
@@ -109,20 +109,20 @@ describe('Tags Service (Integration)', () => {
 			expect(rows).toHaveLength(1);
 		});
 
-		it('normalisiert Tag-Namen zu lowercase', async () => {
+		it('normalizes tag names to lowercase', async () => {
 			const db = getDb();
 			const tag = await createTag(db, actor, '  UPPERCASE  ');
 			expect(tag.name).toBe('uppercase');
 		});
 
-		it('speichert optionale Farbe für neuen Tag', async () => {
+		it('stores an optional color for a new tag', async () => {
 			const db = getDb();
 			const name = `colored-${Date.now()}`;
 			const tag = await createTag(db, actor, name, '#2563eb');
 			expect(tag.color).toBe('#2563eb');
 		});
 
-		it('ändert Farbe nicht bei idempotentem create', async () => {
+		it('does not change the color on idempotent create', async () => {
 			const db = getDb();
 			const name = `same-color-${Date.now()}`;
 			const a = await createTag(db, actor, name, '#ef4444');
@@ -142,7 +142,7 @@ describe('Tags Service (Integration)', () => {
 	});
 
 	describe('updateTag', () => {
-		it('setzt und leert Farbe', async () => {
+		it('sets and clears the color', async () => {
 			const db = getDb();
 			const tag = await createTag(db, actor, `upd-color-${Date.now()}`);
 			const set = await updateTag(db, actor, tag.id, { color: '#db2777' });
@@ -272,7 +272,7 @@ describe('Tags Service (Integration)', () => {
 	});
 
 	describe('listTags', () => {
-		it('gibt alle Tags des Teams zurück', async () => {
+		it('returns all tags of the team', async () => {
 			const db = getDb();
 			await createTag(db, actor, `list-tag-${Date.now()}`);
 			const result = await listTags(db, teamId);
@@ -280,7 +280,7 @@ describe('Tags Service (Integration)', () => {
 			expect(result.every((t) => t.teamId === teamId)).toBe(true);
 		});
 
-		it('gibt Tags anderer Teams nicht zurück', async () => {
+		it('does not return tags from other teams', async () => {
 			const db = getDb();
 			const { team: other, user: otherUser } = await seedTestTeam(
 				'tags-other-' + Date.now(),
@@ -297,7 +297,7 @@ describe('Tags Service (Integration)', () => {
 			expect(result.every((t) => t.teamId !== other.id)).toBe(true);
 		});
 
-		it('enthält documentCount', async () => {
+		it('includes documentCount', async () => {
 			const db = getDb();
 			const tag = await createTag(db, actor, `counted-${Date.now()}`);
 			const doc = await createDocument(db, { teamId, createdById: userId, collectionId });
@@ -583,8 +583,8 @@ describe('Tags Service (Integration)', () => {
 		});
 	});
 
-	describe('setDocumentTagsByName (Hilfsfunktion für Tests)', () => {
-		it('setzt Tags für ein Dokument', async () => {
+	describe('setDocumentTagsByName (test helper)', () => {
+		it('sets tags for a document', async () => {
 			const db = getDb();
 			const doc = await createDocument(db, { teamId, createdById: userId, collectionId });
 			await setDocumentTagsByName(db, actor, doc.id, ['alpha', 'beta']);
@@ -595,7 +595,7 @@ describe('Tags Service (Integration)', () => {
 			expect(names).toContain('beta');
 		});
 
-		it('ersetzt Tags bei erneutem Aufruf', async () => {
+		it('replaces tags on a repeated call', async () => {
 			const db = getDb();
 			const doc = await createDocument(db, { teamId, createdById: userId, collectionId });
 			await setDocumentTagsByName(db, actor, doc.id, ['old']);
@@ -607,7 +607,7 @@ describe('Tags Service (Integration)', () => {
 			expect(names).toContain('new');
 		});
 
-		it('leert Tags wenn leeres Array übergeben', async () => {
+		it('clears tags when an empty array is passed', async () => {
 			const db = getDb();
 			const doc = await createDocument(db, { teamId, createdById: userId, collectionId });
 			await setDocumentTagsByName(db, actor, doc.id, ['removeme']);
@@ -619,7 +619,7 @@ describe('Tags Service (Integration)', () => {
 	});
 
 	describe('setCollectionTags + listCollectionTags', () => {
-		it('setzt und liest Tags für eine Collection', async () => {
+		it('sets and reads tags for a collection', async () => {
 			const db = getDb();
 			await setCollectionTags(db, actor, collectionId, ['devops', 'infrastructure']);
 
@@ -629,7 +629,7 @@ describe('Tags Service (Integration)', () => {
 			expect(names).toContain('infrastructure');
 		});
 
-		it('ersetzt Collection-Tags bei erneutem Aufruf', async () => {
+		it('replaces collection tags on a repeated call', async () => {
 			const db = getDb();
 			await setCollectionTags(db, actor, collectionId, ['old-col-tag']);
 			await setCollectionTags(db, actor, collectionId, ['new-col-tag']);
