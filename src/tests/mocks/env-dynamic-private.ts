@@ -1,6 +1,6 @@
 /**
- * Mock für SvelteKit's $env/dynamic/private – wird in vitest.config.ts als Alias eingebunden.
- * Liest aus process.env (via .env.test oder realen Umgebungsvariablen).
+ * Mock for SvelteKit's $env/dynamic/private – wired in as an alias in vitest.config.ts.
+ * Reads from process.env (via .env.test or real environment variables).
  */
 export const env: Record<string, string> = {
 	DATABASE_URL:

@@ -288,14 +288,14 @@ export async function awardPoints(
 			}
 		}
 
-		// 5. Streak bonus – pre-insert snapshot für späteren Milestone-Vergleich
+		// 5. Streak bonus – pre-insert snapshot for the later milestone comparison
 		const streakDaysBefore = await calculateStreak(db, userId, teamId);
 		const streakBonus = getStreakBonus(streakDaysBefore);
 		const totalPoints = basePoints + streakBonus;
 
-		// 5a. XP-Snapshot vor dem Insert, um Level-Ups exakt zu erkennen.
-		// Nutzt denselben Expiry-Filter wie die Anzeige, damit Level-Up-Events
-		// gegen die effektiv sichtbare XP geprüft werden.
+		// 5a. XP snapshot before the insert, to detect level-ups precisely.
+		// Uses the same expiry filter as the display, so that level-up events
+		// are checked against the effectively visible XP.
 		const xpBefore = await getUserXP(db, userId, teamId);
 
 		// 6. Insert point event
@@ -311,14 +311,14 @@ export async function awardPoints(
 		// 7. Evaluate badges
 		const newlyEarned = await evaluateBadges(db, userId, teamId);
 
-		// 8. Post-insert: neuen Streak berechnen (day-based, kann heute erstmals
-		//    auf den neuen Wert springen) und Level neu ableiten.
+		// 8. Post-insert: recompute the streak (day-based, may jump to the new
+		//    value for the first time today) and re-derive the level.
 		const streakDaysAfter = await calculateStreak(db, userId, teamId);
 		const xpAfter = xpBefore + totalPoints;
 		const levelBefore = xpToLevel(xpBefore);
 		const levelAfter = xpToLevel(xpAfter);
 
-		// 9. Notifications (fire-and-forget, schluckt eigene Fehler in notify()).
+		// 9. Notifications (fire-and-forget, swallows its own errors in notify()).
 		void dispatchGamificationNotifications(db, {
 			userId,
 			teamId,
@@ -349,10 +349,10 @@ export async function awardPoints(
 // ─── Gamification notifications ───────────────────────────────────────────────
 
 /**
- * Feuert Bell-Benachrichtigungen für Badge-Erhalt, Level-Up und
- * Streak-Meilensteine. Bewusst hier lokal, damit `awardPoints` den Flow
- * vollständig in einer Transaktionsgrenze behält. Schluckt eigene Fehler –
- * `notify()` loggt intern bereits.
+ * Fires bell notifications for badge awards, level-ups and streak
+ * milestones. Deliberately local here, so that `awardPoints` keeps the flow
+ * entirely within one transaction boundary. Swallows its own errors –
+ * `notify()` already logs internally.
  */
 async function dispatchGamificationNotifications(
 	db: Db,
@@ -376,10 +376,10 @@ async function dispatchGamificationNotifications(
 		streakDaysAfter,
 	} = args;
 
-	// Deep-Link in die Gamification-Section auf /home. Bewusst Hash-Anker
-	// statt Query-Param: Hash ist auf dem Client ein verlässliches
-	// Scroll-Target, auch wenn der User bereits auf /home steht und sich
-	// der Pfad durch goto() nicht ändert.
+	// Deep link into the gamification section on /home. Deliberately a hash
+	// anchor instead of a query param: on the client the hash is a reliable
+	// scroll target, even when the user is already on /home and the path
+	// does not change via goto().
 	const achievementsUrl = '/home#achievements';
 
 	for (const badge of newlyEarned) {
@@ -483,8 +483,8 @@ async function evaluateBadges(
 
 	let totalXp: number | null = null;
 	let streak: number | null = null;
-	// Expiry gilt nur für total_points-Badges, NICHT für count-Badges
-	// (sonst würden bereits absolvierte Aktivitäten unsichtbar werden).
+	// Expiry applies only to total_points badges, NOT to count badges
+	// (otherwise already-completed activities would become invisible).
 	const cfg = await getTeamConfig(db, teamId);
 	const expiryFilter = pointsExpiryWhere(cfg.expiryDays);
 

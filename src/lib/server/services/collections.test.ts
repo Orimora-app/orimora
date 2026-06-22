@@ -148,7 +148,7 @@ describe('Collections Service (Integration)', () => {
 			expect(deleted).not.toBeNull();
 			expect(deleted?.id).toBe(col.id);
 
-			// Nach Soft-Delete nicht mehr in Liste
+			// No longer in the list after soft-delete
 			const found = await findCollection(db, col.id, teamId);
 			expect(found).toBeNull();
 		});

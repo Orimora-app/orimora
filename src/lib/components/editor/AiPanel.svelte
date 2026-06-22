@@ -220,9 +220,9 @@
 				</div>
 			{:else if panelState === 'done' && !hasInsertableContent}
 				<!--
-					Modell hat ein `done`-Event geliefert, aber keinen Inhalt
-					(content_filter, leere Antwort, …). Statt leerer Box klare
-					Hint anzeigen, damit der User weiß warum nichts erscheint.
+					Model delivered a `done` event but no content
+					(content_filter, empty response, …). Instead of an empty box,
+					show a clear hint so the user knows why nothing appears.
 				-->
 				<div class="ai-panel__empty-result" role="status">
 					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -238,7 +238,7 @@
 					<span>{m.ai_empty_response()}</span>
 				</div>
 			{:else}
-				<!-- previewHtml ist DOMPurify-sanitized; siehe markdownToSafeHtml() -->
+				<!-- previewHtml is DOMPurify-sanitized; see markdownToSafeHtml() -->
 				<div class="ai-panel__rendered">{@html previewHtml}</div>
 				{#if truncated && (panelState === 'done' || panelState === 'partial')}
 					<div class="ai-panel__truncated" role="status">
@@ -456,7 +456,7 @@
 		overflow-y: auto;
 	}
 
-	/* Gerenderte Markdown-Vorschau (Headings, Listen, Codeblöcke …) */
+	/* Rendered markdown preview (headings, lists, code blocks …) */
 	.ai-panel__rendered {
 		font-size: 0.9375rem;
 		line-height: 1.55;
@@ -561,7 +561,7 @@
 		font-weight: 600;
 	}
 
-	/* Empty-result-Hint: Modell hat ein `done` ohne Inhalt geliefert. */
+	/* Empty-result hint: model delivered a `done` with no content. */
 	.ai-panel__empty-result {
 		display: flex;
 		align-items: center;
@@ -574,7 +574,7 @@
 		line-height: 1.4;
 	}
 
-	/* Truncated-Hinweis */
+	/* Truncated hint */
 	.ai-panel__truncated {
 		display: flex;
 		align-items: center;
@@ -625,7 +625,7 @@
 		}
 	}
 
-	/* Finalizing indicator – zeigt "Formatieren..." zwischen letztem Delta und Done */
+	/* Finalizing indicator – shows "Formatting..." between the last delta and done */
 	.ai-panel__finalizing {
 		display: flex;
 		align-items: center;

@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { buildMagicLinkUrl } from './magic-link';
 
 /**
- * Pure-function Tests für magic-link.ts.
- * DB-abhängige Funktionen (createMagicLink, verifyMagicLink) werden
- * in den Integration-Tests abgedeckt.
+ * Pure-function tests for magic-link.ts.
+ * DB-dependent functions (createMagicLink, verifyMagicLink) are
+ * covered in the integration tests.
  */
 describe('buildMagicLinkUrl', () => {
 	it('generiert korrekte URL mit Token', () => {
@@ -31,19 +31,19 @@ describe('buildMagicLinkUrl', () => {
 	});
 
 	it('token ist URL-encoded bei Sonderzeichen', () => {
-		// randomBytes().toString('hex') produziert nur [0-9a-f],
-		// aber robustheit für edge cases testen
+		// randomBytes().toString('hex') only produces [0-9a-f],
+		// but test robustness for edge cases
 		const url = buildMagicLinkUrl('token+with+plus');
 		expect(url).toContain('token+with+plus');
 	});
 });
 
 describe('E-Mail-Normalisierung (Verhalten in createMagicLink)', () => {
-	// Diese Tests dokumentieren das erwartete Verhalten, auch wenn
-	// createMagicLink selbst DB-abhängig ist
+	// These tests document the expected behavior, even though
+	// createMagicLink itself is DB-dependent
 
 	it('E-Mail wird lowercase + getrimmt gespeichert', () => {
-		// Direkter Test der Normalisierungslogik als Referenz
+		// Direct test of the normalization logic as a reference
 		const email = '  User@Example.COM  ';
 		const normalized = email.toLowerCase().trim();
 		expect(normalized).toBe('user@example.com');

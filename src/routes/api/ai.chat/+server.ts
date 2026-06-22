@@ -159,9 +159,9 @@ export const POST: RequestHandler = async (event) => {
 				}
 			};
 
-			// SSE keep-alive: Einige Proxies (und manche Dev-Middleware) schließen
-			// idle Connections. Ein SSE-Kommentar alle 15 s hält die Leitung offen,
-			// ohne den Event-Parser des Clients zu stören.
+			// SSE keep-alive: some proxies (and certain dev middleware) close
+			// idle connections. An SSE comment every 15 s keeps the line open
+			// without disturbing the client's event parser.
 			const heartbeat = setInterval(() => {
 				if (closed) return;
 				try {
@@ -177,8 +177,8 @@ export const POST: RequestHandler = async (event) => {
 			let stopReason: StopReason = 'stop';
 
 			try {
-				// Wir treiben den Generator manuell, um den finalen `return`-Wert
-				// (StopReason) abzugreifen — `for await` würde ihn verschlucken.
+				// We drive the generator manually to capture the final `return` value
+				// (StopReason) — `for await` would swallow it.
 				const iter = provider.stream(messages, {
 					signal: controller.signal,
 					maxTokens: cfg.maxTokens ?? DEFAULT_MAX_TOKENS,
@@ -207,11 +207,11 @@ export const POST: RequestHandler = async (event) => {
 
 			const truncated = stopReason === 'length';
 
-			// Terminales Event – immer senden, damit der Client eindeutig weiß,
-			// dass der Stream vorbei ist. Die Markdown-Konvertierung zu TipTap-JSON
-			// übernimmt der Client (tiptap-markdown ist im Editor geladen). Das
-			// spart serverseitig die teure JSDOM-Parserei bei langen Antworten
-			// und garantiert, dass der User auch partielle Antworten einfügen kann.
+			// Terminal event – always send it so the client knows unambiguously
+			// that the stream is over. The Markdown-to-TipTap-JSON conversion is
+			// handled by the client (tiptap-markdown is loaded in the editor). This
+			// saves the expensive JSDOM parsing on the server for long responses
+			// and guarantees that the user can insert partial responses too.
 			if (aborted) {
 				send({ type: 'cancelled', markdown: fullText, partial: true });
 			} else if (failureMessage) {
@@ -223,14 +223,14 @@ export const POST: RequestHandler = async (event) => {
 				});
 			} else {
 				if (fullText.length === 0) {
-					// Erfolgreich beendet, aber kein Inhalt. Häufige Ursachen:
-					// - Content-Filter des Providers
-					// - Leeres Modell-Output (seltener Provider-Bug)
-					// - Das Modell hat nur Stop-Token gesendet
-					// → `done` mit leerem markdown senden (nicht `error`), damit der
-					//   Client seinen lokalisierten Empty-State (m.ai_empty_response)
-					//   zeigt statt eines rohen, nicht lokalisierten Provider-Strings.
-					//   Der stop reason bleibt im Log für die Diagnose.
+					// Completed successfully, but no content. Common causes:
+					// - the provider's content filter
+					// - empty model output (rare provider bug)
+					// - the model only sent stop tokens
+					// → send `done` with empty markdown (not `error`) so the
+					//   client shows its localized empty state (m.ai_empty_response)
+					//   instead of a raw, non-localized provider string.
+					//   The stop reason stays in the log for diagnostics.
 					logger.warn('AI stream completed with empty content', {
 						provider: cfg.provider,
 						model: cfg.model,

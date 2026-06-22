@@ -86,20 +86,20 @@ function parseSessionCookie(cookieHeader: string | string[] | undefined): string
 }
 
 /**
- * Kuratierte Palette für Collab-Cursor. Bedingungen:
- *   - 6-stellige Hex-Werte (y-prosemirror lehnt alles andere ab und
- *     loggt "A user uses an unsupported color format").
- *   - Kontrast ≥ 4.5 :1 gegen #ffffff (WCAG AA für Caret + Chip-Text).
- *   - Klar unterscheidbar gegeneinander, damit Mehr-User-Sessions
- *     auf einen Blick lesbar bleiben.
- *   - Acht Farben: deckt typische Team-Größen ab; bei mehr Usern
- *     sind Wiederholungen unvermeidlich, aber gleichmäßig gestreut.
+ * Curated palette for collab cursors. Constraints:
+ *   - 6-digit hex values (y-prosemirror rejects anything else and
+ *     logs "A user uses an unsupported color format").
+ *   - Contrast ≥ 4.5 :1 against #ffffff (WCAG AA for caret + chip text).
+ *   - Clearly distinguishable from one another so multi-user sessions
+ *     stay readable at a glance.
+ *   - Eight colors: covers typical team sizes; with more users
+ *     repeats are unavoidable, but evenly spread.
  *
- * Auf Client-Seite wird die Hex-Farbe als CSS Custom Property gesetzt,
- * der "Light Background"-Anteil des Chips entsteht via
- * `color-mix(in srgb, var(--user-color) 15%, transparent)`. Damit bleibt
- * das Schema "dunkler Vordergrund auf hellem Hintergrund" konsistent
- * über die ganze Palette, ohne dass wir zwei Werte pro User ausliefern.
+ * On the client side the hex color is set as a CSS custom property,
+ * and the chip's "light background" portion is produced via
+ * `color-mix(in srgb, var(--user-color) 15%, transparent)`. This keeps
+ * the "dark foreground on light background" scheme consistent across
+ * the whole palette without shipping two values per user.
  */
 const COLLAB_USER_PALETTE = [
 	'#15803d', // green
@@ -113,8 +113,8 @@ const COLLAB_USER_PALETTE = [
 ] as const;
 
 /**
- * Deterministische Hex-Farbe aus einer User-ID. Stabil über Sessions,
- * d. h. derselbe User hat in jedem Dokument immer dieselbe Farbe.
+ * Deterministic hex color derived from a user ID. Stable across sessions,
+ * i.e. the same user always gets the same color in every document.
  */
 export function userIdToColor(userId: string): string {
 	let hash = 0;

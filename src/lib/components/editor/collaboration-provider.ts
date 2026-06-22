@@ -45,11 +45,11 @@ export interface ConnectOptions {
 }
 
 /**
- * Custom Selection-Renderer für Collab-Multi-User-Selektion.
- * Der Default von y-prosemirror setzt `background-color: ${user.color}70`
- * als Inline-Style — bei manchen Palette-Farben ist das zu dunkel/gesättigt.
- * Wir geben stattdessen eine CSS-Klasse mit `--user-color`-Variable zurück,
- * damit die Farbmischung komplett im Stylesheet gesteuert werden kann.
+ * Custom selection renderer for collaborative multi-user selection.
+ * y-prosemirror's default sets `background-color: ${user.color}70` as an
+ * inline style — for some palette colors that comes out too dark/saturated.
+ * Instead we return a CSS class with a `--user-color` variable, so the color
+ * mixing can be controlled entirely from the stylesheet.
  */
 function orimoraSelectionBuilder(user: { color?: string }): Record<string, string> {
 	return {
@@ -59,22 +59,22 @@ function orimoraSelectionBuilder(user: { color?: string }): Record<string, strin
 }
 
 /**
- * Custom Cursor-Renderer für Collab-Multi-Caret. Ersetzt den Default
- * von y-prosemirror (kräftige Caret + permanentes Vollfarb-Label) durch
- * ein dezenteres Schema:
+ * Custom cursor renderer for collaborative multi-caret. Replaces
+ * y-prosemirror's default (a bold caret + a permanent full-color label) with
+ * a more subtle scheme:
  *
- *   - Caret = dünne Linie in `user.color`.
- *   - Name-Chip = klein, an der Seite (oben rechts vom Caret), mit
- *     hellem Hintergrund (color-mix 15 %) und dunklem Vordergrund in
- *     derselben Hue. Erscheint kurz beim Bewegen / on hover und ist
- *     ansonsten unauffällig (siehe CSS in editor-theme).
- *   - `--user-color` als Custom Property: alle Farb-Variationen werden
- *     im Stylesheet via `color-mix` abgeleitet, statt mehrere Werte
- *     pro User über die Awareness zu schicken.
+ *   - Caret = thin line in `user.color`.
+ *   - Name chip = small, to the side (top right of the caret), with a
+ *     light background (color-mix 15 %) and a dark foreground in the
+ *     same hue. Appears briefly on move / on hover and is otherwise
+ *     unobtrusive (see CSS in editor-theme).
+ *   - `--user-color` as a custom property: all color variations are
+ *     derived in the stylesheet via `color-mix`, instead of sending
+ *     several values per user over awareness.
  *
- * Wichtig: y-prosemirror akzeptiert nur 6-stellige Hex-Werte für
- * `user.color`, deshalb wird die Palette zentral in `userIdToColor()`
- * (server) als Hex ausgegeben.
+ * Important: y-prosemirror only accepts 6-digit hex values for
+ * `user.color`, which is why the palette is emitted centrally as hex in
+ * `userIdToColor()` (server).
  */
 function orimoraCursorBuilder(user: { name?: string; color?: string }): HTMLElement {
 	const color = user.color ?? '#666666';
@@ -85,10 +85,10 @@ function orimoraCursorBuilder(user: { name?: string; color?: string }): HTMLElem
 	cursor.style.setProperty('--user-color', color);
 	cursor.setAttribute('aria-hidden', 'true');
 
-	// y-prosemirror erwartet, dass das Caret-Element ein Block-/Inline-Layout
-	// erzeugt, in dem die Decoration positioniert werden kann. Zwei
-	// Word-Joiner halten das Span "sichtbar" für den Renderer, ohne Glyphen
-	// einzufügen — analog zum Default-Builder.
+	// y-prosemirror expects the caret element to produce a block/inline layout
+	// in which the decoration can be positioned. Two word joiners keep the
+	// span "visible" to the renderer without inserting glyphs — analogous to
+	// the default builder.
 	cursor.appendChild(document.createTextNode('\u2060'));
 
 	const chip = document.createElement('span');

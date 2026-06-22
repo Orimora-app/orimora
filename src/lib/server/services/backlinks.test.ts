@@ -24,11 +24,11 @@ function docLinkingTo(targetId: string): Record<string, unknown> {
 	};
 }
 
-// ── Unit Tests: Link-Extraktion ───────────────────────────────────────────────
+// ── Unit Tests: Link extraction ───────────────────────────────────────────────
 
 describe('extractLinkedIds (über updateDocumentLinks)', () => {
-	// Wir testen die Extraktion indirekt über updateDocumentLinks + getBacklinks.
-	// Die Regex-Logik wird durch verschiedene Content-Formate abgedeckt.
+	// We test the extraction indirectly via updateDocumentLinks + getBacklinks.
+	// The regex logic is covered by various content formats.
 	const { getDb } = useTestTransaction();
 
 	let teamId: string;
@@ -203,7 +203,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 
 	it('ignoriert UUIDs von anderen Teams (Security)', async () => {
 		const db = getDb();
-		// Eine fremde UUID, die nicht in diesem Team existiert
+		// A foreign UUID that does not exist in this team
 		const fakeId = '00000000-dead-beef-0000-000000000001';
 		const source = await createDocument(db, {
 			teamId,
@@ -239,11 +239,11 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 			title: 'Updater',
 		});
 
-		// Erst auf old linken
+		// First link to old
 		await updateDocumentLinks(db, source.id, teamId, `/doc/${old.id}`);
 		expect((await getBacklinks(db, old.id, teamId)).some((b) => b.id === source.id)).toBe(true);
 
-		// Dann auf neu wechseln
+		// Then switch to neu
 		await updateDocumentLinks(db, source.id, teamId, `/doc/${neu.id}`);
 
 		const blOld = await getBacklinks(db, old.id, teamId);
@@ -281,7 +281,7 @@ describe('extractLinkedIds (über updateDocumentLinks)', () => {
 			title: 'Emoji-Source',
 		});
 
-		// Emoji direkt setzen
+		// Set the emoji directly
 		const { eq } = await import('drizzle-orm');
 		const { documents } = await import('$lib/server/db/schema');
 		await db.update(documents).set({ emoji: '🔥' }).where(eq(documents.id, source.id));

@@ -140,9 +140,9 @@ export const POST: RequestHandler = async (event) => {
 			? new Set(await listDocumentReaderIds(db, user.teamId, doc))
 			: new Set<string>();
 
-		// Direct ping für jeden neu erwähnten User (separat vom Team-Fanout,
-		// damit auch die erwähnte Person im eigenen Team die Benachrichtigung
-		// als „mention" im Glocken-Feed sieht – nicht nur als „document_updated").
+		// Direct ping for each newly mentioned user (separate from the team fan-out,
+		// so that the mentioned person on their own team also sees the notification
+		// as a "mention" in the bell feed – not only as "document_updated").
 		for (const target of mentionDiff) {
 			if (!mentionReaderIds.has(target.userId)) continue;
 			void notify(db, {

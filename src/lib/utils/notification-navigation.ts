@@ -4,14 +4,14 @@ import { get } from 'svelte/store';
 import { logger } from '$lib/logger';
 
 /**
- * Navigiert zum Ziel einer Benachrichtigung und kümmert sich um den
- * Same-Route-Edge-Case: wenn der Zielpfad dem aktuellen Pfad entspricht
- * und nur ein Hash-Anker wechselt, scrollt SvelteKit in Svelte 5 nicht
- * zuverlässig. In diesem Fall suchen wir das Target-Element selbst und
- * scrollen explizit hin – sonst wirkt der Klick wie ein No-Op.
+ * Navigates to a notification's target and handles the same-route edge
+ * case: when the target path equals the current path and only a hash
+ * anchor changes, SvelteKit in Svelte 5 does not scroll reliably. In that
+ * case we locate the target element ourselves and scroll to it explicitly
+ * – otherwise the click behaves like a no-op.
  *
- * Akzeptiert absolute Pfade (z. B. "/home#achievements") oder reine
- * Hash-Links ("#foo"). Externe URLs werden an goto() weitergereicht.
+ * Accepts absolute paths (e.g. "/home#achievements") or plain hash links
+ * ("#foo"). External URLs are passed through to goto().
  */
 export async function navigateToNotification(url: string): Promise<void> {
 	if (!url) return;
@@ -31,10 +31,9 @@ export async function navigateToNotification(url: string): Promise<void> {
 
 		await goto(url);
 
-		// SvelteKit scrollt bei reiner Hash-Navigation auf derselben Route
-		// nicht zuverlässig – expliziter Fallback. Wir warten einen Tick,
-		// damit eventuell gerade gemountetes Markup (z. B. reaktive Sections)
-		// im DOM liegt.
+		// SvelteKit does not scroll reliably for pure hash navigation on the
+		// same route – explicit fallback. We wait one tick so that any markup
+		// that just mounted (e.g. reactive sections) is in the DOM.
 		if (isSameRoute && targetHash) {
 			const id = targetHash.slice(1);
 			if (id) {
@@ -47,9 +46,9 @@ export async function navigateToNotification(url: string): Promise<void> {
 			}
 		}
 	} catch (err) {
-		// goto kann in Rennsituationen (z. B. simultanes invalidate) werfen –
-		// wir fallen auf einen harten Navigation-Fallback zurück, damit der
-		// Klick nie als No-Op endet.
+		// goto can throw in race situations (e.g. a simultaneous invalidate) –
+		// we fall back to a hard navigation fallback, so that the click never
+		// ends up as a no-op.
 		const errorMessage = err instanceof Error ? err.message : String(err);
 		logger.error('[notification-navigation] goto failed', { url, errorMessage });
 		window.location.assign(url);

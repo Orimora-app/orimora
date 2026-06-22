@@ -9,31 +9,31 @@ import { renderNotifyTemplate, type NotifyTemplate } from '$lib/server/services/
 let _transporter: nodemailer.Transporter | null = null;
 
 /**
- * SMTP-Transport-Configuration (closes F-20-001, F-20-003, F-20-008).
+ * SMTP transport configuration (closes F-20-001, F-20-003, F-20-008).
  *
- * Defense-in-Depth gegen drei Klassen von SMTP-Problemen:
+ * Defense-in-depth against three classes of SMTP problems:
  *
- * 1. **STARTTLS-Downgrade-Attack** (F-20-001 P1): `requireTLS: true` zwingt
- *    den Client beim Connect zu STARTTLS — schlägt der Handshake fehl, bricht
- *    die Verbindung ab statt im Klartext zu senden. Ohne diesen Flag könnte
- *    ein On-Path-Attacker die STARTTLS-Capability aus dem EHLO-Response
- *    strippen → SMTP-Auth-Credentials + Mail-Body (Magic-Link, Email-Change,
- *    Account-Deletion-Token) fließen unverschlüsselt durchs Internet.
- *    Localhost (Mailpit) ist ausgenommen weil Mailpit kein TLS spricht;
- *    port 465 ist Implicit-TLS und braucht kein zusätzliches `requireTLS`.
+ * 1. **STARTTLS downgrade attack** (F-20-001 P1): `requireTLS: true` forces
+ *    the client to STARTTLS on connect — if the handshake fails, the
+ *    connection is aborted instead of sending in cleartext. Without this flag
+ *    an on-path attacker could strip the STARTTLS capability from the EHLO
+ *    response → SMTP auth credentials + mail body (magic link, email change,
+ *    account-deletion token) would flow unencrypted across the internet.
+ *    Localhost (Mailpit) is exempt because Mailpit doesn't speak TLS;
+ *    port 465 is implicit TLS and needs no extra `requireTLS`.
  *
- * 2. **Worker-Hang bei SMTP-Outage** (F-20-003 P2): nodemailer-Defaults sind
- *    effektiv unlimited für Connect/Greeting/Socket-Lifetime. Bei einem
- *    hängenden SMTP-Server blockiert ein einzelner Email-Job potentiell
- *    stundenlang einen BullMQ-Worker-Slot → globaler Mail-Versand stockt.
- *    Drei Timeouts decken die unterschiedlichen Stages ab.
+ * 2. **Worker hang on SMTP outage** (F-20-003 P2): nodemailer defaults are
+ *    effectively unlimited for connect/greeting/socket lifetime. With a
+ *    hanging SMTP server a single email job could block a BullMQ worker
+ *    slot for hours → global mail delivery stalls.
+ *    Three timeouts cover the different stages.
  *
- * 3. **Connection-Overhead bei Bulk-Sends** (F-20-008 P3): ohne Pool macht
- *    nodemailer pro Mail Connect+STARTTLS+AUTH+QUIT — ~150ms pro Send bei
- *    AWS-SES. Bei `notifyMany` an 50 Team-Mitglieder vermeidbare 7.5s
- *    Latenz. `pool: true` hält bis zu 5 parallele Connections offen,
- *    `maxMessages` rotiert sie nach 100 Sends (gegen lang lebende stale-
- *    Connections die Provider gerne droppen).
+ * 3. **Connection overhead on bulk sends** (F-20-008 P3): without a pool
+ *    nodemailer does connect+STARTTLS+AUTH+QUIT per mail — ~150ms per send on
+ *    AWS SES. For `notifyMany` to 50 team members that's an avoidable 7.5s
+ *    of latency. `pool: true` keeps up to 5 parallel connections open,
+ *    `maxMessages` rotates them after 100 sends (against long-lived stale
+ *    connections that providers like to drop).
  */
 function getTransporter(): nodemailer.Transporter {
 	if (!_transporter) {
@@ -43,13 +43,13 @@ function getTransporter(): nodemailer.Transporter {
 			host: config.smtp.host,
 			port: config.smtp.port,
 			secure: isImplicitTls,
-			// F-20-001: STARTTLS-Enforcement außerhalb von local-dev (Mailpit).
+			// F-20-001: STARTTLS enforcement outside of local-dev (Mailpit).
 			requireTLS: !isImplicitTls && !isLocalSmtp,
-			// F-20-003: Timeouts gegen Worker-Hang bei Provider-Outages.
+			// F-20-003: timeouts against worker hang on provider outages.
 			connectionTimeout: 10_000,
 			greetingTimeout: 10_000,
 			socketTimeout: 30_000,
-			// F-20-008: Connection-Pool für Bulk-Sends (notifyMany).
+			// F-20-008: connection pool for bulk sends (notifyMany).
 			pool: true,
 			maxConnections: 5,
 			maxMessages: 100,

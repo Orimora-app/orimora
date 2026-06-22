@@ -349,8 +349,8 @@ describe('tiptapJsonToMarkdown — image URL rewriting', () => {
 
 describe('markdownToTiptapJson — XSS regression suite (F-03-007)', () => {
 	/**
-	 * F-03-007 was originally raised as a P1 hypothesis ("Markdown-XSS-Vektor
-	 * nicht verifiziert") because `documents.import` accepts arbitrary
+	 * F-03-007 was originally raised as a P1 hypothesis ("Markdown XSS vector
+	 * not verified") because `documents.import` accepts arbitrary
 	 * Markdown and pipes it through `markdownToTiptapJson`. Without
 	 * verification the assumption was: HTML embeds (`<script>`, `<iframe>`,
 	 * `<img onerror>`), `javascript:` / `data:` / `vbscript:` URI schemes,

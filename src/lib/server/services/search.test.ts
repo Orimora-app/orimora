@@ -194,7 +194,7 @@ describe('Search Service (Integration)', () => {
 			});
 
 			expect(results.every((r) => r.collectionId === colAId)).toBe(true);
-			expect(results.some((r) => r.id === draftDocId)).toBe(false); // ColB-Doc ausgeschlossen
+			expect(results.some((r) => r.id === draftDocId)).toBe(false); // ColB doc excluded
 		});
 
 		it('filtert auf Collection B', async () => {

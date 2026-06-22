@@ -1,14 +1,14 @@
 /**
- * Gemeinsame Logik für XP-Level und Streak-Meilensteine.
- * Bewusst framework-frei (keine `$state`, kein DB) – wird sowohl von der
- * `XpBar`-Komponente (Browser) als auch vom `awardPoints`-Flow (Server)
- * importiert, damit UI-Anzeige und Notification-Trigger nicht auseinanderlaufen.
+ * Shared logic for XP levels and streak milestones.
+ * Deliberately framework-free (no `$state`, no DB) – imported by both the
+ * `XpBar` component (browser) and the `awardPoints` flow (server), so that
+ * the UI display and the notification triggers don't drift apart.
  */
 
-/** XP-Schwellen, kumulativ. Level = Index + 1. */
+/** XP thresholds, cumulative. Level = index + 1. */
 export const LEVEL_THRESHOLDS = [0, 100, 250, 500, 1000, 2000, 4000, 7000, 10000, 15000, 20000];
 
-/** Berechnet das Level für einen XP-Wert (1-basiert, erstes Level ist 1). */
+/** Computes the level for an XP value (1-based, first level is 1). */
 export function xpToLevel(xp: number): number {
 	for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
 		const threshold = LEVEL_THRESHOLDS[i];
@@ -18,12 +18,12 @@ export function xpToLevel(xp: number): number {
 }
 
 /**
- * Meilensteine, bei denen eine Streak-Notification gefeuert wird.
- * Bewusst sparsam gehalten, um den Feed nicht zu fluten.
+ * Milestones at which a streak notification is fired.
+ * Deliberately kept sparse to avoid flooding the feed.
  */
 export const STREAK_MILESTONES: readonly number[] = [3, 7, 14, 30, 60, 100, 180, 365];
 
-/** `true`, sobald ein Streak-Tag einen Meilenstein neu erreicht. */
+/** `true` as soon as a streak day newly reaches a milestone. */
 export function isStreakMilestone(days: number): boolean {
 	return STREAK_MILESTONES.includes(days);
 }

@@ -123,7 +123,7 @@
 			}
 		}
 
-		// Dropdown IMMER schließen, auch ohne URL – sonst wirkt der Klick wie ein No-Op.
+		// ALWAYS close the dropdown, even without a URL – otherwise the click behaves like a no-op.
 		open = false;
 
 		if (notification.url) {

@@ -225,9 +225,9 @@
 		</EmojiPicker>
 	{/if}
 
-	<!-- Fokus-Modus: direkter Meta-Button. Bringt auf Mobile wie Desktop
-		signifikant mehr Lesefläche (kein Header, keine Sidebar, keine
-		Meta-Zeile). -->
+	<!-- Focus mode: direct meta button. On mobile and desktop alike it gives
+		significantly more reading space (no header, no sidebar, no
+		meta row). -->
 	<button
 		class="meta-btn"
 		onclick={() => zen.enter()}
@@ -526,8 +526,8 @@
 		{/if}
 	</div>
 
-	<!-- Panel-Toggle: öffnet/schließt die rechte Doc-Leiste; die Tab-Wahl passiert
-		im Panel selbst. Ersetzt das frühere Panels-Dropdown + den KI-Button. -->
+	<!-- Panel toggle: opens/closes the right doc bar; tab selection happens
+		in the panel itself. Replaces the former panels dropdown + the AI button. -->
 	<button
 		class="meta-btn meta-btn--panels"
 		class:active={panelView !== null}

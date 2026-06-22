@@ -111,7 +111,7 @@ describe('Invitations Service (Integration)', () => {
 
 		it('wirft Fehler wenn E-Mail bereits Mitglied', async () => {
 			const db = getDb();
-			// userId gehört zu teamId → schon Mitglied
+			// userId belongs to teamId → already a member
 			const { users } = await import('$lib/server/db/schema');
 			const { eq } = await import('drizzle-orm');
 			const member = takeFirst(
@@ -131,9 +131,9 @@ describe('Invitations Service (Integration)', () => {
 			const { token: t1 } = await createInvitation(db, teamId, userId, email);
 			const { token: t2 } = await createInvitation(db, teamId, userId, email);
 
-			// Alte Einladung soll ungültig sein
+			// The old invitation should be invalid
 			expect(await verifyInviteToken(db, t1)).toBeNull();
-			// Neue Einladung soll gültig sein
+			// The new invitation should be valid
 			expect(await verifyInviteToken(db, t2)).not.toBeNull();
 		});
 	});
@@ -182,7 +182,7 @@ describe('Invitations Service (Integration)', () => {
 			const newUserId = await acceptInvitation(db, token);
 			expect(newUserId).toBeTruthy();
 
-			// User existiert jetzt mit korrektem Team
+			// The user now exists with the correct team
 			const { users } = await import('$lib/server/db/schema');
 			const { eq } = await import('drizzle-orm');
 			const u = takeFirst(
@@ -222,7 +222,7 @@ describe('Invitations Service (Integration)', () => {
 
 			await acceptInvitation(db, token);
 
-			// Zweiter Accept-Versuch soll null zurückgeben
+			// A second accept attempt should return null
 			const result = await acceptInvitation(db, token);
 			expect(result).toBeNull();
 		});
@@ -354,7 +354,7 @@ describe('Invitations Service (Integration)', () => {
 			const revoked = await revokeInvitation(db, inv.id, teamId);
 			expect(revoked).toBe(true);
 
-			// Token soll danach ungültig sein
+			// The token should be invalid afterwards
 			expect(await verifyInviteToken(db, token)).toBeNull();
 		});
 

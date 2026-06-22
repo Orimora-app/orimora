@@ -78,7 +78,7 @@ export function buildEditorExtensions(
 			undoRedo: isCollab ? false : undefined,
 		}),
 		Underline,
-		// Editor-Node-Parität Tier 1 (inline marks) + Tier 2 (heading ids). Keep the
+		// Editor node parity Tier 1 (inline marks) + Tier 2 (heading ids). Keep the
 		// editor schema in lockstep with `serverExtensions` in utils/markdown.ts so
 		// MCP/markdown round-trips don't drop these on first edit.
 		Highlight,
