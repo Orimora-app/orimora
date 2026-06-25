@@ -1004,6 +1004,37 @@ export async function listActiveDescendantIds(
 }
 
 /**
+ * Children must always live in the same collection as their parent. After a
+ * document is re-homed into a new collection, push that collectionId onto every
+ * active descendant so the whole subtree travels together. Parent relationships
+ * are left untouched — only collectionId follows the moved root, so the tree
+ * shape is preserved in the destination collection. Already-trashed branches are
+ * skipped (listActiveDescendantIds excludes them), matching cascade-delete.
+ *
+ * Caller is responsible for running this inside the same transaction as the
+ * root's update so the move stays atomic.
+ */
+async function propagateCollectionToDescendants(
+	db: Db,
+	rootId: string,
+	collectionId: string | null,
+	teamId: string
+): Promise<void> {
+	const descendantIds = await listActiveDescendantIds(db, rootId, teamId);
+	if (descendantIds.length === 0) return;
+	await db
+		.update(documents)
+		.set({ collectionId, updatedAt: new Date() })
+		.where(
+			and(
+				eq(documents.teamId, teamId),
+				isNull(documents.deletedAt),
+				inArray(documents.id, descendantIds)
+			)
+		);
+}
+
+/**
  * Soft-deletes a document and *all of its active descendants* in a single
  * transaction.
  *
@@ -1549,16 +1580,27 @@ export async function moveDocument(
 		}
 	}
 
-	const [updated] = await db
-		.update(documents)
-		.set({ ...input, updatedAt: new Date() })
-		.where(and(eq(documents.id, id), eq(documents.teamId, teamId), isNull(documents.deletedAt)))
-		.returning({
-			id: documents.id,
-			collectionId: documents.collectionId,
-			parentDocumentId: documents.parentDocumentId,
-		});
-	return updated ?? null;
+	return db.transaction(async (tx) => {
+		const [updated] = await tx
+			.update(documents)
+			.set({ ...input, updatedAt: new Date() })
+			.where(
+				and(eq(documents.id, id), eq(documents.teamId, teamId), isNull(documents.deletedAt))
+			)
+			.returning({
+				id: documents.id,
+				collectionId: documents.collectionId,
+				parentDocumentId: documents.parentDocumentId,
+			});
+		if (!updated) return null;
+
+		// The whole subtree follows the moved root into the new collection.
+		if (input.collectionId !== undefined) {
+			await propagateCollectionToDescendants(tx, id, updated.collectionId, teamId);
+		}
+
+		return updated;
+	});
 }
 
 /**
@@ -1717,7 +1759,12 @@ export async function reorderDocument(
 				.where(and(eq(documents.id, id), eq(documents.teamId, teamId)))
 				.returning({ id: documents.id, sortOrder: documents.sortOrder });
 
-			return updated ?? null;
+			if (!updated) return null;
+
+			// "into" can cross collections — drag the subtree along with the root.
+			await propagateCollectionToDescendants(tx, id, target.collectionId, teamId);
+
+			return updated;
 		});
 	}
 
@@ -1808,6 +1855,10 @@ export async function reorderDocument(
 			.returning({ id: documents.id, sortOrder: documents.sortOrder });
 
 		if (!updated) return null;
+
+		// before/after can land the doc in the target's collection — keep its
+		// whole subtree together by following the new collection.
+		await propagateCollectionToDescendants(tx, id, newCollectionId, teamId);
 
 		if (Math.abs(newSortOrder - gapNeighbourSortOrder) < REINDEX_THRESHOLD) {
 			await renumberSiblings(tx, newParentId, newCollectionId, teamId);

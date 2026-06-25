@@ -15,6 +15,7 @@ import {
 	restoreDocument,
 	renameDocument,
 	reorderDocument,
+	moveDocument,
 	renumberSiblings,
 	saveDocumentContent,
 	togglePublish,
@@ -1668,6 +1669,25 @@ describe('Documents Service (Integration)', () => {
 				expect(moved?.parentDocumentId).toBe(parent.id);
 				expect(moved?.collectionId).toBe(colA);
 			});
+
+			it('drags the whole subtree across collections (regression)', async () => {
+				const db = getDb();
+				const colA = await mkCollection('reorder-into-subtree-a');
+				const colB = await mkCollection('reorder-into-subtree-b');
+				const parent = await mkDoc({ collectionId: colA });
+				const movedRoot = await mkDoc({ collectionId: colB });
+				const child = await mkDoc({ collectionId: colB, parentDocumentId: movedRoot.id });
+
+				await reorderDocument(db, movedRoot.id, teamId, parent.id, 'into');
+
+				// The dragged root reparents into colA, and its child follows.
+				expect((await findDocument(db, movedRoot.id, teamId))?.collectionId).toBe(colA);
+				expect((await findDocument(db, child.id, teamId))?.collectionId).toBe(colA);
+				// Child keeps its parent — only the collection changed.
+				expect((await findDocument(db, child.id, teamId))?.parentDocumentId).toBe(
+					movedRoot.id
+				);
+			});
 		});
 
 		describe('cycle prevention', () => {
@@ -1818,6 +1838,115 @@ describe('Documents Service (Integration)', () => {
 				expect(rows.every((r) => r.sortOrder % 1000 === 0)).toBe(true);
 				expect(rows.map((r) => r.id)).toEqual([a.id, c.id, b.id]);
 			});
+		});
+	});
+
+	describe('moveDocument', () => {
+		const actor = () => makeTestActor({ userId, teamId, capabilities: ['document.create'] });
+
+		async function mkCollection(label: string) {
+			const db = getDb();
+			const col = await createCollection(db, {
+				name: `${label} ${Date.now()}-${Math.random()}`,
+				teamId,
+				createdById: userId,
+			});
+			return col.id;
+		}
+
+		async function collectionOf(docId: string): Promise<string | null> {
+			const db = getDb();
+			const [row] = await db
+				.select({ collectionId: documents.collectionId })
+				.from(documents)
+				.where(and(eq(documents.id, docId), eq(documents.teamId, teamId)));
+			return row?.collectionId ?? null;
+		}
+
+		async function parentOf(docId: string): Promise<string | null> {
+			const db = getDb();
+			const [row] = await db
+				.select({ parentDocumentId: documents.parentDocumentId })
+				.from(documents)
+				.where(and(eq(documents.id, docId), eq(documents.teamId, teamId)));
+			return row?.parentDocumentId ?? null;
+		}
+
+		it('moves a leaf document to another collection', async () => {
+			const db = getDb();
+			const from = await mkCollection('move-leaf-from');
+			const to = await mkCollection('move-leaf-to');
+			const doc = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: from,
+			});
+
+			const result = await moveDocument(db, actor(), doc.id, { collectionId: to });
+
+			expect(result?.collectionId).toBe(to);
+			expect(await collectionOf(doc.id)).toBe(to);
+		});
+
+		it('carries the whole subtree along when moving across collections', async () => {
+			const db = getDb();
+			const from = await mkCollection('move-subtree-from');
+			const to = await mkCollection('move-subtree-to');
+			const root = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: from,
+			});
+			const child = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: from,
+				parentDocumentId: root.id,
+			});
+			const grandchild = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: from,
+				parentDocumentId: child.id,
+			});
+
+			await moveDocument(db, actor(), root.id, { collectionId: to });
+
+			// Every descendant follows the root into the new collection…
+			expect(await collectionOf(root.id)).toBe(to);
+			expect(await collectionOf(child.id)).toBe(to);
+			expect(await collectionOf(grandchild.id)).toBe(to);
+			// …while the tree shape (parent relationships) stays intact.
+			expect(await parentOf(child.id)).toBe(root.id);
+			expect(await parentOf(grandchild.id)).toBe(child.id);
+		});
+
+		it('does not touch descendants of a soft-deleted branch', async () => {
+			const db = getDb();
+			const from = await mkCollection('move-trashed-from');
+			const to = await mkCollection('move-trashed-to');
+			const root = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: from,
+			});
+			const child = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: from,
+				parentDocumentId: root.id,
+			});
+			// User trashed the child before moving the parent — it must stay put.
+			await deleteDocument(
+				db,
+				makeTestActor({ userId, teamId, isSystemAdmin: true }),
+				child.id
+			);
+
+			await moveDocument(db, actor(), root.id, { collectionId: to });
+
+			expect(await collectionOf(root.id)).toBe(to);
+			expect(await collectionOf(child.id)).toBe(from);
 		});
 	});
 
