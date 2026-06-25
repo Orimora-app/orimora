@@ -3,12 +3,7 @@ import type { DbOrTx as Db } from '$lib/server/db';
 import { attachments, users, teams } from '$lib/server/db/schema';
 import { logger } from '$lib/server/logger';
 import { getTeamPreferences } from '../teams';
-import { getStorage } from './index';
-
-/** url_path → storage key: `/uploads/attachments/X` → `attachments/X`; `/avatars/X` → `avatars/X`. */
-function keyFromUrl(url: string): string {
-	return url.replace(/^\/uploads\//, '').replace(/^\//, '');
-}
+import { getStorage, storageKeyFromUrl } from './index';
 
 /**
  * Every storage key currently referenced by a DB row. Drawn from the
@@ -22,11 +17,11 @@ async function getReferencedKeys(db: Db): Promise<Set<string>> {
 		db.select({ url: users.avatarUrl }).from(users).where(isNotNull(users.avatarUrl)),
 		db.select({ prefs: teams.preferences }).from(teams),
 	]);
-	for (const a of atts) if (a.url) keys.add(keyFromUrl(a.url));
-	for (const u of avs) if (u.url) keys.add(keyFromUrl(u.url));
+	for (const a of atts) if (a.url) keys.add(storageKeyFromUrl(a.url));
+	for (const u of avs) if (u.url) keys.add(storageKeyFromUrl(u.url));
 	for (const t of tms) {
 		const logoUrl = getTeamPreferences(t.prefs).logoUrl;
-		if (logoUrl) keys.add(keyFromUrl(logoUrl));
+		if (logoUrl) keys.add(storageKeyFromUrl(logoUrl));
 	}
 	return keys;
 }

@@ -17,4 +17,13 @@ export function getStorage(): StorageAdapter {
 	return _storage;
 }
 
+/**
+ * Maps a public URL path to its storage key. Handles both attachment URLs
+ * (`/uploads/attachments/x` → `attachments/x`) and team-scoped asset URLs that
+ * sit at the root (`/logos/x` → `logos/x`, `/avatars/x` → `avatars/x`).
+ */
+export function storageKeyFromUrl(url: string): string {
+	return url.replace(/^\/uploads\//, '').replace(/^\//, '');
+}
+
 export type { StorageAdapter } from './types';

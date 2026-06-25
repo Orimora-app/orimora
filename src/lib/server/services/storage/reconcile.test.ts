@@ -5,6 +5,7 @@ const { mockStore } = vi.hoisted(() => ({
 	mockStore: new Map<string, { bytes: Buffer; mtime: number }>(),
 }));
 vi.mock('./index', () => ({
+	storageKeyFromUrl: (url: string) => url.replace(/^\/uploads\//, '').replace(/^\//, ''),
 	getStorage: () => ({
 		list: async () => [...mockStore.keys()],
 		delete: async (k: string) => {

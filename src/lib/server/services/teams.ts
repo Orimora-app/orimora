@@ -1,9 +1,11 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { collections, sessions, teams, users } from '$lib/server/db/schema';
+import { attachments, collections, sessions, teams, users } from '$lib/server/db/schema';
 
 import type { DbOrTx as Db } from '$lib/server/db';
 import { userRepository } from '$lib/server/repositories/userRepository';
 import { teamRepository } from '$lib/server/repositories/teamRepository';
+import { getStorage, storageKeyFromUrl } from '$lib/server/services/storage';
+import { logger } from '$lib/server/logger';
 export interface UpdateTeamInput {
 	name?: string;
 	allowedDomains?: string | null;
@@ -282,9 +284,17 @@ export async function updateTeamPreferences(
  * still points at the just-deleted (and now NULL) team — otherwise an
  * authenticated request could run against a phantom workspace until the
  * session naturally expires.
+ *
+ * Storage cleanup: the team-level FK cascade drops the attachment rows, which
+ * would otherwise leave their files unreachable — the orphan-attachment purge
+ * keys off `documentId IS NULL` rows that no longer exist after the cascade, and
+ * the storage-reconcile sweep only runs on S3. So we collect every team-scoped
+ * storage key (attachment files + the team logo) inside the transaction and
+ * delete the files best-effort AFTER it commits — never before, so a rolled-back
+ * deletion can't destroy files for a team that still exists.
  */
 export async function deleteTeam(db: Db, teamId: string): Promise<boolean> {
-	return db.transaction(async (tx) => {
+	const { deleted, storageKeys } = await db.transaction(async (tx) => {
 		const members = await tx
 			.select({ id: users.id })
 			.from(users)
@@ -296,11 +306,45 @@ export async function deleteTeam(db: Db, teamId: string): Promise<boolean> {
 			await tx.delete(sessions).where(inArray(sessions.userId, memberIds));
 		}
 
+		// Collect storage keys the cascade is about to orphan, while the rows still
+		// exist. Member avatars are user-scoped and survive the detach, so they are
+		// intentionally NOT swept here.
+		const atts = await tx
+			.select({ url: attachments.url })
+			.from(attachments)
+			.where(eq(attachments.teamId, teamId));
+		const [teamRow] = await tx
+			.select({ preferences: teams.preferences })
+			.from(teams)
+			.where(eq(teams.id, teamId))
+			.limit(1);
+		const storageKeys = atts.filter((a) => a.url).map((a) => storageKeyFromUrl(a.url));
+		const logoUrl = getTeamPreferences(teamRow?.preferences).logoUrl;
+		if (logoUrl) storageKeys.push(storageKeyFromUrl(logoUrl));
+
 		// Detach users so they can potentially create/join a new workspace.
 		await userRepository.detachAllFromTeam(tx, teamId);
 
 		const result = await teamRepository.deleteById(tx, teamId).returning({ id: teams.id });
 
-		return result.length > 0;
+		return { deleted: result.length > 0, storageKeys };
 	});
+
+	// Best-effort, post-commit: a failed unlink leaves a single orphan file but
+	// must not fail the (already committed) team deletion.
+	if (deleted && storageKeys.length > 0) {
+		const storage = getStorage();
+		for (const key of storageKeys) {
+			try {
+				await storage.delete(key);
+			} catch (err) {
+				logger.error('Failed to delete team storage object during team deletion', {
+					teamId,
+					error: err,
+				});
+			}
+		}
+	}
+
+	return deleted;
 }

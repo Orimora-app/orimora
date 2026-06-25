@@ -1,8 +1,10 @@
 import { sql, eq } from 'drizzle-orm';
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { updateTeam, getTeamEmailBranding, deleteTeam, updateTeamPreferences } from './teams';
 import { createCollection } from './collections';
-import { collections, sessions, teams, users } from '$lib/server/db/schema';
+import { attachments, collections, sessions, teams, users } from '$lib/server/db/schema';
+import * as storageModule from './storage';
+import type { StorageAdapter } from './storage';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import type { DbOrTx } from '$lib/server/db';
 
@@ -143,6 +145,97 @@ describe('Teams service (integration)', () => {
 			const db = getDb();
 			const deleted = await deleteTeam(db, '00000000-0000-4000-8000-0000000000ff');
 			expect(deleted).toBe(false);
+		});
+
+		it("deletes the team's attachment files and logo from storage (orphan-leak fix)", async () => {
+			const db = getDb();
+			const suffix = `del-storage-${Date.now()}`;
+			const { team, user } = await seedTestTeam(suffix, db);
+
+			await db
+				.update(teams)
+				.set({ preferences: { logoUrl: '/logos/teamlogo.png' } })
+				.where(eq(teams.id, team.id));
+
+			await db.insert(attachments).values([
+				{
+					teamId: team.id,
+					documentId: null,
+					createdById: user.id,
+					name: 'a.png',
+					url: `/uploads/attachments/${team.id}/a.png`,
+					contentType: 'image/png',
+					size: 1,
+				},
+				{
+					teamId: team.id,
+					documentId: null,
+					createdById: user.id,
+					name: 'b.png',
+					url: `/uploads/attachments/${team.id}/b.png`,
+					contentType: 'image/png',
+					size: 1,
+				},
+			]);
+
+			const deletedKeys: string[] = [];
+			const spy = vi.spyOn(storageModule, 'getStorage').mockReturnValue({
+				delete: async (key: string) => {
+					deletedKeys.push(key);
+				},
+			} as unknown as StorageAdapter);
+
+			try {
+				const deleted = await deleteTeam(db, team.id);
+				expect(deleted).toBe(true);
+			} finally {
+				spy.mockRestore();
+			}
+
+			// Both attachment files and the team logo are unlinked — no leak.
+			expect(deletedKeys.sort()).toEqual(
+				[
+					`attachments/${team.id}/a.png`,
+					`attachments/${team.id}/b.png`,
+					'logos/teamlogo.png',
+				].sort()
+			);
+		});
+
+		it('still deletes the team when a storage unlink fails (best-effort)', async () => {
+			const db = getDb();
+			const suffix = `del-storage-fail-${Date.now()}`;
+			const { team, user } = await seedTestTeam(suffix, db);
+
+			await db.insert(attachments).values({
+				teamId: team.id,
+				documentId: null,
+				createdById: user.id,
+				name: 'a.png',
+				url: `/uploads/attachments/${team.id}/a.png`,
+				contentType: 'image/png',
+				size: 1,
+			});
+
+			const spy = vi.spyOn(storageModule, 'getStorage').mockReturnValue({
+				delete: async () => {
+					throw new Error('disk gone');
+				},
+			} as unknown as StorageAdapter);
+
+			try {
+				const deleted = await deleteTeam(db, team.id);
+				expect(deleted).toBe(true);
+			} finally {
+				spy.mockRestore();
+			}
+
+			// The team row is gone even though the file could not be removed.
+			const teamRows = await db
+				.select({ id: teams.id })
+				.from(teams)
+				.where(eq(teams.id, team.id));
+			expect(teamRows).toHaveLength(0);
 		});
 	});
 });
