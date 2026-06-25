@@ -1,8 +1,9 @@
 import { Server } from '@hocuspocus/server';
 import { Database } from '@hocuspocus/extension-database';
 import { Throttle } from '@hocuspocus/extension-throttle';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { onAuthenticatePayload, fetchPayload, storePayload } from '@hocuspocus/server';
+import type { Doc as YDoc } from 'yjs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
@@ -22,6 +23,7 @@ import { isMfaGateBlocking } from '../services/mfa-enforcement';
 import { registerCollabConnection, unregisterCollabConnection } from './connection-registry';
 import { isAllowedOrigin } from '../utils/origin';
 import { checkYjsStateSize } from './yjs-state-size-guard';
+import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 
 const SESSION_COOKIE_NAME = 'session';
 
@@ -209,6 +211,36 @@ export async function loadCollabInitialState(
 		});
 		return null;
 	}
+}
+
+/**
+ * C2: keeps the canonical ProseMirror JSON in `documents.content` current from the
+ * live Yjs state. Hocuspocus persists only the binary Yjs state in `yjs_documents`,
+ * and `loadCollabInitialState` prefers that binary state over `documents.content`
+ * (see above) — so without this mirror, `documents.content` silently lags behind
+ * every collaborative edit. Anything that treats `documents.content` as the source
+ * of truth (markdown/zip export, git-mirror, search index, and the dereferenced-
+ * attachment GC) would then act on stale content and could, for instance, delete an
+ * image that is still live in the session.
+ *
+ * We write `content` + `text` ONLY — deliberately without bumping the `revision`
+ * counter, snapshotting a revision, or rebuilding the backlink index. Those remain
+ * owned by the debounced client save through `saveDocumentContent`; the mirror is a
+ * pure freshness safety-net, so it must not create revision/backlink churn every
+ * store debounce.
+ */
+export async function mirrorYStateToDocumentContent(
+	db: DbOrTx,
+	documentId: string,
+	ydoc: YDoc
+): Promise<void> {
+	const { yDocToProsemirrorJSON } = await import('y-prosemirror');
+	const content = yDocToProsemirrorJSON(ydoc, 'prosemirror');
+	const text = tiptapJsonToPlainText(content);
+	await db
+		.update(documents)
+		.set({ content, text, updatedAt: new Date() })
+		.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)));
 }
 
 // HMR-safe singletons via globalThis (Vite re-evaluates modules on HMR)
@@ -447,6 +479,23 @@ export function getCollaborationServer(): Server {
 							target: yjsDocuments.documentId,
 							set: { state: buf, updatedAt: new Date() },
 						});
+
+					// C2: mirror the live Yjs state into the canonical `documents.content`
+					// so readers (export, git-mirror, search, attachment GC) never act on
+					// stale content. Best-effort: the binary state above is already safely
+					// persisted, so a mirror failure must not fail the store.
+					try {
+						await mirrorYStateToDocumentContent(
+							db,
+							payload.documentName,
+							payload.document
+						);
+					} catch (err) {
+						logger.error('Failed to mirror Yjs state to documents.content', {
+							documentId: payload.documentName,
+							error: err,
+						});
+					}
 				},
 			}),
 

@@ -8,6 +8,7 @@ import {
 	pruneOrphanedNotifications,
 } from '$lib/server/services/notifications';
 import { purgeOrphanedAttachments } from '$lib/server/services/attachments';
+import { sweepDereferencedAttachments } from '$lib/server/services/attachment-gc';
 import { reconcileOrphanedStorage } from '$lib/server/services/storage/reconcile';
 import { purgeOldAuditEvents } from '$lib/server/services/audit';
 import { purgeExpiredOAuthRecords } from '$lib/server/auth/oauth/cleanup';
@@ -107,6 +108,12 @@ export const POST: RequestHandler = async (event) => {
 	await step('purgedDocuments', () => purgeExpiredTrash(db, 30));
 	await step('prunedNotifications', () => pruneOldNotifications(db));
 	await step('purgedAttachments', () => purgeOrphanedAttachments(db));
+	// Dereferenced-attachment GC. Rolled out in DRY-RUN first: it maintains the
+	// `unreferenced_since` grace clock and reports `wouldDelete` but deletes
+	// nothing. Flip `dryRun` to false once the logged counts look right (≥2 weeks).
+	await step('sweptDereferencedAttachments', () =>
+		sweepDereferencedAttachments(db, { dryRun: true })
+	);
 	// T8: sweep storage objects no DB row references (only on S3 — a best-effort
 	// delete there can leave an orphan; the local FS is covered above + by the
 	// synchronous delete path).

@@ -21,6 +21,13 @@ export const attachments = pgTable(
 		/** File size in bytes */
 		size: integer('size').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		/**
+		 * Dereference GC (mark-and-sweep): timestamp when this attachment was last
+		 * observed unreferenced by any document/revision content. NULL = referenced
+		 * or not yet evaluated. The sweep deletes rows whose flag is older than the
+		 * grace window. See `sweepDereferencedAttachments` in services/attachments.ts.
+		 */
+		unreferencedSince: timestamp('unreferenced_since', { withTimezone: true }),
 	},
 	(t) => [
 		index('attachments_team_id_idx').on(t.teamId),

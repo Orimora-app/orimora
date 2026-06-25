@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
 	pruneOldNotifications: vi.fn(),
 	pruneOrphanedNotifications: vi.fn(),
 	purgeOrphanedAttachments: vi.fn(),
+	sweepDereferencedAttachments: vi.fn(),
 	purgeOldAuditEvents: vi.fn(),
 	purgeExpiredOAuthRecords: vi.fn(),
 	listInvitationsNeedingReminder: vi.fn(),
@@ -24,6 +25,7 @@ const {
 	pruneOldNotifications,
 	pruneOrphanedNotifications,
 	purgeOrphanedAttachments,
+	sweepDereferencedAttachments,
 	purgeOldAuditEvents,
 	purgeExpiredOAuthRecords,
 	listInvitationsNeedingReminder,
@@ -36,6 +38,9 @@ vi.mock('$lib/server/services/notifications', () => ({
 }));
 vi.mock('$lib/server/services/attachments', () => ({
 	purgeOrphanedAttachments: m.purgeOrphanedAttachments,
+}));
+vi.mock('$lib/server/services/attachment-gc', () => ({
+	sweepDereferencedAttachments: m.sweepDereferencedAttachments,
 }));
 vi.mock('$lib/server/services/audit', () => ({ purgeOldAuditEvents: m.purgeOldAuditEvents }));
 vi.mock('$lib/server/auth/oauth/cleanup', () => ({
@@ -80,6 +85,13 @@ describe('cron.cleanup — fail-isolation (A3-M-40)', () => {
 		pruneOldNotifications.mockResolvedValue(2);
 		pruneOrphanedNotifications.mockResolvedValue(3);
 		purgeOrphanedAttachments.mockResolvedValue(4);
+		sweepDereferencedAttachments.mockResolvedValue({
+			teamsScanned: 0,
+			marked: 0,
+			cleared: 0,
+			deleted: 0,
+			wouldDelete: 0,
+		});
 		purgeOldAuditEvents.mockResolvedValue(5);
 		purgeExpiredOAuthRecords.mockResolvedValue({ codes: 0, tokens: 0 });
 		listInvitationsNeedingReminder.mockResolvedValue([]);

@@ -22,6 +22,12 @@ import {
 	AttachmentValidationError,
 	MAX_IMAGE_SIZE_BYTES,
 } from './attachments';
+import { sweepDereferencedAttachments } from './attachment-gc';
+import { createDocument } from './documents';
+import { createCollection } from './collections';
+import { documents, documentRevisions } from '$lib/server/db/schema';
+import * as storageModule from './storage';
+import type { StorageAdapter } from './storage';
 
 /** A db that throws if any method is touched — proves a branch returns before I/O. */
 const noDb = new Proxy(
@@ -325,5 +331,326 @@ describe('createAttachmentRecord (route-layer write moved into the service)', ()
 			.limit(1);
 		expect(row?.name).toBe('ai-generated-x.png');
 		expect(row?.size).toBe(123);
+	});
+});
+
+describe('sweepDereferencedAttachments (mark-and-sweep GC)', () => {
+	const { getDb } = useTestTransaction();
+	const HOUR = 60 * 60 * 1000;
+
+	function docWithImage(text: string, src: string): Record<string, unknown> {
+		return {
+			type: 'doc',
+			content: [
+				{ type: 'paragraph', content: [{ type: 'text', text }] },
+				{ type: 'image', attrs: { src } },
+			],
+		};
+	}
+
+	async function setup(label: string) {
+		const db = getDb();
+		const { team, user } = await seedTestTeam(`${label}-${Date.now()}-${Math.random()}`, db);
+		const col = await createCollection(db, {
+			name: 'GC',
+			teamId: team.id,
+			createdById: user.id,
+		});
+		return { db, teamId: team.id, userId: user.id, collectionId: col.id };
+	}
+
+	async function insertAttachment(
+		db: DbOrTx,
+		teamId: string,
+		userId: string,
+		documentId: string | null,
+		src: string
+	): Promise<string> {
+		const [row] = await db
+			.insert(attachments)
+			.values({
+				teamId,
+				documentId,
+				createdById: userId,
+				name: 'img.png',
+				url: src,
+				contentType: 'image/png',
+				size: 1,
+			})
+			.returning({ id: attachments.id });
+		if (!row) throw new Error('failed to insert attachment');
+		return row.id;
+	}
+
+	function spyStorage(): { keys: string[]; restore: () => void; failing?: boolean } {
+		const keys: string[] = [];
+		const spy = vi.spyOn(storageModule, 'getStorage').mockReturnValue({
+			delete: async (key: string) => {
+				keys.push(key);
+			},
+		} as unknown as StorageAdapter);
+		return { keys, restore: () => spy.mockRestore() };
+	}
+
+	async function attachmentExists(db: DbOrTx, id: string): Promise<boolean> {
+		const [row] = await db
+			.select({ id: attachments.id })
+			.from(attachments)
+			.where(eq(attachments.id, id));
+		return Boolean(row);
+	}
+
+	it('marks then sweeps an attachment referenced by no document or revision', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-basic');
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'D',
+		});
+		const src = `/uploads/attachments/${teamId}/orphan.png`;
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			// Run 1: flagged, nothing deleted yet (two-phase).
+			const r1 = await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			expect(r1.marked).toBe(1);
+			expect(r1.deleted).toBe(0);
+			expect(await attachmentExists(db, id)).toBe(true);
+
+			// Run 2 past the 48h grace: swept (file + row).
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(1);
+			expect(storage.keys).toEqual([`attachments/${teamId}/orphan.png`]);
+			expect(await attachmentExists(db, id)).toBe(false);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('keeps an attachment still referenced by the current content', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-referenced');
+		const src = `/uploads/attachments/${teamId}/live.png`;
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Live',
+			content: docWithImage('body', src),
+		});
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(0);
+			expect(storage.keys).toEqual([]);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('keeps an attachment referenced only by a retained revision', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-revision');
+		const src = `/uploads/attachments/${teamId}/in-revision.png`;
+		// Current content does NOT reference it; an old revision does.
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'R',
+		});
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+		await db.insert(documentRevisions).values({
+			documentId: doc.id,
+			teamId,
+			title: 'R',
+			content: docWithImage('old body', src),
+			revision: 1,
+			createdById: userId,
+		});
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(0);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('keeps an attachment referenced by a different document (team-wide, cross-doc)', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-crossdoc');
+		const src = `/uploads/attachments/${teamId}/shared.png`;
+		// Linked to docA (no longer in its content) but pasted into docB.
+		const docA = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'A',
+		});
+		await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'B',
+			content: docWithImage('b body', src),
+		});
+		const id = await insertAttachment(db, teamId, userId, docA.id, src);
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(0);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('keeps an attachment referenced only by a trashed (soft-deleted) document', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-trash');
+		const src = `/uploads/attachments/${teamId}/in-trash.png`;
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Trash',
+			content: docWithImage('body', src),
+		});
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+		await db.update(documents).set({ deletedAt: new Date() }).where(eq(documents.id, doc.id));
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(0);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('clears the flag when a dereferenced image reappears (undo) before grace', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-undo');
+		const src = `/uploads/attachments/${teamId}/undo.png`;
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'U',
+		});
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			const r1 = await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			expect(r1.marked).toBe(1);
+
+			// User re-adds the image (undo).
+			await db
+				.update(documents)
+				.set({ content: docWithImage('back', src) })
+				.where(eq(documents.id, doc.id));
+
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + HOUR });
+			expect(r2.cleared).toBe(1);
+
+			// Even past the original grace it is NOT deleted (clock was reset).
+			const r3 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r3.deleted).toBe(0);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('dryRun maintains the grace clock but deletes nothing', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-dryrun');
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Dry',
+		});
+		const src = `/uploads/attachments/${teamId}/dry.png`;
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			const r1 = await sweepDereferencedAttachments(db, { teamId, now: T0, dryRun: true });
+			expect(r1.marked).toBe(1);
+			const r2 = await sweepDereferencedAttachments(db, {
+				teamId,
+				now: T0 + 49 * HOUR,
+				dryRun: true,
+			});
+			expect(r2.wouldDelete).toBe(1);
+			expect(r2.deleted).toBe(0);
+			expect(storage.keys).toEqual([]);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('leaves the row intact when the file unlink fails (fail-safe)', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-failsafe');
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'F',
+		});
+		const src = `/uploads/attachments/${teamId}/fail.png`;
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+
+		const T0 = 1_800_000_000_000;
+		const spy = vi.spyOn(storageModule, 'getStorage').mockReturnValue({
+			delete: async () => {
+				throw new Error('disk gone');
+			},
+		} as unknown as StorageAdapter);
+		try {
+			await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(0);
+			// Row survives so the next run can retry.
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it('ignores orphaned rows (documentId IS NULL — handled by purgeOrphanedAttachments)', async () => {
+		const { db, teamId, userId } = await setup('gc-null-doc');
+		const src = `/uploads/attachments/${teamId}/orphan-null.png`;
+		const id = await insertAttachment(db, teamId, userId, null, src);
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			const r = await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			expect(r.marked).toBe(0);
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(0);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
 	});
 });
