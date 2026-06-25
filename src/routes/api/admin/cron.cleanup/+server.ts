@@ -108,12 +108,11 @@ export const POST: RequestHandler = async (event) => {
 	await step('purgedDocuments', () => purgeExpiredTrash(db, 30));
 	await step('prunedNotifications', () => pruneOldNotifications(db));
 	await step('purgedAttachments', () => purgeOrphanedAttachments(db));
-	// Dereferenced-attachment GC. Rolled out in DRY-RUN first: it maintains the
-	// `unreferenced_since` grace clock and reports `wouldDelete` but deletes
-	// nothing. Flip `dryRun` to false once the logged counts look right (≥2 weeks).
-	await step('sweptDereferencedAttachments', () =>
-		sweepDereferencedAttachments(db, { dryRun: true })
-	);
+	// Dereferenced-attachment GC (live). Marks attachments whose URL is no longer
+	// referenced by any document/revision content and deletes them after the 48h
+	// grace observed across runs (fail-safe: file before row). `mirrorYStateToDocumentContent`
+	// keeps documents.content current so live Yjs edits are never wrongly swept.
+	await step('sweptDereferencedAttachments', () => sweepDereferencedAttachments(db));
 	// T8: sweep storage objects no DB row references (only on S3 — a best-effort
 	// delete there can leave an orphan; the local FS is covered above + by the
 	// synchronous delete path).
