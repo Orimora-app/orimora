@@ -17,6 +17,7 @@
  */
 import type { Doc as YDoc } from 'yjs';
 import type * as YProsemirror from 'y-prosemirror';
+import type { Server } from '@hocuspocus/server';
 import { and, eq } from 'drizzle-orm';
 import type { Schema } from 'prosemirror-model';
 import type { DbOrTx } from '$lib/server/db';
@@ -34,6 +35,16 @@ export type DocJson = Record<string, unknown>;
 
 /** A pure transform from the current body JSON to the next body JSON. */
 export type BodyMutation = (current: DocJson) => DocJson;
+
+/**
+ * Per-call options. `server` injects the collaboration authority — defaults to
+ * the process singleton in production; tests pass a throwaway server bound to
+ * the test transaction so the real `openDirectConnection` path runs under
+ * rollback isolation (no global-singleton/committed-DB coupling).
+ */
+export interface BodyCommandOptions {
+	server?: Server;
+}
 
 /** Thrown by {@link insertAfterHeadingContent} when no heading matches. */
 export class HeadingNotFoundError extends Error {
@@ -132,7 +143,8 @@ export async function applyBodyCommand(
 	db: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	mutate: BodyMutation
+	mutate: BodyMutation,
+	opts?: BodyCommandOptions
 ): Promise<ProjectedBody | null> {
 	await assertResourceAccess(db, actor, { kind: 'document', id: documentId }, 'write', {
 		capability: 'document.create',
@@ -155,7 +167,8 @@ export async function applyBodyCommand(
 	const Y = await import('yjs');
 	const schema = getEditorSchema();
 
-	const conn = await getCollaborationServer().hocuspocus.openDirectConnection(documentId);
+	const server = opts?.server ?? getCollaborationServer();
+	const conn = await server.hocuspocus.openDirectConnection(documentId);
 	let projected: ProjectedBody | undefined;
 	let stateBuf: Buffer | undefined;
 	try {
@@ -196,9 +209,16 @@ export function replaceDocumentBody(
 	db: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	content: DocJson
+	content: DocJson,
+	opts?: BodyCommandOptions
 ): Promise<ProjectedBody | null> {
-	return applyBodyCommand(db, actor, documentId, (current) => replaceContent(current, content));
+	return applyBodyCommand(
+		db,
+		actor,
+		documentId,
+		(current) => replaceContent(current, content),
+		opts
+	);
 }
 
 /** Appends a Markdown fragment to the end of the body. */
@@ -206,10 +226,17 @@ export function appendMarkdownToBody(
 	db: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	markdown: string
+	markdown: string,
+	opts?: BodyCommandOptions
 ): Promise<ProjectedBody | null> {
 	const chunk = markdownToTiptapJson(markdown) as DocJson;
-	return applyBodyCommand(db, actor, documentId, (current) => appendContent(current, chunk));
+	return applyBodyCommand(
+		db,
+		actor,
+		documentId,
+		(current) => appendContent(current, chunk),
+		opts
+	);
 }
 
 /** Prepends a Markdown fragment to the start of the body. */
@@ -217,10 +244,17 @@ export function prependMarkdownToBody(
 	db: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	markdown: string
+	markdown: string,
+	opts?: BodyCommandOptions
 ): Promise<ProjectedBody | null> {
 	const chunk = markdownToTiptapJson(markdown) as DocJson;
-	return applyBodyCommand(db, actor, documentId, (current) => prependContent(current, chunk));
+	return applyBodyCommand(
+		db,
+		actor,
+		documentId,
+		(current) => prependContent(current, chunk),
+		opts
+	);
 }
 
 /**
@@ -232,10 +266,15 @@ export function insertMarkdownAfterHeading(
 	actor: ServiceActor,
 	documentId: string,
 	heading: string,
-	markdown: string
+	markdown: string,
+	opts?: BodyCommandOptions
 ): Promise<ProjectedBody | null> {
 	const chunk = markdownToTiptapJson(markdown) as DocJson;
-	return applyBodyCommand(db, actor, documentId, (current) =>
-		insertAfterHeadingContent(current, heading, chunk)
+	return applyBodyCommand(
+		db,
+		actor,
+		documentId,
+		(current) => insertAfterHeadingContent(current, heading, chunk),
+		opts
 	);
 }

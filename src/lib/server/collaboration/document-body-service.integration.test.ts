@@ -1,0 +1,148 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { eq } from 'drizzle-orm';
+import {
+	applyBodyCommand,
+	appendContent,
+	applyContentToYDoc,
+	type DocJson,
+} from './document-body-service';
+import { createDocument } from '../services/documents';
+import { createCollection } from '../services/collections';
+import { documents, yjsDocuments } from '../db/schema';
+import { getEditorSchema } from '$lib/editor-schema';
+import {
+	seedTestTeam,
+	useTestTransaction,
+	makeTestActor,
+	takeFirst,
+} from '../../../tests/helpers/db';
+import { makeTestCollabServer } from '../../../tests/helpers/collab';
+
+function p(text: string): DocJson {
+	return { type: 'paragraph', content: [{ type: 'text', text }] };
+}
+function doc(...nodes: DocJson[]): DocJson {
+	return { type: 'doc', content: nodes };
+}
+
+// Solution E: the Body-Command Port runs against a real Hocuspocus server bound
+// to the test transaction, so openDirectConnection + dual-flush are exercised
+// for real under rollback isolation.
+describe('applyBodyCommand (integration, injected tx-bound collab server)', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+	let userId: string;
+	let collectionId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('body-port-' + Date.now(), db);
+		teamId = team.id;
+		userId = user.id;
+		const col = await createCollection(db, { name: 'Port', teamId, createdById: userId });
+		collectionId = col.id;
+	});
+
+	it('applies a mutation, persists Yjs state and projects content read-after-write', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Append target',
+			content: doc(p('start')),
+		});
+		const before = takeFirst(
+			await db
+				.select({ revision: documents.revision })
+				.from(documents)
+				.where(eq(documents.id, created.id))
+		);
+
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+		const projected = await applyBodyCommand(
+			db,
+			actor,
+			created.id,
+			(current) => appendContent(current, doc(p('added'))),
+			{ server }
+		);
+
+		expect(projected).not.toBeNull();
+		// Read-after-write (C6): documents.content is fresh immediately.
+		const row = takeFirst(
+			await db
+				.select({ content: documents.content, revision: documents.revision })
+				.from(documents)
+				.where(eq(documents.id, created.id))
+		);
+		const content = row.content as { content: unknown[] };
+		expect(content.content).toHaveLength(2);
+		expect(row.revision).toBe(before.revision + 1);
+
+		// Dual-flush: the binary Yjs state is persisted synchronously.
+		const yjs = await db
+			.select({ documentId: yjsDocuments.documentId })
+			.from(yjsDocuments)
+			.where(eq(yjsDocuments.documentId, created.id));
+		expect(yjs).toHaveLength(1);
+	});
+
+	it('returns null for a non-existent document', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const res = await applyBodyCommand(
+			db,
+			makeTestActor({ userId, teamId, isSystemAdmin: true }),
+			'00000000-0000-0000-0000-000000000000',
+			(current) => current,
+			{ server }
+		);
+		expect(res).toBeNull();
+	});
+
+	it('merges with a concurrent live edit on the same authority (single-writer invariant)', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const schema = getEditorSchema();
+		const ypm = await import('y-prosemirror');
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Merge target',
+			content: doc(p('base')),
+		});
+
+		// Simulate a live editor session holding the document in memory.
+		const live = await server.hocuspocus.openDirectConnection(created.id);
+		try {
+			await live.transact((d) => {
+				applyContentToYDoc(d, ypm, schema, (current) =>
+					appendContent(current, doc(p('live-edit')))
+				);
+			});
+
+			// An external (MCP-style) write lands while the session is live.
+			await applyBodyCommand(
+				db,
+				makeTestActor({ userId, teamId, isSystemAdmin: true }),
+				created.id,
+				(current) => appendContent(current, doc(p('mcp-edit'))),
+				{ server }
+			);
+
+			// The live in-memory doc must contain BOTH edits (not a clobber).
+			let merged = '';
+			await live.transact((d) => {
+				merged = JSON.stringify(ypm.yDocToProsemirrorJSON(d, 'prosemirror'));
+			});
+			expect(merged).toContain('live-edit');
+			expect(merged).toContain('mcp-edit');
+			expect(merged).toContain('base');
+		} finally {
+			await live.disconnect();
+		}
+	});
+});
