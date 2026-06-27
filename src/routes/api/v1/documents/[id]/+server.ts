@@ -16,7 +16,6 @@ import {
 	findDocument,
 	deleteDocument,
 	renameDocument,
-	saveDocumentContent,
 	updateDocument,
 } from '$lib/server/services/documents';
 import { canReadDocument, assertResourceAccess } from '$lib/server/services/access-control';
@@ -29,11 +28,7 @@ import {
 	dispatchDocumentPublishedNotifications,
 } from '$lib/server/services/notify';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
-import {
-	hasCollabState,
-	DOCUMENT_IS_COLLABORATIVE,
-	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
-} from '$lib/server/collaboration/collab-state';
+import { replaceDocumentBody, type DocJson } from '$lib/server/collaboration/document-body-service';
 import { hasScope } from '$lib/server/services/api-keys';
 import {
 	loadAccessMap,
@@ -120,44 +115,24 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 	const hadPublished = existing.publishedAt != null;
 
-	// Stage 0 guard (audit/2026-06-27-mcp-collab-write-yjs-design.md): refuse body
-	// writes to a collaboratively edited document — they would only touch
-	// documents.content and be silently overwritten by the Yjs mirror.
-	// Title/published/tags-only edits are not body writes and stay allowed.
-	if ((content !== undefined || text !== undefined) && (await hasCollabState(db, id))) {
-		return json(
-			{ error: DOCUMENT_IS_COLLABORATIVE, message: DOCUMENT_IS_COLLABORATIVE_MESSAGE },
-			{ status: 409 }
-		);
-	}
-
+	// Body writes go through the Body-Command Port (audit/2026-06-27-...): the
+	// change is applied to the authoritative Yjs CRDT and the projection is
+	// flushed synchronously, so collaboratively edited docs are no longer
+	// silently overwritten. Title/published/tags-only edits are not body writes.
 	let bodyUpdated = false;
-	if (content !== undefined) {
+	const bodyContent: DocJson | undefined =
+		content !== undefined
+			? (content as DocJson)
+			: text !== undefined
+				? (markdownToTiptapJson(text) as DocJson)
+				: undefined;
+	if (bodyContent !== undefined) {
 		try {
-			const updated = await saveDocumentContent(
-				db,
-				toServiceActor(event),
-				id,
-				content as object,
-				text ?? ''
-			);
-			if (!updated) return restError('Document not found', 404);
-			// N-3: only count a real content change toward the fan-out/webhook.
-			bodyUpdated = updated.contentChanged;
-			// A3-H-20: backlink maintenance moved into saveDocumentContent.
-		} catch (err) {
-			const denied = mapAppError(err, event);
-			if (denied) return restError(denied.message, denied.status);
-			throw err;
-		}
-	} else if (text !== undefined) {
-		const pm = markdownToTiptapJson(text) as object;
-		try {
-			const updated = await saveDocumentContent(db, toServiceActor(event), id, pm, text);
-			if (!updated) return restError('Document not found', 404);
-			// N-3: only count a real content change toward the fan-out/webhook.
-			bodyUpdated = updated.contentChanged;
-			// A3-H-20: backlink maintenance moved into saveDocumentContent.
+			const result = await replaceDocumentBody(db, toServiceActor(event), id, bodyContent);
+			if (!result) return restError('Document not found', 404);
+			// External writes are deliberate; treat every successful body write as a
+			// change for the reader fan-out (the Port has no editor-style no-op gate).
+			bodyUpdated = true;
 		} catch (err) {
 			const denied = mapAppError(err, event);
 			if (denied) return restError(denied.message, denied.status);
