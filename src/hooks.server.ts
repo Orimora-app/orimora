@@ -329,7 +329,7 @@ const authHandle: Handle = async ({ event, resolve }) => {
 		event.url.pathname === '/api/attachments.upload' ||
 		// Folder-share tokens fetch attachment bytes here (e.g. the WordPress
 		// importer sideloading images). The route re-checks scope/publishedOnly/
-		// access map per request (canReadAttachmentDocument), so this only makes the
+		// access map per request (canReadAttachment), so this only makes the
 		// token resolvable — it grants nothing on its own.
 		event.url.pathname.startsWith('/uploads/attachments/');
 

@@ -35,32 +35,33 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		return new Response('Unauthorized', { status: 401 });
 	}
 
-	// A3-M-15 + folder-share token (2026-06-27): read is gated by the owning
-	// document's access model. Cookie sessions use the team-default model; API-key /
-	// folder-share tokens (locals.apiKey) are bounded by scope + publishedOnly +
-	// their access map. A dangling attachment (no owning document, e.g. a team logo)
-	// stays team-readable for cookie sessions but is denied for tokens. The whole
-	// decision lives in canReadAttachmentDocument (fail-closed, unit-tested).
+	// A3-M-15 + folder-share token (2026-06-27): read is gated in canReadAttachment.
+	// API-key / folder-share tokens (locals.apiKey) are content-based (the URL must
+	// be referenced by a published, in-scope document). Cookie sessions keep the
+	// linked-document model, which needs the attachment's owning document resolved;
+	// tokens don't, so we skip that lookup for them.
 	const urlPath = `/uploads/attachments/${teamId}/${filename}`;
-	const [att] = await locals.db
-		.select({ documentId: attachments.documentId })
-		.from(attachments)
-		.where(and(eq(attachments.teamId, teamId), eq(attachments.url, urlPath)))
-		.limit(1);
 
-	let doc: AttachmentDocumentTarget | null = null;
-	if (att?.documentId) {
-		const [row] = await locals.db
-			.select({
-				id: documents.id,
-				collectionId: documents.collectionId,
-				createdById: documents.createdById,
-				publishedAt: documents.publishedAt,
-			})
-			.from(documents)
-			.where(and(eq(documents.id, att.documentId), eq(documents.teamId, teamId)))
+	let ownerDoc: AttachmentDocumentTarget | null = null;
+	if (!locals.apiKey) {
+		const [att] = await locals.db
+			.select({ documentId: attachments.documentId })
+			.from(attachments)
+			.where(and(eq(attachments.teamId, teamId), eq(attachments.url, urlPath)))
 			.limit(1);
-		doc = row ?? null;
+		if (att?.documentId) {
+			const [row] = await locals.db
+				.select({
+					id: documents.id,
+					collectionId: documents.collectionId,
+					createdById: documents.createdById,
+					publishedAt: documents.publishedAt,
+				})
+				.from(documents)
+				.where(and(eq(documents.id, att.documentId), eq(documents.teamId, teamId)))
+				.limit(1);
+			ownerDoc = row ?? null;
+		}
 	}
 
 	const readable = await canReadAttachment(
@@ -73,7 +74,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			},
 			apiKey: locals.apiKey,
 		},
-		{ teamId, urlPath, ownerDoc: doc }
+		{ teamId, urlPath, ownerDoc }
 	);
 	if (!readable) return new Response('Not Found', { status: 404 });
 
