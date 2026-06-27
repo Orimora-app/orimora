@@ -34,6 +34,7 @@ import {
 	type PermissionLevel,
 } from '$lib/server/db/schema';
 import type { Capability } from '$lib/server/policies/capabilities';
+import { loadUserCapabilities } from '$lib/server/services/capabilities';
 import { AuthzError } from '$lib/server/errors';
 import {
 	getEffectiveCollectionPermission,
@@ -129,6 +130,33 @@ export function makeSystemActor(teamId: string): ServiceActor {
 		teamId,
 		isSystemAdmin: true,
 		capabilities: new Set(),
+	};
+}
+
+/**
+ * Builds a ServiceActor for an API-key (or MCP-token) owner with the owner's
+ * CURRENT capabilities loaded on demand. ADR 0004 keeps API-key capabilities
+ * out of the request hook (perf); surfaces that hit capability-gated services
+ * load them here. Enforces `policies/CLAUDE.md` L-4: an API key never grants
+ * more than its owning user has — scope and accessMap restrict further, never
+ * expand. Single source of truth for "the key acts as its owner", shared by
+ * MCP, REST v1 and the internal RPC so all three authorize identically.
+ */
+export async function serviceActorForApiKey(
+	db: DbOrTx,
+	apiKey: { userId: string; teamId: string }
+): Promise<ServiceActor> {
+	const [ownerRow] = await db
+		.select({ isSystemAdmin: users.isSystemAdmin })
+		.from(users)
+		.where(eq(users.id, apiKey.userId))
+		.limit(1);
+	const capabilities = await loadUserCapabilities(db, apiKey.userId, apiKey.teamId);
+	return {
+		userId: apiKey.userId,
+		teamId: apiKey.teamId,
+		isSystemAdmin: ownerRow?.isSystemAdmin ?? false,
+		capabilities,
 	};
 }
 

@@ -8,11 +8,8 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import { eq } from 'drizzle-orm';
 import type { DbOrTx } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
 import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
-import { loadUserCapabilities } from '$lib/server/services/capabilities';
 import { searchDocuments } from '$lib/server/services/search';
 import {
 	listDocuments,
@@ -41,7 +38,11 @@ import {
 } from '$lib/server/services/document-events';
 import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
 import type { ServiceActor } from '$lib/server/services/access-control';
-import { canReadDocument, canAccessCollection } from '$lib/server/services/access-control';
+import {
+	canReadDocument,
+	canAccessCollection,
+	serviceActorForApiKey,
+} from '$lib/server/services/access-control';
 import { listCollections, findCollection } from '$lib/server/services/collections';
 import {
 	listVisibleTags,
@@ -179,25 +180,12 @@ export async function createMcpServer(
 	// because it died with each request.
 	const accessMap = await getCachedAccessMap(auth.teamId, auth.id, () => loadAccessMap(db, auth));
 
-	// ADR 0003 § 7 — Construct a `ServiceActor` for the API-key owner so
-	// migrated services (which now require `actor` instead of raw `teamId`)
-	// enforce the owner's actual capabilities + ACL inside the service. The
-	// API-key cannot grant more authority than its owning user has — scope
-	// further restricts the API surface (read/write/admin), but ACL/cap checks
-	// run as the owner. Loaded once per MCP session (capabilities don't change
-	// inside a single connection), kept hot for every tool call.
-	const [ownerRow] = await db
-		.select({ isSystemAdmin: users.isSystemAdmin })
-		.from(users)
-		.where(eq(users.id, auth.userId))
-		.limit(1);
-	const ownerCapabilities = await loadUserCapabilities(db, auth.userId, auth.teamId);
-	const actor: ServiceActor = {
-		userId: auth.userId,
-		teamId: auth.teamId,
-		isSystemAdmin: ownerRow?.isSystemAdmin ?? false,
-		capabilities: ownerCapabilities,
-	};
+	// ADR 0003 § 7 / ADR 0004 — the API-key owner's actor carries the owner's
+	// CURRENT capabilities so capability-gated services enforce them (the key
+	// cannot grant more than its owner has; scope + accessMap restrict further).
+	// Shared with REST v1 + the internal RPC via serviceActorForApiKey so all
+	// API-key surfaces authorize identically.
+	const actor: ServiceActor = await serviceActorForApiKey(db, auth);
 
 	// Transport-aware body writer: HTTP-MCP injects the in-process Port service;
 	// stdio defaults to the guarded-legacy service (no second Hocuspocus). See
