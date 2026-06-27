@@ -48,7 +48,10 @@ const CreateSchema = z.object({
 export const POST: RequestHandler = async (event) => {
 	// Enforces API-key write scope and, for cookie sessions, the tag.create
 	// capability. createTag re-checks tag.create as the binding gate.
-	requireApiOrCapability(event, { capability: 'tag.create', scope: 'write' });
+	const { actor } = await requireApiOrCapability(event, {
+		capability: 'tag.create',
+		scope: 'write',
+	});
 
 	const body = await event.request.json().catch(() => ({}));
 	const parsed = CreateSchema.safeParse(body);
@@ -56,12 +59,7 @@ export const POST: RequestHandler = async (event) => {
 
 	try {
 		// create-or-reuse: returns the existing tag when the (normalized) name exists.
-		const tag = await createTag(
-			event.locals.db,
-			toServiceActor(event),
-			parsed.data.name,
-			parsed.data.color
-		);
+		const tag = await createTag(event.locals.db, actor, parsed.data.name, parsed.data.color);
 		return json({ data: { id: tag.id, name: tag.name, color: tag.color } }, { status: 201 });
 	} catch (err) {
 		const denied = mapAppError(err, event);

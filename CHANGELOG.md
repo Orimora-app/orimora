@@ -15,6 +15,14 @@ once we exit the pre-release window.
 
 ## [Unreleased]
 
+### Changed
+
+- **External document writes are collaboration-safe** — writes from the MCP API and the REST/Obsidian API to a document that is open in the realtime editor now go through the shared CRDT instead of being silently overwritten by the editor. HTTP MCP and the REST/Obsidian API are live; the desktop/stdio MCP transport follows next (until then it refuses such writes with a clear error rather than losing data).
+
+### Security
+
+- **Unified API-key authorization** — an API key now authorizes as its owning user's _current_ capabilities (in addition to the key's scope and collection access), and never more than the owner can do. This closes a gap where a write-scoped key could act beyond its owner's permissions. **Behaviour change:** a key whose owner no longer holds the required capability now returns `403` instead of succeeding — re-grant the capability to the owner, or (planned) transfer the key's ownership to a suitable user via an audited, double-confirmed handover.
+
 ## [0.1.0-beta.22] — 2026-06-22
 
 ### Added

@@ -1,11 +1,15 @@
 import { json, error, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { SessionUser } from '$lib/server/auth/session';
-import { can, toCapabilityUser, type CapabilityUser } from '$lib/server/policies/index';
+import { actorCan, toCapabilityUser, type CapabilityUser } from '$lib/server/policies/index';
 import type { Capability } from '$lib/server/policies/capabilities';
 import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
 import type { ApiKeyScope } from '$lib/server/db/schema';
-import { AccessDeniedError, type ServiceActor } from '$lib/server/services/access-control';
+import {
+	AccessDeniedError,
+	serviceActorForApiKey,
+	type ServiceActor,
+} from '$lib/server/services/access-control';
 import { AppError, InfrastructureError } from '$lib/server/errors';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { logAuditEvent } from '$lib/server/services/audit';
@@ -129,29 +133,34 @@ export function capabilityUserFromLocals(locals: App.Locals): CapabilityUser | n
  * (none today), introduce an explicit `cookie: 'allow-without-capability'`
  * option rather than passing `null` here.
  */
-export function requireApiOrCapability(
+export async function requireApiOrCapability(
 	event: RequestEvent,
 	options: { capability: Capability; scope: ApiKeyScope }
-): {
+): Promise<{
 	user: AuthenticatedUser;
 	apiKey: ValidatedApiKey | null;
-	capabilityUser: CapabilityUser | null;
-} {
+	actor: ServiceActor;
+}> {
 	const { user } = requireUser(event);
 	const apiKey = event.locals.apiKey ?? null;
 
-	if (apiKey) {
-		if (!hasScope(apiKey, options.scope)) {
-			throw error(403, `API key lacks ${options.scope} scope`);
-		}
-		return { user, apiKey, capabilityUser: null };
+	// Coarse credential gate: API keys must hold the requested scope.
+	if (apiKey && !hasScope(apiKey, options.scope)) {
+		throw error(403, `API key lacks ${options.scope} scope`);
 	}
 
-	const capabilityUser = toCapabilityUser(user, event.locals.capabilities);
-	if (!can(capabilityUser, options.capability)) {
+	// Domain gate (policies/CLAUDE.md L-4): enforce the capability against the
+	// OWNER's CURRENT capabilities for API keys (loaded on demand — a key never
+	// grants more than its owner), or the session caps for cookie callers
+	// (F-04-002 stays closed). The returned actor carries those caps so the
+	// downstream service authorizes identically — one load, no divergence.
+	const actor = apiKey
+		? await serviceActorForApiKey(event.locals.db, apiKey)
+		: toServiceActor(event);
+	if (!actorCan(actor, options.capability)) {
 		throw error(403, 'Insufficient permissions');
 	}
-	return { user, apiKey: null, capabilityUser };
+	return { user, apiKey, actor };
 }
 
 /**

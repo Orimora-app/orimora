@@ -58,6 +58,19 @@ export function can(
 }
 
 /**
+ * Capability check for a `ServiceActor`-shaped principal (global, no resource
+ * context) — the actor variant of {@link can}. System admins bypass; otherwise
+ * the capability must be in the effective set. Used by API-key auth, where the
+ * actor carries the owner's loaded capabilities.
+ */
+export function actorCan(
+	actor: { isSystemAdmin: boolean; capabilities: ReadonlySet<Capability> },
+	capability: Capability
+): boolean {
+	return actor.isSystemAdmin || actor.capabilities.has(capability);
+}
+
+/**
  * Throws if the user does not have the capability (or resource permission).
  */
 export function assertCan(

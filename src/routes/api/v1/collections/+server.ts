@@ -40,7 +40,7 @@ export const POST: RequestHandler = async (event) => {
 	// viewers create collections via /api/v1 in spite of collection.create
 	// being required by the internal RPC. requireApiOrCapability enforces
 	// API-key write scope OR cookie collection.create capability.
-	const { user } = requireApiOrCapability(event, {
+	const { user } = await requireApiOrCapability(event, {
 		capability: 'collection.create',
 		scope: 'write',
 	});

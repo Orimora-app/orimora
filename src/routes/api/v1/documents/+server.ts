@@ -5,12 +5,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { json } from '@sveltejs/kit';
-import {
-	requireUser,
-	requireApiOrCapability,
-	toServiceActor,
-	mapAppError,
-} from '$lib/server/api-helpers';
+import { requireUser, requireApiOrCapability, mapAppError } from '$lib/server/api-helpers';
 import {
 	listDocuments,
 	countDocuments,
@@ -224,7 +219,7 @@ export const POST: RequestHandler = async (event) => {
 	// would block them on the document.create capability. requireApiOrCapability
 	// enforces both the API-key scope (write) and, for cookie sessions, the
 	// document.create capability before any work begins.
-	const { user, apiKey } = requireApiOrCapability(event, {
+	const { user, apiKey, actor } = await requireApiOrCapability(event, {
 		capability: 'document.create',
 		scope: 'write',
 	});
@@ -261,7 +256,7 @@ export const POST: RequestHandler = async (event) => {
 
 	if (publish === true) {
 		try {
-			await togglePublish(event.locals.db, toServiceActor(event), doc.id);
+			await togglePublish(event.locals.db, actor, doc.id);
 		} catch (err) {
 			const denied = mapAppError(err, event);
 			if (denied) return restError(denied.message, denied.status);

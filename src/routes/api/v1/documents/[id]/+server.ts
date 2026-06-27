@@ -18,7 +18,11 @@ import {
 	renameDocument,
 	updateDocument,
 } from '$lib/server/services/documents';
-import { canReadDocument, assertResourceAccess } from '$lib/server/services/access-control';
+import {
+	canReadDocument,
+	assertResourceAccess,
+	serviceActorForApiKey,
+} from '$lib/server/services/access-control';
 import { setDocumentTagsByName, listTagNamesByDocument } from '$lib/server/services/tags';
 import { documentTextSchema, documentContentUnknownSchema } from '$lib/server/schemas/documents';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
@@ -115,6 +119,11 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 	const hadPublished = existing.publishedAt != null;
 
+	// Model A (policies/CLAUDE.md L-4): the actor carries the caller's effective
+	// capabilities — the API-key OWNER's (loaded on demand) or the cookie
+	// session's — so the body/title/publish/tags services authorize identically.
+	const actor = apiKey ? await serviceActorForApiKey(db, apiKey) : toServiceActor(event);
+
 	// Body writes go through the Body-Command Port (audit/2026-06-27-...): the
 	// change is applied to the authoritative Yjs CRDT and the projection is
 	// flushed synchronously, so collaboratively edited docs are no longer
@@ -128,7 +137,7 @@ export const PATCH: RequestHandler = async (event) => {
 				: undefined;
 	if (bodyContent !== undefined) {
 		try {
-			const result = await replaceDocumentBody(db, toServiceActor(event), id, bodyContent);
+			const result = await replaceDocumentBody(db, actor, id, bodyContent);
 			if (!result) return restError('Document not found', 404);
 			// External writes are deliberate; treat every successful body write as a
 			// change for the reader fan-out (the Port has no editor-style no-op gate).
@@ -141,7 +150,7 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 	if (title !== undefined) {
 		try {
-			const updated = await renameDocument(db, toServiceActor(event), id, title);
+			const updated = await renameDocument(db, actor, id, title);
 			if (!updated) return restError('Document not found', 404);
 			bodyUpdated = true;
 		} catch (err) {
@@ -152,7 +161,7 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 	if (published !== undefined) {
 		try {
-			const updated = await updateDocument(db, toServiceActor(event), id, {
+			const updated = await updateDocument(db, actor, id, {
 				publishedAt: published ? new Date() : null,
 				lastModifiedById: user.id,
 			});
@@ -164,27 +173,20 @@ export const PATCH: RequestHandler = async (event) => {
 		}
 	}
 
-	// Flat tags (create-or-reuse, unrestricted only). Write access for API keys
-	// was gated via canWrite above; for cookie sessions a tags-only edit has no
-	// sub-operation ACL, so enforce write access here.
+	// Flat tags (create-or-reuse, unrestricted only). A tags edit is a write on
+	// the document — enforce capability + per-resource ACL for BOTH cookie and
+	// API-key callers (Model A; the accessMap check above additionally bounds a
+	// restricted key's collection scope).
 	let appliedTags: string[] | undefined;
 	if (tagNames !== undefined) {
-		if (!apiKey) {
-			try {
-				await assertResourceAccess(
-					db,
-					toServiceActor(event),
-					{ kind: 'document', id },
-					'write',
-					{
-						capability: 'document.create',
-					}
-				);
-			} catch (err) {
-				const denied = mapAppError(err, event);
-				if (denied) return restError(denied.message, denied.status);
-				throw err;
-			}
+		try {
+			await assertResourceAccess(db, actor, { kind: 'document', id }, 'write', {
+				capability: 'document.create',
+			});
+		} catch (err) {
+			const denied = mapAppError(err, event);
+			if (denied) return restError(denied.message, denied.status);
+			throw err;
 		}
 		appliedTags = (await setDocumentTagsByName(db, user.teamId, id, tagNames)).tags;
 	}
@@ -254,7 +256,7 @@ export const DELETE: RequestHandler = async (event) => {
 	// require document.delete_any. Note: this gate only covers the bypass via
 	// v1; the wider Service-Layer permission refactor (Strang 1) will add the
 	// per-resource owner check that is the second leg of the contract.
-	const { user, apiKey } = requireApiOrCapability(event, {
+	const { user, apiKey, actor } = await requireApiOrCapability(event, {
 		capability: 'document.delete_any',
 		scope: 'write',
 	});
@@ -271,7 +273,7 @@ export const DELETE: RequestHandler = async (event) => {
 	const docSnapshot = await findDocument(event.locals.db, event.params.id!, user.teamId);
 	let deleted;
 	try {
-		deleted = await deleteDocument(event.locals.db, toServiceActor(event), event.params.id!);
+		deleted = await deleteDocument(event.locals.db, actor, event.params.id!);
 	} catch (err) {
 		const denied = mapAppError(err, event);
 		if (denied) return restError(denied.message, denied.status);

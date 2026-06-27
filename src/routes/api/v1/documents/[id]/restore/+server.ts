@@ -5,7 +5,7 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
-import { requireApiOrCapability, toServiceActor, mapAppError } from '$lib/server/api-helpers';
+import { requireApiOrCapability, mapAppError } from '$lib/server/api-helpers';
 import { findDocument, restoreDocument } from '$lib/server/services/documents';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';
@@ -21,7 +21,7 @@ export const POST: RequestHandler = async (event) => {
 	// Restore is destructive-class (un-trash): same gate as DELETE
 	// (write scope + document.delete_any capability). restoreDocument re-checks
 	// the per-resource ACL + owner-bypass as the binding gate.
-	const { user, apiKey } = requireApiOrCapability(event, {
+	const { user, apiKey, actor } = await requireApiOrCapability(event, {
 		capability: 'document.delete_any',
 		scope: 'write',
 	});
@@ -42,7 +42,7 @@ export const POST: RequestHandler = async (event) => {
 
 	let restored;
 	try {
-		restored = await restoreDocument(db, toServiceActor(event), id);
+		restored = await restoreDocument(db, actor, id);
 	} catch (err) {
 		const denied = mapAppError(err, event);
 		if (denied) return restError(denied.message, denied.status);
