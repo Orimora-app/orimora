@@ -3,7 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { attachments, documents } from '$lib/server/db/schema';
-import { canReadDocument } from '$lib/server/services/access-control';
+import {
+	canReadAttachmentDocument,
+	type AttachmentDocumentTarget,
+} from '$lib/server/services/access-control';
 import { getStorage } from '$lib/server/services/storage';
 import { config } from '$lib/server/config';
 
@@ -32,39 +35,47 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		return new Response('Unauthorized', { status: 401 });
 	}
 
-	// A3-M-15: gate on the owning document's restricted-collection read model.
-	// Previously any team member with (or guessing) the URL could fetch a
-	// restricted document's images. An attachment with no owning document
-	// (e.g. team logos) stays team-readable as before.
+	// A3-M-15 + folder-share token (2026-06-27): read is gated by the owning
+	// document's access model. Cookie sessions use the team-default model; API-key /
+	// folder-share tokens (locals.apiKey) are bounded by scope + publishedOnly +
+	// their access map. A dangling attachment (no owning document, e.g. a team logo)
+	// stays team-readable for cookie sessions but is denied for tokens. The whole
+	// decision lives in canReadAttachmentDocument (fail-closed, unit-tested).
 	const urlPath = `/uploads/attachments/${teamId}/${filename}`;
 	const [att] = await locals.db
 		.select({ documentId: attachments.documentId })
 		.from(attachments)
 		.where(and(eq(attachments.teamId, teamId), eq(attachments.url, urlPath)))
 		.limit(1);
+
+	let doc: AttachmentDocumentTarget | null = null;
 	if (att?.documentId) {
-		const [doc] = await locals.db
+		const [row] = await locals.db
 			.select({
 				id: documents.id,
 				collectionId: documents.collectionId,
 				createdById: documents.createdById,
+				publishedAt: documents.publishedAt,
 			})
 			.from(documents)
 			.where(and(eq(documents.id, att.documentId), eq(documents.teamId, teamId)))
 			.limit(1);
-		if (doc) {
-			const readable = await canReadDocument(
-				locals.db,
-				{
-					userId: locals.user.id,
-					teamId,
-					isSystemAdmin: locals.user.isSystemAdmin ?? false,
-				},
-				doc
-			);
-			if (!readable) return new Response('Not Found', { status: 404 });
-		}
+		doc = row ?? null;
 	}
+
+	const readable = await canReadAttachmentDocument(
+		locals.db,
+		{
+			user: {
+				userId: locals.user.id,
+				teamId,
+				isSystemAdmin: locals.user.isSystemAdmin ?? false,
+			},
+			apiKey: locals.apiKey,
+		},
+		doc
+	);
+	if (!readable) return new Response('Not Found', { status: 404 });
 
 	const ext = extname(filename).toLowerCase();
 	const contentType = MIME_TYPES[ext];

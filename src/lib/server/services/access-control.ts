@@ -42,6 +42,8 @@ import {
 	getEffectiveDocumentPermissionsBulk,
 } from './permissions';
 import { getUserGroupIds } from './groups';
+import { loadAccessMap, resolveDocumentAccess, canRead } from './api-key-access';
+import { hasScope, type ValidatedApiKey } from './api-keys';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -456,6 +458,52 @@ export async function canReadDocument(
 		doc.id
 	);
 	return permission !== null;
+}
+
+/** Owning document of an attachment, with the fields needed to authorize a read. */
+export interface AttachmentDocumentTarget extends DocumentReadTarget {
+	publishedAt: Date | null;
+}
+
+/**
+ * Read-authorization for an attachment's bytes (the `/uploads/attachments/...`
+ * file endpoint). Bridges the two caller kinds, fail-closed:
+ *
+ *  - **Cookie session** (`apiKey` absent): the team-default read model. An
+ *    attachment with no owning document stays team-readable (e.g. team logos),
+ *    matching the historical behaviour; otherwise `canReadDocument` decides
+ *    (restricted-collection-aware).
+ *  - **API key / folder-share token** (`apiKey` present): the SAME restrictions the
+ *    v1 API enforces — `read` scope, `publishedOnly` (the owning document must be
+ *    published), and the key's access map (`resolveDocumentAccess`, which honours
+ *    document overrides and denies a null collection for restricted keys). A token
+ *    NEVER falls through to the owner-true `canReadDocument` (that would defeat
+ *    `publishedOnly`), and a dangling attachment (no owning document) is denied.
+ *
+ * `doc === null` means "no owning document" — either none is linked, or it was
+ * deleted. Note: authorization is decided on the attachment row's owning document,
+ * so a published document that reuses a draft's image (owning doc = the draft) is
+ * not token-readable. That is fail-closed and acceptable.
+ */
+export async function canReadAttachmentDocument(
+	db: DbOrTx,
+	actor: { user: ReadAccessContext; apiKey?: ValidatedApiKey | null },
+	doc: AttachmentDocumentTarget | null
+): Promise<boolean> {
+	const apiKey = actor.apiKey ?? null;
+
+	if (apiKey) {
+		if (!hasScope(apiKey, 'read')) return false;
+		if (doc === null) return false;
+		if (apiKey.publishedOnly && doc.publishedAt === null) return false;
+		const map = await loadAccessMap(db, apiKey);
+		return canRead(resolveDocumentAccess(map, doc.id, doc.collectionId));
+	}
+
+	// Cookie session: unchanged team-default model. A dangling attachment (no
+	// owning document, e.g. a team logo) stays team-readable.
+	if (doc === null) return true;
+	return canReadDocument(db, actor.user, doc);
 }
 
 /**

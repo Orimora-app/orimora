@@ -326,7 +326,12 @@ const authHandle: Handle = async ({ event, resolve }) => {
 	const authHeader = event.request.headers.get('authorization');
 	const isApiKeyRoute =
 		event.url.pathname.startsWith('/api/v1/') ||
-		event.url.pathname === '/api/attachments.upload';
+		event.url.pathname === '/api/attachments.upload' ||
+		// Folder-share tokens fetch attachment bytes here (e.g. the WordPress
+		// importer sideloading images). The route re-checks scope/publishedOnly/
+		// access map per request (canReadAttachmentDocument), so this only makes the
+		// token resolvable — it grants nothing on its own.
+		event.url.pathname.startsWith('/uploads/attachments/');
 
 	if (authHeader?.startsWith('Bearer kb_') && isApiKeyRoute) {
 		// Brute-force gate + validation extracted to a unit-testable module
