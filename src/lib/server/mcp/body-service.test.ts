@@ -1,6 +1,10 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { createInProcessBodyService, createGuardedLegacyBodyService } from './body-service';
+import {
+	createInProcessBodyService,
+	createGuardedLegacyBodyService,
+	createRemoteBodyService,
+} from './body-service';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
 import { documents, yjsDocuments } from '../db/schema';
@@ -138,5 +142,61 @@ describe('McpBodyService', () => {
 				status: 'heading_not_found',
 			});
 		});
+	});
+});
+
+// B2: the stdio transport forwards body commands to the app's internal RPC
+// endpoint. The actor is ignored (the endpoint re-authorizes from the key).
+describe('createRemoteBodyService (stdio → internal RPC)', () => {
+	const remoteActor = makeTestActor({ userId: 'u', teamId: 't', isSystemAdmin: true });
+
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('POSTs the command to the endpoint and maps a 200 status to an outcome', async () => {
+		const calls: Array<{ url: string; init: RequestInit }> = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init: RequestInit) => {
+				calls.push({ url, init });
+				return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+			})
+		);
+		const svc = createRemoteBodyService({ apiUrl: 'http://app/', apiKey: 'kb_secret' });
+
+		expect(await svc.append(remoteActor, 'doc-1', 'hello')).toEqual({ status: 'ok' });
+		expect(calls).toHaveLength(1);
+		const first = calls[0]!;
+		expect(first.url).toBe('http://app/api/internal/body-command');
+		expect(JSON.parse(first.init.body as string)).toEqual({
+			op: 'append',
+			documentId: 'doc-1',
+			markdown: 'hello',
+		});
+		expect((first.init.headers as Record<string, string>).authorization).toBe(
+			'Bearer kb_secret'
+		);
+	});
+
+	it('passes domain outcomes through (collaborative)', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				async () =>
+					new Response(JSON.stringify({ status: 'collaborative' }), { status: 200 })
+			)
+		);
+		const svc = createRemoteBodyService({ apiUrl: 'http://app', apiKey: 'kb_x' });
+		expect(await svc.replace(remoteActor, 'd', { type: 'doc' })).toEqual({
+			status: 'collaborative',
+		});
+	});
+
+	it('throws on a non-2xx response (auth/transport failure)', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('forbidden', { status: 403 }))
+		);
+		const svc = createRemoteBodyService({ apiUrl: 'http://app', apiKey: 'kb_x' });
+		await expect(svc.replace(remoteActor, 'd', { type: 'doc' })).rejects.toThrow(/403/);
 	});
 });

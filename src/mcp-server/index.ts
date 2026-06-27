@@ -17,7 +17,10 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { getDb } from '$lib/server/db';
 import { validateApiKey } from '$lib/server/services/api-keys';
 import { createMcpServer } from '$lib/server/mcp/server';
-import { createGuardedLegacyBodyService } from '$lib/server/mcp/body-service';
+import {
+	createGuardedLegacyBodyService,
+	createRemoteBodyService,
+} from '$lib/server/mcp/body-service';
 
 const ORIMORA_API_KEY = process.env.ORIMORA_API_KEY;
 if (!ORIMORA_API_KEY) {
@@ -34,11 +37,22 @@ async function main() {
 	}
 
 	// stdio runs in a separate process from the Hocuspocus authority, so it must
-	// NOT open a second collaboration server. Until B2's RPC transport, body
-	// writes use the guarded-legacy service (refuses collaborative docs).
-	const { server, accessMap } = await createMcpServer(db, auth, {
-		bodyService: createGuardedLegacyBodyService(db),
-	});
+	// NOT open its own collaboration server. With ORIMORA_API_URL set, body writes
+	// are forwarded to the app's internal RPC endpoint (CRDT-consistent, works on
+	// collaborative docs); without it, fall back to the guarded-legacy service
+	// (direct write, refuses collaborative docs).
+	const apiUrl = process.env.ORIMORA_API_URL;
+	const bodyService = apiUrl
+		? createRemoteBodyService({ apiUrl, apiKey: ORIMORA_API_KEY! })
+		: createGuardedLegacyBodyService(db);
+	const { server, accessMap } = await createMcpServer(db, auth, { bodyService });
+	process.stderr.write(
+		`[orimora-mcp] body writes: ${
+			apiUrl
+				? `remote RPC → ${apiUrl}`
+				: 'guarded-legacy (set ORIMORA_API_URL to enable writes on collaborative docs)'
+		}\n`
+	);
 
 	const modeLabel = accessMap.restrictedMode
 		? `restricted (${accessMap.collections.size} collections, ${accessMap.documents.size} doc overrides)`

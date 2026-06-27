@@ -1,0 +1,130 @@
+/**
+ * POST /api/internal/body-command — internal RPC for the stdio MCP transport.
+ *
+ * The stdio MCP server runs in a SEPARATE process from the Hocuspocus authority,
+ * so it must NOT open its own collaboration server (that would be a second
+ * instance — the §3 blocker in audit/2026-06-27-mcp-collab-write-yjs-design.md).
+ * Instead it sends body-write commands here; this handler runs IN the app process
+ * and applies them through the in-process Body-Command Port (CRDT-consistent).
+ *
+ * Auth: Bearer `kb_…` API key (resolved by hooks.server.ts on this route). The
+ * handler re-authorizes independently — it does NOT trust the caller: write
+ * scope + MCP-enabled + per-resource accessMap + the owner's capabilities (via
+ * serviceActorForApiKey → the Port's assertResourceAccess). Defense-in-depth (E5).
+ *
+ * Domain outcomes (ok / not_found / collaborative / heading_not_found) are
+ * returned as 200 `{ status }` for the RemoteBodyService to map back to its MCP
+ * envelope; only auth/validation failures use 4xx.
+ */
+import type { RequestHandler } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
+import { z } from 'zod';
+import { requireUser, mapAppError } from '$lib/server/api-helpers';
+import { isMcpEnabled } from '$lib/server/services/teams';
+import { hasScope } from '$lib/server/services/api-keys';
+import { findDocument } from '$lib/server/services/documents';
+import { serviceActorForApiKey } from '$lib/server/services/access-control';
+import {
+	loadAccessMap,
+	resolveDocumentAccess,
+	canWrite,
+} from '$lib/server/services/api-key-access';
+import { createInProcessBodyService, type BodyWriteOutcome } from '$lib/server/mcp/body-service';
+import type { DocJson } from '$lib/server/collaboration/document-body-service';
+import { emitDocumentContentUpdated } from '$lib/server/services/document-events';
+import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
+import { documentContentUnknownSchema } from '$lib/server/schemas/documents';
+
+const jsonError = (status: number, message: string) => json({ error: message }, { status });
+
+const CommandSchema = z.object({
+	op: z.enum(['replace', 'append', 'prepend', 'insert_after_heading']),
+	documentId: z.string().uuid(),
+	content: documentContentUnknownSchema.optional(),
+	markdown: z.string().max(2_000_000).optional(),
+	heading: z.string().max(2_000).optional(),
+});
+
+export const POST: RequestHandler = async (event) => {
+	const { user } = requireUser(event);
+	const apiKey = event.locals.apiKey;
+	// stdio channel: API-key only. Cookie callers use the editor / v1 surfaces.
+	if (!apiKey) return jsonError(401, 'API key required');
+
+	const db = event.locals.db;
+	if (!(await isMcpEnabled(db, user.teamId))) {
+		return jsonError(403, 'MCP is disabled for this team');
+	}
+	if (!hasScope(apiKey, 'write')) return jsonError(403, 'API key lacks write scope');
+
+	const parsed = CommandSchema.safeParse(await event.request.json().catch(() => ({})));
+	if (!parsed.success) {
+		return jsonError(400, parsed.error.issues[0]?.message ?? 'Validation error');
+	}
+	const { op, documentId, content, markdown, heading } = parsed.data;
+
+	// Per-resource accessMap gate (the key's collection restriction).
+	const existing = await findDocument(db, documentId, user.teamId);
+	if (!existing || existing.deletedAt) return json({ status: 'not_found' });
+	if (
+		!canWrite(
+			resolveDocumentAccess(
+				await loadAccessMap(db, apiKey),
+				documentId,
+				existing.collectionId
+			)
+		)
+	) {
+		return jsonError(403, 'API key cannot write to this document');
+	}
+
+	// Capability + resource ACL run inside the Port via the owner's actor.
+	const actor = await serviceActorForApiKey(db, apiKey);
+	const bodyService = createInProcessBodyService(db);
+
+	try {
+		let outcome: BodyWriteOutcome;
+		switch (op) {
+			case 'replace':
+				if (content === undefined) return jsonError(400, 'content is required for replace');
+				outcome = await bodyService.replace(actor, documentId, content as DocJson);
+				break;
+			case 'append':
+				if (markdown === undefined)
+					return jsonError(400, 'markdown is required for append');
+				outcome = await bodyService.append(actor, documentId, markdown);
+				break;
+			case 'prepend':
+				if (markdown === undefined)
+					return jsonError(400, 'markdown is required for prepend');
+				outcome = await bodyService.prepend(actor, documentId, markdown);
+				break;
+			case 'insert_after_heading':
+				if (markdown === undefined || heading === undefined) {
+					return jsonError(
+						400,
+						'heading and markdown are required for insert_after_heading'
+					);
+				}
+				outcome = await bodyService.insertAfterHeading(
+					actor,
+					documentId,
+					heading,
+					markdown
+				);
+				break;
+		}
+
+		if (outcome.status === 'ok') {
+			// Fire the canonical update events HERE (the app process owns the event-bus
+			// subscribers; the stdio process has none) so webhooks/notifications run.
+			emitDocumentContentUpdated(db, user.teamId, user.id, documentId);
+			await dispatchDocumentUpdatedForActor(db, actor, documentId, true);
+		}
+		return json({ status: outcome.status });
+	} catch (err) {
+		const denied = mapAppError(err, event);
+		if (denied) return jsonError(denied.status, denied.message);
+		throw err;
+	}
+};

@@ -326,6 +326,9 @@ const authHandle: Handle = async ({ event, resolve }) => {
 	const authHeader = event.request.headers.get('authorization');
 	const isApiKeyRoute =
 		event.url.pathname.startsWith('/api/v1/') ||
+		// Internal RPC for the stdio MCP transport (body writes routed to the
+		// in-process Body-Command Port). Re-authorized in the handler.
+		event.url.pathname === '/api/internal/body-command' ||
 		event.url.pathname === '/api/attachments.upload' ||
 		// Folder-share tokens fetch attachment bytes here (e.g. the WordPress
 		// importer sideloading images). The route re-checks scope/publishedOnly/

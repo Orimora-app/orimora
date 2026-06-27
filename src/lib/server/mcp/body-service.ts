@@ -187,3 +187,58 @@ export function createGuardedLegacyBodyService(db: DbOrTx): McpBodyService {
 		},
 	};
 }
+
+/**
+ * Out-of-process (stdio-MCP, B2): forwards each body command to the app's
+ * internal RPC endpoint, which applies it through the in-process Port. The
+ * `actor` is intentionally ignored — the endpoint re-derives and re-authorizes
+ * the actor from the authenticated API key, never trusting the caller. Used when
+ * the stdio server is configured with the app URL; otherwise it falls back to
+ * the guarded-legacy service.
+ */
+export function createRemoteBodyService(opts: { apiUrl: string; apiKey: string }): McpBodyService {
+	const endpoint = `${opts.apiUrl.replace(/\/+$/, '')}/api/internal/body-command`;
+
+	async function call(
+		op: 'replace' | 'append' | 'prepend' | 'insert_after_heading',
+		documentId: string,
+		payload: { content?: DocJson; markdown?: string; heading?: string }
+	): Promise<BodyWriteOutcome> {
+		const res = await fetch(endpoint, {
+			method: 'POST',
+			headers: {
+				'content-type': 'application/json',
+				authorization: `Bearer ${opts.apiKey}`,
+			},
+			body: JSON.stringify({ op, documentId, ...payload }),
+		});
+		if (!res.ok) {
+			// 401/403/400 from the endpoint are auth/validation failures, not domain
+			// outcomes — surface them so the tool reports an error rather than a write.
+			const detail = await res.text().catch(() => '');
+			throw new Error(
+				`body-command '${op}' rejected (${res.status})${detail ? `: ${detail}` : ''}`
+			);
+		}
+		const data = (await res.json()) as { status?: BodyWriteOutcome['status'] };
+		switch (data.status) {
+			case 'ok':
+			case 'not_found':
+			case 'collaborative':
+			case 'heading_not_found':
+				return { status: data.status };
+			default:
+				throw new Error(
+					`body-command '${op}' returned an unexpected status: ${data.status}`
+				);
+		}
+	}
+
+	return {
+		replace: (_actor, id, content) => call('replace', id, { content }),
+		append: (_actor, id, markdown) => call('append', id, { markdown }),
+		prepend: (_actor, id, markdown) => call('prepend', id, { markdown }),
+		insertAfterHeading: (_actor, id, heading, markdown) =>
+			call('insert_after_heading', id, { heading, markdown }),
+	};
+}
