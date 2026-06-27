@@ -30,6 +30,11 @@ export async function deriveContentFromYDoc(ydoc: YDoc): Promise<ProjectedBody> 
 	return { content, text: tiptapJsonToPlainText(content) };
 }
 
+/** Derives the projected body from already-materialised ProseMirror JSON. */
+export function deriveContentFromJSON(content: Record<string, unknown>): ProjectedBody {
+	return { content, text: tiptapJsonToPlainText(content) };
+}
+
 /**
  * Writes the projected body into `documents.content`/`text` — and nothing else.
  * The ONLY writer of those columns (store mirror + Body-Command Port both call
