@@ -1,0 +1,189 @@
+/**
+ * MCP body-write seam (see `audit/2026-06-27-mcp-collab-write-yjs-design.md`,
+ * §6 Stufe 1, E1/E2). The MCP tools are shared by two transports running in
+ * different processes, so they must not hard-wire how a body write happens:
+ *
+ *   - HTTP-MCP runs in the app process with the Hocuspocus authority → the
+ *     in-process service writes through the Yjs CRDT (Body-Command Port).
+ *   - stdio-MCP runs in a separate process → it must NOT open a second
+ *     Hocuspocus. Until B2 adds the RPC transport it keeps the legacy direct
+ *     write, guarded against collaboratively edited docs (no silent loss).
+ *
+ * Both implementations expose the same semantic operations and return a
+ * discriminated outcome the tools map to their MCP error envelopes.
+ */
+import type { Server } from '@hocuspocus/server';
+import type { DbOrTx } from '$lib/server/db';
+import type { ServiceActor } from '$lib/server/services/access-control';
+import { findDocument, saveDocumentContent } from '$lib/server/services/documents';
+import { hasCollabState } from '$lib/server/collaboration/collab-state';
+import {
+	replaceDocumentBody,
+	appendMarkdownToBody,
+	prependMarkdownToBody,
+	insertMarkdownAfterHeading,
+	HeadingNotFoundError,
+	type DocJson,
+} from '$lib/server/collaboration/document-body-service';
+import {
+	markdownToTiptapJson,
+	tiptapJsonToMarkdown,
+	tiptapJsonToPlainText,
+} from '$lib/utils/markdown';
+
+/** Result of a body write across either transport. */
+export type BodyWriteOutcome =
+	| { status: 'ok' }
+	| { status: 'not_found' }
+	| { status: 'collaborative' }
+	| { status: 'heading_not_found' };
+
+export interface McpBodyService {
+	replace(actor: ServiceActor, id: string, content: DocJson): Promise<BodyWriteOutcome>;
+	append(actor: ServiceActor, id: string, markdown: string): Promise<BodyWriteOutcome>;
+	prepend(actor: ServiceActor, id: string, markdown: string): Promise<BodyWriteOutcome>;
+	insertAfterHeading(
+		actor: ServiceActor,
+		id: string,
+		heading: string,
+		markdown: string
+	): Promise<BodyWriteOutcome>;
+}
+
+const OK: BodyWriteOutcome = { status: 'ok' };
+const NOT_FOUND: BodyWriteOutcome = { status: 'not_found' };
+const COLLABORATIVE: BodyWriteOutcome = { status: 'collaborative' };
+
+/**
+ * In-process (HTTP-MCP): every change goes through the Body-Command Port, so
+ * collaboratively edited docs are written via the CRDT, not overwritten.
+ * `opts.server` injects a test-bound collaboration server.
+ */
+export function createInProcessBodyService(db: DbOrTx, opts?: { server?: Server }): McpBodyService {
+	const portOpts = opts?.server ? { server: opts.server } : undefined;
+	return {
+		async replace(actor, id, content) {
+			return (await replaceDocumentBody(db, actor, id, content, portOpts)) ? OK : NOT_FOUND;
+		},
+		async append(actor, id, markdown) {
+			return (await appendMarkdownToBody(db, actor, id, markdown, portOpts)) ? OK : NOT_FOUND;
+		},
+		async prepend(actor, id, markdown) {
+			return (await prependMarkdownToBody(db, actor, id, markdown, portOpts))
+				? OK
+				: NOT_FOUND;
+		},
+		async insertAfterHeading(actor, id, heading, markdown) {
+			try {
+				const r = await insertMarkdownAfterHeading(
+					db,
+					actor,
+					id,
+					heading,
+					markdown,
+					portOpts
+				);
+				return r ? OK : NOT_FOUND;
+			} catch (err) {
+				if (err instanceof HeadingNotFoundError) return { status: 'heading_not_found' };
+				throw err;
+			}
+		},
+	};
+}
+
+/** Serializes a document body to canonical Markdown for legacy partial edits. */
+function existingMarkdown(doc: { content: unknown; text: string | null }): string {
+	return doc.content ? tiptapJsonToMarkdown(doc.content as object) : (doc.text ?? '');
+}
+
+/**
+ * Inserts `markdown` after the first heading whose text matches `heading`
+ * (case-insensitive, trimmed). Returns the new Markdown, or null when no
+ * heading matches — the legacy line-based equivalent of the Port transform.
+ */
+function insertAfterHeadingMarkdown(
+	current: string,
+	heading: string,
+	markdown: string
+): string | null {
+	const target = heading.trim().toLowerCase();
+	const lines = current.split('\n');
+	const headingRegex = /^(#{1,6})\s+(.*?)\s*$/;
+	let matchIdx = -1;
+	for (let i = 0; i < lines.length; i++) {
+		const m = headingRegex.exec(lines[i] ?? '');
+		if (m && (m[2] ?? '').trim().toLowerCase() === target) {
+			matchIdx = i;
+			break;
+		}
+	}
+	if (matchIdx === -1) return null;
+	const before = lines.slice(0, matchIdx + 1).join('\n');
+	const after = lines
+		.slice(matchIdx + 1)
+		.join('\n')
+		.replace(/^\n+/, '');
+	const parts = [before, markdown];
+	if (after.length > 0) parts.push(after);
+	return parts.join('\n\n');
+}
+
+/**
+ * Out-of-process (stdio-MCP): refuses writes to collaboratively edited docs
+ * (until B2's RPC transport), else applies the legacy direct write — the same
+ * Markdown-level behavior the tools had before the Port.
+ */
+export function createGuardedLegacyBodyService(db: DbOrTx): McpBodyService {
+	async function writeFull(
+		actor: ServiceActor,
+		id: string,
+		content: DocJson
+	): Promise<BodyWriteOutcome> {
+		const saved = await saveDocumentContent(
+			db,
+			actor,
+			id,
+			content,
+			tiptapJsonToPlainText(content)
+		);
+		return saved ? OK : NOT_FOUND;
+	}
+
+	async function editMarkdown(
+		actor: ServiceActor,
+		id: string,
+		transform: (existing: string) => string | null
+	): Promise<BodyWriteOutcome> {
+		if (await hasCollabState(db, id)) return COLLABORATIVE;
+		const doc = await findDocument(db, id, actor.teamId);
+		if (!doc) return NOT_FOUND;
+		const next = transform(existingMarkdown(doc));
+		if (next === null) return { status: 'heading_not_found' };
+		return writeFull(actor, id, markdownToTiptapJson(next) as DocJson);
+	}
+
+	return {
+		async replace(actor, id, content) {
+			if (await hasCollabState(db, id)) return COLLABORATIVE;
+			return writeFull(actor, id, content);
+		},
+		append(actor, id, markdown) {
+			return editMarkdown(actor, id, (current) => {
+				const base = current.trimEnd();
+				return base.length === 0 ? markdown : `${base}\n\n${markdown}`;
+			});
+		},
+		prepend(actor, id, markdown) {
+			return editMarkdown(actor, id, (current) => {
+				const base = current.trimStart();
+				return base.length === 0 ? markdown : `${markdown}\n\n${base}`;
+			});
+		},
+		insertAfterHeading(actor, id, heading, markdown) {
+			return editMarkdown(actor, id, (current) =>
+				insertAfterHeadingMarkdown(current, heading, markdown)
+			);
+		},
+	};
+}
