@@ -21,6 +21,11 @@ import type { DbOrTx } from '$lib/server/db';
 import type { ValidatedApiKey } from '$lib/server/services/api-keys';
 import { hasScope } from '$lib/server/services/api-keys';
 import { documents } from '$lib/server/db/schema';
+import {
+	hasCollabState,
+	DOCUMENT_IS_COLLABORATIVE,
+	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+} from '$lib/server/collaboration/collab-state';
 import { createDocument, listDocuments, saveDocumentContent } from '$lib/server/services/documents';
 import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
 import {
@@ -59,7 +64,8 @@ export type BrainToolResult =
 				| 'INBOX_NOT_WRITABLE'
 				| 'JOURNAL_NOT_CONFIGURED'
 				| 'JOURNAL_NOT_WRITABLE'
-				| 'SCOPE_DENIED';
+				| 'SCOPE_DENIED'
+				| 'DOCUMENT_IS_COLLABORATIVE';
 			message: string;
 	  };
 
@@ -214,6 +220,15 @@ export async function quickCapture(
 	);
 
 	if (existing) {
+		// Stage 0 guard: appending to a collaborative doc would only touch
+		// documents.content and be silently overwritten by the Yjs mirror.
+		if (await hasCollabState(ctx.db, existing.id)) {
+			return {
+				ok: false,
+				code: DOCUMENT_IS_COLLABORATIVE,
+				message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+			};
+		}
 		const current = existingMarkdown(existing).trimEnd();
 		const next = current.length === 0 ? entryBlock : `${current}\n\n${entryBlock}`;
 		await saveMarkdownBody(ctx.db, ctx.actor, existing.id, next);
@@ -306,6 +321,15 @@ export async function journalAppend(
 
 	const existing = await findDocInCollection(ctx.db, ctx.auth.teamId, target, docTitle);
 	if (existing) {
+		// Stage 0 guard: appending to a collaborative doc would only touch
+		// documents.content and be silently overwritten by the Yjs mirror.
+		if (await hasCollabState(ctx.db, existing.id)) {
+			return {
+				ok: false,
+				code: DOCUMENT_IS_COLLABORATIVE,
+				message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+			};
+		}
 		const current = existingMarkdown(existing).trimEnd();
 		const next = current.length === 0 ? entryBlock : `${current}\n\n${entryBlock}`;
 		await saveMarkdownBody(ctx.db, ctx.actor, existing.id, next);

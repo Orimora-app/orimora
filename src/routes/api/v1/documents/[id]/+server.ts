@@ -29,6 +29,11 @@ import {
 	dispatchDocumentPublishedNotifications,
 } from '$lib/server/services/notify';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
+import {
+	hasCollabState,
+	DOCUMENT_IS_COLLABORATIVE,
+	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+} from '$lib/server/collaboration/collab-state';
 import { hasScope } from '$lib/server/services/api-keys';
 import {
 	loadAccessMap,
@@ -114,6 +119,17 @@ export const PATCH: RequestHandler = async (event) => {
 		}
 	}
 	const hadPublished = existing.publishedAt != null;
+
+	// Stage 0 guard (audit/2026-06-27-mcp-collab-write-yjs-design.md): refuse body
+	// writes to a collaboratively edited document — they would only touch
+	// documents.content and be silently overwritten by the Yjs mirror.
+	// Title/published/tags-only edits are not body writes and stay allowed.
+	if ((content !== undefined || text !== undefined) && (await hasCollabState(db, id))) {
+		return json(
+			{ error: DOCUMENT_IS_COLLABORATIVE, message: DOCUMENT_IS_COLLABORATIVE_MESSAGE },
+			{ status: 409 }
+		);
+	}
 
 	let bodyUpdated = false;
 	if (content !== undefined) {

@@ -28,6 +28,11 @@ import {
 	restoreDocument,
 } from '$lib/server/services/documents';
 import {
+	hasCollabState,
+	DOCUMENT_IS_COLLABORATIVE,
+	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+} from '$lib/server/collaboration/collab-state';
+import {
 	emitDocumentCreated,
 	emitDocumentContentUpdated,
 } from '$lib/server/services/document-events';
@@ -82,6 +87,24 @@ function jsonText(data: unknown): { type: 'text'; text: string } {
 /** Standard MCP tool-error envelope. */
 function toolError(text: string) {
 	return { content: [{ type: 'text' as const, text }], isError: true as const };
+}
+
+/**
+ * Stage 0 guard envelope (audit/2026-06-27-mcp-collab-write-yjs-design.md):
+ * external body write blocked on a collaboratively edited document. Mirrors the
+ * machine-readable `{ status, code, message }` shape used by HEADING_NOT_FOUND.
+ */
+function collaborativeToolError() {
+	return {
+		content: [
+			jsonText({
+				status: 'error',
+				code: DOCUMENT_IS_COLLABORATIVE,
+				message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+			}),
+		],
+		isError: true as const,
+	};
 }
 
 /**
@@ -1174,6 +1197,8 @@ export async function createMcpServer(
 
 			const body = resolveDocumentBody({ markdown, text });
 			if (body.content || body.text !== undefined) {
+				// Stage 0 guard: don't silently lose a body write on a collaborative doc.
+				if (await hasCollabState(db, id)) return collaborativeToolError();
 				const docContent = (body.content ?? existing.content ?? {}) as object;
 				const docText = body.text ?? existing.text ?? '';
 				const saved = await saveDocumentContent(db, actor, id, docContent, docText);
@@ -1437,6 +1462,7 @@ export async function createMcpServer(
 				return { content: [loaded.error], isError: true };
 			}
 			const doc = loaded.doc;
+			if (await hasCollabState(db, id)) return collaborativeToolError();
 			const current = existingMarkdown(doc).trimEnd();
 			const next = current.length === 0 ? markdown : `${current}\n\n${markdown}`;
 			await saveMarkdownBody(id, next);
@@ -1487,6 +1513,7 @@ export async function createMcpServer(
 				return { content: [loaded.error], isError: true };
 			}
 			const doc = loaded.doc;
+			if (await hasCollabState(db, id)) return collaborativeToolError();
 			const current = existingMarkdown(doc).trimStart();
 			const next = current.length === 0 ? markdown : `${markdown}\n\n${current}`;
 			await saveMarkdownBody(id, next);
@@ -1543,6 +1570,7 @@ export async function createMcpServer(
 				return { content: [loaded.error], isError: true };
 			}
 			const doc = loaded.doc;
+			if (await hasCollabState(db, id)) return collaborativeToolError();
 			const current = existingMarkdown(doc);
 			const target = heading.trim().toLowerCase();
 			const lines = current.split('\n');
