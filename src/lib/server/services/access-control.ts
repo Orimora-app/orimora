@@ -22,7 +22,7 @@
  *   ownership to revoke their own write access.
  */
 
-import { and, eq, ne, or, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, ne, or, inArray, isNull, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { DbOrTx } from '$lib/server/db';
 import {
 	collections,
@@ -465,45 +465,65 @@ export interface AttachmentDocumentTarget extends DocumentReadTarget {
 	publishedAt: Date | null;
 }
 
+export interface AttachmentReadTarget {
+	teamId: string;
+	/** Public URL path as stored in document content, e.g. `/uploads/attachments/<team>/<file>`. */
+	urlPath: string;
+	/** The attachment row's linked document, if any — used only for the cookie path. */
+	ownerDoc: AttachmentDocumentTarget | null;
+}
+
 /**
  * Read-authorization for an attachment's bytes (the `/uploads/attachments/...`
  * file endpoint). Bridges the two caller kinds, fail-closed:
  *
- *  - **Cookie session** (`apiKey` absent): the team-default read model. An
- *    attachment with no owning document stays team-readable (e.g. team logos),
- *    matching the historical behaviour; otherwise `canReadDocument` decides
- *    (restricted-collection-aware).
- *  - **API key / folder-share token** (`apiKey` present): the SAME restrictions the
- *    v1 API enforces — `read` scope, `publishedOnly` (the owning document must be
- *    published), and the key's access map (`resolveDocumentAccess`, which honours
- *    document overrides and denies a null collection for restricted keys). A token
- *    NEVER falls through to the owner-true `canReadDocument` (that would defeat
- *    `publishedOnly`), and a dangling attachment (no owning document) is denied.
- *
- * `doc === null` means "no owning document" — either none is linked, or it was
- * deleted. Note: authorization is decided on the attachment row's owning document,
- * so a published document that reuses a draft's image (owning doc = the draft) is
- * not token-readable. That is fail-closed and acceptable.
+ *  - **Cookie session** (`apiKey` absent): the team-default read model on the
+ *    attachment's linked document. A dangling attachment (no linked document, e.g.
+ *    a team logo) stays team-readable, matching historical behaviour; otherwise
+ *    `canReadDocument` decides (restricted-collection-aware).
+ *  - **API key / folder-share token** (`apiKey` present): CONTENT-based — the token
+ *    may read the bytes iff the URL is referenced by the content of at least one
+ *    document it may read: `read` scope, `publishedOnly` ⇒ a *published* document,
+ *    and the key's access map (`resolveDocumentAccess` — honours doc overrides and
+ *    collection scope). It deliberately does NOT trust `attachments.documentId`:
+ *    that link is null/stale for AI-generated images, FK set-null on delete, and
+ *    cross-document reuse, which would wrongly deny a legitimately shared image.
+ *    A token never falls through to the owner-true cookie model.
  */
-export async function canReadAttachmentDocument(
+export async function canReadAttachment(
 	db: DbOrTx,
 	actor: { user: ReadAccessContext; apiKey?: ValidatedApiKey | null },
-	doc: AttachmentDocumentTarget | null
+	attachment: AttachmentReadTarget
 ): Promise<boolean> {
 	const apiKey = actor.apiKey ?? null;
 
 	if (apiKey) {
 		if (!hasScope(apiKey, 'read')) return false;
-		if (doc === null) return false;
-		if (apiKey.publishedOnly && doc.publishedAt === null) return false;
+
+		// Documents whose content references this attachment URL. Content is the
+		// canonical ProseMirror JSON (kept current from Yjs by the collab mirror);
+		// the src is stored as the relative urlPath, so a jsonb→text LIKE matches.
+		const conditions = [
+			eq(documents.teamId, attachment.teamId),
+			isNull(documents.deletedAt),
+			sql`${documents.content}::text LIKE ${'%' + attachment.urlPath + '%'}`,
+		];
+		if (apiKey.publishedOnly) conditions.push(isNotNull(documents.publishedAt));
+
+		const refs = await db
+			.select({ id: documents.id, collectionId: documents.collectionId })
+			.from(documents)
+			.where(and(...conditions))
+			.limit(100);
+		if (refs.length === 0) return false;
+
 		const map = await loadAccessMap(db, apiKey);
-		return canRead(resolveDocumentAccess(map, doc.id, doc.collectionId));
+		return refs.some((d) => canRead(resolveDocumentAccess(map, d.id, d.collectionId)));
 	}
 
-	// Cookie session: unchanged team-default model. A dangling attachment (no
-	// owning document, e.g. a team logo) stays team-readable.
-	if (doc === null) return true;
-	return canReadDocument(db, actor.user, doc);
+	// Cookie session: unchanged team-default model on the linked document.
+	if (attachment.ownerDoc === null) return true;
+	return canReadDocument(db, actor.user, attachment.ownerDoc);
 }
 
 /**

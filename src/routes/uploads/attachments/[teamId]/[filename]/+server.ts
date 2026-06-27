@@ -4,7 +4,7 @@ import { join, extname } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { attachments, documents } from '$lib/server/db/schema';
 import {
-	canReadAttachmentDocument,
+	canReadAttachment,
 	type AttachmentDocumentTarget,
 } from '$lib/server/services/access-control';
 import { getStorage } from '$lib/server/services/storage';
@@ -63,7 +63,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		doc = row ?? null;
 	}
 
-	const readable = await canReadAttachmentDocument(
+	const readable = await canReadAttachment(
 		locals.db,
 		{
 			user: {
@@ -73,7 +73,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			},
 			apiKey: locals.apiKey,
 		},
-		doc
+		{ teamId, urlPath, ownerDoc: doc }
 	);
 	if (!readable) return new Response('Not Found', { status: 404 });
 

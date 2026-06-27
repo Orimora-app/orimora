@@ -1,26 +1,52 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { canReadAttachmentDocument, type AttachmentDocumentTarget } from './access-control';
+import { canReadAttachment } from './access-control';
 import { createCollection } from './collections';
+import { createDocument } from './documents';
 import { createApiKey } from './api-keys';
-import { apiKeyCollectionScopes } from '$lib/server/db/schema';
+import { apiKeyCollectionScopes, documents } from '$lib/server/db/schema';
 import type { ValidatedApiKey } from './api-keys';
 
 /**
- * Read-authorization for attachment bytes (the `/uploads/attachments/...` file
- * endpoint), covering BOTH caller kinds. The folder-share-token path must enforce
- * scope + publishedOnly + the key's access map — never the owner-true cookie model
- * (that would defeat publishedOnly and leak draft/out-of-scope images: IDOR).
+ * Read-authorization for attachment bytes (`/uploads/attachments/...`).
+ *
+ * The folder-share-token path is CONTENT-based: it must grant access iff the URL
+ * is referenced by a document the token may read (published + in scope) — NOT via
+ * attachments.documentId, which is null/stale for AI images, deletes and cross-doc
+ * reuse. It must never use the owner-true cookie model (that would defeat
+ * publishedOnly and leak draft/out-of-scope images: IDOR).
  */
-describe('canReadAttachmentDocument', () => {
+describe('canReadAttachment', () => {
 	const { getDb } = useTestTransaction();
 
 	let teamId: string;
 	let userId: string;
 	let scopedCollectionId: string;
 	let otherCollectionId: string;
-	/** A real api_keys row id so the FK on api_key_collection_scopes holds. */
 	let restrictedKeyId: string;
+
+	// Distinct URLs per scenario so seeded docs don't satisfy each other's checks.
+	let urlPublishedScoped: string;
+	let urlDraftScoped: string;
+	let urlPublishedOther: string;
+	const urlUnreferenced = '/uploads/attachments/team/never-referenced.png';
+
+	async function mkDoc(collectionId: string, src: string, published: boolean): Promise<void> {
+		const doc = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Doc ' + src,
+			content: { type: 'doc', content: [{ type: 'image', attrs: { src } }] },
+		});
+		if (published) {
+			await getDb()
+				.update(documents)
+				.set({ publishedAt: new Date() })
+				.where(eq(documents.id, doc.id));
+		}
+	}
 
 	beforeAll(async () => {
 		const db = getDb();
@@ -35,6 +61,14 @@ describe('canReadAttachmentDocument', () => {
 			await createCollection(db, { name: 'Other', teamId, createdById: userId })
 		).id;
 
+		urlPublishedScoped = `/uploads/attachments/${teamId}/pub-scoped.png`;
+		urlDraftScoped = `/uploads/attachments/${teamId}/draft-scoped.png`;
+		urlPublishedOther = `/uploads/attachments/${teamId}/pub-other.png`;
+
+		await mkDoc(scopedCollectionId, urlPublishedScoped, true);
+		await mkDoc(scopedCollectionId, urlDraftScoped, false);
+		await mkDoc(otherCollectionId, urlPublishedOther, true);
+
 		const key = await createApiKey(db, userId, teamId, 'Folder share', ['read']);
 		restrictedKeyId = key.id;
 		await db.insert(apiKeyCollectionScopes).values({
@@ -44,21 +78,7 @@ describe('canReadAttachmentDocument', () => {
 		});
 	});
 
-	function docTarget(
-		collectionId: string | null,
-		opts: { published?: boolean; createdById?: string | null } = {}
-	): AttachmentDocumentTarget {
-		return {
-			id: '00000000-0000-4000-8000-0000000000aa',
-			collectionId,
-			createdById: opts.createdById ?? userId,
-			publishedAt: opts.published ? new Date() : null,
-		};
-	}
-
-	const cookie = () => ({ user: { userId, teamId, isSystemAdmin: false } });
-
-	function token(over: Partial<ValidatedApiKey>) {
+	function token(over: Partial<ValidatedApiKey> = {}) {
 		const apiKey: ValidatedApiKey = {
 			id: restrictedKeyId,
 			userId,
@@ -70,59 +90,62 @@ describe('canReadAttachmentDocument', () => {
 		};
 		return { user: { userId, teamId, isSystemAdmin: false }, apiKey };
 	}
-	const restrictedToken = (publishedOnly: boolean) => token({ publishedOnly });
+	const cookie = () => ({ user: { userId, teamId, isSystemAdmin: false } });
+	const target = (urlPath: string) => ({ teamId, urlPath, ownerDoc: null });
 
-	// ── Cookie sessions (unchanged behaviour) ──────────────────────────────────
+	// ── Folder-share / API-key token (content-based) ────────────────────────────
 
-	it('cookie: a dangling attachment (no owning doc) stays team-readable', async () => {
-		expect(await canReadAttachmentDocument(getDb(), cookie(), null)).toBe(true);
+	it('grants a URL referenced by a published document in a scoped collection', async () => {
+		expect(await canReadAttachment(getDb(), token(), target(urlPublishedScoped))).toBe(true);
 	});
 
-	it('cookie: the document owner can read', async () => {
-		const doc = docTarget(otherCollectionId, { createdById: userId });
-		expect(await canReadAttachmentDocument(getDb(), cookie(), doc)).toBe(true);
+	it('denies a URL referenced only by an unpublished document (publishedOnly)', async () => {
+		expect(await canReadAttachment(getDb(), token(), target(urlDraftScoped))).toBe(false);
 	});
 
-	// ── Folder-share / API-key token ───────────────────────────────────────────
+	it('denies a URL referenced only by a document outside the token scope', async () => {
+		expect(await canReadAttachment(getDb(), token(), target(urlPublishedOther))).toBe(false);
+	});
 
-	it('token without the read scope is denied', async () => {
-		const actor = token({ scopes: [] });
+	it('denies a URL no document references', async () => {
+		expect(await canReadAttachment(getDb(), token(), target(urlUnreferenced))).toBe(false);
+	});
+
+	it('denies a token without the read scope', async () => {
 		expect(
-			await canReadAttachmentDocument(
-				getDb(),
-				actor,
-				docTarget(scopedCollectionId, { published: true })
-			)
+			await canReadAttachment(getDb(), token({ scopes: [] }), target(urlPublishedScoped))
 		).toBe(false);
 	});
 
-	it('token is denied a dangling attachment (no owning doc)', async () => {
-		expect(await canReadAttachmentDocument(getDb(), restrictedToken(true), null)).toBe(false);
+	it('an unrestricted token reads any published reference (mirrors v1 full key)', async () => {
+		expect(
+			await canReadAttachment(
+				getDb(),
+				token({ restrictedMode: false }),
+				target(urlPublishedOther)
+			)
+		).toBe(true);
 	});
 
-	it('publishedOnly token is denied an unpublished document', async () => {
-		const doc = docTarget(scopedCollectionId, { published: false });
-		expect(await canReadAttachmentDocument(getDb(), restrictedToken(true), doc)).toBe(false);
+	// ── Cookie sessions (unchanged: linked-document model) ──────────────────────
+
+	it('cookie: a dangling attachment (no linked document) stays team-readable', async () => {
+		expect(await canReadAttachment(getDb(), cookie(), target(urlPublishedScoped))).toBe(true);
 	});
 
-	it('token reads a published document in a scoped collection', async () => {
-		const doc = docTarget(scopedCollectionId, { published: true });
-		expect(await canReadAttachmentDocument(getDb(), restrictedToken(true), doc)).toBe(true);
-	});
-
-	it('token is denied a document in a collection outside its scope', async () => {
-		const doc = docTarget(otherCollectionId, { published: true });
-		expect(await canReadAttachmentDocument(getDb(), restrictedToken(true), doc)).toBe(false);
-	});
-
-	it('restricted token is denied a document with no collection', async () => {
-		const doc = docTarget(null, { published: true });
-		expect(await canReadAttachmentDocument(getDb(), restrictedToken(true), doc)).toBe(false);
-	});
-
-	it('unrestricted token reads any published document (mirrors v1 full key)', async () => {
-		const actor = token({ restrictedMode: false });
-		const doc = docTarget(otherCollectionId, { published: true });
-		expect(await canReadAttachmentDocument(getDb(), actor, doc)).toBe(true);
+	it('cookie: the linked document owner can read', async () => {
+		const ownerDoc = {
+			id: '00000000-0000-4000-8000-0000000000aa',
+			collectionId: otherCollectionId,
+			createdById: userId,
+			publishedAt: null,
+		};
+		expect(
+			await canReadAttachment(getDb(), cookie(), {
+				teamId,
+				urlPath: urlPublishedOther,
+				ownerDoc,
+			})
+		).toBe(true);
 	});
 });

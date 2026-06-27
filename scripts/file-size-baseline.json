@@ -26,7 +26,7 @@
 		"src/lib/server/gamification/service.ts": 900,
 		"src/lib/server/mcp/server.ts": 1915,
 		"src/lib/server/queues/index.ts": 806,
-		"src/lib/server/services/access-control.ts": 697,
+		"src/lib/server/services/access-control.ts": 717,
 		"src/lib/server/services/backup.ts": 935,
 		"src/lib/server/services/collection-zip.ts": 555,
 		"src/lib/server/services/documents.ts": 2157,
