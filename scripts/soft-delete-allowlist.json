@@ -10,6 +10,7 @@
 		"src/lib/server/subscribers/git-mirror-folder.subscriber.ts": "Reads collectionId only, gated on the document.published event.",
 		"src/lib/server/services/access-control.ts": "Permission layer (buildDocumentReadAccessPredicate / canReadDocument / loadResourceOwnerInfo[Bulk]) is deliberately lifecycle-agnostic for BOTH documents and collections — callers compose isNull(deletedAt) (finding C3; restore needs trashed targets to pass the existence check). The export path that consumes it is deletedAt-filtered upstream (collection-zip.ts, SDL-17). To be unified in document/collectionRepository (Phase 3).",
 		"src/lib/server/services/backup.ts": "DR backup (runMarkdownExport) intentionally exports ALL collections incl. soft-deleted, system-actor scoped per row; a backup that dropped trash/retention rows would be defective (SDL-14). The inner documents query is deletedAt-filtered.",
+		"src/lib/server/services/attachment-gc.ts": "Mark-and-sweep GC (sweepDereferencedAttachments) must build its reference set from ALL documents + revisions incl. trash/archived — they are restorable, so a deletedAt filter would let GC delete attachments still referenced by recoverable docs (data loss on restore). Fail-safe by design (in doubt: keep the file).",
 		"src/routes/uploads/attachments/[teamId]/[filename]/+server.ts": "Permission-gated direct retrieval surface (canReadDocument), not a discovery surface; an authorized user may still fetch a trashed document's attachment binary until permanent delete."
 	}
 }
