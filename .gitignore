@@ -48,6 +48,7 @@ THIRD_PARTY_NOTICES.json
 
 # User uploads (runtime files, not part of source)
 static/uploads/
+uploads/
 
 # lean-ctx local tool state
 .lean-ctx/
