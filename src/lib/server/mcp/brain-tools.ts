@@ -22,11 +22,11 @@ import type { ValidatedApiKey } from '$lib/server/services/api-keys';
 import { hasScope } from '$lib/server/services/api-keys';
 import { documents } from '$lib/server/db/schema';
 import {
-	hasCollabState,
 	DOCUMENT_IS_COLLABORATIVE,
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
 } from '$lib/server/collaboration/collab-state';
-import { createDocument, listDocuments, saveDocumentContent } from '$lib/server/services/documents';
+import type { McpBodyService } from '$lib/server/mcp/body-service';
+import { createDocument, listDocuments } from '$lib/server/services/documents';
 import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
 import {
 	emitDocumentCreated,
@@ -41,11 +41,7 @@ import {
 	canWrite,
 	filterDocuments,
 } from '$lib/server/services/api-key-access';
-import {
-	markdownToTiptapJson,
-	tiptapJsonToMarkdown,
-	tiptapJsonToPlainText,
-} from '$lib/utils/markdown';
+import { markdownToTiptapJson, tiptapJsonToPlainText } from '$lib/utils/markdown';
 
 export interface BrainToolCtx {
 	db: DbOrTx;
@@ -53,6 +49,8 @@ export interface BrainToolCtx {
 	/** ADR 0003 § 7 — pre-built actor reused across the MCP session. */
 	actor: ServiceActor;
 	getAccessMap: () => Promise<AccessMap>;
+	/** Transport-aware body writer (in-process Port vs guarded legacy). */
+	bodyService: McpBodyService;
 }
 
 export type BrainToolResult =
@@ -105,24 +103,34 @@ async function findDocInCollection(
 	return row ?? null;
 }
 
-function existingMarkdown(doc: { content: unknown; text: string | null }): string {
-	return doc.content ? tiptapJsonToMarkdown(doc.content as object) : (doc.text ?? '');
-}
-
-async function saveMarkdownBody(
-	db: DbOrTx,
-	actor: ServiceActor,
+/**
+ * Appends a Markdown block to an existing doc through the transport-aware body
+ * service. Returns a BrainToolResult to surface directly on failure (collab
+ * guard), or null on success after firing the canonical update events. The
+ * service handles the read-modify-write (node-level for the Port, Markdown-level
+ * for the legacy path), so callers only pass the new block.
+ */
+async function appendBlock(
+	ctx: BrainToolCtx,
 	id: string,
-	newMarkdown: string
-): Promise<void> {
-	const content = markdownToTiptapJson(newMarkdown) as Record<string, unknown>;
-	const plain = tiptapJsonToPlainText(content);
-	const saved = await saveDocumentContent(db, actor, id, content, plain);
-	// A3-H-21: brain append paths (quick_capture / journal_append into an existing
-	// doc) must fire the canonical update event like every other write surface.
-	emitDocumentContentUpdated(db, actor.teamId, actor.userId, id);
-	// N-4: notify readers like the REST/v1 routes do (gated on a real change).
-	await dispatchDocumentUpdatedForActor(db, actor, id, saved?.contentChanged ?? false);
+	block: string
+): Promise<BrainToolResult | null> {
+	const outcome = await ctx.bodyService.append(ctx.actor, id, block);
+	if (outcome.status === 'collaborative') {
+		return {
+			ok: false,
+			code: DOCUMENT_IS_COLLABORATIVE,
+			message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+		};
+	}
+	if (outcome.status !== 'ok') {
+		// The doc was just located by findDocInCollection; a non-ok/non-collab
+		// outcome here is an unexpected race, not a client-correctable condition.
+		throw new Error(`brain append failed: ${outcome.status}`);
+	}
+	emitDocumentContentUpdated(ctx.db, ctx.actor.teamId, ctx.actor.userId, id);
+	await dispatchDocumentUpdatedForActor(ctx.db, ctx.actor, id, true);
+	return null;
 }
 
 function deriveTitle(content: string, fallback: string): string {
@@ -220,18 +228,8 @@ export async function quickCapture(
 	);
 
 	if (existing) {
-		// Stage 0 guard: appending to a collaborative doc would only touch
-		// documents.content and be silently overwritten by the Yjs mirror.
-		if (await hasCollabState(ctx.db, existing.id)) {
-			return {
-				ok: false,
-				code: DOCUMENT_IS_COLLABORATIVE,
-				message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
-			};
-		}
-		const current = existingMarkdown(existing).trimEnd();
-		const next = current.length === 0 ? entryBlock : `${current}\n\n${entryBlock}`;
-		await saveMarkdownBody(ctx.db, ctx.actor, existing.id, next);
+		const err = await appendBlock(ctx, existing.id, entryBlock);
+		if (err) return err;
 		return {
 			ok: true,
 			payload: {
@@ -321,18 +319,8 @@ export async function journalAppend(
 
 	const existing = await findDocInCollection(ctx.db, ctx.auth.teamId, target, docTitle);
 	if (existing) {
-		// Stage 0 guard: appending to a collaborative doc would only touch
-		// documents.content and be silently overwritten by the Yjs mirror.
-		if (await hasCollabState(ctx.db, existing.id)) {
-			return {
-				ok: false,
-				code: DOCUMENT_IS_COLLABORATIVE,
-				message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
-			};
-		}
-		const current = existingMarkdown(existing).trimEnd();
-		const next = current.length === 0 ? entryBlock : `${current}\n\n${entryBlock}`;
-		await saveMarkdownBody(ctx.db, ctx.actor, existing.id, next);
+		const err = await appendBlock(ctx, existing.id, entryBlock);
+		if (err) return err;
 		return {
 			ok: true,
 			payload: {

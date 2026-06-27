@@ -24,7 +24,7 @@
 		"src/lib/server/config.ts": 695,
 		"src/lib/server/email/index.ts": 504,
 		"src/lib/server/gamification/service.ts": 900,
-		"src/lib/server/mcp/server.ts": 1943,
+		"src/lib/server/mcp/server.ts": 1919,
 		"src/lib/server/queues/index.ts": 806,
 		"src/lib/server/services/access-control.ts": 717,
 		"src/lib/server/services/backup.ts": 935,

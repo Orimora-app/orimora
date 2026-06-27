@@ -17,6 +17,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { getDb } from '$lib/server/db';
 import { validateApiKey } from '$lib/server/services/api-keys';
 import { createMcpServer } from '$lib/server/mcp/server';
+import { createGuardedLegacyBodyService } from '$lib/server/mcp/body-service';
 
 const ORIMORA_API_KEY = process.env.ORIMORA_API_KEY;
 if (!ORIMORA_API_KEY) {
@@ -32,7 +33,12 @@ async function main() {
 		process.exit(1);
 	}
 
-	const { server, accessMap } = await createMcpServer(db, auth);
+	// stdio runs in a separate process from the Hocuspocus authority, so it must
+	// NOT open a second collaboration server. Until B2's RPC transport, body
+	// writes use the guarded-legacy service (refuses collaborative docs).
+	const { server, accessMap } = await createMcpServer(db, auth, {
+		bodyService: createGuardedLegacyBodyService(db),
+	});
 
 	const modeLabel = accessMap.restrictedMode
 		? `restricted (${accessMap.collections.size} collections, ${accessMap.documents.size} doc overrides)`

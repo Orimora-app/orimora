@@ -33,6 +33,7 @@ import {
 	todayJournalTitle,
 	type BrainToolCtx,
 } from './brain-tools';
+import { createGuardedLegacyBodyService } from './body-service';
 
 const SUFFIX = `brain-${Date.now()}`;
 
@@ -70,6 +71,7 @@ describe('Karpathy brain MCP tools (integration)', () => {
 			// focus on inbox/journal logic, not on permission paths.
 			actor: makeTestActor({ userId: key.userId, teamId: key.teamId, isSystemAdmin: true }),
 			getAccessMap: () => loadAccessMap(db, key),
+			bodyService: createGuardedLegacyBodyService(db),
 		};
 	}
 
@@ -379,6 +381,7 @@ describe('Karpathy brain MCP tools (integration)', () => {
 				auth: key,
 				actor: makeTestActor({ userId: excluded.id, teamId, isSystemAdmin: false }),
 				getAccessMap: () => loadAccessMap(db, key),
+				bodyService: createGuardedLegacyBodyService(db),
 			};
 
 			const res = await recentActivity(ctx, { days: 7, limit: 50 });

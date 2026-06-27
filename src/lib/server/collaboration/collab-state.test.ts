@@ -4,6 +4,7 @@ import { hasCollabState, DOCUMENT_IS_COLLABORATIVE } from './collab-state';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
 import { quickCapture, type BrainToolCtx } from '../mcp/brain-tools';
+import { createGuardedLegacyBodyService } from '../mcp/body-service';
 import { setBrainCollections } from '../services/teams';
 import { documents, yjsDocuments } from '../db/schema';
 import type { ValidatedApiKey } from '../services/api-keys';
@@ -99,6 +100,7 @@ describe('Stage 0 guard rejects external body writes on collaborative docs', () 
 			auth: writeKey,
 			actor: makeTestActor({ userId, teamId }),
 			getAccessMap: () => loadAccessMap(db, writeKey),
+			bodyService: createGuardedLegacyBodyService(db),
 		};
 	}
 

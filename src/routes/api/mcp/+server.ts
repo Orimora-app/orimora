@@ -18,6 +18,7 @@ import { isMcpOAuthEnabled } from '$lib/server/config';
 import { protectedResourceMetadataUrl } from '$lib/server/auth/oauth/discovery';
 import { validateOAuthAccessToken } from '$lib/server/auth/oauth/validate-token';
 import { createMcpServer } from '$lib/server/mcp/server';
+import { createInProcessBodyService } from '$lib/server/mcp/body-service';
 import { addSseHeartbeat } from '$lib/server/mcp/sse-heartbeat';
 import { logger } from '$lib/server/logger';
 import { checkRateLimit } from '$lib/server/rate-limit';
@@ -141,7 +142,11 @@ async function handleMcpRequest(request: Request, db: DB): Promise<Response> {
 	}
 
 	try {
-		const { server } = await createMcpServer(db, auth);
+		// HTTP-MCP runs in the app process with the Hocuspocus authority, so body
+		// writes go through the in-process Body-Command Port (CRDT-consistent).
+		const { server } = await createMcpServer(db, auth, {
+			bodyService: createInProcessBodyService(db),
+		});
 
 		const transport = new WebStandardStreamableHTTPServerTransport({
 			sessionIdGenerator: undefined,

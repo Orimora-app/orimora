@@ -21,17 +21,20 @@ import {
 	countDocuments,
 	createDocument,
 	updateDocument,
-	saveDocumentContent,
 	deleteDocument,
 	moveDocument,
 	copyDocument,
 	restoreDocument,
 } from '$lib/server/services/documents';
 import {
-	hasCollabState,
 	DOCUMENT_IS_COLLABORATIVE,
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
 } from '$lib/server/collaboration/collab-state';
+import {
+	createGuardedLegacyBodyService,
+	type McpBodyService,
+	type BodyWriteOutcome,
+} from '$lib/server/mcp/body-service';
 import {
 	emitDocumentCreated,
 	emitDocumentContentUpdated,
@@ -108,6 +111,33 @@ function collaborativeToolError() {
 }
 
 /**
+ * Maps a non-ok body-write outcome to its MCP error envelope; returns null on
+ * success. Pure — callers fire their own update events after a null result.
+ */
+function bodyErrorEnvelope(outcome: BodyWriteOutcome) {
+	switch (outcome.status) {
+		case 'ok':
+			return null;
+		case 'collaborative':
+			return collaborativeToolError();
+		case 'not_found':
+			return toolError('Document not found');
+		case 'heading_not_found':
+			return {
+				content: [
+					jsonText({
+						status: 'error',
+						code: 'HEADING_NOT_FOUND',
+						message:
+							'No heading found matching the requested text. Use append_to_document as a fallback, or check get_document for the exact heading text.',
+					}),
+				],
+				isError: true as const,
+			};
+	}
+}
+
+/**
  * Resolves Markdown (preferred) or plain-text input into the two storage columns
  * the editor expects: TipTap JSON `content` and plain `text`. If neither input is
  * given, returns `undefined` for both so the caller can decide the default.
@@ -140,7 +170,8 @@ export interface McpServerContext {
  */
 export async function createMcpServer(
 	db: DbOrTx,
-	auth: ValidatedApiKey
+	auth: ValidatedApiKey,
+	opts?: { bodyService?: McpBodyService }
 ): Promise<McpServerContext> {
 	// F-08-007: pull initial AccessMap through the per-process cache so
 	// repeated MCP requests for the same API key share one map for up to
@@ -167,6 +198,11 @@ export async function createMcpServer(
 		isSystemAdmin: ownerRow?.isSystemAdmin ?? false,
 		capabilities: ownerCapabilities,
 	};
+
+	// Transport-aware body writer: HTTP-MCP injects the in-process Port service;
+	// stdio defaults to the guarded-legacy service (no second Hocuspocus). See
+	// audit/2026-06-27-mcp-collab-write-yjs-design.md (E2).
+	const bodyService = opts?.bodyService ?? createGuardedLegacyBodyService(db);
 
 	function requireScope(scope: 'read' | 'write' | 'admin'): void {
 		if (!hasScope(auth, scope)) {
@@ -1196,19 +1232,12 @@ export async function createMcpServer(
 			}
 
 			const body = resolveDocumentBody({ markdown, text });
-			if (body.content || body.text !== undefined) {
-				// Stage 0 guard: don't silently lose a body write on a collaborative doc.
-				if (await hasCollabState(db, id)) return collaborativeToolError();
-				const docContent = (body.content ?? existing.content ?? {}) as object;
-				const docText = body.text ?? existing.text ?? '';
-				const saved = await saveDocumentContent(db, actor, id, docContent, docText);
-				// N-4: notify readers like the REST/v1 routes (gated on a real change).
-				await dispatchDocumentUpdatedForActor(
-					db,
-					actor,
-					id,
-					saved?.contentChanged ?? false
-				);
+			if (body.content !== undefined) {
+				const outcome = await bodyService.replace(actor, id, body.content);
+				const err = bodyErrorEnvelope(outcome);
+				if (err) return err;
+				// N-4: notify readers like the REST/v1 routes do.
+				await dispatchDocumentUpdatedForActor(db, actor, id, true);
 			}
 
 			const metaUpdate: Record<string, unknown> = {};
@@ -1320,27 +1349,6 @@ export async function createMcpServer(
 		if (!createIfMissing) return null;
 		const created = await createTag(db, actor, name.trim());
 		return created.id;
-	}
-
-	/** Serializes the existing document body to canonical Markdown for partial edits. */
-	function existingMarkdown(doc: { content: unknown; text: string | null }): string {
-		return doc.content ? tiptapJsonToMarkdown(doc.content as object) : (doc.text ?? '');
-	}
-
-	/**
-	 * Persists a new Markdown body for an existing document by converting to TipTap JSON
-	 * and plain text in one step. Returns the updated revision + updatedAt.
-	 */
-	async function saveMarkdownBody(id: string, newMarkdown: string) {
-		const content = markdownToTiptapJson(newMarkdown) as Record<string, unknown>;
-		const plain = tiptapJsonToPlainText(content);
-		const saved = await saveDocumentContent(db, actor, id, content, plain);
-		// A3-H-21: every partial-edit tool (append/prepend/insert_after_heading)
-		// routes through here, so emitting the canonical update event once covers
-		// them all — webhooks now fire for MCP body edits.
-		emitDocumentContentUpdated(db, actor.teamId, actor.userId, id);
-		// N-4: notify readers like the REST/v1 routes (gated on a real change).
-		await dispatchDocumentUpdatedForActor(db, actor, id, saved?.contentChanged ?? false);
 	}
 
 	server.registerTool(
@@ -1461,11 +1469,11 @@ export async function createMcpServer(
 			if (loaded.error) {
 				return { content: [loaded.error], isError: true };
 			}
-			const doc = loaded.doc;
-			if (await hasCollabState(db, id)) return collaborativeToolError();
-			const current = existingMarkdown(doc).trimEnd();
-			const next = current.length === 0 ? markdown : `${current}\n\n${markdown}`;
-			await saveMarkdownBody(id, next);
+			const outcome = await bodyService.append(actor, id, markdown);
+			const err = bodyErrorEnvelope(outcome);
+			if (err) return err;
+			emitDocumentContentUpdated(db, auth.teamId, auth.userId, id);
+			await dispatchDocumentUpdatedForActor(db, actor, id, true);
 			const updated = await findDocument(db, id, auth.teamId);
 
 			await logMcpMutation({
@@ -1512,11 +1520,11 @@ export async function createMcpServer(
 			if (loaded.error) {
 				return { content: [loaded.error], isError: true };
 			}
-			const doc = loaded.doc;
-			if (await hasCollabState(db, id)) return collaborativeToolError();
-			const current = existingMarkdown(doc).trimStart();
-			const next = current.length === 0 ? markdown : `${markdown}\n\n${current}`;
-			await saveMarkdownBody(id, next);
+			const outcome = await bodyService.prepend(actor, id, markdown);
+			const err = bodyErrorEnvelope(outcome);
+			if (err) return err;
+			emitDocumentContentUpdated(db, auth.teamId, auth.userId, id);
+			await dispatchDocumentUpdatedForActor(db, actor, id, true);
 			const updated = await findDocument(db, id, auth.teamId);
 
 			await logMcpMutation({
@@ -1569,43 +1577,11 @@ export async function createMcpServer(
 			if (loaded.error) {
 				return { content: [loaded.error], isError: true };
 			}
-			const doc = loaded.doc;
-			if (await hasCollabState(db, id)) return collaborativeToolError();
-			const current = existingMarkdown(doc);
-			const target = heading.trim().toLowerCase();
-			const lines = current.split('\n');
-			const headingRegex = /^(#{1,6})\s+(.*?)\s*$/;
-			let matchIdx = -1;
-			for (let i = 0; i < lines.length; i++) {
-				const line = lines[i];
-				if (line === undefined) continue;
-				const m = headingRegex.exec(line);
-				if (m && (m[2] ?? '').trim().toLowerCase() === target) {
-					matchIdx = i;
-					break;
-				}
-			}
-			if (matchIdx === -1) {
-				return {
-					content: [
-						jsonText({
-							status: 'error',
-							code: 'HEADING_NOT_FOUND',
-							message: `No heading found matching "${heading}". Use append_to_document as a fallback, or check get_document for the exact heading text.`,
-						}),
-					],
-					isError: true,
-				};
-			}
-			const before = lines.slice(0, matchIdx + 1).join('\n');
-			const after = lines
-				.slice(matchIdx + 1)
-				.join('\n')
-				.replace(/^\n+/, '');
-			const parts = [before, markdown];
-			if (after.length > 0) parts.push(after);
-			const next = parts.join('\n\n');
-			await saveMarkdownBody(id, next);
+			const outcome = await bodyService.insertAfterHeading(actor, id, heading, markdown);
+			const err = bodyErrorEnvelope(outcome);
+			if (err) return err;
+			emitDocumentContentUpdated(db, auth.teamId, auth.userId, id);
+			await dispatchDocumentUpdatedForActor(db, actor, id, true);
 			const updated = await findDocument(db, id, auth.teamId);
 
 			await logMcpMutation({
@@ -1634,7 +1610,7 @@ export async function createMcpServer(
 	// Thin wrappers around src/lib/server/mcp/brain-tools.ts so the bulk
 	// of the logic stays unit-testable in isolation. See docs/karpathy-brain.
 
-	const brainCtx = { db, auth, actor, getAccessMap };
+	const brainCtx = { db, auth, actor, getAccessMap, bodyService };
 
 	function brainResultToContent(result: Awaited<ReturnType<typeof brainQuickCapture>>): {
 		content: { type: 'text'; text: string }[];
