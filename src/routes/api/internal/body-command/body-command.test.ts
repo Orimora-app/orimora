@@ -13,6 +13,7 @@ interface Caller {
 	teamId: string;
 	scopes: string[];
 	restrictedMode?: boolean;
+	publishedOnly?: boolean;
 }
 
 function makeEvent(
@@ -144,6 +145,26 @@ describe('POST /api/internal/body-command — auth deny matrix', () => {
 					db: getDb(),
 					user: user(viewerUserId, teamId),
 					apiKey: apiKey(viewerUserId, teamId, ['write']),
+				}
+			)
+		);
+		expect(res.status).toBe(403);
+	});
+
+	it('403 for a published-only / folder-share token (never a write surface)', async () => {
+		const res = await POST(
+			makeEvent(
+				{ op: 'append', documentId: docId, markdown: 'x' },
+				{
+					db: getDb(),
+					user: user(adminUserId, teamId),
+					apiKey: {
+						id: 'k1',
+						userId: adminUserId,
+						teamId,
+						scopes: ['read', 'write'],
+						publishedOnly: true,
+					},
 				}
 			)
 		);

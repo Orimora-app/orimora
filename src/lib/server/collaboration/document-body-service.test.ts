@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getEditorSchema } from '$lib/editor-schema';
+import { ValidationError } from '../errors';
 import {
 	replaceContent,
 	appendContent,
@@ -107,5 +108,19 @@ describe('applyContentToYDoc (CRDT round-trip)', () => {
 		expect(nodeCount(projected.content)).toBe(1);
 		expect(projected.text).toContain('fresh');
 		expect(projected.text).not.toContain('old');
+	});
+
+	it('throws ValidationError on schema-invalid content (mapped to 422, not 500)', async () => {
+		const schema = getEditorSchema();
+		const ypm = await import('y-prosemirror');
+		const ydoc = ypm.prosemirrorJSONToYDoc(schema, doc(p('base')), 'prosemirror');
+		// Well-formed JSON but an unknown node type — nodeFromJSON throws; the Port
+		// must surface it as a ValidationError, before any Yjs mutation.
+		expect(() =>
+			applyContentToYDoc(ydoc, ypm, schema, () => ({
+				type: 'doc',
+				content: [{ type: 'totally_unknown_node' }],
+			}))
+		).toThrow(ValidationError);
 	});
 });

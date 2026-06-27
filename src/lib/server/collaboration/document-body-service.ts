@@ -127,9 +127,18 @@ export function applyContentToYDoc(
 	const fragment = doc.getXmlFragment('prosemirror');
 	const current = ypm.yDocToProsemirrorJSON(doc, 'prosemirror') as DocJson;
 	const next = mutate(current);
-	// nodeFromJSON validates the shape against the editor schema and throws on a
-	// malformed body — before any Yjs mutation, so a bad command is a no-op.
-	const pmNode = schema.nodeFromJSON(next);
+	// nodeFromJSON validates the shape against the editor schema — before any Yjs
+	// mutation, so a bad command is a no-op. It throws a plain ProseMirror error on
+	// schema-invalid (but well-formed) JSON; wrap it as a ValidationError so the
+	// boundary maps it to 422 instead of an unclassified 500.
+	let pmNode;
+	try {
+		pmNode = schema.nodeFromJSON(next);
+	} catch (err) {
+		throw new ValidationError('Document content is not valid for the editor schema', {
+			cause: err,
+		});
+	}
 	ypm.updateYFragment(doc, fragment, pmNode, { mapping: new Map(), isOMark: new Map() });
 	return deriveContentFromJSON(ypm.yDocToProsemirrorJSON(doc, 'prosemirror') as DocJson);
 }

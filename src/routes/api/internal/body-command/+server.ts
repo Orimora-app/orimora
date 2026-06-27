@@ -50,6 +50,11 @@ export const POST: RequestHandler = async (event) => {
 	const apiKey = event.locals.apiKey;
 	// stdio channel: API-key only. Cookie callers use the editor / v1 surfaces.
 	if (!apiKey) return jsonError(401, 'API key required');
+	// Defense-in-depth: published-only / folder-share tokens are a read surface and
+	// must never reach a write path, regardless of scope (that credential class is
+	// reviewed separately — design doc §13.5). The write-scope check below also
+	// blocks them, but reject explicitly so the invariant is local and obvious.
+	if (apiKey.publishedOnly) return jsonError(403, 'This token cannot write documents');
 
 	const db = event.locals.db;
 	if (!(await isMcpEnabled(db, user.teamId))) {
