@@ -473,3 +473,87 @@ Gemeinsame Gate-Compliance (alle PRs): `yarn lint` (repo-boundary/layering/soft-
 PR A → PR B1 → PR B2, je grün durch CI (lint/typecheck/unit/integration/e2e/security/build) bevor der nächste
 startet. Stufe 2 (Content = reine Projektion) und Stufe 3 (Editor-Body → Yjs-only, Metadaten → `body-changed`)
 folgen als getrennte, separat geplante PRs mit Sign-off — **nicht** Teil dieses Plans.
+
+> **Status (2026-06-27):** PR A + **PR B1 sind auf `dev` ausgeliefert** (HTTP-MCP + REST v1 schreiben über den
+> Port; stdio bleibt geguarded). **PR B2 wird umgeordnet** — es hängt jetzt hinter der Auth-Vereinheitlichung
+> (§13), weil B2s Endpoint denselben API-Key-Actor braucht.
+
+---
+
+## 13. Auth-Modell-Vereinheitlichung (entdeckt bei B2)
+
+### 13.1 Problem — zwei konkurrierende Modelle für API-Key-Writes
+
+Beim B2-Design aufgedeckt: der Code autorisiert API-Key-Writes auf **zwei** widersprüchliche Arten.
+
+- **Modell A — „Key handelt als Owner" (MCP).** `createMcpServer` baut den Actor mit `loadUserCapabilities`
+  → der Key erbt die **aktuellen** Owner-Capabilities, eingegrenzt durch Scope + accessMap.
+- **Modell B — „Key = Scope" (REST v1, dokumentiert).** `requireApiOrCapability` autorisiert API-Keys nur über
+  den Scope; `toServiceActor` gibt API-Keys bewusst **leere** Caps. Capability ist ein reines Cookie-Konzept.
+
+**Der Bug:** `assertResourceAccess` wirft `NO_CAPABILITY` bei leeren Caps **unbedingt** (vor dem Owner-Bypass,
+`access-control.ts:170`), und `saveDocumentContent`/der Port übergeben `{capability:'document.create'}`. Damit
+laufen v1-Body-Writes per API-Key real in 403 — v1 ist **weder** sauber A **noch** B, sondern kaputt. Schlimmer:
+Modell B ist eine **Eskalation** — ein write-scoped Key schreibt auch dann, wenn sein Owner die Capability nicht
+(mehr) hat (stale privilege via Key).
+
+### 13.2 Entscheidung E6 — auf Modell A vereinheitlichen
+
+**Eine Regel:** _Scope = Credential-/Transport-Auth (Route-Ebene). Capability + ACL = Domänen-Auth (Service-
+Ebene, über den Actor)._ Überall wo ein `kb_`-API-Key autorisiert wird, bauen wir den Actor mit geladenen
+Owner-Caps (`serviceActorForApiKey`); die Route prüft den Scope; die Services erzwingen Capability+ACL
+einheitlich. Damit gilt für **jeden** API-Key-Write: `Scope ∩ Owner-Capabilities(jetzt) ∩ accessMap ∩
+Resource-ACL` — ein Key kann nie mehr als sein Owner aktuell darf. Modell A ist strikt sicherer als B
+(korrektes Revocation, keine stale/scope-Eskalation) und vereinheitlicht MCP/v1/B2 auf **einem** Modell.
+
+Bestätigte Detail-Entscheidungen:
+
+- **F-04-002 bleibt zu:** der Capability-Check für **Cookie**-Caller bleibt an der Route (Defense-in-Depth);
+  die Service-Ebene kommt zusätzlich dazu. Kein Aufweichen des Audit-Fixes.
+- **Scope-Grenze:** nur `kb_`-API-Keys. Folder-Share-Tokens und SCIM bleiben unangetastet (§13.5).
+- **Reihenfolge:** Auth-Vereinheitlichung **vor** B2 (Fundament zuerst).
+- **Perf:** Caps werden **on-demand nur bei mutierenden Ops** geladen (nicht bei Reads) — der ADR-0004-Pfad,
+  keine Read-Path-Regression.
+
+### 13.3 Trade-off E7 — und sein Escape (Ownership-Transfer, ans Ende)
+
+Modell A koppelt die Key-Macht an die **aktuellen** Owner-Capabilities: Owner-Herabstufung entzieht den Keys
+sofort die entsprechende Macht. Das ist **korrektes Revocation-Verhalten** (Sicherheitsgewinn), bricht aber
+Integrationen, deren Key-Owner die zum Scope passende Capability nicht (mehr) hat. **Muss dokumentiert werden**
+(Changelog + Doku + ADR).
+
+**Escape:** ein **proaktiver, auditierter Ownership-Transfer** für API-Keys (Key auf einen geeigneten Owner
+übertragen), mit allen Sicherheitsmaßnahmen — **Double-Opt-in** (aktueller Owner/Admin initiiert, neuer Owner
+akzeptiert), Audit-Log, kein Secret-Leak (Secret bleibt, nur der Owner/Caps-Bezug wechselt), optional Re-Scope
+beim Transfer. Als **eigener PR am Ende des Plans**.
+
+> **Kritische Einordnung:** Der Ownership-Transfer ist die pragmatische Linderung. Der _eigentliche_
+> architektonische Antwort für owner-unabhängige Integrationen ist ein **Service-Account / Team-owned-Key**-
+> Konzept (Key gehört dem Team, nicht einer Person). Das ist ein größeres Feature und bewusst **nicht** Teil
+> dieses Plans — nur als Zielbild notiert.
+
+### 13.4 Sequenzierter Plan
+
+1. **Scout (read-only, zuerst):** vollständige Karte aller `kb_`-Schreibflächen — jede `/api/v1/*`-Route, jede
+   `requireApiOrCapability`/`toServiceActor`-Stelle, welche Services capability-gaten. Liefert eine
+   endpoint-by-endpoint Migrations-Liste zum **Sign-off vor Code**.
+2. **PR „auth-unify" (Fundament, `security:`):** `serviceActorForApiKey`-Helper; `createMcpServer` darauf
+   refaktoriert (DRY); **alle** v1-Endpoints auf geladene Owner-Caps; Scope-Checks bleiben; **ADR 0005**
+   dokumentiert das eine Modell und supersedet den betroffenen Teil von ADR 0004. Voll-Matrix Deny-Tests pro
+   Endpoint (kein Scope→403, accessMap-restricted→403, Owner ohne Cap→403, fremdes Team→404, Cookie-Viewer kann
+   nicht schreiben — F-04-002). Fixt zugleich den v1-Body-Write aus B1 (3a) korrekt.
+3. **PR B2:** stdio-RPC-Endpoint auf dem etablierten Modell (nutzt `serviceActorForApiKey`).
+4. **`/security-review`** über den gesamten Branch.
+5. **PR „apikey-ownership-transfer":** der Escape aus E7 (Double-Opt-in, Audit, Sicherheitsmaßnahmen) +
+   Doku/Changelog des Trade-offs.
+
+**Execution-Risiko (kritisch):** die Breite der v1-Änderung kann F-04-002/IDOR wieder aufreißen — deshalb
+Scout + Per-Endpoint-Test-Matrix + Security-Review als harte Gates, kein „großer Wurf in einem Commit".
+
+### 13.5 Spätere Untersuchung (dokumentiert, nicht in diesem Plan)
+
+- **Folder-Share-Tokens** (`canReadAttachment`, publishedOnly) und **SCIM-Tokens** sind **eigene Credential-
+  Klassen** mit eigener Auth — sehr wahrscheinlich zu Recht eigene Modelle, **nicht** in Modell A zu zwingen.
+  Separat prüfen, ob ihre Autorisierung kohärent ist; hier bewusst ausgeklammert.
+- **v1 ist nach der Vereinheitlichung vollständig Modell A** (Body **und** rename/publish/delete) — das frühere
+  „halbgar"-Risiko (Mischverhältnis innerhalb v1) ist damit aufgelöst, nicht vertagt.
