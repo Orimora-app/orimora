@@ -699,6 +699,91 @@ function stableStringify(value: unknown): string {
 	return `{${body}}`;
 }
 
+/** The document body fields a content update writes and the metadata it bumps. */
+export interface ContentUpdateResult {
+	id: string;
+	updatedAt: Date;
+	revision: number;
+}
+
+/**
+ * Writes a content update + its metadata atomically: bumps `revision`, snapshots
+ * the PREVIOUS version (throttled), prunes excess revisions and rebuilds the
+ * backlink index — all on the caller's `tx`. Extracted from `saveDocumentContent`
+ * so the Body-Command Port (CRDT writers) records the same metadata without
+ * duplicating the logic. `previous` is the row state read BEFORE the update; the
+ * snapshot stores it as the prior revision.
+ *
+ * Writes `content`/`text` too, so it doubles as the read-after-write content
+ * write-through for the Port (C6). Does NOT enforce access — callers assert that
+ * before invoking (saveDocumentContent + the Port both do).
+ */
+export async function recordContentUpdate(
+	tx: Db,
+	actor: ServiceActor,
+	id: string,
+	content: object,
+	text: string,
+	previous: { title: string; content: unknown; revision: number }
+): Promise<ContentUpdateResult | null> {
+	const [updated] = await tx
+		.update(documents)
+		.set({
+			content,
+			text,
+			lastModifiedById: actor.userId,
+			revision: sql`${documents.revision} + 1`,
+			updatedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(documents.id, id),
+				eq(documents.teamId, actor.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
+		.returning({
+			id: documents.id,
+			updatedAt: documents.updatedAt,
+			revision: documents.revision,
+		});
+
+	if (!updated) return null;
+
+	// Create revision snapshot at most once per throttle interval
+	const throttleCutoff = new Date(Date.now() - REVISION_THROTTLE_MS);
+	const [recentRevision] = await tx
+		.select({ id: documentRevisions.id })
+		.from(documentRevisions)
+		.where(
+			and(
+				eq(documentRevisions.documentId, id),
+				gt(documentRevisions.createdAt, throttleCutoff)
+			)
+		)
+		.limit(1);
+
+	if (!recentRevision) {
+		await tx.insert(documentRevisions).values({
+			documentId: id,
+			teamId: actor.teamId,
+			title: previous.title,
+			content: previous.content as object,
+			revision: previous.revision,
+			createdById: actor.userId,
+		});
+
+		await pruneExcessRevisions(tx, id, actor.teamId);
+	}
+
+	// A3-H-20: keep the backlink/wikilink index in sync on the SAME tx as the
+	// content bump — atomic, and inherited by every caller (cookie route, v1
+	// API, MCP) instead of being duplicated per route.
+	await updateDocumentLinks(tx, id, actor.teamId, JSON.stringify(content));
+
+	return updated;
+}
+
 export async function saveDocumentContent(
 	db: Db,
 	actor: ServiceActor,
@@ -743,61 +828,12 @@ export async function saveDocumentContent(
 	// permanent gaps in the revision timeline). `db.transaction` degrades to a
 	// SAVEPOINT when `db` is already a transaction.
 	return db.transaction(async (tx) => {
-		const [updated] = await tx
-			.update(documents)
-			.set({
-				content,
-				text,
-				lastModifiedById: actor.userId,
-				revision: sql`${documents.revision} + 1`,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(documents.id, id),
-					eq(documents.teamId, actor.teamId),
-					isNull(documents.deletedAt)
-				)
-			)
-			.returning({
-				id: documents.id,
-				updatedAt: documents.updatedAt,
-				revision: documents.revision,
-			});
-
+		const updated = await recordContentUpdate(tx, actor, id, content, text, {
+			title: currentDoc.title,
+			content: currentDoc.content,
+			revision: currentDoc.revision,
+		});
 		if (!updated) return null;
-
-		// Create revision snapshot at most once per throttle interval
-		const throttleCutoff = new Date(Date.now() - REVISION_THROTTLE_MS);
-		const [recentRevision] = await tx
-			.select({ id: documentRevisions.id })
-			.from(documentRevisions)
-			.where(
-				and(
-					eq(documentRevisions.documentId, id),
-					gt(documentRevisions.createdAt, throttleCutoff)
-				)
-			)
-			.limit(1);
-
-		if (!recentRevision) {
-			await tx.insert(documentRevisions).values({
-				documentId: id,
-				teamId: actor.teamId,
-				title: currentDoc.title,
-				content: currentDoc.content as object,
-				revision: currentDoc.revision,
-				createdById: actor.userId,
-			});
-
-			await pruneExcessRevisions(tx, id, actor.teamId);
-		}
-
-		// A3-H-20: keep the backlink/wikilink index in sync on the SAME tx as the
-		// content bump — atomic, and inherited by every caller (cookie route, v1
-		// API, MCP) instead of being duplicated per route.
-		await updateDocumentLinks(tx, id, actor.teamId, JSON.stringify(content));
-
 		return { ...updated, contentChanged };
 	});
 }

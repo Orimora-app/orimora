@@ -1,7 +1,7 @@
 import { Server } from '@hocuspocus/server';
 import { Database } from '@hocuspocus/extension-database';
 import { Throttle } from '@hocuspocus/extension-throttle';
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { onAuthenticatePayload, fetchPayload, storePayload } from '@hocuspocus/server';
 import type { Doc as YDoc } from 'yjs';
 import type { IncomingMessage } from 'node:http';
@@ -22,8 +22,7 @@ import { loadUserCapabilities } from '../services/capabilities';
 import { isMfaGateBlocking } from '../services/mfa-enforcement';
 import { registerCollabConnection, unregisterCollabConnection } from './connection-registry';
 import { isAllowedOrigin } from '../utils/origin';
-import { checkYjsStateSize } from './yjs-state-size-guard';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { deriveContentFromYDoc, persistContent, persistYState } from './body-projection';
 
 const SESSION_COOKIE_NAME = 'session';
 
@@ -234,13 +233,7 @@ export async function mirrorYStateToDocumentContent(
 	documentId: string,
 	ydoc: YDoc
 ): Promise<void> {
-	const { yDocToProsemirrorJSON } = await import('y-prosemirror');
-	const content = yDocToProsemirrorJSON(ydoc, 'prosemirror');
-	const text = tiptapJsonToPlainText(content);
-	await db
-		.update(documents)
-		.set({ content, text, updatedAt: new Date() })
-		.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)));
+	await persistContent(db, documentId, await deriveContentFromYDoc(ydoc));
 }
 
 // HMR-safe singletons via globalThis (Vite re-evaluates modules on HMR)
@@ -458,7 +451,7 @@ export function getCollaborationServer(): Server {
 					// defence — this branch keeps a malicious update from
 					// even reaching the round-trip and prevents a noisy
 					// constraint-violation in the Postgres log per write.
-					const sizeCheck = checkYjsStateSize(buf, config.collabMaxYjsStateBytes);
+					const sizeCheck = await persistYState(db, payload.documentName, buf);
 					if (!sizeCheck.ok) {
 						logger.warn('Yjs state exceeds size limit, dropping update', {
 							documentId: payload.documentName,
@@ -467,18 +460,6 @@ export function getCollaborationServer(): Server {
 						});
 						return;
 					}
-
-					await db
-						.insert(yjsDocuments)
-						.values({
-							documentId: payload.documentName,
-							state: buf,
-							updatedAt: new Date(),
-						})
-						.onConflictDoUpdate({
-							target: yjsDocuments.documentId,
-							set: { state: buf, updatedAt: new Date() },
-						});
 
 					// C2: mirror the live Yjs state into the canonical `documents.content`
 					// so readers (export, git-mirror, search, attachment GC) never act on
