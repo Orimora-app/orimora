@@ -60,7 +60,11 @@ const COLLABORATIVE: BodyWriteOutcome = { status: 'collaborative' };
  * `opts.server` injects a test-bound collaboration server.
  */
 export function createInProcessBodyService(db: DbOrTx, opts?: { server?: Server }): McpBodyService {
-	const portOpts = opts?.server ? { server: opts.server } : undefined;
+	// origin 'mcp' tags every write for the collaborative-history log (Option C).
+	const portOpts: { server?: Server; origin: 'mcp' } = {
+		origin: 'mcp',
+		...(opts?.server ? { server: opts.server } : {}),
+	};
 	return {
 		async replace(actor, id, content) {
 			return (await replaceDocumentBody(db, actor, id, content, portOpts)) ? OK : NOT_FOUND;

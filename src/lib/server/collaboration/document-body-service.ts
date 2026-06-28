@@ -26,6 +26,8 @@ import { getEditorSchema } from '$lib/editor-schema';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
 import { assertResourceAccess, type ServiceActor } from '$lib/server/services/access-control';
 import { persistContent, recordContentUpdate } from '$lib/server/services/documents';
+import { appendDocumentUpdate, getLoggedStateVector } from '$lib/server/services/document-history';
+import type { DocumentUpdateOrigin } from '$lib/server/db/schema';
 import { ValidationError } from '$lib/server/errors';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, persistYState, type ProjectedBody } from './body-projection';
@@ -44,6 +46,11 @@ export type BodyMutation = (current: DocJson) => DocJson;
  */
 export interface BodyCommandOptions {
 	server?: Server;
+	/**
+	 * Where this write came from — recorded in the collaborative-history log
+	 * (Option C). External writers pass their surface; defaults to `'rest'`.
+	 */
+	origin?: DocumentUpdateOrigin;
 }
 
 /** Thrown by {@link insertAfterHeadingContent} when no heading matches. */
@@ -176,16 +183,26 @@ export async function applyBodyCommand(
 	const Y = await import('yjs');
 	const schema = getEditorSchema();
 
+	// History delta must be relative to what is already LOGGED (not the doc's
+	// loaded base), so the log stays self-contained: `null` → this is the first
+	// entry, record the full genesis state; else record only the new delta.
+	const loggedSV = await getLoggedStateVector(db, documentId, actor.teamId);
+
 	const server = opts?.server ?? getCollaborationServer();
 	const conn = await server.hocuspocus.openDirectConnection(documentId);
 	let projected: ProjectedBody | undefined;
 	let stateBuf: Buffer | undefined;
+	let deltaBuf: Buffer | undefined;
 	try {
 		await conn.transact((doc) => {
 			projected = applyContentToYDoc(doc, ypm, schema, mutate);
 			stateBuf = Buffer.from(Y.encodeStateAsUpdate(doc));
+			// Delta vs the logged cumulative state (full genesis state if log empty).
+			deltaBuf = Buffer.from(
+				loggedSV ? Y.encodeStateAsUpdate(doc, loggedSV) : Y.encodeStateAsUpdate(doc)
+			);
 		});
-		if (!projected || !stateBuf) {
+		if (!projected || !stateBuf || !deltaBuf) {
 			throw new ValidationError('Body command produced no result');
 		}
 
@@ -199,6 +216,7 @@ export async function applyBodyCommand(
 			);
 		}
 		const projectedBody = projected;
+		const historyDelta = deltaBuf;
 		await db.transaction(async (tx) => {
 			// Content via the projection writer (single owner) — fresh for C6 — then
 			// the metadata bump on the same tx.
@@ -207,6 +225,16 @@ export async function applyBodyCommand(
 				title: currentRow.title,
 				content: currentRow.content,
 				revision: currentRow.revision,
+			});
+			// Collaborative history (Option C): record this external write as an
+			// attributed delta. Exact author (the actor) + origin — no double-count
+			// (the editor store-hook capture coordinates via the shared SV cursor).
+			await appendDocumentUpdate(tx, {
+				documentId,
+				teamId: actor.teamId,
+				update: historyDelta,
+				authorUserId: actor.userId,
+				origin: opts?.origin ?? 'rest',
 			});
 		});
 	} finally {

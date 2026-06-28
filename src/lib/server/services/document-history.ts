@@ -92,6 +92,36 @@ export async function reconstructDocumentAt(
 	}
 }
 
+/**
+ * The Yjs **state vector** of everything currently in the history log for a
+ * document (replays the log to a fresh doc). `null` if the log is empty. Writers
+ * compute their history delta relative to THIS — not the live doc's loaded base —
+ * so the log stays self-contained (the first entry is a full genesis state, every
+ * later entry a delta on top). Team-scoped. O(log) for now; Phase 2 snapshots
+ * bound it, and an in-memory cursor will cache it for the hot path.
+ */
+export async function getLoggedStateVector(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string
+): Promise<Buffer | null> {
+	const rows = await db
+		.select({ update: documentUpdates.update })
+		.from(documentUpdates)
+		.where(and(eq(documentUpdates.documentId, documentId), eq(documentUpdates.teamId, teamId)))
+		.orderBy(asc(documentUpdates.seq));
+	if (rows.length === 0) return null;
+
+	const Y = await import('yjs');
+	const doc = new Y.Doc();
+	try {
+		for (const r of rows) Y.applyUpdate(doc, r.update);
+		return Buffer.from(Y.encodeStateVector(doc));
+	} finally {
+		doc.destroy();
+	}
+}
+
 export interface DocumentUpdateLogEntry {
 	seq: number;
 	authorUserId: string | null;

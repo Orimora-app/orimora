@@ -8,6 +8,8 @@ import {
 } from './document-body-service';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
+import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
+import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 import { documents, yjsDocuments } from '../db/schema';
 import { getEditorSchema } from '$lib/editor-schema';
 import {
@@ -87,6 +89,54 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 			.from(yjsDocuments)
 			.where(eq(yjsDocuments.documentId, created.id));
 		expect(yjs).toHaveLength(1);
+	});
+
+	it('captures the write in the collaborative-history log (attributed delta)', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'History target',
+			content: doc(p('start')),
+		});
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+
+		await applyBodyCommand(
+			db,
+			actor,
+			created.id,
+			(current) => appendContent(current, doc(p('added via mcp'))),
+			{ server, origin: 'mcp' }
+		);
+
+		// One attributed history entry for this external write.
+		const log1 = await listDocumentUpdates(db, created.id, teamId);
+		expect(log1).toHaveLength(1);
+		expect(log1[0]!.origin).toBe('mcp');
+		expect(log1[0]!.authorUserId).toBe(userId);
+
+		// A second write appends an incremental delta on top of the genesis entry.
+		await applyBodyCommand(
+			db,
+			actor,
+			created.id,
+			(current) => appendContent(current, doc(p('second edit'))),
+			{ server, origin: 'rest' }
+		);
+		const log2 = await listDocumentUpdates(db, created.id, teamId);
+		expect(log2).toHaveLength(2);
+		expect(log2[0]!.origin).toBe('rest'); // newest first
+
+		// Replaying the full log reconstructs BOTH writes; the first cut only the first.
+		const latest = await reconstructDocumentAt(db, created.id, teamId);
+		expect(tiptapJsonToPlainText(latest!)).toContain('added via mcp');
+		expect(tiptapJsonToPlainText(latest!)).toContain('second edit');
+		const genesisSeq = log2[1]!.seq;
+		const atGenesis = await reconstructDocumentAt(db, created.id, teamId, genesisSeq);
+		expect(tiptapJsonToPlainText(atGenesis!)).toContain('added via mcp');
+		expect(tiptapJsonToPlainText(atGenesis!)).not.toContain('second edit');
 	});
 
 	it('returns null for a non-existent document', async () => {
