@@ -26,7 +26,7 @@ export interface HistoryCheckpoint {
 
 export type HistoryDiff =
 	| { view: 'lines'; lines: RevisionDiffLine[] }
-	| { view: 'inline'; parts: InlineDiffPart[]; fromMarkdown: string; toMarkdown: string };
+	| { view: 'inline'; parts: InlineDiffPart[] };
 
 async function unwrap<T>(res: Response, fallback: string): Promise<T> {
 	const json = (await res.json().catch(() => ({}))) as { ok?: boolean; data?: T; error?: string };

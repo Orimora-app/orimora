@@ -206,18 +206,21 @@ export async function applyBodyCommand(
 			throw new ValidationError('Body command produced no result');
 		}
 
-		// Dual-flush (E1): persist the CRDT state now (closing the crash window
-		// instead of waiting for the debounced store) and write the projection +
-		// metadata synchronously so read-after-write callers see the change (C6).
-		const sizeCheck = await persistYState(db, documentId, stateBuf);
-		if (!sizeCheck.ok) {
-			throw new ValidationError(
-				`Document body exceeds the ${sizeCheck.limit}-byte collaborative state limit`
-			);
-		}
+		// Dual-flush (E1), fully atomic: the CRDT state, the content projection, the
+		// revision bump and the history append all commit together in ONE transaction
+		// (L-AUDIT-1 / A-02). persistYState runs INSIDE the tx so a later failure rolls
+		// back the yjs_documents write too — no partial-apply window where the CRDT
+		// state is ahead of `documents.content` and the history log.
 		const projectedBody = projected;
 		const historyDelta = deltaBuf;
+		const persistedState = stateBuf;
 		await db.transaction(async (tx) => {
+			const sizeCheck = await persistYState(tx, documentId, persistedState);
+			if (!sizeCheck.ok) {
+				throw new ValidationError(
+					`Document body exceeds the ${sizeCheck.limit}-byte collaborative state limit`
+				);
+			}
 			// Content via the projection writer (single owner) — fresh for C6 — then
 			// the metadata bump on the same tx.
 			await persistContent(tx, documentId, projectedBody.content, projectedBody.text);

@@ -10,8 +10,6 @@
 		/** Short label for the "before" / "after" side (e.g. "v3", a checkpoint name). */
 		fromLabel: string;
 		toLabel: string;
-		fromMarkdown: string;
-		toMarkdown: string;
 		fromAuthor?: string | null;
 		fromDate?: string | null;
 		toAuthor?: string | null;
@@ -23,8 +21,6 @@
 		parts,
 		fromLabel,
 		toLabel,
-		fromMarkdown,
-		toMarkdown,
 		fromAuthor = null,
 		fromDate = null,
 		toAuthor = null,
@@ -116,6 +112,29 @@
 		return out;
 	}
 
+	function escapeHtml(s: string): string {
+		return s.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'));
+	}
+
+	/**
+	 * Escaped plain-text fallback when markdown-it rendering fails — keeps the diff
+	 * readable (with add/remove highlighting) instead of leaving a permanent spinner.
+	 */
+	function plainFallback(
+		diffParts: RevisionInlinePart[],
+		mode: 'inline' | 'from' | 'to'
+	): string {
+		let out = '';
+		for (const p of diffParts) {
+			const t = escapeHtml(stripMarkers(p.text));
+			if (p.kind === 'equal') out += t;
+			else if (p.kind === 'add') {
+				if (mode !== 'from') out += `<ins class="diff-ins">${t}</ins>`;
+			} else if (mode !== 'to') out += `<del class="diff-del">${t}</del>`;
+		}
+		return out;
+	}
+
 	let annotatedInlineHtml = $state('');
 	let annotatedFromHtml = $state('');
 	let annotatedToHtml = $state('');
@@ -135,14 +154,26 @@
 		renderReady = false;
 
 		(async () => {
-			const renderer = await getMd();
-			if (cancelled) return;
-			annotatedInlineHtml = replaceMarkers(
-				renderer.render(buildAnnotatedMarkdown(p, 'inline'))
-			);
-			annotatedFromHtml = replaceMarkers(renderer.render(buildAnnotatedMarkdown(p, 'from')));
-			annotatedToHtml = replaceMarkers(renderer.render(buildAnnotatedMarkdown(p, 'to')));
-			renderReady = true;
+			try {
+				const renderer = await getMd();
+				if (cancelled) return;
+				annotatedInlineHtml = replaceMarkers(
+					renderer.render(buildAnnotatedMarkdown(p, 'inline'))
+				);
+				annotatedFromHtml = replaceMarkers(
+					renderer.render(buildAnnotatedMarkdown(p, 'from'))
+				);
+				annotatedToHtml = replaceMarkers(renderer.render(buildAnnotatedMarkdown(p, 'to')));
+			} catch {
+				if (cancelled) return;
+				// Rendering failed — degrade to an escaped plain-text diff (never a
+				// permanent spinner). Highlighting is preserved via the ins/del spans.
+				annotatedInlineHtml = plainFallback(p, 'inline');
+				annotatedFromHtml = plainFallback(p, 'from');
+				annotatedToHtml = plainFallback(p, 'to');
+			} finally {
+				if (!cancelled) renderReady = true;
+			}
 		})();
 
 		return () => {

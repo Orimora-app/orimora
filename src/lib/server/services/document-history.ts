@@ -17,16 +17,16 @@ import {
 	type DocumentUpdateOrigin,
 } from '$lib/server/db/schema';
 import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
+import { logger } from '$lib/server/logger';
 import { config } from '$lib/server/config';
 import { checkYjsStateSize } from '$lib/server/collaboration/yjs-state-size-guard';
-import { assertResourceAccess, type ServiceActor } from './access-control';
+import { assertDocumentReadableById, type ServiceActor } from './access-control';
 import {
 	diffTipTapJsonToLines,
 	diffTipTapJsonToInlineParts,
 	type RevisionDiffLine,
 	type InlineDiffPart,
 } from './revision-diff';
-import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
 import { getTeamHistoryVersionsKept } from './teams';
 
 /** Consecutive same-author/-origin updates within this gap form one timeline entry (design §5, Q3). */
@@ -118,10 +118,24 @@ async function loadReconstructedDoc(
 
 	const doc = new Y.Doc();
 	const fromSeq = snap?.upToSeq ?? 0;
-	if (snap) Y.applyUpdate(doc, snap.state);
+	// Best-effort replay (T-C-8): a single corrupt/undecodable row must not throw
+	// and take down ALL reconstruction/timeline/diff/restore for the document — skip
+	// it and log. Yjs applies are idempotent + order-tolerant, so a skipped delta
+	// degrades fidelity for that point only, not the whole history.
+	if (snap) {
+		try {
+			Y.applyUpdate(doc, snap.state);
+		} catch (err) {
+			logger.error('Skipped corrupt history snapshot during reconstruction', {
+				documentId,
+				upToSeq: snap.upToSeq,
+				error: err,
+			});
+		}
+	}
 
 	const rows = await db
-		.select({ update: documentUpdates.update })
+		.select({ seq: documentUpdates.seq, update: documentUpdates.update })
 		.from(documentUpdates)
 		.where(
 			and(
@@ -132,7 +146,17 @@ async function loadReconstructedDoc(
 			)
 		)
 		.orderBy(asc(documentUpdates.seq));
-	for (const r of rows) Y.applyUpdate(doc, r.update);
+	for (const r of rows) {
+		try {
+			Y.applyUpdate(doc, r.update);
+		} catch (err) {
+			logger.error('Skipped corrupt history update during reconstruction', {
+				documentId,
+				seq: r.seq,
+				error: err,
+			});
+		}
+	}
 
 	return { doc, hasAny: snap != null || rows.length > 0 };
 }
@@ -439,7 +463,7 @@ export async function getDocumentTimeline(
 	actor: ServiceActor,
 	documentId: string
 ): Promise<TimelineEntry[]> {
-	await assertResourceAccess(db, actor, { kind: 'document', id: documentId }, 'read');
+	await assertDocumentReadableById(db, actor, documentId);
 
 	const rows = await db
 		.select({
@@ -489,19 +513,13 @@ export async function getDocumentTimeline(
 
 export type TimelineDiff =
 	| { view: 'lines'; lines: RevisionDiffLine[] }
-	| {
-			view: 'inline';
-			parts: InlineDiffPart[];
-			/** Serialized "before" / "after" body (Markdown) for the split column view. */
-			fromMarkdown: string;
-			toMarkdown: string;
-	  };
+	| { view: 'inline'; parts: InlineDiffPart[] };
 
 /**
  * The "what changed" for one timeline entry: the diff between the document state
  * BEFORE the burst (`fromSeq - 1`) and AT the burst's end (`toSeq`). Read-gated +
- * team-scoped. The `inline` view also returns both serialized Markdown bodies so
- * the rich diff component can offer the split view without a second call.
+ * team-scoped. The rich diff component derives both its inline and split views
+ * from `parts`, so this returns only the diff — no redundant Markdown bodies.
  */
 export async function getTimelineDiff(
 	db: DbOrTx,
@@ -511,17 +529,12 @@ export async function getTimelineDiff(
 	toSeq: number,
 	view: 'lines' | 'inline' = 'lines'
 ): Promise<TimelineDiff> {
-	await assertResourceAccess(db, actor, { kind: 'document', id: documentId }, 'read');
+	await assertDocumentReadableById(db, actor, documentId);
 
 	const before = await reconstructDocumentAt(db, documentId, actor.teamId, fromSeq - 1);
 	const after = await reconstructDocumentAt(db, documentId, actor.teamId, toSeq);
 	if (view === 'inline') {
-		return {
-			view: 'inline',
-			parts: diffTipTapJsonToInlineParts(before, after),
-			fromMarkdown: tiptapJsonToMarkdown(before ?? {}),
-			toMarkdown: tiptapJsonToMarkdown(after ?? {}),
-		};
+		return { view: 'inline', parts: diffTipTapJsonToInlineParts(before, after) };
 	}
 	return { view: 'lines', lines: diffTipTapJsonToLines(before, after) };
 }

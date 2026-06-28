@@ -642,6 +642,41 @@ export async function assertDocumentReadable(
 }
 
 /**
+ * Read-gate by document id: fetches the team-scoped, non-trashed document and
+ * asserts the actor may read it (restricted-collection-aware model). Throws
+ * `AccessDeniedError(NOT_FOUND)` for a team miss, a trashed doc, or no read
+ * access — one generic 404, no enumeration leak.
+ *
+ * Use this for read-only paths (history, diff, checkpoint list, …) instead of
+ * `assertResourceAccess(..., 'read')`, which fail-closes on a `null` ACL and would
+ * wrongly hide documents in *unrestricted* collections from non-owners (see the
+ * read-model note above).
+ */
+export async function assertDocumentReadableById(
+	db: DbOrTx,
+	access: ReadAccessContext,
+	documentId: string
+): Promise<void> {
+	const [doc] = await db
+		.select({
+			id: documents.id,
+			collectionId: documents.collectionId,
+			createdById: documents.createdById,
+		})
+		.from(documents)
+		.where(
+			and(
+				eq(documents.id, documentId),
+				eq(documents.teamId, access.teamId),
+				isNull(documents.deletedAt)
+			)
+		)
+		.limit(1);
+	if (!doc) throw new AccessDeniedError('NOT_FOUND', { kind: 'document', id: documentId });
+	await assertDocumentReadable(db, access, doc);
+}
+
+/**
  * Builds a SQL `WHERE` fragment that keeps only documents the actor may read,
  * for use in list queries over the `documents` table (H-2). Implements the same
  * read model as {@link canReadDocument} as a single correlated predicate:

@@ -800,8 +800,6 @@
 									parts={diffData.parts}
 									fromLabel={dr.fromLabel}
 									toLabel={dr.toLabel}
-									fromMarkdown={diffData.fromMarkdown}
-									toMarkdown={diffData.toMarkdown}
 									toAuthor={dr.toAuthor}
 									toDate={dr.toDate}
 									onclose={closeHistoryDiff}

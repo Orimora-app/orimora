@@ -13,6 +13,7 @@ import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
 import { createCollection } from '$lib/server/services/collections';
 import { createDocument } from '$lib/server/services/documents';
 import { appendDocumentUpdate } from '$lib/server/services/document-history';
+import { users } from '$lib/server/db/schema';
 import { getEditorSchema } from '$lib/editor-schema';
 import { applyContentToYDoc, type DocJson } from '$lib/server/collaboration/document-body-service';
 
@@ -100,6 +101,30 @@ describe('Option C timeline endpoints', () => {
 		expect(res.status).toBe(200);
 		const json = await res.json();
 		expect(json.data.view).toBe('lines');
+	});
+
+	it('a same-team member (no explicit ACL) can read history of a doc in an unrestricted collection', async () => {
+		// H-1 regression: the read gate must use the restricted-collection-aware
+		// model (assertDocumentReadableById), NOT assertResourceAccess(...,'read'),
+		// which fail-closes on a null ACL and would 404 every non-owner here.
+		const db = getDb();
+		const [member] = await db
+			.insert(users)
+			.values({
+				email: `tlroute-member-${Date.now()}@example.com`,
+				name: 'Member',
+				teamId,
+				role: 'member',
+			})
+			.returning();
+		const res = await history(
+			makeEvent(
+				'documents.history',
+				{ id: documentId },
+				{ db, user: { id: member!.id, teamId } }
+			)
+		);
+		expect(res.status).toBe(200);
 	});
 
 	it('a stranger gets 404 (read-ACL, no enumeration)', async () => {

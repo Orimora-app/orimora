@@ -20,6 +20,7 @@ import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
 import { AuthzError, DomainError } from '$lib/server/errors';
 import {
 	assertResourceAccess,
+	assertDocumentReadableById,
 	requireDestructiveCapability,
 	type ServiceActor,
 } from './access-control';
@@ -70,7 +71,7 @@ export async function listCheckpoints(
 	actor: ServiceActor,
 	documentId: string
 ): Promise<DocumentCheckpoint[]> {
-	await assertResourceAccess(db, actor, { kind: 'document', id: documentId }, 'read');
+	await assertDocumentReadableById(db, actor, documentId);
 	return db
 		.select()
 		.from(documentCheckpoints)
