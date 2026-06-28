@@ -20,7 +20,7 @@
 		"src/lib/components/ui/CommandPalette.svelte": 714,
 		"src/lib/components/ui/NotificationBell.svelte": 612,
 		"src/lib/components/ui/TagPicker.svelte": 653,
-		"src/lib/server/collaboration/hocuspocus.ts": 636,
+		"src/lib/server/collaboration/hocuspocus.ts": 656,
 		"src/lib/server/config.ts": 695,
 		"src/lib/server/email/index.ts": 504,
 		"src/lib/server/gamification/service.ts": 900,

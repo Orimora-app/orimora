@@ -24,6 +24,7 @@ import { registerCollabConnection, unregisterCollabConnection } from './connecti
 import { isAllowedOrigin } from '../utils/origin';
 import { deriveContentFromYDoc, persistYState } from './body-projection';
 import { persistContent } from '../services/documents';
+import { captureEditorUpdate } from './history-capture';
 
 const SESSION_COOKIE_NAME = 'session';
 
@@ -475,6 +476,25 @@ export function getCollaborationServer(): Server {
 						);
 					} catch (err) {
 						logger.error('Failed to mirror Yjs state to documents.content', {
+							documentId: payload.documentName,
+							error: err,
+						});
+					}
+
+					// Collaborative history (Option C): record the editor's delta since
+					// the last logged state, attributed to the storing user. Best-effort —
+					// the CRDT state is already safely persisted, so a history failure must
+					// not fail the store. Diffs against the DB log, so it never double-counts
+					// changes the Body-Command Port already recorded.
+					try {
+						await captureEditorUpdate(
+							db,
+							payload.documentName,
+							payload.document,
+							payload.lastContext
+						);
+					} catch (err) {
+						logger.error('Failed to capture editor update into history log', {
 							documentId: payload.documentName,
 							error: err,
 						});
