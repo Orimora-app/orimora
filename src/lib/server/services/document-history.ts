@@ -12,6 +12,7 @@ import { and, asc, count, desc, eq, gt, lte } from 'drizzle-orm';
 import {
 	documentUpdates,
 	documentSnapshots,
+	documentCheckpoints,
 	users,
 	type DocumentUpdateOrigin,
 } from '$lib/server/db/schema';
@@ -28,6 +29,14 @@ import {
 
 /** Consecutive same-author/-origin updates within this gap form one timeline entry (design §5, Q3). */
 export const TIMELINE_BURST_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * Compaction keeps this many recent snapshot-intervals of FINE-GRAINED deltas;
+ * older deltas are pruned (the history stays coarse — snapshot-/checkpoint-level —
+ * below this). ~20 × SNAPSHOT_EVERY updates of fine-grained history retained.
+ * (Per-team retention config is a follow-up; this is the default floor.)
+ */
+export const COMPACT_KEEP_INTERVALS = 20;
 
 /**
  * Create a snapshot once this many updates have accumulated since the last one.
@@ -244,7 +253,106 @@ export async function maybeCreateSnapshot(
 				gt(documentUpdates.seq, lastSnap)
 			)
 		);
-	if ((rows[0]?.n ?? 0) >= SNAPSHOT_EVERY) await createDocumentSnapshot(db, documentId, teamId);
+	if ((rows[0]?.n ?? 0) >= SNAPSHOT_EVERY) {
+		await createDocumentSnapshot(db, documentId, teamId);
+		// Bound storage: prune deltas now covered by snapshots (keeps recent
+		// intervals fine-grained; checkpoints are protected). Best-effort.
+		await compactDocumentHistory(db, documentId, teamId);
+	}
+}
+
+/**
+ * Ensures a snapshot exists at exactly `atSeq` (so a point can be reconstructed
+ * from the snapshot alone after the surrounding deltas are pruned). No-op if one
+ * is already there or `atSeq` is 0. Used to protect checkpoints before compaction.
+ */
+export async function createSnapshotAtSeq(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string,
+	atSeq: number
+): Promise<void> {
+	if (atSeq <= 0) return;
+	const [existing] = await db
+		.select({ id: documentSnapshots.id })
+		.from(documentSnapshots)
+		.where(
+			and(
+				eq(documentSnapshots.documentId, documentId),
+				eq(documentSnapshots.teamId, teamId),
+				eq(documentSnapshots.upToSeq, atSeq)
+			)
+		)
+		.limit(1);
+	if (existing) return;
+
+	const Y = await import('yjs');
+	const { doc, hasAny } = await loadReconstructedDoc(db, documentId, teamId, atSeq, Y);
+	try {
+		if (!hasAny) return;
+		const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+		await db.insert(documentSnapshots).values({ documentId, teamId, upToSeq: atSeq, state });
+	} finally {
+		doc.destroy();
+	}
+}
+
+/**
+ * Prunes old history deltas to bound storage (Phase 2b), keeping the last
+ * {@link COMPACT_KEEP_INTERVALS} snapshot-intervals fine-grained. SAFE:
+ *  1. ensures a snapshot at each checkpoint `at_seq` (so restore-to-checkpoint
+ *     still works from the snapshot alone after pruning),
+ *  2. only prunes deltas with `seq <= pruneBelow`, where `pruneBelow` is a
+ *     snapshot's `up_to_seq` — so for any retained point T the nearest snapshot
+ *     ≤ T is ≥ `pruneBelow`, i.e. its replay window contains only retained deltas.
+ * Trade-off (intended retention): fine-grained reconstruct/blame below `pruneBelow`
+ * is lost; snapshot boundaries + checkpoints remain restorable. Returns the count
+ * of pruned deltas.
+ */
+export async function compactDocumentHistory(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string,
+	opts?: { keepIntervals?: number }
+): Promise<{ prunedUpdates: number }> {
+	const keepIntervals = opts?.keepIntervals ?? COMPACT_KEEP_INTERVALS;
+
+	// 1. Protect checkpoints with a snapshot at their exact position.
+	const checkpoints = await db
+		.select({ atSeq: documentCheckpoints.atSeq })
+		.from(documentCheckpoints)
+		.where(
+			and(
+				eq(documentCheckpoints.documentId, documentId),
+				eq(documentCheckpoints.teamId, teamId)
+			)
+		);
+	for (const cp of checkpoints) await createSnapshotAtSeq(db, documentId, teamId, cp.atSeq);
+
+	// 2. Pick the prune floor = up_to_seq of the snapshot `keepIntervals` back.
+	const snaps = await db
+		.select({ upToSeq: documentSnapshots.upToSeq })
+		.from(documentSnapshots)
+		.where(
+			and(eq(documentSnapshots.documentId, documentId), eq(documentSnapshots.teamId, teamId))
+		)
+		.orderBy(asc(documentSnapshots.upToSeq));
+	if (snaps.length <= keepIntervals) return { prunedUpdates: 0 };
+	const pruneBelow = snaps[snaps.length - keepIntervals - 1]!.upToSeq;
+	if (pruneBelow <= 0) return { prunedUpdates: 0 };
+
+	// 3. Delete deltas at/under the floor (all covered by snapshots).
+	const pruned = await db
+		.delete(documentUpdates)
+		.where(
+			and(
+				eq(documentUpdates.documentId, documentId),
+				eq(documentUpdates.teamId, teamId),
+				lte(documentUpdates.seq, pruneBelow)
+			)
+		)
+		.returning({ seq: documentUpdates.seq });
+	return { prunedUpdates: pruned.length };
 }
 
 export interface DocumentUpdateLogEntry {

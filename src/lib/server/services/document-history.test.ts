@@ -24,9 +24,10 @@ import {
 	createDocumentSnapshot,
 	getDocumentTimeline,
 	getTimelineDiff,
+	compactDocumentHistory,
 } from './document-history';
 import { AccessDeniedError } from './access-control';
-import { documentSnapshots, users } from '$lib/server/db/schema';
+import { documentSnapshots, documentCheckpoints, users } from '$lib/server/db/schema';
 import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 
 function paragraph(text: string): DocJson {
@@ -317,5 +318,99 @@ describe('document-history timeline / blame (Option C, Phase 3)', () => {
 		await expect(getDocumentTimeline(db, stranger, documentId)).rejects.toThrow(
 			AccessDeniedError
 		);
+	});
+});
+
+describe('document-history compaction / GC (Option C, Phase 2b)', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+	let ownerId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const seed = await seedTestTeam('gc-' + Date.now(), db);
+		teamId = seed.team.id;
+		ownerId = seed.user.id;
+	});
+
+	it('prunes old deltas safely: head + snapshot boundaries + checkpoints still reconstruct', async () => {
+		const db = getDb();
+		const col = await createCollection(db, { name: 'GC', teamId, createdById: ownerId });
+		const doc = await createDocument(db, {
+			title: 'GC',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		const documentId = doc.id;
+
+		const ydoc = new Y.Doc();
+		const append = async (content: DocJson) => {
+			const r = await appendDocumentUpdate(db, {
+				documentId,
+				teamId,
+				update: deltaFor(ydoc, content),
+				authorUserId: ownerId,
+				origin: 'editor',
+			});
+			if (!r.ok) throw new Error('append failed');
+			return r.seq;
+		};
+
+		await append(paragraph('a'));
+		const s2 = await append(paragraph('a b'));
+		const s3 = await append(paragraph('a b c'));
+		await createDocumentSnapshot(db, documentId, teamId); // snapshot @ s3
+		await append(paragraph('a b c d'));
+		await append(paragraph('a b c d e'));
+		await createDocumentSnapshot(db, documentId, teamId); // snapshot @ s5
+
+		// A checkpoint at s3 (below the prune floor) must survive compaction.
+		await db
+			.insert(documentCheckpoints)
+			.values({ documentId, teamId, label: 'cp@3', atSeq: s3, createdById: ownerId });
+
+		const { prunedUpdates } = await compactDocumentHistory(db, documentId, teamId, {
+			keepIntervals: 1,
+		});
+		expect(prunedUpdates).toBe(3); // deltas s1..s3 (covered by the s3 snapshot)
+
+		// Head still reconstructs fully (snapshot @ s5 + empty window).
+		expect(tiptapJsonToPlainText((await reconstructDocumentAt(db, documentId, teamId))!)).toBe(
+			'a b c d e'
+		);
+		// The checkpoint position still reconstructs (from its protected snapshot @ s3).
+		expect(
+			tiptapJsonToPlainText((await reconstructDocumentAt(db, documentId, teamId, s3))!)
+		).toBe('a b c');
+		// A pruned fine-grained point below the floor is gone (retention trade-off).
+		expect(await reconstructDocumentAt(db, documentId, teamId, s2)).toBeNull();
+		// The pruned deltas are gone from the timeline log too.
+		const log = await listDocumentUpdates(db, documentId, teamId);
+		expect(log).toHaveLength(2);
+	});
+
+	it('is a no-op when there are not more than keepIntervals snapshots', async () => {
+		const db = getDb();
+		const col = await createCollection(db, { name: 'GC2', teamId, createdById: ownerId });
+		const doc = await createDocument(db, {
+			title: 'GC2',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		const ydoc = new Y.Doc();
+		await appendDocumentUpdate(db, {
+			documentId: doc.id,
+			teamId,
+			update: deltaFor(ydoc, paragraph('x')),
+			authorUserId: ownerId,
+			origin: 'editor',
+		});
+		await createDocumentSnapshot(db, doc.id, teamId); // 1 snapshot
+		const { prunedUpdates } = await compactDocumentHistory(db, doc.id, teamId, {
+			keepIntervals: 1,
+		});
+		expect(prunedUpdates).toBe(0);
 	});
 });
