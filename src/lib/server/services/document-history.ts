@@ -172,7 +172,11 @@ export async function getLoggedStateVector(
 }
 
 /** The highest update `seq` for a document, or 0 if the log is empty. */
-async function maxUpdateSeq(db: DbOrTx, documentId: string, teamId: string): Promise<number> {
+export async function maxUpdateSeq(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string
+): Promise<number> {
 	const [row] = await db
 		.select({ seq: documentUpdates.seq })
 		.from(documentUpdates)

@@ -6,6 +6,7 @@ import {
 	pgEnum,
 	bigserial,
 	bigint,
+	text,
 	index,
 } from 'drizzle-orm/pg-core';
 import { documents } from './documents';
@@ -105,3 +106,29 @@ export const documentSnapshots = pgTable(
 );
 
 export type DocumentSnapshot = typeof documentSnapshots.$inferSelect;
+
+/**
+ * Named, restorable milestone in a document's history (Option C, Phase 4 / R4b).
+ * Points at a log position (`at_seq`); the state is reconstructed on demand from
+ * snapshot+window (no duplicated full state). Survives delta-GC (Phase 2b).
+ */
+export const documentCheckpoints = pgTable(
+	'document_checkpoints',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		documentId: uuid('document_id')
+			.notNull()
+			.references(() => documents.id, { onDelete: 'cascade' }),
+		teamId: uuid('team_id')
+			.notNull()
+			.references(() => teams.id, { onDelete: 'cascade' }),
+		label: text('label').notNull(),
+		/** History position this checkpoint marks. */
+		atSeq: bigint('at_seq', { mode: 'number' }).notNull(),
+		createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [index('document_checkpoints_doc_idx').on(t.documentId)]
+);
+
+export type DocumentCheckpoint = typeof documentCheckpoints.$inferSelect;
