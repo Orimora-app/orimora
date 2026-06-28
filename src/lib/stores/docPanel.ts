@@ -5,7 +5,7 @@
  * and the persistence-hydration decision live here so they stay unit-testable.
  */
 
-export const PANEL_VIEWS = ['toc', 'revisions', 'backlinks', 'comments', 'ai'] as const;
+export const PANEL_VIEWS = ['toc', 'revisions', 'history', 'backlinks', 'comments', 'ai'] as const;
 export type PanelView = (typeof PANEL_VIEWS)[number];
 
 /** Narrows an unknown (e.g. a JSON preference value) to a valid PanelView. */

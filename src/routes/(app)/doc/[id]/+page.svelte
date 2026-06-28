@@ -8,6 +8,7 @@
 	import Editor from '$lib/components/editor/Editor.svelte';
 	import TableOfContents from '$lib/components/editor/TableOfContents.svelte';
 	import RevisionList from '$lib/components/editor/RevisionList.svelte';
+	import DocumentHistoryPanel from '$lib/components/editor/DocumentHistoryPanel.svelte';
 	import DocumentRevisionDiff from '$lib/components/editor/DocumentRevisionDiff.svelte';
 	import { RevisionDiffState } from '$lib/components/editor/revision-diff.svelte';
 	import DocSidePanel from '$lib/components/ui/DocSidePanel.svelte';
@@ -127,6 +128,25 @@
 		if (!tab) return;
 		openPanel(tab);
 		document.getElementById(`panel-tab-${tab}`)?.focus();
+	}
+
+	// Side-panel tab labels by view — the tab strip renders from docPanel.tabs so
+	// DOM order stays in lockstep with the keyboard-nav order.
+	function tabLabel(view: PanelView): string {
+		switch (view) {
+			case 'toc':
+				return m.doc_panel_contents();
+			case 'revisions':
+				return m.doc_panel_versions();
+			case 'history':
+				return m.doc_history_tab();
+			case 'backlinks':
+				return m.doc_panel_backlinks();
+			case 'comments':
+				return m.doc_panel_comments();
+			case 'ai':
+				return m.doc_panel_ai();
+		}
 	}
 	let pendingComment = $state<{ commentId: string; anchorText: string } | null>(null);
 
@@ -798,146 +818,105 @@
 		onResizeKey={(e) => docPanelResize.handleKeydown(e)}
 	>
 		{#snippet tabs()}
-			<button
-				id="panel-tab-toc"
-				class="panel-tab"
-				class:panel-tab--active={panelView === 'toc'}
-				onclick={() => (docPanel.view = 'toc')}
-				onkeydown={handleTabKeydown}
-				type="button"
-				role="tab"
-				aria-selected={panelView === 'toc'}
-				aria-controls="panel-tabpanel-toc"
-				tabindex={panelView === 'toc' ? 0 : -1}
-			>
-				<svg
-					width="13"
-					height="13"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					aria-hidden="true"
-				>
-					<line x1="3" y1="6" x2="21" y2="6" />
-					<line x1="8" y1="12" x2="21" y2="12" />
-					<line x1="8" y1="18" x2="21" y2="18" />
-				</svg>
-				<span class="panel-tab__label">{m.doc_panel_contents()}</span>
-			</button>
-			<button
-				id="panel-tab-revisions"
-				class="panel-tab"
-				class:panel-tab--active={panelView === 'revisions'}
-				onclick={() => (docPanel.view = 'revisions')}
-				onkeydown={handleTabKeydown}
-				type="button"
-				role="tab"
-				aria-selected={panelView === 'revisions'}
-				aria-controls="panel-tabpanel-revisions"
-				tabindex={panelView === 'revisions' ? 0 : -1}
-			>
-				<svg
-					width="13"
-					height="13"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="12" r="10" />
-					<polyline points="12 6 12 12 16 14" />
-				</svg>
-				<span class="panel-tab__label">{m.doc_panel_history()}</span>
-			</button>
-			<button
-				id="panel-tab-backlinks"
-				class="panel-tab"
-				class:panel-tab--active={panelView === 'backlinks'}
-				onclick={() => (docPanel.view = 'backlinks')}
-				onkeydown={handleTabKeydown}
-				type="button"
-				role="tab"
-				aria-selected={panelView === 'backlinks'}
-				aria-controls="panel-tabpanel-backlinks"
-				tabindex={panelView === 'backlinks' ? 0 : -1}
-			>
-				<svg
-					width="13"
-					height="13"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					aria-hidden="true"
-				>
-					<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-					<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-				</svg>
-				<span class="panel-tab__label">{m.doc_panel_backlinks()}</span>
-				{#if data.backlinks.length > 0}
-					<span class="panel-tab-badge">{data.backlinks.length}</span>
+			{#snippet tabIcon(view: PanelView)}
+				{#if view === 'toc'}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<line x1="3" y1="6" x2="21" y2="6" />
+						<line x1="8" y1="12" x2="21" y2="12" />
+						<line x1="8" y1="18" x2="21" y2="18" />
+					</svg>
+				{:else if view === 'revisions'}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<circle cx="12" cy="12" r="10" />
+						<polyline points="12 6 12 12 16 14" />
+					</svg>
+				{:else if view === 'history'}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M3 3v5h5" />
+						<path d="M3.05 13A9 9 0 1 0 6 5.3L3 8" />
+						<path d="M12 7v5l4 2" />
+					</svg>
+				{:else if view === 'backlinks'}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+						<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+					</svg>
+				{:else if view === 'comments'}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+					</svg>
+				{:else}
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M9 3l1.5 4.5L15 9l-4.5 1.5L9 15l-1.5-4.5L3 9z" />
+						<path d="M17.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" />
+					</svg>
 				{/if}
-			</button>
-			<button
-				id="panel-tab-comments"
-				class="panel-tab"
-				class:panel-tab--active={panelView === 'comments'}
-				onclick={() => (docPanel.view = 'comments')}
-				onkeydown={handleTabKeydown}
-				type="button"
-				role="tab"
-				aria-selected={panelView === 'comments'}
-				aria-controls="panel-tabpanel-comments"
-				tabindex={panelView === 'comments' ? 0 : -1}
-			>
-				<svg
-					width="13"
-					height="13"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
+			{/snippet}
+			{#each docPanel.tabs as view (view)}
+				<button
+					id="panel-tab-{view}"
+					class="panel-tab"
+					class:panel-tab--active={panelView === view}
+					onclick={() => (docPanel.view = view)}
+					onkeydown={handleTabKeydown}
+					type="button"
+					role="tab"
+					aria-selected={panelView === view}
+					aria-controls="panel-tabpanel-{view}"
+					tabindex={panelView === view ? 0 : -1}
 				>
-					<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-				</svg>
-				<span class="panel-tab__label">{m.doc_panel_comments()}</span>
-			</button>
-			<button
-				id="panel-tab-ai"
-				class="panel-tab"
-				class:panel-tab--active={panelView === 'ai'}
-				onclick={() => (docPanel.view = 'ai')}
-				onkeydown={handleTabKeydown}
-				type="button"
-				role="tab"
-				aria-selected={panelView === 'ai'}
-				aria-controls="panel-tabpanel-ai"
-				tabindex={panelView === 'ai' ? 0 : -1}
-			>
-				<svg
-					width="13"
-					height="13"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M9 3l1.5 4.5L15 9l-4.5 1.5L9 15l-1.5-4.5L3 9z" />
-					<path d="M17.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" />
-				</svg>
-				<span class="panel-tab__label">{m.doc_panel_ai()}</span>
-			</button>
+					{@render tabIcon(view)}
+					<span class="panel-tab__label">{tabLabel(view)}</span>
+					{#if view === 'backlinks' && data.backlinks.length > 0}
+						<span class="panel-tab-badge">{data.backlinks.length}</span>
+					{/if}
+				</button>
+			{/each}
 		{/snippet}
 		{#snippet children()}
 			{#if panelView === 'toc'}
@@ -955,6 +934,21 @@
 						bind:historyUi={revDiff.selection}
 						onrestore={async () => {
 							revDiff.reset();
+							await invalidate('app:document');
+							title = data.document.title ?? '';
+							editorMountKey++;
+						}}
+					/>
+				</div>
+			{:else if panelView === 'history'}
+				<div
+					id="panel-tabpanel-history"
+					role="tabpanel"
+					aria-labelledby="panel-tab-history"
+				>
+					<DocumentHistoryPanel
+						documentId={data.document.id}
+						onrestore={async () => {
 							await invalidate('app:document');
 							title = data.document.title ?? '';
 							editorMountKey++;
@@ -1543,7 +1537,12 @@
 		font-family: inherit;
 	}
 
-	/* Icon-only by default so all 5 tabs fit a narrow panel (≤~360px) without
+	:global(.panel-tab svg) {
+		width: 13px;
+		height: 13px;
+	}
+
+	/* Icon-only by default so all 6 tabs fit a narrow panel (≤~360px) without
 	   horizontal scroll; labels appear once the tab strip (container) is wide
 	   enough. Container-type lives on .side-panel__tabs (DocSidePanel). */
 	:global(.panel-tab__label) {
