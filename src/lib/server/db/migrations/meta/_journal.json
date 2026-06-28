@@ -568,6 +568,13 @@
 			"when": 1781799100000,
 			"tag": "0094_apikey_ownership_transfers",
 			"breakpoints": true
+		},
+		{
+			"idx": 81,
+			"version": "7",
+			"when": 1781799200000,
+			"tag": "0095_document_updates_history",
+			"breakpoints": true
 		}
 	]
 }
