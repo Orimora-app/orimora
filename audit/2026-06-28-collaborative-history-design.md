@@ -2,7 +2,7 @@
 
 - **Datum:** 2026-06-28
 - **Typ:** Design- + Threat-Doc (das WAS/WIE). **XL & sicherheitskritisch** (Inhalts-Historie + PII + Retention + Editor-Save-Pfad-Umbau) — **Sign-off abwarten, dann Code**.
-- **Status:** Vorschlag zur Diskussion.
+- **Status:** **Signed off (Sebastian, 2026-06-28).** Entscheidungen 1–4 (§8/§6/§7/§10) bestätigt, inkl. §12a (Monolith-Reduktion mitziehen). **Umsetzung bewusst auf die nächste Session verschoben** (Kontext-Budget) — **Wiedereinstieg bei Phase 0 (Yjs-Spike)** vor dem Schema-Freeze.
 - **Baut auf:** Anforderungen `audit/2026-06-28-collaborative-history-requirements.md` (Option C, R1–R8, offene Fragen) und dem Body-Write-Pfad mit **CRDT als alleinigem Body-Eigentümer** (`audit/2026-06-27-mcp-collab-write-yjs-design.md`, `audit/2026-06-28-editor-body-projection-design.md`). Faltet **L-AUDIT-1** (nicht-atomare Dual-Flush) mit ein.
 - **Hinweis zu Yjs-APIs:** Konkrete Yjs-API-Signaturen unten sind **Design-Absicht** und vor Implementierung gegen die Yjs-Doku der gepinnten Version zu verifizieren (im Text als „⟂ verify" markiert). Keine API hier als gesichert annehmen, bevor geprüft.
 
