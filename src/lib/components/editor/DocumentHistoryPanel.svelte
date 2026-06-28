@@ -3,7 +3,6 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import {
 		getHistory,
-		getHistoryDiff,
 		listCheckpoints,
 		createCheckpoint,
 		deleteCheckpoint,
@@ -11,15 +10,21 @@
 		restoreToCheckpoint,
 		type HistoryEntry,
 		type HistoryCheckpoint,
-		type HistoryDiff,
 	} from '$lib/client/documentHistory';
 
 	interface Props {
 		documentId: string;
 		/** Called after a restore so the editor can reload the document. */
 		onrestore?: () => void;
+		/**
+		 * Open the rich (inline/split) diff for one timeline entry. `toVersion` /
+		 * `fromVersion` are the 1-based version labels for the diff banner.
+		 */
+		oncompare?: (entry: HistoryEntry, toVersion: number, fromVersion: number) => void;
+		/** Open the diff of a checkpoint state ↔ the current head ("changes since here"). */
+		oncomparecheckpoint?: (label: string, atSeq: number, currentMaxSeq: number) => void;
 	}
-	let { documentId, onrestore }: Props = $props();
+	let { documentId, onrestore, oncompare, oncomparecheckpoint }: Props = $props();
 
 	let entries = $state<HistoryEntry[]>([]);
 	let checkpoints = $state<HistoryCheckpoint[]>([]);
@@ -27,8 +32,9 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	let newLabel = $state('');
-	let expandedKey = $state<string | null>(null);
-	let diff = $state<HistoryDiff | null>(null);
+
+	// Current head sequence = newest timeline entry's end (entries are newest-first).
+	const currentMaxSeq = $derived(entries[0]?.toSeq ?? 0);
 
 	const originLabel = (o: HistoryEntry['origin']): string =>
 		({
@@ -59,23 +65,6 @@
 	$effect(() => {
 		void load(documentId);
 	});
-
-	async function toggleChanges(e: HistoryEntry): Promise<void> {
-		const key = keyOf(e);
-		if (expandedKey === key) {
-			expandedKey = null;
-			diff = null;
-			return;
-		}
-		expandedKey = key;
-		diff = null;
-		try {
-			diff = await getHistoryDiff(documentId, e.fromSeq, e.toSeq, 'lines');
-		} catch (err) {
-			toast.error(err instanceof Error ? err.message : m.doc_history_action_failed());
-			expandedKey = null;
-		}
-	}
 
 	async function runRestore(fn: () => Promise<unknown>): Promise<void> {
 		if (busy) return;
@@ -134,6 +123,7 @@
 		<h3 class="cp__title">{m.doc_history_checkpoints()}</h3>
 		<div class="cp__create">
 			<input
+				class="cp__input"
 				type="text"
 				bind:value={newLabel}
 				placeholder={m.doc_history_checkpoint_placeholder()}
@@ -142,7 +132,7 @@
 				onkeydown={(e) => e.key === 'Enter' && saveCheckpoint()}
 			/>
 			<button
-				class="btn"
+				class="hp-btn hp-btn--primary"
 				type="button"
 				onclick={saveCheckpoint}
 				disabled={busy || !newLabel.trim()}
@@ -159,17 +149,44 @@
 						<span class="cp__label">{cp.label}</span>
 						<span class="cp__actions">
 							<button
-								class="btn-sm"
+								class="hp-btn hp-btn--sm"
+								type="button"
+								onclick={() =>
+									oncomparecheckpoint?.(cp.label, cp.atSeq, currentMaxSeq)}
+								disabled={busy || cp.atSeq >= currentMaxSeq}
+								title={m.doc_history_changes_since()}
+								>{m.doc_history_changes_since()}</button
+							>
+							<button
+								class="hp-btn hp-btn--sm"
 								type="button"
 								onclick={() => runRestore(() => restoreToCheckpoint(cp.id))}
 								disabled={busy}>{m.doc_history_checkpoint_restore()}</button
 							>
 							<button
-								class="btn-link"
+								class="hp-btn hp-btn--icon"
 								type="button"
+								aria-label={m.doc_history_checkpoint_delete()}
+								title={m.doc_history_checkpoint_delete()}
 								onclick={() => removeCheckpoint(cp.id)}
-								disabled={busy}>{m.doc_history_checkpoint_delete()}</button
+								disabled={busy}
 							>
+								<svg
+									viewBox="0 0 24 24"
+									width="15"
+									height="15"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path
+										d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+									/>
+								</svg>
+							</button>
 						</span>
 					</li>
 				{/each}
@@ -186,49 +203,36 @@
 		<p class="muted">{m.doc_history_empty()}</p>
 	{:else}
 		<ul class="tl">
-			{#each entries as e (keyOf(e))}
+			{#each entries as e, i (keyOf(e))}
 				<li class="tl__item">
-					<div class="tl__row">
-						<div class="tl__info">
-							<span class="tl__author"
-								>{e.authorName ?? m.doc_history_unknown_author()}</span
-							>
-							<span class="tl__badge">{originLabel(e.origin)}</span>
-							<span class="tl__time">{fmtTime(e.endedAt)}</span>
-							<span class="tl__count"
-								>{m.doc_history_changes_count({ count: e.updateCount })}</span
-							>
-						</div>
-						<div class="tl__actions">
-							<button
-								class="btn-link"
-								type="button"
-								onclick={() => toggleChanges(e)}
-								disabled={busy}
-							>
-								{expandedKey === keyOf(e)
-									? m.doc_history_hide_changes()
-									: m.doc_history_show_changes()}
-							</button>
-							<button
-								class="btn-sm"
-								type="button"
-								onclick={() => runRestore(() => restoreToSeq(documentId, e.toSeq))}
-								disabled={busy}>{m.doc_history_restore()}</button
-							>
-						</div>
+					<div class="tl__head">
+						<span class="tl__author"
+							>{e.authorName ?? m.doc_history_unknown_author()}</span
+						>
+						<span class="tl__badge tl__badge--{e.origin}">{originLabel(e.origin)}</span>
 					</div>
-					{#if expandedKey === keyOf(e) && diff}
-						<div class="tl__diff">
-							{#if diff.view === 'lines' && diff.lines.length > 0}
-								{#each diff.lines as line, i (i)}
-									<div class="dl dl--{line.kind}">{line.text}</div>
-								{/each}
-							{:else}
-								<p class="muted">{m.doc_history_no_diff()}</p>
-							{/if}
-						</div>
-					{/if}
+					<div class="tl__meta">
+						<span>{fmtTime(e.endedAt)}</span>
+						<span class="tl__dot" aria-hidden="true">·</span>
+						<span>{m.doc_history_changes_count({ count: e.updateCount })}</span>
+					</div>
+					<div class="tl__actions">
+						<button
+							class="hp-btn hp-btn--sm"
+							type="button"
+							onclick={() =>
+								oncompare?.(e, entries.length - i, entries.length - i - 1)}
+							disabled={busy}
+						>
+							{m.doc_history_show_changes()}
+						</button>
+						<button
+							class="hp-btn hp-btn--sm"
+							type="button"
+							onclick={() => runRestore(() => restoreToSeq(documentId, e.toSeq))}
+							disabled={busy}>{m.doc_history_restore()}</button
+						>
+					</div>
 				</li>
 			{/each}
 		</ul>
@@ -239,50 +243,68 @@
 	.history {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-4, 1rem);
-		padding: var(--space-3, 0.75rem);
+		gap: var(--space-5);
+		padding: var(--space-3) var(--space-3) var(--space-4);
+	}
+	.history__head {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
 	}
 	.history__title {
 		margin: 0;
-		font-size: 1rem;
+		font-size: var(--text-base);
+		font-weight: var(--font-weight-semibold);
+		color: var(--color-text);
 	}
 	.history__desc,
 	.muted {
 		margin: 0;
-		font-size: 0.85em;
-		color: var(--color-text-muted, #666);
+		font-size: var(--text-xs);
+		line-height: 1.45;
+		color: var(--color-text-secondary);
 	}
 	.error {
-		color: var(--color-danger, #b91c1c);
-		font-size: 0.9em;
+		color: var(--color-danger);
+		font-size: var(--text-sm);
 	}
+
+	/* ── Checkpoints ── */
 	.cp {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2, 0.5rem);
-		padding-bottom: var(--space-3, 0.75rem);
-		border-bottom: 1px solid var(--color-border-subtle, #eee);
+		gap: var(--space-3);
+		padding-bottom: var(--space-4);
+		border-bottom: 1px solid var(--color-border);
 	}
 	.cp__title {
 		margin: 0;
-		font-size: 0.8rem;
+		font-size: var(--text-xs);
 		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--color-text-muted, #666);
+		letter-spacing: 0.05em;
+		font-weight: var(--font-weight-semibold);
+		color: var(--color-text-tertiary);
 	}
 	.cp__create {
 		display: flex;
-		gap: var(--space-2, 0.5rem);
+		gap: var(--space-2);
 		flex-wrap: wrap;
 	}
-	.cp__create input {
+	.cp__input {
 		flex: 1 1 8rem;
-		min-height: 44px;
-		padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-		border: 1px solid var(--color-border, #d1d5db);
-		border-radius: var(--radius-sm, 6px);
-		background: var(--color-surface, #fff);
-		color: var(--color-text, #111);
+		min-height: 36px;
+		padding: var(--space-1) var(--space-2);
+		font: inherit;
+		font-size: var(--text-sm);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface);
+		color: var(--color-text);
+	}
+	.cp__input:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: -1px;
+		border-color: var(--color-accent);
 	}
 	.cp__list,
 	.tl {
@@ -291,97 +313,146 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2, 0.5rem);
 	}
-	.cp__item,
-	.tl__row {
+	.cp__list {
+		gap: var(--space-1);
+	}
+	.cp__item {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: var(--space-2, 0.5rem);
-		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding: var(--space-1) 0;
 	}
 	.cp__label {
-		font-weight: 600;
 		min-width: 0;
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-text);
 		overflow-wrap: anywhere;
 	}
 	.cp__actions,
 	.tl__actions {
 		display: flex;
-		gap: var(--space-1, 0.25rem);
+		gap: var(--space-2);
+		flex-shrink: 0;
+	}
+
+	/* ── Timeline ── */
+	.tl {
+		gap: var(--space-1);
 	}
 	.tl__item {
-		padding-block: var(--space-2, 0.5rem);
-		border-bottom: 1px solid var(--color-border-subtle, #f0f0f0);
-	}
-	.tl__info {
 		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		padding: var(--space-3) 0;
+		border-bottom: 1px solid var(--color-border);
+	}
+	.tl__item:last-child {
+		border-bottom: none;
+	}
+	.tl__head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-		min-width: 0;
 	}
 	.tl__author {
-		font-weight: 600;
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-semibold);
+		color: var(--color-text);
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.tl__badge {
-		font-size: 0.7em;
+		font-size: 0.65rem;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
-		padding: 1px var(--space-2, 0.5rem);
-		border-radius: var(--radius-sm, 6px);
-		background: var(--color-surface-subtle, #f0f0f0);
-		color: var(--color-text-muted, #555);
+		font-weight: var(--font-weight-medium);
+		padding: 2px var(--space-2);
+		border-radius: var(--radius-full);
+		background: var(--color-surface-muted);
+		color: var(--color-text-secondary);
 	}
-	.tl__time,
-	.tl__count {
-		font-size: 0.8em;
-		color: var(--color-text-muted, #666);
+	.tl__badge--restore,
+	.tl__badge--import {
+		background: var(--color-warning-subtle);
+		color: var(--color-warning);
 	}
-	.tl__diff {
-		margin-top: var(--space-2, 0.5rem);
-		font-family: var(--font-mono, monospace);
-		font-size: 0.8em;
-		max-height: 16rem;
-		overflow: auto;
-		border: 1px solid var(--color-border-subtle, #eee);
-		border-radius: var(--radius-sm, 6px);
+	.tl__badge--mcp,
+	.tl__badge--rest {
+		background: var(--color-accent-subtle);
+		color: var(--color-accent);
 	}
-	.dl {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		padding: 1px var(--space-2, 0.5rem);
+	.tl__meta {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--text-xs);
+		color: var(--color-text-secondary);
 	}
-	.dl--add {
-		background: color-mix(in srgb, var(--color-success, #16a34a) 14%, transparent);
+	.tl__dot {
+		color: var(--color-text-tertiary);
 	}
-	.dl--remove {
-		background: color-mix(in srgb, var(--color-danger, #dc2626) 14%, transparent);
+	.tl__actions {
+		margin-top: var(--space-1);
 	}
-	.btn,
-	.btn-sm,
-	.btn-link {
-		min-height: 44px;
+
+	/* ── Buttons (history panel) ── */
+	.hp-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-1);
+		min-height: 32px;
+		padding: var(--space-1) var(--space-3);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-text);
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
 		cursor: pointer;
-		border-radius: var(--radius-sm, 6px);
+		transition:
+			background 0.12s,
+			border-color 0.12s;
 	}
-	.btn,
-	.btn-sm {
-		padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
-		border: 1px solid var(--color-border, #d1d5db);
-		background: var(--color-surface, #fff);
-		color: var(--color-text, #111);
+	.hp-btn:hover:not(:disabled) {
+		background: var(--color-surface-muted);
+		border-color: var(--color-border-strong);
 	}
-	.btn-link {
-		padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-		border: none;
-		background: none;
-		color: var(--color-accent, #2563eb);
-		text-decoration: underline;
+	.hp-btn:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 1px;
 	}
-	button:disabled {
-		opacity: 0.6;
+	.hp-btn--primary {
+		color: var(--color-text-inverse);
+		background: var(--color-accent);
+		border-color: var(--color-accent);
+	}
+	.hp-btn--primary:hover:not(:disabled) {
+		background: var(--color-accent-hover);
+		border-color: var(--color-accent-hover);
+	}
+	.hp-btn--sm {
+		min-height: 28px;
+		padding: 2px var(--space-2);
+		font-size: var(--text-xs);
+	}
+	.hp-btn--icon {
+		min-height: 28px;
+		padding: var(--space-1);
+		color: var(--color-text-secondary);
+	}
+	.hp-btn--icon:hover:not(:disabled) {
+		color: var(--color-danger);
+		background: var(--color-danger-subtle);
+		border-color: var(--color-danger-subtle);
+	}
+	.hp-btn:disabled {
+		opacity: 0.55;
 		cursor: not-allowed;
 	}
 </style>

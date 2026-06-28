@@ -8,6 +8,12 @@
 	import Editor from '$lib/components/editor/Editor.svelte';
 	import TableOfContents from '$lib/components/editor/TableOfContents.svelte';
 	import DocumentHistoryPanel from '$lib/components/editor/DocumentHistoryPanel.svelte';
+	import DocumentHistoryDiff from '$lib/components/editor/DocumentHistoryDiff.svelte';
+	import {
+		getHistoryDiff,
+		type HistoryEntry,
+		type HistoryDiff,
+	} from '$lib/client/documentHistory';
 	import DocSidePanel from '$lib/components/ui/DocSidePanel.svelte';
 	import TagPicker from '$lib/components/ui/TagPicker.svelte';
 	import EmojiPicker from '$lib/components/ui/EmojiPicker.svelte';
@@ -144,6 +150,79 @@
 		}
 	}
 	let pendingComment = $state<{ commentId: string; anchorText: string } | null>(null);
+
+	// Rich history diff (inline/split) shown as a full-screen layer over the editor,
+	// opened from the History panel — either for a timeline entry (state before the
+	// burst ↔ after) or for a checkpoint ("changes since here" ↔ current). The editor
+	// unmounts while the layer is up and remounts on close (editorMountKey + {#key}).
+	interface DiffRequest {
+		fromSeq: number;
+		toSeq: number;
+		fromLabel: string;
+		toLabel: string;
+		toAuthor: string | null;
+		toDate: string | null;
+	}
+	let diffReq = $state<DiffRequest | null>(null);
+	let diffData = $state<HistoryDiff | null>(null);
+	let diffLoading = $state(false);
+	let diffError = $state<string | null>(null);
+	const showDiffLayer = $derived(diffReq !== null);
+
+	async function openDiff(req: DiffRequest): Promise<void> {
+		diffReq = req;
+		diffData = null;
+		diffError = null;
+		diffLoading = true;
+		try {
+			diffData = await getHistoryDiff(data.document.id, req.fromSeq, req.toSeq, 'inline');
+		} catch (err) {
+			diffError = err instanceof Error ? err.message : m.doc_history_action_failed();
+		} finally {
+			diffLoading = false;
+		}
+	}
+
+	// Timeline entry: diff the burst (state before its first update ↔ at its end).
+	function openEntryDiff(entry: HistoryEntry, toVersion: number, fromVersion: number): void {
+		void openDiff({
+			fromSeq: entry.fromSeq,
+			toSeq: entry.toSeq,
+			fromLabel: `v${fromVersion}`,
+			toLabel: `v${toVersion}`,
+			toAuthor: entry.authorName,
+			toDate: entry.endedAt,
+		});
+	}
+
+	// Checkpoint: diff the checkpoint state ↔ the current head (changes since here).
+	function openCheckpointDiff(label: string, atSeq: number, currentMaxSeq: number): void {
+		void openDiff({
+			fromSeq: atSeq + 1,
+			toSeq: currentMaxSeq,
+			fromLabel: label,
+			toLabel: m.diff_current_version(),
+			toAuthor: null,
+			toDate: null,
+		});
+	}
+
+	function closeHistoryDiff() {
+		diffReq = null;
+		diffData = null;
+		diffError = null;
+	}
+
+	let wasDiffLayer = false;
+	$effect(() => {
+		if (showDiffLayer) {
+			editorInstance = null;
+			wasDiffLayer = true;
+		} else if (wasDiffLayer) {
+			wasDiffLayer = false;
+			editorMountKey++;
+		}
+	});
 
 	// Thin delegating handlers — panel state lives in DocPanel.
 	function openPanel(view: PanelView) {
@@ -687,23 +766,68 @@
 
 		<div class="doc-content">
 			<div class="doc-content-stack">
-				<ConnectionStatus provider={collabConnection?.provider ?? null} />
-				{#key `${data.document.id}-${editorMountKey}`}
-					<Editor
-						content={data.document.content as object | null}
-						editable={!viewMode}
-						documentId={data.document.id}
-						blockFocusHighlight={data.editorBlockFocusHighlight}
-						fullWidth={isFullWidth}
-						collabUrl={data.collabUrl}
-						collabUser={data.collabUser}
-						onUpdate={handleEditorUpdate}
-						onAddComment={handleAddComment}
-						onCommentClick={handleCommentClick}
-						bind:editor={editorInstance}
-						bind:collabConnection
-					/>
-				{/key}
+				{#if showDiffLayer && diffReq}
+					{@const dr = diffReq}
+					<div
+						class="doc-history-diff-layer"
+						role="region"
+						aria-label={m.doc_diff_region()}
+					>
+						{#if diffLoading}
+							<div class="doc-history-diff-layer__state">
+								<div
+									class="doc-history-diff-spinner"
+									aria-label={m.doc_diff_loading_label()}
+								></div>
+								<span>{m.doc_diff_loading()}</span>
+							</div>
+						{:else if diffError}
+							<div
+								class="doc-history-diff-layer__state doc-history-diff-layer__state--error"
+							>
+								<p>{diffError}</p>
+								<button
+									type="button"
+									class="doc-history-diff-retry"
+									onclick={() => openDiff(dr)}
+								>
+									{m.doc_diff_retry()}
+								</button>
+							</div>
+						{:else if diffData && diffData.view === 'inline'}
+							<div class="doc-history-diff-fill">
+								<DocumentHistoryDiff
+									parts={diffData.parts}
+									fromLabel={dr.fromLabel}
+									toLabel={dr.toLabel}
+									fromMarkdown={diffData.fromMarkdown}
+									toMarkdown={diffData.toMarkdown}
+									toAuthor={dr.toAuthor}
+									toDate={dr.toDate}
+									onclose={closeHistoryDiff}
+								/>
+							</div>
+						{/if}
+					</div>
+				{:else}
+					<ConnectionStatus provider={collabConnection?.provider ?? null} />
+					{#key `${data.document.id}-${editorMountKey}`}
+						<Editor
+							content={data.document.content as object | null}
+							editable={!viewMode}
+							documentId={data.document.id}
+							blockFocusHighlight={data.editorBlockFocusHighlight}
+							fullWidth={isFullWidth}
+							collabUrl={data.collabUrl}
+							collabUser={data.collabUser}
+							onUpdate={handleEditorUpdate}
+							onAddComment={handleAddComment}
+							onCommentClick={handleCommentClick}
+							bind:editor={editorInstance}
+							bind:collabConnection
+						/>
+					{/key}
+				{/if}
 			</div>
 		</div>
 
@@ -830,6 +954,8 @@
 				>
 					<DocumentHistoryPanel
 						documentId={data.document.id}
+						oncompare={openEntryDiff}
+						oncomparecheckpoint={openCheckpointDiff}
 						onrestore={async () => {
 							await invalidate('app:document');
 							title = data.document.title ?? '';
@@ -1287,6 +1413,88 @@
 	.doc-content-stack > :global(.editor-wrapper) {
 		flex: 1;
 		min-height: 0;
+	}
+
+	.doc-history-diff-layer {
+		flex: 1;
+		min-height: 0;
+		background: var(--color-bg);
+		/* overflow: clip instead of hidden so position: sticky in
+		   DocumentHistoryDiff.revision-diff-banner works relative to
+		   .main-content (overflow: hidden creates a scroll ancestor, clip does not). */
+		overflow: clip;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.doc-history-diff-fill {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: clip;
+	}
+
+	.doc-history-diff-layer__state {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-3);
+		padding: var(--space-8);
+		color: var(--color-text-secondary);
+		font-size: var(--text-sm);
+		text-align: center;
+	}
+
+	.doc-history-diff-layer__state--error {
+		color: var(--color-danger);
+	}
+
+	.doc-history-diff-layer__state--error p {
+		margin: 0;
+		max-width: 320px;
+	}
+
+	.doc-history-diff-retry {
+		min-height: 44px;
+		padding: var(--space-2) var(--space-4);
+		border-radius: var(--radius-md);
+		border: 1px solid var(--color-border);
+		background: var(--color-surface);
+		color: var(--color-text);
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
+		font-family: inherit;
+	}
+
+	.doc-history-diff-retry:hover {
+		background: var(--color-bg-secondary);
+	}
+
+	.doc-history-diff-spinner {
+		width: 28px;
+		height: 28px;
+		border: 2px solid var(--color-border);
+		border-top-color: var(--color-accent);
+		border-radius: 50%;
+		animation: doc-history-diff-spin 0.7s linear infinite;
+	}
+
+	@keyframes doc-history-diff-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.doc-history-diff-spinner {
+			animation: none;
+			opacity: 0.5;
+		}
 	}
 
 	/* ── Document reading width ──────────────────────────────────────────────

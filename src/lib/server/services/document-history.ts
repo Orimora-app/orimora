@@ -26,6 +26,7 @@ import {
 	type RevisionDiffLine,
 	type InlineDiffPart,
 } from './revision-diff';
+import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
 
 /** Consecutive same-author/-origin updates within this gap form one timeline entry (design §5, Q3). */
 export const TIMELINE_BURST_WINDOW_MS = 5 * 60 * 1000;
@@ -460,12 +461,19 @@ export async function getDocumentTimeline(
 
 export type TimelineDiff =
 	| { view: 'lines'; lines: RevisionDiffLine[] }
-	| { view: 'inline'; parts: InlineDiffPart[] };
+	| {
+			view: 'inline';
+			parts: InlineDiffPart[];
+			/** Serialized "before" / "after" body (Markdown) for the split column view. */
+			fromMarkdown: string;
+			toMarkdown: string;
+	  };
 
 /**
  * The "what changed" for one timeline entry: the diff between the document state
  * BEFORE the burst (`fromSeq - 1`) and AT the burst's end (`toSeq`). Read-gated +
- * team-scoped. Reuses the revision-diff helpers (DRY with the legacy revision UI).
+ * team-scoped. The `inline` view also returns both serialized Markdown bodies so
+ * the rich diff component can offer the split view without a second call.
  */
 export async function getTimelineDiff(
 	db: DbOrTx,
@@ -479,7 +487,13 @@ export async function getTimelineDiff(
 
 	const before = await reconstructDocumentAt(db, documentId, actor.teamId, fromSeq - 1);
 	const after = await reconstructDocumentAt(db, documentId, actor.teamId, toSeq);
-	return view === 'inline'
-		? { view: 'inline', parts: diffTipTapJsonToInlineParts(before, after) }
-		: { view: 'lines', lines: diffTipTapJsonToLines(before, after) };
+	if (view === 'inline') {
+		return {
+			view: 'inline',
+			parts: diffTipTapJsonToInlineParts(before, after),
+			fromMarkdown: tiptapJsonToMarkdown(before ?? {}),
+			toMarkdown: tiptapJsonToMarkdown(after ?? {}),
+		};
+	}
+	return { view: 'lines', lines: diffTipTapJsonToLines(before, after) };
 }
