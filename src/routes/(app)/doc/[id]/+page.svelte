@@ -7,10 +7,7 @@
 	import { apiPost, apiPostOrThrow } from '$lib/utils/api';
 	import Editor from '$lib/components/editor/Editor.svelte';
 	import TableOfContents from '$lib/components/editor/TableOfContents.svelte';
-	import RevisionList from '$lib/components/editor/RevisionList.svelte';
 	import DocumentHistoryPanel from '$lib/components/editor/DocumentHistoryPanel.svelte';
-	import DocumentRevisionDiff from '$lib/components/editor/DocumentRevisionDiff.svelte';
-	import { RevisionDiffState } from '$lib/components/editor/revision-diff.svelte';
 	import DocSidePanel from '$lib/components/ui/DocSidePanel.svelte';
 	import TagPicker from '$lib/components/ui/TagPicker.svelte';
 	import EmojiPicker from '$lib/components/ui/EmojiPicker.svelte';
@@ -136,8 +133,6 @@
 		switch (view) {
 			case 'toc':
 				return m.doc_panel_contents();
-			case 'revisions':
-				return m.doc_panel_versions();
 			case 'history':
 				return m.doc_history_tab();
 			case 'backlinks':
@@ -149,23 +144,6 @@
 		}
 	}
 	let pendingComment = $state<{ commentId: string; anchorText: string } | null>(null);
-
-	// Revision diff (selection + fetch + result) lives in RevisionDiffState; the
-	// page owns only the editor remount below. `showRevisionDiffLayer` stays as a
-	// derived alias so the remount effect and the template branch read unchanged.
-	const revDiff = new RevisionDiffState();
-	const showRevisionDiffLayer = $derived(revDiff.active);
-
-	let wasDiffLayer = false;
-	$effect(() => {
-		if (showRevisionDiffLayer) {
-			editorInstance = null;
-			wasDiffLayer = true;
-		} else if (wasDiffLayer) {
-			wasDiffLayer = false;
-			editorMountKey++;
-		}
-	});
 
 	// Thin delegating handlers — panel state lives in DocPanel.
 	function openPanel(view: PanelView) {
@@ -317,28 +295,7 @@
 			// - The setEditable $effect, guarded by `if (editor)`, stops firing
 			//   on viewMode toggles, so the toolbar/text becomes unclickable
 			//   even though the visible Lese/Bearbeiten button toggles.
-			revDiff.reset();
 		}
-	});
-
-	// The diff layer is independent of the side panel — closing the panel does not
-	// clear the diff. The diff is exited via its own close button in the banner.
-
-	$effect(() => {
-		if (!browser) return;
-		void revDiff.retryKey;
-		const docId = data.document.id;
-		// Reading `active` here tracks the selection fields, so the fetch re-runs
-		// whenever the chosen revisions or highlight toggle change.
-		if (!revDiff.active) {
-			revDiff.clearResult();
-			return;
-		}
-		const signal = { cancelled: false };
-		void revDiff.load(docId, signal);
-		return () => {
-			signal.cancelled = true;
-		};
 	});
 
 	function handleTitleInput(e: Event) {
@@ -730,69 +687,23 @@
 
 		<div class="doc-content">
 			<div class="doc-content-stack">
-				{#if showRevisionDiffLayer}
-					<div
-						class="doc-revision-diff-layer"
-						role="region"
-						aria-label={m.doc_diff_region()}
-					>
-						{#if revDiff.loading}
-							<div class="doc-revision-diff-layer__state">
-								<div
-									class="doc-revision-diff-spinner"
-									aria-label={m.doc_diff_loading_label()}
-								></div>
-								<span>{m.doc_diff_loading()}</span>
-							</div>
-						{:else if revDiff.error}
-							<div
-								class="doc-revision-diff-layer__state doc-revision-diff-layer__state--error"
-							>
-								<p>{revDiff.error}</p>
-								<button
-									type="button"
-									class="doc-revision-diff-retry"
-									onclick={() => revDiff.retry()}
-								>
-									{m.doc_diff_retry()}
-								</button>
-							</div>
-						{:else if revDiff.fromTo && revDiff.markdownPair}
-							<div class="doc-revision-diff-fill">
-								<DocumentRevisionDiff
-									parts={revDiff.parts}
-									fromRevision={revDiff.fromTo.from}
-									toRevision={revDiff.fromTo.to}
-									fromMarkdown={revDiff.markdownPair.from}
-									toMarkdown={revDiff.markdownPair.to}
-									fromAuthor={revDiff.fromTo.fromMeta?.authorName ?? null}
-									fromDate={revDiff.fromTo.fromMeta?.createdAt ?? null}
-									toAuthor={revDiff.fromTo.toMeta?.authorName ?? null}
-									toDate={revDiff.fromTo.toMeta?.createdAt ?? null}
-									onrestore={() => revDiff.close()}
-								/>
-							</div>
-						{/if}
-					</div>
-				{:else}
-					<ConnectionStatus provider={collabConnection?.provider ?? null} />
-					{#key `${data.document.id}-${editorMountKey}`}
-						<Editor
-							content={data.document.content as object | null}
-							editable={!viewMode}
-							documentId={data.document.id}
-							blockFocusHighlight={data.editorBlockFocusHighlight}
-							fullWidth={isFullWidth}
-							collabUrl={data.collabUrl}
-							collabUser={data.collabUser}
-							onUpdate={handleEditorUpdate}
-							onAddComment={handleAddComment}
-							onCommentClick={handleCommentClick}
-							bind:editor={editorInstance}
-							bind:collabConnection
-						/>
-					{/key}
-				{/if}
+				<ConnectionStatus provider={collabConnection?.provider ?? null} />
+				{#key `${data.document.id}-${editorMountKey}`}
+					<Editor
+						content={data.document.content as object | null}
+						editable={!viewMode}
+						documentId={data.document.id}
+						blockFocusHighlight={data.editorBlockFocusHighlight}
+						fullWidth={isFullWidth}
+						collabUrl={data.collabUrl}
+						collabUser={data.collabUser}
+						onUpdate={handleEditorUpdate}
+						onAddComment={handleAddComment}
+						onCommentClick={handleCommentClick}
+						bind:editor={editorInstance}
+						bind:collabConnection
+					/>
+				{/key}
 			</div>
 		</div>
 
@@ -831,18 +742,6 @@
 						<line x1="3" y1="6" x2="21" y2="6" />
 						<line x1="8" y1="12" x2="21" y2="12" />
 						<line x1="8" y1="18" x2="21" y2="18" />
-					</svg>
-				{:else if view === 'revisions'}
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						aria-hidden="true"
-					>
-						<circle cx="12" cy="12" r="10" />
-						<polyline points="12 6 12 12 16 14" />
 					</svg>
 				{:else if view === 'history'}
 					<svg
@@ -922,23 +821,6 @@
 			{#if panelView === 'toc'}
 				<div id="panel-tabpanel-toc" role="tabpanel" aria-labelledby="panel-tab-toc">
 					<TableOfContents editor={editorInstance} />
-				</div>
-			{:else if panelView === 'revisions'}
-				<div
-					id="panel-tabpanel-revisions"
-					role="tabpanel"
-					aria-labelledby="panel-tab-revisions"
-				>
-					<RevisionList
-						documentId={data.document.id}
-						bind:historyUi={revDiff.selection}
-						onrestore={async () => {
-							revDiff.reset();
-							await invalidate('app:document');
-							title = data.document.title ?? '';
-							editorMountKey++;
-						}}
-					/>
 				</div>
 			{:else if panelView === 'history'}
 				<div
@@ -1405,88 +1287,6 @@
 	.doc-content-stack > :global(.editor-wrapper) {
 		flex: 1;
 		min-height: 0;
-	}
-
-	.doc-revision-diff-layer {
-		flex: 1;
-		min-height: 0;
-		background: var(--color-bg);
-		/* overflow: clip instead of hidden so position: sticky in
-		   DocumentRevisionDiff.revision-diff-banner works relative to
-		   .main-content (overflow: hidden creates a scroll ancestor, clip does not). */
-		overflow: clip;
-		display: flex;
-		flex-direction: column;
-	}
-
-	.doc-revision-diff-fill {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		overflow: clip;
-	}
-
-	.doc-revision-diff-layer__state {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-3);
-		padding: var(--space-8);
-		color: var(--color-text-secondary);
-		font-size: var(--text-sm);
-		text-align: center;
-	}
-
-	.doc-revision-diff-layer__state--error {
-		color: var(--color-danger);
-	}
-
-	.doc-revision-diff-layer__state--error p {
-		margin: 0;
-		max-width: 320px;
-	}
-
-	.doc-revision-diff-retry {
-		min-height: 44px;
-		padding: var(--space-2) var(--space-4);
-		border-radius: var(--radius-md);
-		border: 1px solid var(--color-border);
-		background: var(--color-surface);
-		color: var(--color-text);
-		font-size: var(--text-sm);
-		font-weight: var(--font-weight-medium);
-		cursor: pointer;
-		font-family: inherit;
-	}
-
-	.doc-revision-diff-retry:hover {
-		background: var(--color-bg-secondary);
-	}
-
-	.doc-revision-diff-spinner {
-		width: 28px;
-		height: 28px;
-		border: 2px solid var(--color-border);
-		border-top-color: var(--color-accent);
-		border-radius: 50%;
-		animation: revision-diff-spin 0.7s linear infinite;
-	}
-
-	@keyframes revision-diff-spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.doc-revision-diff-spinner {
-			animation: none;
-			opacity: 0.5;
-		}
 	}
 
 	/* ── Document reading width ──────────────────────────────────────────────

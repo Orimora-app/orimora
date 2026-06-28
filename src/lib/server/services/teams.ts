@@ -39,12 +39,9 @@ async function isActiveCollectionInTeam(
 export interface TeamPreferences {
 	defaultDocWidth?: 'normal' | 'wide';
 	defaultLanguage?: string;
-	maxRevisionsPerDocument?: number;
 	brandColor?: string | null;
 	logoUrl?: string | null;
 }
-
-const DEFAULT_MAX_REVISIONS = 50;
 
 export function getTeamPreferences(raw: unknown): TeamPreferences {
 	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
@@ -75,14 +72,6 @@ export async function getTeamEmailBranding(
 		brandColor: prefs.brandColor ?? null,
 		logoUrl: prefs.logoUrl ?? null,
 	};
-}
-
-/**
- * Resolves the effective max-revisions-per-document for a team.
- * Falls back to the system default of 50.
- */
-export function getMaxRevisions(prefs: TeamPreferences): number {
-	return prefs.maxRevisionsPerDocument ?? DEFAULT_MAX_REVISIONS;
 }
 
 export async function getTeam(db: Db, teamId: string) {
@@ -224,7 +213,6 @@ export async function updateTeam(db: Db, teamId: string, input: UpdateTeamInput)
 export interface UpdateTeamPreferencesInput {
 	defaultDocWidth?: 'normal' | 'wide';
 	defaultLanguage?: string;
-	maxRevisionsPerDocument?: number;
 	brandColor?: string | null;
 }
 

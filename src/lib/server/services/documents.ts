@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { documents, documentRevisions, collections, users } from '$lib/server/db/schema';
+import { documents, collections, users } from '$lib/server/db/schema';
 import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 import { logger } from '$lib/server/logger';
 import {
@@ -30,15 +30,10 @@ import {
 import { buildAllTagsPredicate, mergeTagFilters } from './tag-filter';
 import { getTemplateForTeam, TEMPLATE_NOT_FOUND } from './templates';
 import { updateDocumentLinks } from './backlinks';
-import { getTeamPreferences, getMaxRevisions } from './teams';
-import { teams } from '$lib/server/db/schema';
-
-/** Minimum interval between auto-saved revisions per document (5 minutes). */
-const REVISION_THROTTLE_MS = 5 * 60 * 1000;
 
 /**
  * ADR 0003 § 7 helper — extra capability gate for **destructive** mutations
- * (delete, archive, restore, deleteRevision). Owners may always perform
+ * (delete, archive, restore). Owners may always perform
  * destructive actions on their own resources; non-owners additionally need
  * the team-wide `_any`-capability so a member with `read_write` ACL on a
  * shared doc cannot also delete or archive it without explicit team trust.
@@ -706,21 +701,23 @@ export interface ContentUpdateResult {
 }
 
 /**
- * Records the METADATA of a body change — bumps `revision`, snapshots the PREVIOUS
- * version (throttled), prunes excess revisions and rebuilds the backlink index —
- * all on the caller's `tx`. It does NOT write `content`/`text`: that is the
- * projection's job (`persistContent`), the single content writer. Callers run
- * `persistContent` first (so `content` is current for read-after-write), then this
- * for the metadata. `previous` is the row state read BEFORE the change; the
- * snapshot stores it as the prior revision. `content` is passed only to reindex
- * backlinks. Does NOT enforce access — callers assert that before invoking.
+ * Records the METADATA of a body change — bumps the `revision` counter, stamps
+ * `lastModifiedById`/`updatedAt` and rebuilds the backlink index — all on the
+ * caller's `tx`. It does NOT write `content`/`text`: that is the projection's job
+ * (`persistContent`, the single content writer). Callers run `persistContent`
+ * first (so `content` is current for read-after-write), then this for the
+ * metadata. `content` is passed only to reindex backlinks. Does NOT enforce
+ * access — callers assert that before invoking.
+ *
+ * Point-in-time history is owned by the collaborative append-log
+ * (`document-history.ts` / `document_updates`), captured at the collab store hook
+ * and the Body-Command Port — this function no longer snapshots a revision.
  */
 export async function recordContentUpdate(
 	tx: Db,
 	actor: ServiceActor,
 	id: string,
-	content: object,
-	previous: { title: string; content: unknown; revision: number }
+	content: object
 ): Promise<ContentUpdateResult | null> {
 	const [updated] = await tx
 		.update(documents)
@@ -744,32 +741,6 @@ export async function recordContentUpdate(
 
 	if (!updated) return null;
 
-	// Create revision snapshot at most once per throttle interval
-	const throttleCutoff = new Date(Date.now() - REVISION_THROTTLE_MS);
-	const [recentRevision] = await tx
-		.select({ id: documentRevisions.id })
-		.from(documentRevisions)
-		.where(
-			and(
-				eq(documentRevisions.documentId, id),
-				gt(documentRevisions.createdAt, throttleCutoff)
-			)
-		)
-		.limit(1);
-
-	if (!recentRevision) {
-		await tx.insert(documentRevisions).values({
-			documentId: id,
-			teamId: actor.teamId,
-			title: previous.title,
-			content: previous.content as object,
-			revision: previous.revision,
-			createdById: actor.userId,
-		});
-
-		await pruneExcessRevisions(tx, id, actor.teamId);
-	}
-
 	// A3-H-20: keep the backlink/wikilink index in sync on the SAME tx as the
 	// content bump — atomic, and inherited by every caller (cookie route, v1
 	// API, MCP) instead of being duplicated per route.
@@ -792,9 +763,7 @@ export async function saveDocumentContent(
 	const [currentDoc] = await db
 		.select({
 			id: documents.id,
-			title: documents.title,
 			content: documents.content,
-			revision: documents.revision,
 		})
 		.from(documents)
 		.where(
@@ -816,102 +785,17 @@ export async function saveDocumentContent(
 	// JSON.stringify would mis-report identical content as changed.
 	const contentChanged = stableStringify(currentDoc.content) !== stableStringify(content);
 
-	// M-4: the content bump, the revision snapshot and the prune are one logical
-	// unit — wrap them in a transaction so the `revision` counter can never
-	// advance without its corresponding history row (which would leave silent,
-	// permanent gaps in the revision timeline). `db.transaction` degrades to a
+	// Content bump + backlink reindex are one logical unit — wrap them in a
+	// transaction so they commit together. `db.transaction` degrades to a
 	// SAVEPOINT when `db` is already a transaction.
 	return db.transaction(async (tx) => {
 		// Content via the projection writer (single owner), metadata via
-		// recordContentUpdate — both on one tx so revision can't advance without
-		// its content + history row (M-4).
+		// recordContentUpdate — both on one tx.
 		await persistContent(tx, id, content, text);
-		const updated = await recordContentUpdate(tx, actor, id, content, {
-			title: currentDoc.title,
-			content: currentDoc.content,
-			revision: currentDoc.revision,
-		});
+		const updated = await recordContentUpdate(tx, actor, id, content);
 		if (!updated) return null;
 		return { ...updated, contentChanged };
 	});
-}
-
-/**
- * Records the metadata for a collaborative (Yjs `store`) body change, attributed
- * to `userId` — the last writer (`store` payload `lastContext.user.id`). The
- * caller (the collab store hook, Stage 3.2) invokes this ONLY when a writer
- * context is present; server-/Port-triggered stores attribute their metadata via
- * the Body-Command Port instead, so there is no double write and no need to
- * attribute to a null user here.
- *
- * Builds a minimal actor for that user — `recordContentUpdate` needs only
- * `userId` + `teamId` and runs no capability check (the write was already
- * authorized at the collab socket). `previous` is captured BEFORE the projection
- * overwrites `documents.content`; `content` is the just-persisted body (for the
- * backlink reindex). Additive in Stage 3.1 — not yet wired into the store hook.
- */
-export async function recordCollabBodyMetadata(
-	db: Db,
-	params: {
-		documentId: string;
-		teamId: string;
-		userId: string;
-		content: object;
-		previous: { title: string; content: unknown; revision: number };
-	}
-): Promise<ContentUpdateResult | null> {
-	const actor: ServiceActor = {
-		userId: params.userId,
-		teamId: params.teamId,
-		isSystemAdmin: false,
-		capabilities: new Set(),
-	};
-	return db.transaction((tx) =>
-		recordContentUpdate(tx, actor, params.documentId, params.content, params.previous)
-	);
-}
-
-/**
- * Removes oldest revisions that exceed the team's maxRevisionsPerDocument limit.
- * Keeps the N most recent revisions, deletes the rest.
- */
-async function pruneExcessRevisions(db: Db, documentId: string, teamId: string): Promise<void> {
-	const [teamRow] = await db
-		.select({ preferences: teams.preferences })
-		.from(teams)
-		.where(eq(teams.id, teamId))
-		.limit(1);
-
-	const prefs = getTeamPreferences(teamRow?.preferences);
-	const maxRevisions = getMaxRevisions(prefs);
-
-	const totalResult = await db
-		.select({ cnt: count() })
-		.from(documentRevisions)
-		.where(eq(documentRevisions.documentId, documentId));
-	const total = Number(totalResult[0]?.cnt ?? 0);
-
-	if (total <= maxRevisions) return;
-
-	const keepCutoff = await db
-		.select({ createdAt: documentRevisions.createdAt })
-		.from(documentRevisions)
-		.where(eq(documentRevisions.documentId, documentId))
-		.orderBy(desc(documentRevisions.createdAt))
-		.limit(1)
-		.offset(maxRevisions - 1);
-
-	const cutoffRow = keepCutoff[0];
-	if (!cutoffRow) return;
-
-	await db
-		.delete(documentRevisions)
-		.where(
-			and(
-				eq(documentRevisions.documentId, documentId),
-				lt(documentRevisions.createdAt, cutoffRow.createdAt)
-			)
-		);
 }
 
 /**
@@ -1991,14 +1875,3 @@ export async function getDocumentBreadcrumb(
 
 	return crumbs;
 }
-
-// Revision history (list/delete/diff/restore) lives in ./document-revisions
-// (M-AUDIT-1). Re-exported below so importers keep using `services/documents`.
-export {
-	deleteRevision,
-	listRevisions,
-	getDocumentRevisionDiff,
-	restoreDocumentFromRevision,
-	type RevisionDiffMeta,
-	type RevisionDiffView,
-} from './document-revisions';

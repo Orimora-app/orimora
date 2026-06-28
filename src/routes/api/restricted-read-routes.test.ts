@@ -1,7 +1,7 @@
 /**
  * A3-H-9/10/11 + A3-M-16 — restricted-collection read gate on the internal
- * document content/metadata routes (export, revisionDiff, revisions,
- * convertToTemplate). Each route loads a document by id and must deny a team
+ * document content/metadata routes (export, convertToTemplate). Each route loads
+ * a document by id and must deny a team
  * member who is excluded from the document's restricted collection, returning a
  * generic 404 (no enumeration leak), while still serving the document's owner.
  *
@@ -19,8 +19,6 @@ import { collections, users, type User } from '$lib/server/db/schema';
 import type { Capability } from '$lib/server/policies/capabilities';
 
 import { GET as exportGet } from './documents.export/+server';
-import { GET as revisionDiffGet } from './documents.revisionDiff/+server';
-import { GET as revisionsGet } from './documents.revisions/+server';
 import { POST as convertToTemplatePost } from './documents.convertToTemplate/+server';
 
 describe('Restricted-collection read gate — internal document routes', () => {
@@ -92,50 +90,6 @@ describe('Restricted-collection read gate — internal document routes', () => {
 			});
 			const res = await exportGet(event);
 			expect(res.status).toBe(200);
-		});
-	});
-
-	describe('GET documents.revisions', () => {
-		it('denies an excluded member (404)', async () => {
-			const event = createApiRequestEvent({
-				db: getDb(),
-				user: excluded,
-				method: 'GET',
-				path: '/documents.revisions',
-				searchParams: { id: restrictedDocId },
-			});
-			// revisions uses `throw error(404)` (SvelteKit HttpError) for not-found.
-			await expect(revisionsGet(event)).rejects.toMatchObject({ status: 404 });
-		});
-
-		it('serves the document owner (200)', async () => {
-			const event = createApiRequestEvent({
-				db: getDb(),
-				user: owner,
-				method: 'GET',
-				path: '/documents.revisions',
-				searchParams: { id: restrictedDocId },
-			});
-			const res = await revisionsGet(event);
-			expect(res.status).toBe(200);
-		});
-	});
-
-	describe('GET documents.revisionDiff', () => {
-		it('denies an excluded member before loading revisions (404)', async () => {
-			const event = createApiRequestEvent({
-				db: getDb(),
-				user: excluded,
-				method: 'GET',
-				path: '/documents.revisionDiff',
-				searchParams: {
-					documentId: restrictedDocId,
-					fromId: '00000000-0000-4000-8000-000000000001',
-					toId: '00000000-0000-4000-8000-000000000002',
-				},
-			});
-			const res = await revisionDiffGet(event);
-			expect(res.status).toBe(404);
 		});
 	});
 

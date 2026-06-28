@@ -172,12 +172,7 @@ export async function applyBodyCommand(
 	});
 
 	const [currentRow] = await db
-		.select({
-			title: documents.title,
-			content: documents.content,
-			revision: documents.revision,
-			deletedAt: documents.deletedAt,
-		})
+		.select({ deletedAt: documents.deletedAt })
 		.from(documents)
 		.where(and(eq(documents.id, documentId), eq(documents.teamId, actor.teamId)))
 		.limit(1);
@@ -226,11 +221,7 @@ export async function applyBodyCommand(
 			// Content via the projection writer (single owner) — fresh for C6 — then
 			// the metadata bump on the same tx.
 			await persistContent(tx, documentId, projectedBody.content, projectedBody.text);
-			await recordContentUpdate(tx, actor, documentId, projectedBody.content, {
-				title: currentRow.title,
-				content: currentRow.content,
-				revision: currentRow.revision,
-			});
+			await recordContentUpdate(tx, actor, documentId, projectedBody.content);
 			// Collaborative history (Option C): record this external write as an
 			// attributed delta. Exact author (the actor) + origin — no double-count
 			// (the editor store-hook capture coordinates via the shared SV cursor).

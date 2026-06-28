@@ -419,44 +419,6 @@
 	background: var(--color-danger-subtle, #fde8e8);
 }
 
-/* ── Revision diff highlights (global: content inserted via {@html}, Svelte scoping unreliable) ── */
-.revision-diff-rendered ins.diff-ins {
-	text-decoration: none;
-	/* rgba fallback for browsers where color-mix with custom property fails */
-	background: rgba(15, 155, 106, 0.22);
-	background: color-mix(in srgb, var(--color-success, #0f9b6a) 22%, transparent);
-	border-bottom: 2px solid rgba(15, 155, 106, 0.5);
-	border-bottom: 2px solid color-mix(in srgb, var(--color-success, #0f9b6a) 50%, transparent);
-	border-radius: 2px;
-	padding: 0.06em 0.15em;
-}
-
-.revision-diff-rendered del.diff-del {
-	text-decoration: line-through;
-	text-decoration-thickness: 1.5px;
-	text-decoration-color: rgba(216, 55, 55, 0.55);
-	text-decoration-color: color-mix(
-		in srgb,
-		var(--color-danger, #d83737) 55%,
-		var(--color-text, #1a1a1a)
-	);
-	background: rgba(216, 55, 55, 0.18);
-	background: color-mix(in srgb, var(--color-danger, #d83737) 18%, transparent);
-	border-radius: 2px;
-	padding: 0.06em 0.15em;
-	opacity: 0.75;
-}
-
-[data-theme='dark'] .revision-diff-rendered ins.diff-ins {
-	background: rgba(15, 155, 106, 0.16);
-	background: color-mix(in srgb, var(--color-success, #2dbb87) 16%, transparent);
-}
-
-[data-theme='dark'] .revision-diff-rendered del.diff-del {
-	background: rgba(240, 96, 96, 0.14);
-	background: color-mix(in srgb, var(--color-danger, #f06060) 14%, transparent);
-}
-
 .ctx-menu__separator {
 	height: 1px;
 	margin: 4px 2px;

@@ -18,7 +18,6 @@ import {
 	moveDocument,
 	renumberSiblings,
 	saveDocumentContent,
-	recordCollabBodyMetadata,
 	togglePublish,
 	updateDocument,
 	copyDocument,
@@ -26,7 +25,7 @@ import {
 } from './documents';
 import { createCollection } from './collections';
 import { setPermission } from './permissions';
-import { documents, documentRevisions, users } from '$lib/server/db/schema';
+import { documents, users } from '$lib/server/db/schema';
 import { TEMPLATE_NOT_FOUND } from './templates';
 import {
 	seedTestTeam,
@@ -1210,10 +1209,10 @@ describe('Documents Service (Integration)', () => {
 	});
 
 	// ── Strang 1 Phase 2 Welle 2 — destructive `delete_any` cap-gate ─────────
-	// deleteDocument / restoreDocument / deleteRevision require document.create
-	// (write) AND document.delete_any for non-owners. Owners may always delete
-	// or restore their own docs. Closes F-03-002 / F-03-024.
-	describe('delete/restore/deleteRevision destructive cap-gate (Welle 2)', () => {
+	// deleteDocument / restoreDocument require document.create (write) AND
+	// document.delete_any for non-owners. Owners may always delete or restore
+	// their own docs. Closes F-03-002 / F-03-024.
+	describe('delete/restore destructive cap-gate (Welle 2)', () => {
 		let memberId: string;
 		const writeCaps: Capability[] = ['document.create'];
 		const writeAndDelete: Capability[] = ['document.create', 'document.delete_any'];
@@ -2110,84 +2109,5 @@ describe('Documents Service (Integration)', () => {
 			});
 			expect(result).toBeNull();
 		});
-	});
-});
-
-describe('recordCollabBodyMetadata (Stage 3.1, additive)', () => {
-	const { getDb } = useTestTransaction();
-	let teamId: string;
-	let userId: string;
-	let collectionId: string;
-
-	beforeAll(async () => {
-		const db = getDb();
-		const { team, user } = await seedTestTeam('collab-meta-' + Date.now(), db);
-		teamId = team.id;
-		userId = user.id;
-		const col = await createCollection(db, { name: 'Meta', teamId, createdById: userId });
-		collectionId = col.id;
-	});
-
-	function p(text: string) {
-		return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] };
-	}
-
-	it('bumps revision, snapshots the previous version, attributes to the given writer', async () => {
-		const db = getDb();
-		const doc = await createDocument(db, {
-			teamId,
-			createdById: userId,
-			collectionId,
-			title: 'Meta doc',
-			content: p('old'),
-		});
-		const before = takeFirst(
-			await db
-				.select({
-					revision: documents.revision,
-					title: documents.title,
-					content: documents.content,
-				})
-				.from(documents)
-				.where(eq(documents.id, doc.id))
-		);
-
-		const result = await recordCollabBodyMetadata(db, {
-			documentId: doc.id,
-			teamId,
-			userId,
-			content: p('new'),
-			previous: {
-				title: before.title ?? '',
-				content: before.content,
-				revision: before.revision,
-			},
-		});
-
-		expect(result?.revision).toBe(before.revision + 1);
-
-		const after = takeFirst(
-			await db
-				.select({
-					revision: documents.revision,
-					lastModifiedById: documents.lastModifiedById,
-				})
-				.from(documents)
-				.where(eq(documents.id, doc.id))
-		);
-		expect(after.revision).toBe(before.revision + 1);
-		expect(after.lastModifiedById).toBe(userId);
-
-		// One snapshot of the PREVIOUS version, attributed to the writer.
-		const snaps = await db
-			.select({
-				revision: documentRevisions.revision,
-				createdById: documentRevisions.createdById,
-			})
-			.from(documentRevisions)
-			.where(eq(documentRevisions.documentId, doc.id));
-		expect(snaps).toHaveLength(1);
-		expect(snaps[0]?.createdById).toBe(userId);
-		expect(snaps[0]?.revision).toBe(before.revision);
 	});
 });

@@ -100,6 +100,4 @@ export const DeleteDocumentSchema = z.object({
 
 export const RestoreDocumentSchema = z.object({
 	id: z.string().uuid(),
-	/** When set, restores document body/title from this revision (not trash restore). */
-	revisionId: z.string().uuid().optional(),
 });

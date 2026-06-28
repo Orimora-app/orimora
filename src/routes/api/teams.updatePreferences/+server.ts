@@ -4,23 +4,10 @@ import { can } from '$lib/server/policies';
 import { updateTeamPreferences } from '$lib/server/services/teams';
 import { z } from 'zod';
 
-const MIN_REVISIONS = 5;
-const MAX_REVISIONS = 500;
-const DEFAULT_MAX_REVISIONS = 50;
-
 const schema = z
 	.object({
 		defaultDocWidth: z.enum(['normal', 'wide']).optional(),
 		defaultLanguage: z.string().min(2).max(10).optional(),
-		maxRevisionsPerDocument: z
-			.number()
-			.int()
-			.min(MIN_REVISIONS)
-			.max(MAX_REVISIONS)
-			.optional()
-			.describe(
-				`Max revision snapshots kept per document (default ${DEFAULT_MAX_REVISIONS})`
-			),
 	})
 	.strict();
 

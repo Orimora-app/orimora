@@ -6,7 +6,6 @@ import {
 	updateTeamPreferences,
 	setTeamMfaEnforcement,
 	getTeamPreferences,
-	getMaxRevisions,
 	deleteTeam,
 } from '$lib/server/services/teams';
 import { listCollections } from '$lib/server/services/collections';
@@ -66,7 +65,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		team,
 		collections: collectionList,
-		maxRevisionsPerDocument: getMaxRevisions(prefs),
 		brandColor: prefs.brandColor ?? null,
 		logoUrl: prefs.logoUrl ?? null,
 		isOwner,
@@ -76,10 +74,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 import { teams } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
-
-const UpdatePreferencesSchema = z.object({
-	maxRevisionsPerDocument: z.coerce.number().int().min(5).max(500),
-});
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const UpdateBrandingSchema = z.object({
@@ -180,26 +174,6 @@ export const actions: Actions = {
 		}).catch(() => {});
 
 		return { mfaSuccess: true, enforceMfa: enabling };
-	},
-
-	updatePreferences: async ({ request, locals }) => {
-		const cu = capabilityUserFromLocals(locals);
-		if (!can(cu, 'settings.team_edit')) {
-			return { prefError: 'Insufficient permissions' };
-		}
-		const formData = await request.formData();
-		const raw = Object.fromEntries(formData.entries());
-		const parsed = UpdatePreferencesSchema.safeParse(raw);
-		if (!parsed.success) {
-			return { prefError: parsed.error.issues[0]?.message ?? 'Invalid value' };
-		}
-
-		const teamId = locals.user!.teamId!;
-		await updateTeamPreferences(locals.db, teamId, {
-			maxRevisionsPerDocument: parsed.data.maxRevisionsPerDocument,
-		});
-
-		return { prefSuccess: true };
 	},
 
 	updateBranding: async ({ request, locals }) => {

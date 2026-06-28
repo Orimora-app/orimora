@@ -8,13 +8,13 @@ import {
 	mapAppError,
 } from '$lib/server/api-helpers';
 import { RestoreDocumentSchema } from '$lib/server/schemas/documents';
-import { restoreDocument, restoreDocumentFromRevision } from '$lib/server/services/documents';
+import { restoreDocument } from '$lib/server/services/documents';
 
 export const POST: RequestHandler = async (event) => {
 	// ADR 0003 § 7 — `restoreDocument` enforces capability + ACL + delete_any
-	// for non-owners. `restoreDocumentFromRevision` (revision rollback) keeps
-	// its current shape until Welle 4 — tracked in the migration TODO.
-	const { user } = requireAuth(event);
+	// for non-owners. Restores a soft-deleted (trashed) document; point-in-time
+	// rollback now lives in the collaborative history (documents.historyRestore).
+	requireAuth(event);
 	const body = await parseBody(event);
 	const parsed = RestoreDocumentSchema.safeParse(body);
 
@@ -22,21 +22,7 @@ export const POST: RequestHandler = async (event) => {
 		return fail('Invalid document ID');
 	}
 
-	const { id, revisionId } = parsed.data;
-
-	if (revisionId) {
-		const updated = await restoreDocumentFromRevision(
-			event.locals.db,
-			id,
-			revisionId,
-			user.teamId,
-			user.id
-		);
-		if (!updated) {
-			return fail('Document or revision not found', 404);
-		}
-		return ok({ ...updated, restoredFromRevision: true as const });
-	}
+	const { id } = parsed.data;
 
 	let restored;
 	try {

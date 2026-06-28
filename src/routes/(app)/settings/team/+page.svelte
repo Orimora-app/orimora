@@ -250,43 +250,6 @@
 	</section>
 
 	<section class="card">
-		<h2 class="card-title">{m.settings_workspace_revisions_title()}</h2>
-		<p class="card-description">
-			{m.settings_workspace_revisions_desc()}
-		</p>
-		<form method="POST" action="?/updatePreferences" use:enhance class="form-stack">
-			<div class="field">
-				<label for="max-revisions" class="field-label"
-					>{m.settings_workspace_max_revisions()}</label
-				>
-				<input
-					id="max-revisions"
-					name="maxRevisionsPerDocument"
-					type="number"
-					class="field-input field-number"
-					value={data.maxRevisionsPerDocument}
-					min="5"
-					max="500"
-					step="1"
-					required
-				/>
-				<span class="field-hint">{m.settings_workspace_max_revisions_hint()}</span>
-			</div>
-			{#if form?.prefError}
-				<p class="form-msg form-msg--error" role="alert">{form.prefError}</p>
-			{/if}
-			{#if form?.prefSuccess}
-				<p class="form-msg form-msg--success" role="status">
-					{m.settings_workspace_revisions_saved()}
-				</p>
-			{/if}
-			<div class="form-actions">
-				<button type="submit" class="btn-primary">{m.save()}</button>
-			</div>
-		</form>
-	</section>
-
-	<section class="card">
 		<h2 class="card-title">{m.settings_team_branding_title()}</h2>
 		<p class="card-description">
 			{m.settings_team_branding_desc()}
@@ -690,10 +653,6 @@
 
 	.field-select {
 		cursor: pointer;
-	}
-
-	.field-number {
-		max-width: 140px;
 	}
 
 	.field-hint {
