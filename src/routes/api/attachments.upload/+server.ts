@@ -1,8 +1,15 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail } from '$lib/server/api-helpers';
+import { requireUser, ok, fail, toServiceActor, mapAppError } from '$lib/server/api-helpers';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { documents } from '$lib/server/db/schema';
 import { eq, and } from 'drizzle-orm';
+import { hasScope } from '$lib/server/services/api-keys';
+import { serviceActorForApiKey, assertResourceAccess } from '$lib/server/services/access-control';
+import {
+	loadAccessMap,
+	resolveDocumentAccess,
+	canWrite,
+} from '$lib/server/services/api-key-access';
 import { QuotaExceededError } from '$lib/server/services/storage-quota';
 import {
 	storeImageAttachment,
@@ -22,6 +29,14 @@ const UPLOAD_RATE_LIMIT_WINDOW_SEC = 60;
 export const POST: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
 	const db = event.locals.db;
+	const apiKey = event.locals.apiKey;
+
+	// Uploading is a write — an API key needs write scope (a read-only key must
+	// not create attachments). Per-document authorization happens below once a
+	// target document is known.
+	if (apiKey && !hasScope(apiKey, 'write')) {
+		return fail('API key lacks write scope', 403);
+	}
 
 	const limit = await checkRateLimit(`upload:attachment:${user.id}`, {
 		max: UPLOAD_RATE_LIMIT_MAX,
@@ -55,17 +70,46 @@ export const POST: RequestHandler = async (event) => {
 	// actual byte length defensively.
 	if (file.size > MAX_IMAGE_SIZE_BYTES) return fail('File exceeds 10 MB limit', 413);
 
-	// Authorization (HTTP-specific): the document must belong to the caller's team.
+	// Authorization: attaching to a document is a WRITE on that document. Enforce
+	// the same Model-A contract as the other write surfaces — capability +
+	// per-resource ACL (cookie and API key alike, via assertResourceAccess, which
+	// also enforces team isolation as NOT_FOUND), plus the API key's accessMap
+	// collection scope. Closes the prior gap where any team member / any-scope key
+	// could attach to a document it could not write.
 	let documentId: string | null = null;
 	if (typeof rawDocumentId === 'string' && rawDocumentId) {
 		const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 		if (!UUID_RE.test(rawDocumentId)) return fail('Invalid documentId', 400);
-		const [doc] = await db
-			.select({ id: documents.id })
-			.from(documents)
-			.where(and(eq(documents.id, rawDocumentId), eq(documents.teamId, user.teamId)))
-			.limit(1);
-		if (!doc) return fail('Document not found or access denied', 404);
+
+		const actor = apiKey ? await serviceActorForApiKey(db, apiKey) : toServiceActor(event);
+		try {
+			await assertResourceAccess(
+				db,
+				actor,
+				{ kind: 'document', id: rawDocumentId },
+				'write',
+				{
+					capability: 'document.create',
+				}
+			);
+		} catch (err) {
+			const denied = mapAppError(err, event);
+			if (denied) return fail(denied.message, denied.status);
+			throw err;
+		}
+
+		if (apiKey) {
+			const [doc] = await db
+				.select({ collectionId: documents.collectionId })
+				.from(documents)
+				.where(and(eq(documents.id, rawDocumentId), eq(documents.teamId, user.teamId)))
+				.limit(1);
+			if (!doc) return fail('Document not found or access denied', 404);
+			const accessMap = await loadAccessMap(db, apiKey);
+			if (!canWrite(resolveDocumentAccess(accessMap, rawDocumentId, doc.collectionId))) {
+				return fail('API key cannot write to this document', 403);
+			}
+		}
 		documentId = rawDocumentId;
 	}
 
