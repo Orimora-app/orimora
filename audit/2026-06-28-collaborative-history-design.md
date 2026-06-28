@@ -101,6 +101,15 @@ Bestehende `documentRevisions` (≤50/Doc) → einmaliger Job: je Revision einen
 
 `Y.encodeStateAsUpdate`, `Y.applyUpdate`, `doc.on('update', (u, origin) => …)`, `Y.mergeUpdates`, Update-Origins beim `transact`, `Y.encodeStateVector`/`Y.diffUpdate` (inkrementell), sowie die **GC-/Snapshot-Semantik** (`doc.gc`, `Y.snapshot`/`Y.createDocFromSnapshot`) und die Eignung von **y-indexeddb**. Ein kurzer **Spike** misst Storage-Wachstum (gc on/off), Replay-Performance (Snapshot-Intervall) und die Batch-Fenster — bevor das Schema final eingefroren wird.
 
+## 12a. Modularität & Monolith (M-AUDIT-1 weiterführen — verbindlich)
+
+Option C ist die **holistische Gelegenheit, den zweiten `documents.ts`-Schnitt** zu machen, den M-AUDIT-1 bewusst aufgeschoben hat (der Content-Write-/Snapshot-Cluster, Port-gekoppelt). Verbindliche Constraints:
+
+- **Neue Logik in eigene Module**, nie in `documents.ts`: ein `services/document-history.ts` (Append/Replay/Blame/Restore/Checkpoints) bzw. `collaboration/history-*.ts` für den Capture-Hook. Re-Export-Muster wie bei `document-revisions.ts`, falls Importer es brauchen.
+- **`documents.ts` schrumpft netto:** Der gedrosselte Snapshot-Schreibpfad in `recordContentUpdate` (Revisions-Write) wird durch den Append-Log **abgelöst** → diese Logik verlässt `documents.ts`. R8 entfernt den Editor-HTTP-Body-Save-Pfad → weiterer Wegfall. Der Content-Write-Cluster (`persistContent`/`recordContentUpdate`) wird dabei in die neue, kohäsive Struktur überführt statt in-place zu wuchern.
+- **Budget-Guard:** Keine Phase darf `documents.ts` über die `lint:file-size`-Baseline wachsen lassen; das Gate erzwingt es. Ziel: `documents.ts` sinkt durch C **unter ~1700 Zeilen** (von heute 2004), nicht nur „nicht wachsen".
+- **`document-revisions.ts`** (aus M-AUDIT-1) wird Teil der Migration (§11): es liest die Alt-Revisions, bis der Log sie als Checkpoints abgelöst hat — dann kann es schrumpfen/entfallen.
+
 ## 13. Umsetzungs-Phasen (gated PRs, nach Sign-off)
 
 0. **Spike** (Yjs-APIs/GC/Storage/Perf verifizieren; Schema final).
