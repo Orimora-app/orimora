@@ -518,6 +518,17 @@ export interface AttachmentReadTarget {
  *    cross-document reuse, which would wrongly deny a legitimately shared image.
  *    A token never falls through to the owner-true cookie model.
  */
+/**
+ * The SQL conditions a `publishedOnly` folder-share token adds to a `documents`
+ * read so it only ever sees published rows (L-AUDIT-2). The single named source
+ * for this invariant — reused by {@link canReadAttachment} and the collection-zip
+ * export. Returns `[]` for a normal key/cookie caller (no extra restriction).
+ * The `lint:published-only` gate guards content-returning v1 readers that forget it.
+ */
+export function publishedOnlyConditions(publishedOnly: boolean): SQL[] {
+	return publishedOnly ? [isNotNull(documents.publishedAt)] : [];
+}
+
 export async function canReadAttachment(
 	db: DbOrTx,
 	actor: { user: ReadAccessContext; apiKey?: ValidatedApiKey | null },
@@ -536,7 +547,7 @@ export async function canReadAttachment(
 			isNull(documents.deletedAt),
 			sql`${documents.content}::text LIKE ${'%' + attachment.urlPath + '%'}`,
 		];
-		if (apiKey.publishedOnly) conditions.push(isNotNull(documents.publishedAt));
+		conditions.push(...publishedOnlyConditions(apiKey.publishedOnly));
 
 		const refs = await db
 			.select({ id: documents.id, collectionId: documents.collectionId })

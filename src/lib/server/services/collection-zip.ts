@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { documents, collections } from '$lib/server/db/schema';
 import {
 	tiptapJsonToMarkdown,
@@ -7,7 +7,12 @@ import {
 } from '$lib/utils/markdown';
 import JSZip from 'jszip';
 import { logger } from '$lib/server/logger';
-import { assertResourceAccess, filterReadableResources, type ServiceActor } from './access-control';
+import {
+	assertResourceAccess,
+	filterReadableResources,
+	publishedOnlyConditions,
+	type ServiceActor,
+} from './access-control';
 import { collectLocalImageSrcs, packImagesIntoZip, relativeImagePath } from './attachment-export';
 
 import type { DbOrTx as Db } from '$lib/server/db';
@@ -96,7 +101,7 @@ export async function buildCollectionMarkdownZip(
 				eq(documents.collectionId, collectionId),
 				isNull(documents.deletedAt),
 				isNull(documents.archivedAt),
-				...(opts.publishedOnly ? [isNotNull(documents.publishedAt)] : [])
+				...publishedOnlyConditions(opts.publishedOnly ?? false)
 			)
 		)
 		.orderBy(asc(documents.sortOrder), asc(documents.createdAt));
@@ -212,7 +217,7 @@ export async function buildCollectionHtmlZip(
 				eq(documents.collectionId, collectionId),
 				isNull(documents.deletedAt),
 				isNull(documents.archivedAt),
-				...(opts.publishedOnly ? [isNotNull(documents.publishedAt)] : [])
+				...publishedOnlyConditions(opts.publishedOnly ?? false)
 			)
 		)
 		.orderBy(asc(documents.sortOrder), asc(documents.createdAt));

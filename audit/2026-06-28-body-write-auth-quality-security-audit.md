@@ -56,7 +56,9 @@ In `applyBodyCommand` committet `persistYState(db, …)` den CRDT-State **vor** 
 
 #### L-AUDIT-2 — `publishedOnly`-Invariant dezentral erzwungen (kein zentrales Choke-Point)
 
-**Severity:** LOW · **Status:** Open · **Kategorie:** Security-Architektur
+**Severity:** LOW · **Status:** ✅ Behoben (2026-06-28) · **Kategorie:** Security-Architektur
+
+**Fix:** Zentraler Helper `publishedOnlyConditions(publishedOnly)` in `access-control.ts` (Single-Source der SQL-Bedingung, genutzt von `canReadAttachment` + dem collection-zip-Export) **plus** ein blockierendes Gate `lint:published-only` (`scripts/check-published-only-readers.mjs` + Allow-List + Test), das content-zurückgebende, API-Key-erreichbare v1-Reader ohne `publishedOnly`-Filter flaggt — verhindert die M-1-Wiederkehr.
 
 Der `publishedOnly`-Filter für Folder-Share-Tokens ist über einzelne Handler verteilt (`v1/documents` list/[id], `canReadAttachment`, jetzt `collections.export`). Genau dieses Muster hat den Draft-Leak **M-1** (Folder-Share-Review, bereits gefixt) verursacht: eine neue content-zurückgebende Lese-Fläche muss den Filter manuell wieder anwenden, sonst entsteht ein neuer Leak. Es gibt — anders als bei Soft-Delete (`lint:soft-delete`) — kein Gate, das das erzwingt.
 
