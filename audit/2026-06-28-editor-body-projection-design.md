@@ -1,7 +1,12 @@
 # Design- & Threat-Doc: Editor-Body über Yjs-only, `documents.content` als reine Projektion (Stufe 2+3)
 
 - **Datum:** 2026-06-28
-- **Status:** Vorschlag. XL / Kernpfad (tippender Nutzer). Erst Sign-off, dann Code.
+- **Status (2026-06-28, aktualisiert):** **Block abgeschlossen bei S2.1.** S2.1 (content = einziger
+  Projektions-Writer, `recordContentUpdate` metadata-only) + S3.1 (`recordCollabBodyMetadata`-Helper, additiv)
+  sind auf `dev`. **S3.2 + S3.3 werden NICHT isoliert umgesetzt**, sondern in den Option-C-Workstream gefaltet
+  (`audit/2026-06-28-collaborative-history-requirements.md`, §6a) — Begründung: Robustheit (Editor-Dual-Pfad =
+  Datensicherheitsnetz), null Nutzerwert isoliert, Vermeidung doppelter Kernpfad-Arbeit, Security-Fläche. Das
+  transiente `documents.content`-Divergenz-Restrisiko ist dort als bewusst akzeptiert dokumentiert.
 - **Bezug:** Folgeschritt zu `audit/2026-06-27-mcp-collab-write-yjs-design.md` (§6 Stufe 2+3). PR A + B1 +
   auth-unify + B2 + Security-Review sind auf `dev`. Dies ist der letzte, sensibelste Block.
 - **Leitplanke:** Der tippende Nutzer darf **nichts** verlieren und keine Verhaltensänderung spüren. Kein

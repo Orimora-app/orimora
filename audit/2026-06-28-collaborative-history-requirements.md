@@ -89,6 +89,37 @@ Origin/Autor).
   gesquashter** State (kein Update-Log) — dieses Feature ergänzt einen Historien-Store.
 - **Nicht** mit dem laufenden Refactor mischen — eigener Workstream, eigenes Design-/Threat-Doc, Sign-off.
 
+## 6a. Eingegliedert: Editor-Body → Yjs-only (vormals Stufe 3.2/3.3)
+
+Der Body-Projection-Block wurde bewusst **bei S2.1 abgeschlossen**; die ursprünglich geplanten Stufen 3.2
+(Editor-Body nur über Yjs, HTTP-Body-Save entfernen) und 3.3 (Cleanup) werden **in diesen C-Workstream
+gefaltet** und hier mitgelöst — nicht isoliert vorgezogen. Begründung (mehrperspektivisch geprüft, 2026-06-28):
+
+- **Robustheit:** Der heutige Editor hat **zwei** unabhängige Persistenz-Pfade (Yjs/WS **und** debounced
+  HTTP-Save inkl. `sendBeacon` on pagehide). Das ist ein **Daten-Sicherheitsnetz**, nicht nur Redundanz —
+  fällt ein Pfad aus, rettet der andere. S3.2 würde es auf einen Pfad reduzieren und bräuchte erst einen
+  **neuen, zuverlässigen Unload-Flush** (WS kann nicht `sendBeacon`; nötig wäre ein Beacon→Port-Flush, ein
+  eigenes security-sensibles Stück).
+- **Nutzen:** S3.2 hat **null** nutzersichtbaren Wert (reine interne Reinheit). Die user-relevanten Siege sind
+  mit S2.1 + B1 + auth-unify bereits erreicht.
+- **Langfristig/Reihenfolge:** C **baut den Save-/Persistenz-Pfad ohnehin neu** (Update-Log, Restore) und
+  braucht denselben Unload-Flush. S3.2 jetzt isoliert = den Editor-Kernpfad **zweimal** anfassen. C löst es
+  **holistisch** in einem kohärenten Design.
+- **Security:** kein vorgezogener neuer Beacon/Body-Write-Surface.
+
+**Bewusst akzeptiertes Restrisiko bis C** (dokumentiert): Der Editor-HTTP-Save schreibt `documents.content` aus
+der **Client-Sicht**, der Mirror aus dem **CRDT** → bei _gleichzeitigem_ Editieren eine **transiente
+Divergenz** in `documents.content`, die der Mirror binnen Sekunden reconciliert. Konsumenten von
+`documents.content` (Export/Suche/GC/Backlinks) sind lag-tolerant; der `yjsDocuments.state` (CRDT) bleibt die
+Wahrheit (`loadCollabInitialState` bevorzugt ihn). Harmlos + selbstkorrigierend; wird mit C endgültig beseitigt.
+
+**Zusatz-Anforderung an C aus diesem Punkt:**
+
+- **R8 — Editor-Body Yjs-only + zuverlässiger Unload-Flush:** Der Editor-HTTP-Body-Save entfällt; ein
+  zuverlässiges pagehide-Flush (Beacon→Port bzw. lokale Persistenz wie y-indexeddb) ersetzt das heutige
+  Sicherheitsnetz **ohne** Datenverlust-Fenster. `documents.content` wird damit reine Projektion mit **einem**
+  Schreiber. Threat: T1 (Datenverlust tippender Nutzer) ist hier scharf zu lösen, nicht nur zu mitigieren.
+
 ## 7. Abgrenzung (Out of Scope hier)
 
 - Konkrete Schema-/API-/UI-Designs (kommen im Design-Doc).
