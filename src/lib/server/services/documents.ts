@@ -858,6 +858,41 @@ export async function saveDocumentContent(
 }
 
 /**
+ * Records the metadata for a collaborative (Yjs `store`) body change, attributed
+ * to `userId` — the last writer (`store` payload `lastContext.user.id`). The
+ * caller (the collab store hook, Stage 3.2) invokes this ONLY when a writer
+ * context is present; server-/Port-triggered stores attribute their metadata via
+ * the Body-Command Port instead, so there is no double write and no need to
+ * attribute to a null user here.
+ *
+ * Builds a minimal actor for that user — `recordContentUpdate` needs only
+ * `userId` + `teamId` and runs no capability check (the write was already
+ * authorized at the collab socket). `previous` is captured BEFORE the projection
+ * overwrites `documents.content`; `content` is the just-persisted body (for the
+ * backlink reindex). Additive in Stage 3.1 — not yet wired into the store hook.
+ */
+export async function recordCollabBodyMetadata(
+	db: Db,
+	params: {
+		documentId: string;
+		teamId: string;
+		userId: string;
+		content: object;
+		previous: { title: string; content: unknown; revision: number };
+	}
+): Promise<ContentUpdateResult | null> {
+	const actor: ServiceActor = {
+		userId: params.userId,
+		teamId: params.teamId,
+		isSystemAdmin: false,
+		capabilities: new Set(),
+	};
+	return db.transaction((tx) =>
+		recordContentUpdate(tx, actor, params.documentId, params.content, params.previous)
+	);
+}
+
+/**
  * Removes oldest revisions that exceed the team's maxRevisionsPerDocument limit.
  * Keeps the N most recent revisions, deletes the rest.
  */
