@@ -22,6 +22,8 @@ import {
 	setBrainCollections,
 } from '$lib/server/services/teams';
 import { listCollections } from '$lib/server/services/collections';
+import { listTeamUsers } from '$lib/server/services/users';
+import { listOwnershipTransfers } from '$lib/server/services/api-key-ownership';
 import { listAuthorizedApps, revokeAuthorizedApp } from '$lib/server/auth/oauth/consents-admin';
 import { isMcpOAuthEnabled } from '$lib/server/config';
 import { WEBHOOK_EVENTS, API_KEY_SCOPES, type ApiKeyScope } from '$lib/server/db/schema';
@@ -37,21 +39,36 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const canWebhook = can(cu, 'developer.webhook');
 	const canMcp = can(cu, 'developer.mcp');
 
+	const ownershipActor = {
+		userId: locals.user.id,
+		teamId: locals.user.teamId,
+		isSystemAdmin: locals.user.isSystemAdmin ?? false,
+		capabilities: locals.capabilities ?? new Set(),
+	};
+
 	const oauthEnabled = isMcpOAuthEnabled();
-	const [apiKeys, webhooks, mcpEnabled, brain, collections, authorizedApps] = await Promise.all([
-		listApiKeys(locals.db, locals.user.id, locals.user.teamId),
-		canWebhook ? listWebhooks(locals.db, locals.user.teamId) : Promise.resolve([]),
-		canMcp ? isMcpEnabled(locals.db, locals.user.teamId) : Promise.resolve(false),
-		canMcp
-			? getBrainCollections(locals.db, locals.user.teamId)
-			: Promise.resolve({ inboxCollectionId: null, journalCollectionId: null }),
-		canMcp
-			? listCollections(locals.db, locals.user.teamId)
-			: Promise.resolve([] as Awaited<ReturnType<typeof listCollections>>),
-		canMcp && oauthEnabled
-			? listAuthorizedApps(locals.db, locals.user.id)
-			: Promise.resolve([] as Awaited<ReturnType<typeof listAuthorizedApps>>),
-	]);
+	const [apiKeys, webhooks, mcpEnabled, brain, collections, authorizedApps, members, transfers] =
+		await Promise.all([
+			listApiKeys(locals.db, locals.user.id, locals.user.teamId),
+			canWebhook ? listWebhooks(locals.db, locals.user.teamId) : Promise.resolve([]),
+			canMcp ? isMcpEnabled(locals.db, locals.user.teamId) : Promise.resolve(false),
+			canMcp
+				? getBrainCollections(locals.db, locals.user.teamId)
+				: Promise.resolve({ inboxCollectionId: null, journalCollectionId: null }),
+			canMcp
+				? listCollections(locals.db, locals.user.teamId)
+				: Promise.resolve([] as Awaited<ReturnType<typeof listCollections>>),
+			canMcp && oauthEnabled
+				? listAuthorizedApps(locals.db, locals.user.id)
+				: Promise.resolve([] as Awaited<ReturnType<typeof listAuthorizedApps>>),
+			listTeamUsers(locals.db, locals.user.teamId),
+			listOwnershipTransfers(locals.db, ownershipActor),
+		]);
+
+	// E7: recipient picker — other team members (the service rejects self anyway).
+	const teamMembers = members
+		.filter((u) => u.id !== locals.user!.id)
+		.map((u) => ({ id: u.id, name: u.name }));
 
 	return {
 		apiKeys,
@@ -66,6 +83,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		canMcp,
 		oauthEnabled,
 		authorizedApps,
+		teamMembers,
+		incomingTransfers: transfers.incoming,
+		outgoingTransfers: transfers.outgoing,
 	};
 };
 

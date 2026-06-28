@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import * as m from '$lib/paraglide/messages.js';
 	import { copyTextToClipboard } from '$lib/browser/clipboard';
 	import { toast } from '$lib/stores/toast.svelte';
+	import ApiKeyTransferControl from '$lib/components/settings/ApiKeyTransferControl.svelte';
+	import IncomingApiKeyTransfers from '$lib/components/settings/IncomingApiKeyTransfers.svelte';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -10,6 +13,11 @@
 	import { canClient } from '$lib/utils/can';
 	import { passkeyStepUp } from '$lib/client/step-up';
 	const isAdmin = $derived(canClient(data.capabilities ?? [], 'developer.webhook'));
+
+	// E7: pending outgoing transfer per key (drives "transfer pending" + cancel).
+	const outgoingByKey = $derived(
+		new Map((data.outgoingTransfers ?? []).map((t) => [t.apiKeyId, t]))
+	);
 
 	// E2.6 step-up: prompt for a code when api-key creation needs re-verification.
 	let stepUpCode = $state('');
@@ -261,6 +269,12 @@
 							<a class="btn-sm" href="/settings/developers/scopes?keyId={key.id}">
 								{m.api_scopes_configure()}
 							</a>
+							<ApiKeyTransferControl
+								keyId={key.id}
+								members={data.teamMembers}
+								pendingOutgoing={outgoingByKey.get(key.id) ?? null}
+								onChanged={invalidateAll}
+							/>
 							<form method="POST" action="?/revokeApiKey" use:enhance>
 								<input type="hidden" name="id" value={key.id} />
 								<button class="btn-danger" type="submit"
@@ -275,6 +289,9 @@
 			<p class="empty-hint">{m.settings_developers_no_keys()}</p>
 		{/if}
 	</section>
+
+	<!-- ── Incoming API-key ownership transfers (E7) ── -->
+	<IncomingApiKeyTransfers incoming={data.incomingTransfers} onChanged={invalidateAll} />
 
 	<!-- ── MCP Server (admin) ── -->
 	{#if isAdmin}

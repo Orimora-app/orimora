@@ -11,7 +11,8 @@
  * existence is never enumerable); invalid-state failures throw `DomainError`
  * (→ 400). Writes go through the apiKeys / transfers repositories (repo-boundary).
  */
-import { and, eq, lte, or } from 'drizzle-orm';
+import { and, eq, getTableColumns, lte, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
 	apiKeys,
 	apiKeyOwnershipTransfers,
@@ -257,13 +258,29 @@ export async function cancelOwnershipTransfer(
  * actor's acceptance) and `outgoing` (the actor initiated or owns the key).
  * Expired-but-not-yet-swept rows are excluded from `incoming`.
  */
+export interface OwnershipTransferView extends ApiKeyOwnershipTransfer {
+	keyName: string | null;
+	fromUserName: string | null;
+	toUserName: string | null;
+}
+
 export async function listOwnershipTransfers(
 	db: DbOrTx,
 	actor: ServiceActor
-): Promise<{ incoming: ApiKeyOwnershipTransfer[]; outgoing: ApiKeyOwnershipTransfer[] }> {
+): Promise<{ incoming: OwnershipTransferView[]; outgoing: OwnershipTransferView[] }> {
+	const fromU = alias(users, 'from_user');
+	const toU = alias(users, 'to_user');
 	const rows = await db
-		.select()
+		.select({
+			...getTableColumns(apiKeyOwnershipTransfers),
+			keyName: apiKeys.name,
+			fromUserName: fromU.name,
+			toUserName: toU.name,
+		})
 		.from(apiKeyOwnershipTransfers)
+		.leftJoin(apiKeys, eq(apiKeys.id, apiKeyOwnershipTransfers.apiKeyId))
+		.leftJoin(fromU, eq(fromU.id, apiKeyOwnershipTransfers.fromUserId))
+		.leftJoin(toU, eq(toU.id, apiKeyOwnershipTransfers.toUserId))
 		.where(
 			and(
 				eq(apiKeyOwnershipTransfers.teamId, actor.teamId),

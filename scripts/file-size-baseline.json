@@ -51,7 +51,7 @@
 		"src/routes/(app)/settings/admin/required-reading/+page.svelte": 768,
 		"src/routes/(app)/settings/admin/storage/+page.svelte": 1182,
 		"src/routes/(app)/settings/ai/+page.svelte": 1527,
-		"src/routes/(app)/settings/developers/+page.svelte": 1241,
+		"src/routes/(app)/settings/developers/+page.svelte": 1258,
 		"src/routes/(app)/settings/developers/scopes/+page.svelte": 569,
 		"src/routes/(app)/settings/groups/+page.svelte": 2052,
 		"src/routes/(app)/settings/members/+page.svelte": 1061,
