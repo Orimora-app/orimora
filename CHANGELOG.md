@@ -17,11 +17,12 @@ once we exit the pre-release window.
 
 ### Added
 
-- **Collaborative document history** — a new “History” tab on each document shows a per-author timeline of every change (with origin: editor, MCP, REST/Obsidian, restore, import), a line-level diff for any entry, one-click restore to any point in time, and named checkpoints you can create, restore and delete. It is backed by the realtime CRDT itself (an append-only update log), so it captures _every_ writer — the editor and all external integrations — not just periodic snapshots, and a restore is applied as a collaboration-safe merge rather than an overwrite.
+- **Collaborative document history** — a new “History” tab on each document shows a per-author timeline of every change (with origin: editor, MCP, REST/Obsidian, restore, import), a rich inline/side-by-side diff for any entry or checkpoint, one-click restore to any point in time, and named checkpoints you can create, restore, diff (“changes since here”) and delete. It is backed by the realtime CRDT itself (an append-only update log), so it captures _every_ writer — the editor and all external integrations — not just periodic snapshots, and a restore is applied as a collaboration-safe merge rather than an overwrite.
+- **Configurable history retention** — a workspace setting controls how many recent document versions are kept (default 50, range 5–500). Older fine-grained history _and_ its snapshots are compacted away beyond that window to bound storage; named checkpoints always survive.
 
 ### Removed
 
-- **Retired the old revision-snapshot system** in favour of the collaborative history above (BREAKING). The throttled per-document revision snapshots are no longer written, and the following internal endpoints are removed: `documents.revisions`, `documents.revisionDiff`, `documents.deleteRevision`, and the `revisionId` option on `documents.restore` (which now only restores a trashed document — point-in-time rollback moves to `documents.historyRestore`). The workspace “maximum revisions per document” setting is removed (the new history manages its own retention). Existing pre-migration revision snapshots are not carried over.
+- **Retired the old revision-snapshot system** in favour of the collaborative history above (BREAKING). The throttled per-document revision snapshots are no longer written, and the following internal endpoints are removed: `documents.revisions`, `documents.revisionDiff`, `documents.deleteRevision`, and the `revisionId` option on `documents.restore` (which now only restores a trashed document — point-in-time rollback moves to `documents.historyRestore`). The old “maximum revisions per document” setting is replaced by the configurable history retention above. Existing pre-migration revision snapshots are not carried over.
 
 ## [0.1.0-beta.23] — 2026-06-28
 

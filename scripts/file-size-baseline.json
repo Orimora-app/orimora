@@ -28,6 +28,7 @@
 		"src/lib/server/services/access-control.ts": 775,
 		"src/lib/server/services/backup.ts": 935,
 		"src/lib/server/services/collection-zip.ts": 571,
+		"src/lib/server/services/document-history.ts": 527,
 		"src/lib/server/services/documents.ts": 1877,
 		"src/lib/server/services/identity-providers.ts": 588,
 		"src/lib/server/services/invitations.ts": 525,
@@ -57,7 +58,7 @@
 		"src/routes/(app)/settings/profile/+page.svelte": 1425,
 		"src/routes/(app)/settings/security/+page.svelte": 595,
 		"src/routes/(app)/settings/tags/+page.svelte": 1580,
-		"src/routes/(app)/settings/team/+page.svelte": 874,
+		"src/routes/(app)/settings/team/+page.svelte": 918,
 		"src/routes/(app)/settings/templates/+page.svelte": 605,
 		"src/routes/(app)/settings/typography/+page.svelte": 694
 	}

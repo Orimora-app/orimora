@@ -2030,5 +2030,10 @@
 	"doc_diff_region": "Highlighted changes vs current version",
 	"doc_diff_loading": "Loading comparison…",
 	"doc_diff_retry": "Retry",
-	"doc_history_changes_since": "Changes since here"
+	"doc_history_changes_since": "Changes since here",
+	"settings_history_title": "Document history",
+	"settings_history_desc": "How much edit history to keep per document.",
+	"settings_history_versions_label": "Versions kept per document",
+	"settings_history_versions_hint": "Keep the last {min}–{max} versions. Older fine-grained history is compacted away to save space; named checkpoints are always kept.",
+	"settings_history_saved": "History settings saved."
 }

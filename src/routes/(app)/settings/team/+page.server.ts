@@ -6,6 +6,9 @@ import {
 	updateTeamPreferences,
 	setTeamMfaEnforcement,
 	getTeamPreferences,
+	getHistoryVersionsKept,
+	MIN_HISTORY_VERSIONS_KEPT,
+	MAX_HISTORY_VERSIONS_KEPT,
 	deleteTeam,
 } from '$lib/server/services/teams';
 import { listCollections } from '$lib/server/services/collections';
@@ -67,6 +70,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		collections: collectionList,
 		brandColor: prefs.brandColor ?? null,
 		logoUrl: prefs.logoUrl ?? null,
+		historyVersionsKept: getHistoryVersionsKept(prefs),
+		historyVersionsBounds: { min: MIN_HISTORY_VERSIONS_KEPT, max: MAX_HISTORY_VERSIONS_KEPT },
 		isOwner,
 		transferableAdmins,
 	};
@@ -74,6 +79,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 import { teams } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
+
+const UpdatePreferencesSchema = z.object({
+	historyVersionsKept: z.coerce
+		.number()
+		.int()
+		.min(MIN_HISTORY_VERSIONS_KEPT)
+		.max(MAX_HISTORY_VERSIONS_KEPT),
+});
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const UpdateBrandingSchema = z.object({
@@ -174,6 +187,26 @@ export const actions: Actions = {
 		}).catch(() => {});
 
 		return { mfaSuccess: true, enforceMfa: enabling };
+	},
+
+	updatePreferences: async ({ request, locals }) => {
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit')) {
+			return { prefError: 'Insufficient permissions' };
+		}
+		const formData = await request.formData();
+		const raw = Object.fromEntries(formData.entries());
+		const parsed = UpdatePreferencesSchema.safeParse(raw);
+		if (!parsed.success) {
+			return { prefError: parsed.error.issues[0]?.message ?? 'Invalid value' };
+		}
+
+		const teamId = locals.user!.teamId!;
+		await updateTeamPreferences(locals.db, teamId, {
+			historyVersionsKept: parsed.data.historyVersionsKept,
+		});
+
+		return { prefSuccess: true };
 	},
 
 	updateBranding: async ({ request, locals }) => {

@@ -1,13 +1,23 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
-import { updateTeamPreferences } from '$lib/server/services/teams';
+import {
+	updateTeamPreferences,
+	MIN_HISTORY_VERSIONS_KEPT,
+	MAX_HISTORY_VERSIONS_KEPT,
+} from '$lib/server/services/teams';
 import { z } from 'zod';
 
 const schema = z
 	.object({
 		defaultDocWidth: z.enum(['normal', 'wide']).optional(),
 		defaultLanguage: z.string().min(2).max(10).optional(),
+		historyVersionsKept: z
+			.number()
+			.int()
+			.min(MIN_HISTORY_VERSIONS_KEPT)
+			.max(MAX_HISTORY_VERSIONS_KEPT)
+			.optional(),
 	})
 	.strict();
 

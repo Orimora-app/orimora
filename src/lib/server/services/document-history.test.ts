@@ -390,6 +390,81 @@ describe('document-history compaction / GC (Option C, Phase 2b)', () => {
 		expect(log).toHaveLength(2);
 	});
 
+	it('bounds snapshot storage: prunes snapshots below the floor, keeps checkpoint snapshots', async () => {
+		const db = getDb();
+		const col = await createCollection(db, { name: 'GC3', teamId, createdById: ownerId });
+		const created = await createDocument(db, {
+			title: 'GC3',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		const documentId = created.id;
+
+		const ydoc = new Y.Doc();
+		const append = async (content: DocJson) => {
+			const r = await appendDocumentUpdate(db, {
+				documentId,
+				teamId,
+				update: deltaFor(ydoc, content),
+				authorUserId: ownerId,
+				origin: 'editor',
+			});
+			if (!r.ok) throw new Error('append failed');
+			return r.seq;
+		};
+		const snap = () => createDocumentSnapshot(db, documentId, teamId);
+
+		await append(paragraph('a'));
+		await snap(); // snapshot @ s1
+		const s2 = await append(paragraph('a b'));
+		await snap(); // snapshot @ s2
+		await append(paragraph('a b c'));
+		await snap(); // snapshot @ s3
+		await append(paragraph('a b c d'));
+		await snap(); // snapshot @ s4
+		await append(paragraph('a b c d e'));
+		await snap(); // snapshot @ s5
+
+		// Checkpoint at s2 (below the prune floor) — its snapshot must NOT be pruned.
+		await db
+			.insert(documentCheckpoints)
+			.values({ documentId, teamId, label: 'cp@2', atSeq: s2, createdById: ownerId });
+
+		const before = await db
+			.select({ upToSeq: documentSnapshots.upToSeq })
+			.from(documentSnapshots)
+			.where(eq(documentSnapshots.documentId, documentId));
+		expect(before).toHaveLength(5);
+
+		// keepIntervals = 2 → floor = up_to_seq of the 3rd-oldest snapshot (s3).
+		const { prunedSnapshots } = await compactDocumentHistory(db, documentId, teamId, {
+			keepIntervals: 2,
+		});
+		// Only the s1 snapshot is removed; the s2 snapshot is protected by the checkpoint.
+		expect(prunedSnapshots).toBe(1);
+
+		const after = (
+			await db
+				.select({ upToSeq: documentSnapshots.upToSeq })
+				.from(documentSnapshots)
+				.where(eq(documentSnapshots.documentId, documentId))
+		)
+			.map((r) => r.upToSeq)
+			.sort((a, b) => a - b);
+		expect(after).toHaveLength(4);
+		expect(after).toContain(s2); // checkpoint snapshot survived
+
+		// The checkpoint still reconstructs from its protected snapshot...
+		expect(
+			tiptapJsonToPlainText((await reconstructDocumentAt(db, documentId, teamId, s2))!)
+		).toBe('a b');
+		// ...and the head is intact.
+		expect(tiptapJsonToPlainText((await reconstructDocumentAt(db, documentId, teamId))!)).toBe(
+			'a b c d e'
+		);
+	});
+
 	it('is a no-op when there are not more than keepIntervals snapshots', async () => {
 		const db = getDb();
 		const col = await createCollection(db, { name: 'GC2', teamId, createdById: ownerId });

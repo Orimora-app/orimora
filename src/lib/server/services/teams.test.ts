@@ -1,6 +1,15 @@
 import { sql, eq } from 'drizzle-orm';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
-import { updateTeam, getTeamEmailBranding, deleteTeam, updateTeamPreferences } from './teams';
+import {
+	updateTeam,
+	getTeamEmailBranding,
+	deleteTeam,
+	updateTeamPreferences,
+	getHistoryVersionsKept,
+	DEFAULT_HISTORY_VERSIONS_KEPT,
+	MIN_HISTORY_VERSIONS_KEPT,
+	MAX_HISTORY_VERSIONS_KEPT,
+} from './teams';
 import { createCollection } from './collections';
 import { attachments, collections, sessions, teams, users } from '$lib/server/db/schema';
 import * as storageModule from './storage';
@@ -263,5 +272,29 @@ describe('updateTeamPreferences (route-layer write moved into the service)', () 
 			defaultLanguage: 'en',
 		});
 		expect(res).toBeNull();
+	});
+});
+
+describe('getHistoryVersionsKept (history retention preference)', () => {
+	it('returns the default when unset', () => {
+		expect(getHistoryVersionsKept({})).toBe(DEFAULT_HISTORY_VERSIONS_KEPT);
+	});
+
+	it('returns the configured value within bounds', () => {
+		expect(getHistoryVersionsKept({ historyVersionsKept: 30 })).toBe(30);
+	});
+
+	it('clamps a value below the minimum up to the minimum', () => {
+		expect(getHistoryVersionsKept({ historyVersionsKept: 1 })).toBe(MIN_HISTORY_VERSIONS_KEPT);
+	});
+
+	it('clamps a value above the maximum down to the maximum', () => {
+		expect(getHistoryVersionsKept({ historyVersionsKept: 99999 })).toBe(
+			MAX_HISTORY_VERSIONS_KEPT
+		);
+	});
+
+	it('truncates a fractional value', () => {
+		expect(getHistoryVersionsKept({ historyVersionsKept: 42.9 })).toBe(42);
 	});
 });

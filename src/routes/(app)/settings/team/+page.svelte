@@ -250,6 +250,46 @@
 	</section>
 
 	<section class="card">
+		<h2 class="card-title">{m.settings_history_title()}</h2>
+		<p class="card-description">{m.settings_history_desc()}</p>
+		<form method="POST" action="?/updatePreferences" use:enhance class="form-stack">
+			<div class="field">
+				<label for="history-versions" class="field-label"
+					>{m.settings_history_versions_label()}</label
+				>
+				<input
+					id="history-versions"
+					name="historyVersionsKept"
+					type="number"
+					class="field-input field-number"
+					value={data.historyVersionsKept}
+					min={data.historyVersionsBounds.min}
+					max={data.historyVersionsBounds.max}
+					step="1"
+					required
+				/>
+				<span class="field-hint">
+					{m.settings_history_versions_hint({
+						min: data.historyVersionsBounds.min,
+						max: data.historyVersionsBounds.max,
+					})}
+				</span>
+			</div>
+			{#if form?.prefError}
+				<p class="form-msg form-msg--error" role="alert">{form.prefError}</p>
+			{/if}
+			{#if form?.prefSuccess}
+				<p class="form-msg form-msg--success" role="status">
+					{m.settings_history_saved()}
+				</p>
+			{/if}
+			<div class="form-actions">
+				<button type="submit" class="btn-primary">{m.save()}</button>
+			</div>
+		</form>
+	</section>
+
+	<section class="card">
 		<h2 class="card-title">{m.settings_team_branding_title()}</h2>
 		<p class="card-description">
 			{m.settings_team_branding_desc()}
@@ -653,6 +693,10 @@
 
 	.field-select {
 		cursor: pointer;
+	}
+
+	.field-number {
+		max-width: 140px;
 	}
 
 	.field-hint {

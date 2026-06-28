@@ -41,13 +41,42 @@ export interface TeamPreferences {
 	defaultLanguage?: string;
 	brandColor?: string | null;
 	logoUrl?: string | null;
+	/**
+	 * How many recent document "versions" (collaborative-history snapshots) to
+	 * retain per document. Bounds both the fine-grained delta history and the
+	 * snapshot storage (older ones are compacted away; checkpoints always survive).
+	 * Maps to `keepIntervals` in the history compaction.
+	 */
+	historyVersionsKept?: number;
 }
+
+/** Default retained history versions when a team has not configured one. */
+export const DEFAULT_HISTORY_VERSIONS_KEPT = 50;
+/** Allowed bounds for the team-configurable history retention. */
+export const MIN_HISTORY_VERSIONS_KEPT = 5;
+export const MAX_HISTORY_VERSIONS_KEPT = 500;
 
 export function getTeamPreferences(raw: unknown): TeamPreferences {
 	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
 		return raw as TeamPreferences;
 	}
 	return {};
+}
+
+/** Resolves a team's effective history retention (clamped to the allowed bounds). */
+export function getHistoryVersionsKept(prefs: TeamPreferences): number {
+	const n = prefs.historyVersionsKept ?? DEFAULT_HISTORY_VERSIONS_KEPT;
+	return Math.min(MAX_HISTORY_VERSIONS_KEPT, Math.max(MIN_HISTORY_VERSIONS_KEPT, Math.trunc(n)));
+}
+
+/** Loads a team's effective history retention in one query (for the compaction path). */
+export async function getTeamHistoryVersionsKept(db: Db, teamId: string): Promise<number> {
+	const [row] = await db
+		.select({ preferences: teams.preferences })
+		.from(teams)
+		.where(eq(teams.id, teamId))
+		.limit(1);
+	return getHistoryVersionsKept(getTeamPreferences(row?.preferences));
 }
 
 /**
@@ -214,6 +243,7 @@ export interface UpdateTeamPreferencesInput {
 	defaultDocWidth?: 'normal' | 'wide';
 	defaultLanguage?: string;
 	brandColor?: string | null;
+	historyVersionsKept?: number;
 }
 
 /**
