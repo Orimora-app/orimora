@@ -22,6 +22,7 @@ once we exit the pre-release window.
 ### Security
 
 - **Unified API-key authorization** — an API key now authorizes as its owning user's _current_ capabilities (in addition to the key's scope and collection access), and never more than the owner can do. This closes a gap where a write-scoped key could act beyond its owner's permissions. **Behaviour change:** a key whose owner no longer holds the required capability now returns `403` instead of succeeding — re-grant the capability to the owner, or (planned) transfer the key's ownership to a suitable user via an audited, double-confirmed handover.
+- **Folder-share links no longer expose drafts via collection export** — a published-only folder-share token could download a ZIP/HTML export of a shared collection that included the full content of unpublished draft documents, bypassing the published-only restriction every other read surface enforces. The export is now filtered to published documents for these tokens.
 
 ## [0.1.0-beta.22] — 2026-06-22
 

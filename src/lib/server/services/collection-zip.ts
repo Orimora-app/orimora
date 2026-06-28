@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, isNotNull } from 'drizzle-orm';
 import { documents, collections } from '$lib/server/db/schema';
 import {
 	tiptapJsonToMarkdown,
@@ -55,6 +55,12 @@ function safeExportBasename(title: string, id: string): string {
  * N+1 cost would be linear in collection size and per-doc overrides are
  * an edge case. Documented as a follow-up finding if a user reports it.
  *
+ * `opts.publishedOnly` (M-1) restricts the export to *published* documents.
+ * Folder-share tokens (`kb_` with `publishedOnly`) must never see drafts —
+ * every other v1 read surface enforces this, the ZIP export must too, or a
+ * read-only share link leaks unpublished content. Off by default so cookie /
+ * system-backup callers still export the full collection.
+ *
  * Layout (Obsidian/Notion-style):
  *   - Leaf docs        → Title.md
  *   - Docs with kids   → Parent/Parent.md  +  Parent/Child.md
@@ -76,7 +82,8 @@ function safeExportBasename(title: string, id: string): string {
 export async function buildCollectionMarkdownZip(
 	db: Db,
 	actor: ServiceActor,
-	collectionId: string
+	collectionId: string,
+	opts: { publishedOnly?: boolean } = {}
 ): Promise<{ filename: string; body: Uint8Array }> {
 	await assertResourceAccess(db, actor, { kind: 'collection', id: collectionId }, 'read');
 
@@ -88,7 +95,8 @@ export async function buildCollectionMarkdownZip(
 				eq(documents.teamId, actor.teamId),
 				eq(documents.collectionId, collectionId),
 				isNull(documents.deletedAt),
-				isNull(documents.archivedAt)
+				isNull(documents.archivedAt),
+				...(opts.publishedOnly ? [isNotNull(documents.publishedAt)] : [])
 			)
 		)
 		.orderBy(asc(documents.sortOrder), asc(documents.createdAt));
@@ -183,13 +191,15 @@ export async function buildCollectionMarkdownZip(
  * Each file is a self-contained HTML page with minimal inline CSS. (V.06)
  *
  * See `buildCollectionMarkdownZip` JSDoc for the actor / permission
- * model — this is the same gate, applied symmetrically to the HTML
- * variant so neither format leaks Restricted-Collection contents.
+ * model and the `opts.publishedOnly` flag (M-1) — this is the same gate,
+ * applied symmetrically to the HTML variant so neither format leaks
+ * Restricted-Collection contents nor drafts to a published-only token.
  */
 export async function buildCollectionHtmlZip(
 	db: Db,
 	actor: ServiceActor,
-	collectionId: string
+	collectionId: string,
+	opts: { publishedOnly?: boolean } = {}
 ): Promise<{ filename: string; body: Uint8Array }> {
 	await assertResourceAccess(db, actor, { kind: 'collection', id: collectionId }, 'read');
 
@@ -201,7 +211,8 @@ export async function buildCollectionHtmlZip(
 				eq(documents.teamId, actor.teamId),
 				eq(documents.collectionId, collectionId),
 				isNull(documents.deletedAt),
-				isNull(documents.archivedAt)
+				isNull(documents.archivedAt),
+				...(opts.publishedOnly ? [isNotNull(documents.publishedAt)] : [])
 			)
 		)
 		.orderBy(asc(documents.sortOrder), asc(documents.createdAt));

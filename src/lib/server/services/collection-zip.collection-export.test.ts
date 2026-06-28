@@ -25,6 +25,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import JSZip from 'jszip';
+import { eq } from 'drizzle-orm';
 import {
 	seedTestTeam,
 	useTestTransaction,
@@ -36,7 +37,7 @@ import { AccessDeniedError, makeSystemActor } from './access-control';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
-import { users } from '$lib/server/db/schema';
+import { users, documents } from '$lib/server/db/schema';
 
 describe('buildCollection*Zip — per-collection ACL gate (F-04-008)', () => {
 	const { getDb } = useTestTransaction();
@@ -179,5 +180,87 @@ describe('buildCollection*Zip — per-collection ACL gate (F-04-008)', () => {
 		await expect(buildCollectionMarkdownZip(db, actor, publicColId)).rejects.toMatchObject({
 			code: 'NOT_FOUND',
 		});
+	});
+});
+
+/**
+ * M-1 — `opts.publishedOnly` keeps drafts out of the ZIP for folder-share
+ * tokens (`kb_` with `publishedOnly`). Without it, a read-only share link can
+ * export the full content of every unpublished document in the collection,
+ * defeating the published-only invariant that every other v1 read surface
+ * enforces. Pinned for both formats.
+ */
+describe('buildCollection*Zip — publishedOnly filter (M-1)', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+	let ownerId: string;
+	let mixedColId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const seed = await seedTestTeam('coll-zip-pub-' + Date.now(), db);
+		teamId = seed.team.id;
+		ownerId = seed.user.id;
+
+		const col = await createCollection(db, {
+			name: 'MixedCollection',
+			teamId,
+			createdById: ownerId,
+		});
+		mixedColId = col.id;
+
+		await createDocument(db, {
+			title: 'DraftDoc',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		const published = await createDocument(db, {
+			title: 'PublishedDoc',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		await db
+			.update(documents)
+			.set({ publishedAt: new Date() })
+			.where(eq(documents.id, published.id));
+	});
+
+	async function listZipFiles(body: Uint8Array): Promise<string[]> {
+		const zip = await JSZip.loadAsync(body);
+		return Object.entries(zip.files)
+			.filter(([, f]) => !f.dir)
+			.map(([name]) => name)
+			.sort();
+	}
+
+	it('default (no opts) exports drafts AND published — cookie/backup behaviour', async () => {
+		const db = getDb();
+		const actor = makeTestActor({ userId: ownerId, teamId });
+		const result = await buildCollectionMarkdownZip(db, actor, mixedColId);
+		const files = await listZipFiles(result.body);
+		expect(files.some((f) => f.includes('DraftDoc'))).toBe(true);
+		expect(files.some((f) => f.includes('PublishedDoc'))).toBe(true);
+	});
+
+	it('publishedOnly excludes drafts (Markdown)', async () => {
+		const db = getDb();
+		const actor = makeTestActor({ userId: ownerId, teamId });
+		const result = await buildCollectionMarkdownZip(db, actor, mixedColId, {
+			publishedOnly: true,
+		});
+		const files = await listZipFiles(result.body);
+		expect(files.some((f) => f.includes('DraftDoc'))).toBe(false);
+		expect(files.some((f) => f.includes('PublishedDoc'))).toBe(true);
+	});
+
+	it('publishedOnly excludes drafts (HTML, symmetric)', async () => {
+		const db = getDb();
+		const actor = makeTestActor({ userId: ownerId, teamId });
+		const result = await buildCollectionHtmlZip(db, actor, mixedColId, { publishedOnly: true });
+		const files = await listZipFiles(result.body);
+		expect(files.some((f) => f.includes('DraftDoc'))).toBe(false);
+		expect(files.some((f) => f.includes('PublishedDoc'))).toBe(true);
 	});
 });

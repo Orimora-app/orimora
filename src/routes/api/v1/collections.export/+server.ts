@@ -85,11 +85,16 @@ export const GET: RequestHandler = async (event) => {
 
 	const actor = toServiceActor(event);
 
+	// M-1: a folder-share token (`kb_` with `publishedOnly`) must never see
+	// drafts — every other v1 read surface enforces this; the ZIP export must
+	// too, or a read-only share link leaks unpublished document content.
+	const publishedOnly = apiKey?.publishedOnly ?? false;
+
 	try {
 		const { filename, body } =
 			format === 'html'
-				? await buildCollectionHtmlZip(event.locals.db, actor, id)
-				: await buildCollectionMarkdownZip(event.locals.db, actor, id);
+				? await buildCollectionHtmlZip(event.locals.db, actor, id, { publishedOnly })
+				: await buildCollectionMarkdownZip(event.locals.db, actor, id, { publishedOnly });
 
 		return new Response(Buffer.from(body), {
 			headers: {
