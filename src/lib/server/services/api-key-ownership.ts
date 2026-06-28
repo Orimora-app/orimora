@@ -18,6 +18,7 @@ import {
 	apiKeyOwnershipTransfers,
 	users,
 	type ApiKeyOwnershipTransfer,
+	type ApiKeyScope,
 } from '$lib/server/db/schema';
 import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
 import { AuthzError, DomainError } from '$lib/server/errors';
@@ -260,6 +261,8 @@ export async function cancelOwnershipTransfer(
  */
 export interface OwnershipTransferView extends ApiKeyOwnershipTransfer {
 	keyName: string | null;
+	/** The key's coarse scopes — surfaced so the recipient consents informed (T-E7-1). */
+	keyScopes: ApiKeyScope[] | null;
 	fromUserName: string | null;
 	toUserName: string | null;
 }
@@ -274,6 +277,7 @@ export async function listOwnershipTransfers(
 		.select({
 			...getTableColumns(apiKeyOwnershipTransfers),
 			keyName: apiKeys.name,
+			keyScopes: apiKeys.scopes,
 			fromUserName: fromU.name,
 			toUserName: toU.name,
 		})

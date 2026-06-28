@@ -68,6 +68,13 @@
 								from: t.fromUserName ?? '—',
 							})}
 						</span>
+						{#if t.keyScopes && t.keyScopes.length > 0}
+							<span class="scopes">
+								{#each t.keyScopes as scope (scope)}
+									<span class="scope-badge">{scope}</span>
+								{/each}
+							</span>
+						{/if}
 						<label class="rotate">
 							<input
 								type="checkbox"
@@ -151,6 +158,20 @@
 	}
 	.item-name {
 		font-weight: 600;
+	}
+	.scopes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1, 0.25rem);
+	}
+	.scope-badge {
+		font-size: 0.7em;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		padding: 2px var(--space-2, 0.5rem);
+		border-radius: var(--radius-sm, 6px);
+		background: var(--color-surface-subtle, #f0f0f0);
+		color: var(--color-text-muted, #555);
 	}
 	.rotate {
 		display: flex;
