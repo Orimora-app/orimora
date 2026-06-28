@@ -7,7 +7,12 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as Y from 'yjs';
 import * as ypm from 'y-prosemirror';
 import { eq } from 'drizzle-orm';
-import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
+import {
+	seedTestTeam,
+	useTestTransaction,
+	makeTestActor,
+	takeFirst,
+} from '../../../tests/helpers/db';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { getEditorSchema } from '$lib/editor-schema';
@@ -17,8 +22,11 @@ import {
 	reconstructDocumentAt,
 	listDocumentUpdates,
 	createDocumentSnapshot,
+	getDocumentTimeline,
+	getTimelineDiff,
 } from './document-history';
-import { documentSnapshots } from '$lib/server/db/schema';
+import { AccessDeniedError } from './access-control';
+import { documentSnapshots, users } from '$lib/server/db/schema';
 import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 
 function paragraph(text: string): DocJson {
@@ -223,5 +231,91 @@ describe('document-history snapshots (Option C, Phase 2)', () => {
 		expect(await createDocumentSnapshot(db, doc.id, teamId)).not.toBeNull();
 		// Nothing appended since → second snapshot is a no-op.
 		expect(await createDocumentSnapshot(db, doc.id, teamId)).toBeNull();
+	});
+});
+
+describe('document-history timeline / blame (Option C, Phase 3)', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+	let ownerId: string;
+	let secondId: string;
+	let documentId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const seed = await seedTestTeam('tl-' + Date.now(), db);
+		teamId = seed.team.id;
+		ownerId = seed.user.id;
+		const second = takeFirst(
+			await db
+				.insert(users)
+				.values({
+					email: `tl2-${Date.now()}@e.com`,
+					name: 'Second',
+					teamId,
+					role: 'member',
+				})
+				.returning()
+		);
+		secondId = second.id;
+		const col = await createCollection(db, { name: 'TL', teamId, createdById: ownerId });
+		const doc = await createDocument(db, {
+			title: 'TL',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		documentId = doc.id;
+
+		// Build a history: two owner/editor updates (one burst), then owner/mcp
+		// (origin change → new burst), then second/editor (author change → new burst).
+		const ydoc = new Y.Doc();
+		const append = (content: DocJson, author: string, origin: 'editor' | 'mcp') =>
+			appendDocumentUpdate(db, {
+				documentId,
+				teamId,
+				update: deltaFor(ydoc, content),
+				authorUserId: author,
+				origin,
+			});
+		await append(paragraph('one'), ownerId, 'editor');
+		await append(paragraph('one two'), ownerId, 'editor');
+		await append(paragraph('one two three'), ownerId, 'mcp');
+		await append(paragraph('one two three four'), secondId, 'editor');
+	});
+
+	it('groups updates into author/origin bursts, newest first', async () => {
+		const db = getDb();
+		const actor = makeTestActor({ userId: ownerId, teamId, isSystemAdmin: true });
+		const tl = await getDocumentTimeline(db, actor, documentId);
+		expect(tl).toHaveLength(3);
+		// newest first: second/editor, then owner/mcp, then the owner/editor burst (2 updates)
+		expect(tl[0]!.authorUserId).toBe(secondId);
+		expect(tl[0]!.origin).toBe('editor');
+		expect(tl[1]!.origin).toBe('mcp');
+		expect(tl[1]!.authorUserId).toBe(ownerId);
+		expect(tl[2]!.authorUserId).toBe(ownerId);
+		expect(tl[2]!.origin).toBe('editor');
+		expect(tl[2]!.updateCount).toBe(2);
+		expect(tl[0]!.authorName).toBe('Second');
+	});
+
+	it('returns the diff (what changed) for a timeline entry', async () => {
+		const db = getDb();
+		const actor = makeTestActor({ userId: ownerId, teamId, isSystemAdmin: true });
+		const tl = await getDocumentTimeline(db, actor, documentId);
+		const newest = tl[0]!; // second/editor — added "four"
+		const diff = await getTimelineDiff(db, actor, documentId, newest.fromSeq, newest.toSeq);
+		expect(diff.view).toBe('lines');
+		expect(JSON.stringify(diff)).toContain('four');
+	});
+
+	it('is read-gated: an actor without access is denied', async () => {
+		const db = getDb();
+		const other = await seedTestTeam('tl-other-' + Date.now(), db);
+		const stranger = makeTestActor({ userId: other.user.id, teamId: other.team.id });
+		await expect(getDocumentTimeline(db, stranger, documentId)).rejects.toThrow(
+			AccessDeniedError
+		);
 	});
 });

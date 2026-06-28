@@ -12,11 +12,22 @@ import { and, asc, count, desc, eq, gt, lte } from 'drizzle-orm';
 import {
 	documentUpdates,
 	documentSnapshots,
+	users,
 	type DocumentUpdateOrigin,
 } from '$lib/server/db/schema';
 import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
 import { config } from '$lib/server/config';
 import { checkYjsStateSize } from '$lib/server/collaboration/yjs-state-size-guard';
+import { assertResourceAccess, type ServiceActor } from './access-control';
+import {
+	diffTipTapJsonToLines,
+	diffTipTapJsonToInlineParts,
+	type RevisionDiffLine,
+	type InlineDiffPart,
+} from './revision-diff';
+
+/** Consecutive same-author/-origin updates within this gap form one timeline entry (design §5, Q3). */
+export const TIMELINE_BURST_WINDOW_MS = 5 * 60 * 1000;
 
 /**
  * Create a snapshot once this many updates have accumulated since the last one.
@@ -259,4 +270,104 @@ export async function listDocumentUpdates(
 		.from(documentUpdates)
 		.where(and(eq(documentUpdates.documentId, documentId), eq(documentUpdates.teamId, teamId)))
 		.orderBy(desc(documentUpdates.seq));
+}
+
+/** One author-burst in the blame/timeline view (design §5). */
+export interface TimelineEntry {
+	/** Update-seq range this burst spans (inclusive). */
+	fromSeq: number;
+	toSeq: number;
+	authorUserId: string | null;
+	authorName: string | null;
+	origin: DocumentUpdateOrigin;
+	startedAt: Date;
+	endedAt: Date;
+	/** Number of raw updates merged into this burst. */
+	updateCount: number;
+}
+
+/**
+ * The blame/timeline for a document (Option C, Phase 3): "who changed what when",
+ * newest first. Consecutive updates by the same author + origin within
+ * {@link TIMELINE_BURST_WINDOW_MS} are grouped into one entry. Metadata only — the
+ * "what" (diff) is fetched per entry via {@link getTimelineDiff} so the list stays
+ * cheap. Read-gated (Option C R7) + team-scoped.
+ */
+export async function getDocumentTimeline(
+	db: DbOrTx,
+	actor: ServiceActor,
+	documentId: string
+): Promise<TimelineEntry[]> {
+	await assertResourceAccess(db, actor, { kind: 'document', id: documentId }, 'read');
+
+	const rows = await db
+		.select({
+			seq: documentUpdates.seq,
+			authorUserId: documentUpdates.authorUserId,
+			authorName: users.name,
+			origin: documentUpdates.origin,
+			createdAt: documentUpdates.createdAt,
+		})
+		.from(documentUpdates)
+		.leftJoin(users, eq(users.id, documentUpdates.authorUserId))
+		.where(
+			and(
+				eq(documentUpdates.documentId, documentId),
+				eq(documentUpdates.teamId, actor.teamId)
+			)
+		)
+		.orderBy(asc(documentUpdates.seq));
+
+	const groups: TimelineEntry[] = [];
+	for (const r of rows) {
+		const last = groups[groups.length - 1];
+		const sameBurst =
+			last != null &&
+			last.authorUserId === r.authorUserId &&
+			last.origin === r.origin &&
+			r.createdAt.getTime() - last.endedAt.getTime() <= TIMELINE_BURST_WINDOW_MS;
+		if (sameBurst) {
+			last.toSeq = r.seq;
+			last.endedAt = r.createdAt;
+			last.updateCount += 1;
+		} else {
+			groups.push({
+				fromSeq: r.seq,
+				toSeq: r.seq,
+				authorUserId: r.authorUserId,
+				authorName: r.authorName,
+				origin: r.origin,
+				startedAt: r.createdAt,
+				endedAt: r.createdAt,
+				updateCount: 1,
+			});
+		}
+	}
+	return groups.reverse(); // newest first for the UI
+}
+
+export type TimelineDiff =
+	| { view: 'lines'; lines: RevisionDiffLine[] }
+	| { view: 'inline'; parts: InlineDiffPart[] };
+
+/**
+ * The "what changed" for one timeline entry: the diff between the document state
+ * BEFORE the burst (`fromSeq - 1`) and AT the burst's end (`toSeq`). Read-gated +
+ * team-scoped. Reuses the revision-diff helpers (DRY with the legacy revision UI).
+ */
+export async function getTimelineDiff(
+	db: DbOrTx,
+	actor: ServiceActor,
+	documentId: string,
+	fromSeq: number,
+	toSeq: number,
+	view: 'lines' | 'inline' = 'lines'
+): Promise<TimelineDiff> {
+	await assertResourceAccess(db, actor, { kind: 'document', id: documentId }, 'read');
+
+	const before = await reconstructDocumentAt(db, documentId, actor.teamId, fromSeq - 1);
+	const after = await reconstructDocumentAt(db, documentId, actor.teamId, toSeq);
+	return view === 'inline'
+		? { view: 'inline', parts: diffTipTapJsonToInlineParts(before, after) }
+		: { view: 'lines', lines: diffTipTapJsonToLines(before, after) };
 }
