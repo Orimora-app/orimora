@@ -15,13 +15,15 @@ once we exit the pre-release window.
 
 ## [Unreleased]
 
+## [0.1.0-beta.23] — 2026-06-28
+
 ### Added
 
 - **Transfer API-key ownership** — an API key's owner can now be handed over to another team member through an audited, double-confirmed flow (the initiator proposes, the recipient accepts). This is the recovery path for the unified-authorization behaviour change below: a key whose owner lost the required capability can be transferred to a suitable owner instead of breaking the integration. The token stays the same by default so integrations keep working; the recipient may optionally rotate it for a clean cut.
 
 ### Changed
 
-- **External document writes are collaboration-safe** — writes from the MCP API and the REST/Obsidian API to a document that is open in the realtime editor now go through the shared CRDT instead of being silently overwritten by the editor. HTTP MCP and the REST/Obsidian API are live; the desktop/stdio MCP transport follows next (until then it refuses such writes with a clear error rather than losing data).
+- **External document writes are collaboration-safe** — writes from the MCP API and the REST/Obsidian API to a document that is open in the realtime editor now go through the shared CRDT instead of being silently overwritten by the editor. This covers all external write paths: HTTP MCP, the REST/Obsidian API, and the desktop/stdio MCP transport (the stdio client forwards writes to the app so it never loses data nor opens a second collaboration server).
 
 ### Security
 
