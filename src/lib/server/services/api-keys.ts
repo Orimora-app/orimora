@@ -81,6 +81,29 @@ export async function createApiKey(
 	return { token: raw, id: key.id, name, keyPrefix, scopes };
 }
 
+/**
+ * Mints a fresh raw token for an existing key (E7 ownership transfer, opt-in
+ * Variante B). Invalidates the old token by replacing keyHash/keyPrefix; identity,
+ * scopes and access map are untouched. Team-scoped. Returns the new raw token
+ * (shown once) or null if the key does not exist in the team. The caller runs
+ * this inside the accept transaction so a rotation failure rolls the whole
+ * handover back.
+ */
+export async function rotateApiKeyToken(
+	db: Db,
+	keyId: string,
+	teamId: string
+): Promise<string | null> {
+	const raw = TOKEN_PREFIX + randomBytes(32).toString('hex');
+	const updated = await apiKeyRepository
+		.updateWhere(db, and(eq(apiKeys.id, keyId), eq(apiKeys.teamId, teamId)), {
+			keyHash: hashToken(raw),
+			keyPrefix: raw.slice(0, 10),
+		})
+		.returning({ id: apiKeys.id });
+	return updated.length > 0 ? raw : null;
+}
+
 export interface ApiKeyRow {
 	id: string;
 	name: string;

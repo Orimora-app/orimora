@@ -1,4 +1,4 @@
-import { type SQL } from 'drizzle-orm';
+import { type SQL, and, eq } from 'drizzle-orm';
 import { apiKeys } from '../db/schema';
 import type { DbOrTx } from '../db';
 
@@ -27,5 +27,18 @@ export const apiKeyRepository = {
 	updateWhere(db: DbOrTx, where: SQL | undefined, patch: ApiKeyPatch) {
 		if (!where) throw new Error('apiKeyRepository.updateWhere requires a predicate');
 		return db.update(apiKeys).set(patch).where(where);
+	},
+
+	/**
+	 * Re-points a key's owner-binding (E7 ownership transfer). The owner (`userId`)
+	 * is the key's capability source — changing it is the whole transfer. Team-scoped
+	 * so a transfer can never move a key across teams. Returns the builder; the
+	 * service appends `.returning(...)` and runs it inside the accept transaction.
+	 */
+	setOwner(db: DbOrTx, args: { keyId: string; teamId: string; userId: string }) {
+		return db
+			.update(apiKeys)
+			.set({ userId: args.userId })
+			.where(and(eq(apiKeys.id, args.keyId), eq(apiKeys.teamId, args.teamId)));
 	},
 };

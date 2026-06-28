@@ -13,6 +13,7 @@ export * from './pins';
 export * from './backlinks';
 export * from './invitations';
 export * from './api-keys';
+export * from './api-key-ownership-transfers';
 export * from './folder-connections';
 export * from './push-endpoints';
 export * from './webhooks';

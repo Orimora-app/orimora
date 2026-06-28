@@ -34,6 +34,7 @@ export const TABLE_REPOS = {
 	teams: 'src/lib/server/repositories/teamRepository.ts',
 	notifications: 'src/lib/server/repositories/notificationRepository.ts',
 	apiKeys: 'src/lib/server/repositories/apiKeyRepository.ts',
+	apiKeyOwnershipTransfers: 'src/lib/server/repositories/apiKeyOwnershipTransferRepository.ts',
 };
 
 const WRITE_RE =

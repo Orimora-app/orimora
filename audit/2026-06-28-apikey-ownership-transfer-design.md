@@ -2,7 +2,7 @@
 
 - **Datum:** 2026-06-28
 - **Typ:** Design- + Threat-Doc (das WAS/WIE). **Sicherheitskritisch (Auth)** — Sign-off abwarten, dann Code.
-- **Status:** Vorschlag zur Diskussion.
+- **Status:** **Signed off (Sebastian, 2026-06-28).** §7-Entscheidung: **Variante A als Default + opt-in B** (Token bleibt; Empfänger kann beim Accept „Token neu erzeugen" wählen). Umsetzung gem. §8.
 - **Bezug:** Schließt **M-AUDIT-2** (`audit/2026-06-28-body-write-auth-quality-security-audit.md`) und ist der in `audit/2026-06-27-mcp-collab-write-yjs-design.md` §13 (E6/E7) geplante Ausweg für den mit dem Model-A-Release ausgelieferten Breaking Change.
 
 ---
