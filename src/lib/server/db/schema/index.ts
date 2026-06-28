@@ -4,7 +4,6 @@ export * from './sessions';
 export * from './collections';
 export * from './documents';
 export * from './tags';
-export * from './revisions';
 export * from './stars';
 export * from './gamification';
 export * from './attachments';

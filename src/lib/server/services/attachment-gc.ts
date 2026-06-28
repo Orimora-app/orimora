@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, inArray } from 'drizzle-orm';
-import { attachments, documents, documentRevisions } from '$lib/server/db/schema';
+import { attachments, documents } from '$lib/server/db/schema';
 import { logger } from '$lib/server/logger';
 import { getStorage, storageKeyFromUrl } from '$lib/server/services/storage';
 import { forgetUpload } from '$lib/server/services/storage-quota';
@@ -24,9 +24,9 @@ export interface SweepDereferencedReport {
 /**
  * Mark-and-sweep GC for image attachments that are still linked to a document
  * (`documentId IS NOT NULL`) but whose URL no longer appears in ANY of the team's
- * document or revision content — the "removed in the editor, file left behind"
- * leak. Complements `purgeOrphanedAttachments`, which only handles
- * `documentId IS NULL` rows from permanently-deleted documents.
+ * document content — the "removed in the editor, file left behind" leak.
+ * Complements `purgeOrphanedAttachments`, which only handles `documentId IS NULL`
+ * rows from permanently-deleted documents.
  *
  * Correctness depends on `documents.content` being current. The collab store
  * mirror (`mirrorYStateToDocumentContent`) guarantees that — without it the live
@@ -34,8 +34,8 @@ export interface SweepDereferencedReport {
  *
  * Two phases, fail-safe (in doubt: keep the file):
  *  - Mark: build a team-wide reference set from all documents (incl. trash +
- *    archived, which are restorable) and all retained revisions. Flag candidates
- *    whose URL is absent (`unreferenced_since = now`); clear the flag for any that
+ *    archived, which are restorable). Flag candidates whose URL is absent
+ *    (`unreferenced_since = now`); clear the flag for any that
  *    reappeared. Team-wide is essential — an image can be referenced from a
  *    document other than the one it is linked to (copy/paste, `copyDocument`).
  *  - Sweep: delete only rows flagged longer than `graceMs`, file first then row,
@@ -74,19 +74,22 @@ export async function sweepDereferencedAttachments(
 		report.teamsScanned++;
 
 		// Reference set: every local image src referenced by any document (incl.
-		// trash + archived) or retained revision in this team.
+		// trash + archived) in this team.
+		//
+		// KNOWN LIMITATION (TECH-DEBT TD-3): images referenced ONLY by a past
+		// state in the collaborative history (document_updates/document_snapshots)
+		// — added then removed from the live doc — are NOT in this set and will be
+		// swept after the grace period, so restoring such a point-in-time yields a
+		// broken image ref. The history stores binary Yjs state, not scannable
+		// content; protecting it needs a reconstruct-and-scan or a captured-refs
+		// index. The retired revision system kept these alive within its retention
+		// window. Accepted for the beta hard-cut.
 		const refSet = new Set<string>();
 		const docRows = await db
 			.select({ content: documents.content })
 			.from(documents)
 			.where(eq(documents.teamId, teamId));
 		for (const r of docRows)
-			for (const src of collectLocalImageSrcs(r.content)) refSet.add(src);
-		const revRows = await db
-			.select({ content: documentRevisions.content })
-			.from(documentRevisions)
-			.where(eq(documentRevisions.teamId, teamId));
-		for (const r of revRows)
 			for (const src of collectLocalImageSrcs(r.content)) refSet.add(src);
 
 		const candidates = await db

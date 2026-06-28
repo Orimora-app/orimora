@@ -589,6 +589,13 @@
 			"when": 1781799400000,
 			"tag": "0097_document_checkpoints",
 			"breakpoints": true
+		},
+		{
+			"idx": 84,
+			"version": "7",
+			"when": 1781799500000,
+			"tag": "0098_drop_document_revisions",
+			"breakpoints": true
 		}
 	]
 }

@@ -8,6 +8,7 @@ Severity reflects user/operational impact, not effort.
 | ---- | -------------------------------------------------------- | -------- | --------------- |
 | TD-1 | Container image is amd64-only (no arm64)                 | Low      | Open (deferred) |
 | TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Open            |
+| TD-3 | Attachment GC does not protect history-only image refs   | Low      | Open            |
 
 ---
 
@@ -120,3 +121,54 @@ prod encryption keys), then `E2E_BASE_URL=http://localhost:4000 yarn test:e2e`.
 Medium effort (seeding + spec updates + CI wiring), medium priority — worth doing before
 relying on E2E as a safety net for editor/collection work (e.g. the upcoming Option-C
 collaborative-history feature, which reworks the editor save path).
+
+---
+
+## TD-3 — Attachment GC does not protect images referenced only by document history
+
+**Opened:** 2026-06-28 · **Status:** Open · **Severity:** Low
+
+### What
+
+`sweepDereferencedAttachments` (`services/attachment-gc.ts`) builds its team-wide
+reference set from `documents.content` only (incl. trash + archived). Images that
+are referenced **only** by a past state in the collaborative history
+(`document_updates` / `document_snapshots`) — added to a document then later
+removed from the live content — are not in that set and are swept after the 48h
+grace period. Restoring such a point-in-time then yields a broken image reference.
+
+### Why (the interim)
+
+Introduced by the Phase-6b hard-cut (`refactor(history)!: drop documentRevisions`).
+The retired `documentRevisions` table stored full ProseMirror JSON, so the GC could
+scan it for image srcs and keep those attachments alive within the revision
+retention window. The new history stores **binary Yjs state**, which is not
+scannable for `/uploads/...` srcs without reconstructing each point-in-time. Doing
+that on every GC run (per document, per team) was out of scope for the retirement
+and would be expensive; we accepted the gap for the beta rather than block it.
+
+### Impact
+
+- **Edge case only:** an image must be added, then removed from the live document,
+  then survive the 48h grace unreferenced, before it is swept. The _current_
+  content of every document is always protected.
+- **Effect:** a history diff / restore of the in-between state shows a broken image.
+  No impact on live documents or current content.
+
+### Proper fix
+
+One of:
+
+- **Captured-refs index:** when capturing a history update, extract and persist the
+  set of `/uploads/...` srcs it introduces (a small side table), and union that into
+  the GC reference set. O(1) per GC run, no reconstruction.
+- **Reconstruct-and-scan:** reconstruct each document's retained snapshots and scan
+  the JSON. Simpler, but O(docs × snapshots) per run.
+
+Tie this to the history retention/DSGVO follow-up (design §10): attachments should
+share the history's retention window, not outlive or under-live it.
+
+### References
+
+- `services/attachment-gc.ts` (the `KNOWN LIMITATION (TECH-DEBT TD-3)` comment)
+- `audit/2026-06-28-collaborative-history-design.md` §10 (retention / DSGVO)

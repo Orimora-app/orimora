@@ -1,0 +1,15 @@
+-- Retire the old revision-snapshot system (Option C, Phase 6b). The throttled
+-- documentRevisions snapshots are replaced by the collaborative append-log
+-- (document_updates / document_snapshots / document_checkpoints). All readers,
+-- writers, endpoints and UI were removed in Phase 6a; this drops the last
+-- artifact, the table itself.
+--
+-- The only foreign key that ever referenced this table (channel_publications
+-- .published_revision_id) was already removed with the curated-publishing
+-- teardown (0088_drop_publishing_channels). CASCADE + IF EXISTS keep this safe
+-- to re-run.
+--
+-- Irreversible data loss: pre-migration revision snapshots are not carried over
+-- (beta hard-cut decision). A DB backup is taken before deploying (operator
+-- runbook / DR-9 pre-migration snapshot).
+DROP TABLE IF EXISTS "document_revisions" CASCADE;

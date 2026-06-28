@@ -25,7 +25,7 @@ import {
 import { sweepDereferencedAttachments } from './attachment-gc';
 import { createDocument } from './documents';
 import { createCollection } from './collections';
-import { documents, documentRevisions } from '$lib/server/db/schema';
+import { documents } from '$lib/server/db/schema';
 import * as storageModule from './storage';
 import type { StorageAdapter } from './storage';
 
@@ -449,38 +449,6 @@ describe('sweepDereferencedAttachments (mark-and-sweep GC)', () => {
 			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
 			expect(r2.deleted).toBe(0);
 			expect(storage.keys).toEqual([]);
-			expect(await attachmentExists(db, id)).toBe(true);
-		} finally {
-			storage.restore();
-		}
-	});
-
-	it('keeps an attachment referenced only by a retained revision', async () => {
-		const { db, teamId, userId, collectionId } = await setup('gc-revision');
-		const src = `/uploads/attachments/${teamId}/in-revision.png`;
-		// Current content does NOT reference it; an old revision does.
-		const doc = await createDocument(db, {
-			teamId,
-			createdById: userId,
-			collectionId,
-			title: 'R',
-		});
-		const id = await insertAttachment(db, teamId, userId, doc.id, src);
-		await db.insert(documentRevisions).values({
-			documentId: doc.id,
-			teamId,
-			title: 'R',
-			content: docWithImage('old body', src),
-			revision: 1,
-			createdById: userId,
-		});
-
-		const T0 = 1_800_000_000_000;
-		const storage = spyStorage();
-		try {
-			await sweepDereferencedAttachments(db, { teamId, now: T0 });
-			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
-			expect(r2.deleted).toBe(0);
 			expect(await attachmentExists(db, id)).toBe(true);
 		} finally {
 			storage.restore();
