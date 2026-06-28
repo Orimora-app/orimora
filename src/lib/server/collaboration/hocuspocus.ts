@@ -22,7 +22,8 @@ import { loadUserCapabilities } from '../services/capabilities';
 import { isMfaGateBlocking } from '../services/mfa-enforcement';
 import { registerCollabConnection, unregisterCollabConnection } from './connection-registry';
 import { isAllowedOrigin } from '../utils/origin';
-import { deriveContentFromYDoc, persistContent, persistYState } from './body-projection';
+import { deriveContentFromYDoc, persistYState } from './body-projection';
+import { persistContent } from '../services/documents';
 
 const SESSION_COOKIE_NAME = 'session';
 
@@ -233,7 +234,8 @@ export async function mirrorYStateToDocumentContent(
 	documentId: string,
 	ydoc: YDoc
 ): Promise<void> {
-	await persistContent(db, documentId, await deriveContentFromYDoc(ydoc));
+	const derived = await deriveContentFromYDoc(ydoc);
+	await persistContent(db, documentId, derived.content, derived.text);
 }
 
 // HMR-safe singletons via globalThis (Vite re-evaluates modules on HMR)

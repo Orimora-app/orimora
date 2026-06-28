@@ -25,7 +25,7 @@ import { documents } from '$lib/server/db/schema';
 import { getEditorSchema } from '$lib/editor-schema';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
 import { assertResourceAccess, type ServiceActor } from '$lib/server/services/access-control';
-import { recordContentUpdate } from '$lib/server/services/documents';
+import { persistContent, recordContentUpdate } from '$lib/server/services/documents';
 import { ValidationError } from '$lib/server/errors';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, persistYState, type ProjectedBody } from './body-projection';
@@ -199,13 +199,16 @@ export async function applyBodyCommand(
 			);
 		}
 		const projectedBody = projected;
-		await db.transaction((tx) =>
-			recordContentUpdate(tx, actor, documentId, projectedBody.content, projectedBody.text, {
+		await db.transaction(async (tx) => {
+			// Content via the projection writer (single owner) — fresh for C6 — then
+			// the metadata bump on the same tx.
+			await persistContent(tx, documentId, projectedBody.content, projectedBody.text);
+			await recordContentUpdate(tx, actor, documentId, projectedBody.content, {
 				title: currentRow.title,
 				content: currentRow.content,
 				revision: currentRow.revision,
-			})
-		);
+			});
+		});
 	} finally {
 		await conn.disconnect();
 	}

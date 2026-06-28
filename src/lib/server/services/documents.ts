@@ -699,7 +699,27 @@ function stableStringify(value: unknown): string {
 	return `{${body}}`;
 }
 
-/** The document body fields a content update writes and the metadata it bumps. */
+/**
+ * Writes the projected body into `documents.content`/`text` — and nothing else
+ * (no revision/snapshot/backlinks). The SINGLE writer of those columns: the
+ * collab store mirror, the Body-Command Port and `saveDocumentContent` all route
+ * here, so `documents.content` is a pure read-model projection that never
+ * diverges through a second code path. Primitive params on purpose — keeps this
+ * documents-domain writer free of any collaboration-layer type dependency.
+ */
+export async function persistContent(
+	db: Db,
+	id: string,
+	content: object,
+	text: string
+): Promise<void> {
+	await db
+		.update(documents)
+		.set({ content, text, updatedAt: new Date() })
+		.where(and(eq(documents.id, id), isNull(documents.deletedAt)));
+}
+
+/** The document metadata a content update bumps. */
 export interface ContentUpdateResult {
 	id: string;
 	updatedAt: Date;
@@ -707,30 +727,25 @@ export interface ContentUpdateResult {
 }
 
 /**
- * Writes a content update + its metadata atomically: bumps `revision`, snapshots
- * the PREVIOUS version (throttled), prunes excess revisions and rebuilds the
- * backlink index — all on the caller's `tx`. Extracted from `saveDocumentContent`
- * so the Body-Command Port (CRDT writers) records the same metadata without
- * duplicating the logic. `previous` is the row state read BEFORE the update; the
- * snapshot stores it as the prior revision.
- *
- * Writes `content`/`text` too, so it doubles as the read-after-write content
- * write-through for the Port (C6). Does NOT enforce access — callers assert that
- * before invoking (saveDocumentContent + the Port both do).
+ * Records the METADATA of a body change — bumps `revision`, snapshots the PREVIOUS
+ * version (throttled), prunes excess revisions and rebuilds the backlink index —
+ * all on the caller's `tx`. It does NOT write `content`/`text`: that is the
+ * projection's job (`persistContent`), the single content writer. Callers run
+ * `persistContent` first (so `content` is current for read-after-write), then this
+ * for the metadata. `previous` is the row state read BEFORE the change; the
+ * snapshot stores it as the prior revision. `content` is passed only to reindex
+ * backlinks. Does NOT enforce access — callers assert that before invoking.
  */
 export async function recordContentUpdate(
 	tx: Db,
 	actor: ServiceActor,
 	id: string,
 	content: object,
-	text: string,
 	previous: { title: string; content: unknown; revision: number }
 ): Promise<ContentUpdateResult | null> {
 	const [updated] = await tx
 		.update(documents)
 		.set({
-			content,
-			text,
 			lastModifiedById: actor.userId,
 			revision: sql`${documents.revision} + 1`,
 			updatedAt: new Date(),
@@ -828,7 +843,11 @@ export async function saveDocumentContent(
 	// permanent gaps in the revision timeline). `db.transaction` degrades to a
 	// SAVEPOINT when `db` is already a transaction.
 	return db.transaction(async (tx) => {
-		const updated = await recordContentUpdate(tx, actor, id, content, text, {
+		// Content via the projection writer (single owner), metadata via
+		// recordContentUpdate — both on one tx so revision can't advance without
+		// its content + history row (M-4).
+		await persistContent(tx, id, content, text);
+		const updated = await recordContentUpdate(tx, actor, id, content, {
 			title: currentDoc.title,
 			content: currentDoc.content,
 			revision: currentDoc.revision,
