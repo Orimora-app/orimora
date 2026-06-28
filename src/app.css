@@ -24,6 +24,11 @@
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/400-italic.css';
 @import '@fontsource/ibm-plex-mono/500.css';
+/* Preset "Orimora": Hanken Grotesk (UI + text) + Newsreader (headings, opsz axis) */
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+@import '@fontsource-variable/hanken-grotesk/wght-italic.css';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
 
 @import './lib/styles/tokens.css';
 @import './lib/styles/typography.css';
@@ -93,6 +98,14 @@
 		line-height: var(--line-height-tight);
 		font-weight: var(--font-weight-semibold);
 		margin: 0;
+	}
+
+	/* Large UI headings use the optional display font (set per typography preset).
+	   Falls back to the UI sans, so non-brand presets are unchanged. Reading-area
+	   headings are handled separately in typography.css (higher specificity). */
+	h1,
+	h2 {
+		font-family: var(--font-ui-heading, var(--font-sans));
 	}
 
 	p {

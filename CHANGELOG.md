@@ -19,6 +19,7 @@ once we exit the pre-release window.
 
 - **Collaborative document history** — a new “History” tab on each document shows a per-author timeline of every change (with origin: editor, MCP, REST/Obsidian, restore, import), a rich inline/side-by-side diff for any entry or checkpoint, one-click restore to any point in time, and named checkpoints you can create, restore, diff (“changes since here”) and delete. It is backed by the realtime CRDT itself (an append-only update log), so it captures _every_ writer — the editor and all external integrations — not just periodic snapshots, and a restore is applied as a collaboration-safe merge rather than an overwrite.
 - **Configurable history retention** — a workspace setting controls how many recent document versions are kept (default 50, range 5–500). Older fine-grained history _and_ its snapshots are compacted away beyond that window to bound storage; named checkpoints always survive.
+- **“Orimora” brand theme + typography** — a new selectable colour palette (Pergament & Terracotta in light, Espresso in dark) under Settings → Theme, and a new typography preset (Newsreader for headings, Hanken Grotesk for text and UI, self-hosted) under Settings → Typography. Both are opt-in and independent — the colour palette and the font set are separate settings, freely combinable; defaults are unchanged.
 
 ### Removed
 

@@ -329,6 +329,72 @@
  * overrides these (inline > stylesheet). --color-selection follows --color-accent
  * automatically (defined once via color-mix in the base block).
  */
+[data-palette='orimora'][data-theme='light'] {
+	/* Orimora brand — Pergament surfaces, Espresso ink, Terrakotta accent. */
+	--color-bg: #f3eee4; /* Pergament */
+	--color-bg-secondary: #ece4d6; /* Pergament 2 */
+	--color-bg-tertiary: #e6ddcd;
+	--color-bg-overlay: rgba(33, 29, 24, 0.05);
+
+	--color-surface: #fcfaf5; /* Surface */
+	--color-surface-raised: #ffffff;
+	--color-surface-overlay: #ffffff;
+
+	--color-border: #e2d8c7; /* Linie */
+	--color-border-strong: #d3c4a9;
+
+	--color-scrollbar-thumb: rgba(33, 29, 24, 0.2);
+	--color-scrollbar-thumb-hover: rgba(33, 29, 24, 0.35);
+
+	--color-text: #211d18; /* Tinte */
+	--color-text-secondary: #4c4539; /* Tinte 2 */
+	--color-text-tertiary: #8c8273; /* Gedämpft */
+	--color-text-disabled: #a89e8d;
+	--color-text-inverse: #fcfaf5;
+
+	--color-sidebar-bg: #ece4d6;
+	--color-sidebar-item-hover: #e6ddcd;
+	--color-sidebar-item-active: #e2d8c7;
+	--color-sidebar-text: #4c4539;
+
+	--color-accent: #c5562c; /* Terrakotta */
+	--color-accent-hover: #9e4222;
+	--color-accent-subtle: #f4e2d4; /* Akzent-Wash */
+}
+
+[data-palette='orimora'][data-theme='dark'] {
+	/* Orimora brand (dark) — Espresso depths, Pergament text, Terrakotta accent. */
+	--color-bg: #1c1915; /* Espresso */
+	--color-bg-secondary: #211d18; /* Tinte */
+	--color-bg-tertiary: #2a251e;
+	--color-bg-overlay: rgba(243, 238, 228, 0.05);
+
+	--color-surface: #211d18;
+	--color-surface-raised: #2a251e;
+	--color-surface-overlay: #322c23;
+
+	--color-border: #342e25;
+	--color-border-strong: #4c4539; /* Tinte 2 */
+
+	--color-scrollbar-thumb: rgba(243, 238, 228, 0.18);
+	--color-scrollbar-thumb-hover: rgba(243, 238, 228, 0.32);
+
+	--color-text: #f3eee4; /* Pergament */
+	--color-text-secondary: #c2b6a2;
+	--color-text-tertiary: #8c8273; /* Gedämpft */
+	--color-text-disabled: #6a6052;
+	--color-text-inverse: #1c1915;
+
+	--color-sidebar-bg: #18150f;
+	--color-sidebar-item-hover: #211d18;
+	--color-sidebar-item-active: #2a251e;
+	--color-sidebar-text: #d8ccb8;
+
+	--color-accent: #c5562c; /* Terrakotta */
+	--color-accent-hover: #d86a3c;
+	--color-accent-subtle: #3a2418;
+}
+
 [data-palette='dracula'][data-theme='light'] {
 	/* Alucard — Dracula's light counterpart. */
 	--color-bg: #f4f3f0;

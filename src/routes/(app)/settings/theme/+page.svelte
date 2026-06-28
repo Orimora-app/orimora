@@ -28,10 +28,19 @@
 	];
 
 	// Custom is kept last; comingSoon entries (if any) render disabled.
-	const palettes: Palette[] = ['neutral', 'warm', 'cool', 'dracula', 'everforest', 'custom'];
+	const palettes: Palette[] = [
+		'neutral',
+		'orimora',
+		'warm',
+		'cool',
+		'dracula',
+		'everforest',
+		'custom',
+	];
 
 	const paletteLabels: Record<Palette, () => string> = {
 		neutral: m.settings_theme_palette_neutral,
+		orimora: m.settings_theme_palette_orimora,
 		warm: m.settings_theme_palette_warm,
 		cool: m.settings_theme_palette_cool,
 		dracula: m.settings_theme_palette_dracula,
@@ -40,6 +49,7 @@
 	};
 	const paletteDescs: Record<Palette, () => string> = {
 		neutral: m.settings_theme_palette_neutral_desc,
+		orimora: m.settings_theme_palette_orimora_desc,
 		warm: m.settings_theme_palette_warm_desc,
 		cool: m.settings_theme_palette_cool_desc,
 		dracula: m.settings_theme_palette_dracula_desc,

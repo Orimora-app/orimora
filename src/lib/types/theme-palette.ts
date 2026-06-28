@@ -19,7 +19,15 @@
  * content, markdown serialisation or any export path.
  */
 
-export const PALETTES = ['neutral', 'warm', 'cool', 'dracula', 'everforest', 'custom'] as const;
+export const PALETTES = [
+	'neutral',
+	'orimora',
+	'warm',
+	'cool',
+	'dracula',
+	'everforest',
+	'custom',
+] as const;
 export type Palette = (typeof PALETTES)[number];
 
 interface PaletteMeta {
@@ -36,6 +44,11 @@ export const PALETTE_META: Record<Palette, PaletteMeta> = {
 		label: 'Neutral',
 		description: 'Der Standard — klares Schwarz auf Weiß bzw. Dunkelgrau.',
 		swatch: { bg: '#ffffff', surface: '#f8f9fa', text: '#1a1a1a', accent: '#0069db' },
+	},
+	orimora: {
+		label: 'Orimora',
+		description: 'Die Markenfarben — Pergament & Terrakotta (hell), Espresso (dunkel).',
+		swatch: { bg: '#f3eee4', surface: '#fcfaf5', text: '#211d18', accent: '#c5562c' },
 	},
 	warm: {
 		label: 'Warm',

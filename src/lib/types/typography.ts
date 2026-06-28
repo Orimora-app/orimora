@@ -13,6 +13,7 @@ export const FONT_PRESETS = [
 	'system',
 	'jakarta',
 	'mono-doc',
+	'orimora',
 ] as const;
 export type FontPreset = (typeof FONT_PRESETS)[number];
 
@@ -26,6 +27,16 @@ interface FontPresetMeta {
 	codeStack: string;
 	/** Representative sample text font for the preset card */
 	sampleFont: string;
+	/**
+	 * Optional UI-chrome font (sidebar, toolbar, buttons). When absent the global
+	 * `--font-sans` (Inter) is kept — only a brand preset overrides it.
+	 */
+	uiStack?: string;
+	/**
+	 * Optional display font for large headings (reading h1–h3 + UI h1/h2). When
+	 * absent, headings inherit the reading / UI font (current behaviour).
+	 */
+	displayStack?: string;
 }
 
 export const FONT_PRESET_META: Record<FontPreset, FontPresetMeta> = {
@@ -71,7 +82,20 @@ export const FONT_PRESET_META: Record<FontPreset, FontPresetMeta> = {
 		codeStack: "'JetBrains Mono Variable', ui-monospace, monospace",
 		sampleFont: "'JetBrains Mono Variable', ui-monospace, monospace",
 	},
+	orimora: {
+		label: 'Orimora',
+		description: 'Newsreader (Überschriften) + Hanken Grotesk (Text & UI) · die Markenschrift',
+		readingStack: "'Hanken Grotesk Variable', system-ui, sans-serif",
+		codeStack: "'JetBrains Mono Variable', ui-monospace, monospace",
+		sampleFont: "'Newsreader Variable', Georgia, serif",
+		// Brand preset: Hanken across the whole app chrome, Newsreader for headings.
+		uiStack: "'Hanken Grotesk Variable', system-ui, sans-serif",
+		displayStack: "'Newsreader Variable', Georgia, serif",
+	},
 };
+
+/** The global UI sans stack (matches tokens.css `--font-sans`); the default when a preset has no `uiStack`. */
+const DEFAULT_UI_STACK = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 export const TYPE_SCALES = [
 	{ value: 1.125, label: 'Minor Second', ratio: '×1.125' },
@@ -139,7 +163,13 @@ export function parseTypographyPrefs(prefs: Record<string, unknown>): Typography
 /** Converts typography prefs to a CSS custom-properties string for inline style injection on <html>. */
 export function typographyPrefsToCSS(prefs: TypographyPrefs): string {
 	const s = prefs.typeScale;
-	const { readingStack, codeStack } = FONT_PRESET_META[prefs.fontPreset];
+	const { readingStack, codeStack, uiStack, displayStack } = FONT_PRESET_META[prefs.fontPreset];
+	// Emit the UI + heading fonts on EVERY preset (not just brand ones) so switching
+	// presets always overwrites — the apply loop only sets, never removes. Non-brand
+	// presets resolve to their existing fonts, so the visual result is unchanged.
+	const ui = uiStack ?? DEFAULT_UI_STACK;
+	const readingHeading = displayStack ?? readingStack; // reading h1–h3
+	const uiHeading = displayStack ?? ui; // UI h1/h2
 	const h1 = (s ** 5).toFixed(4);
 	const h2 = (s ** 4).toFixed(4);
 	const h3 = (s ** 3).toFixed(4);
@@ -151,8 +181,11 @@ export function typographyPrefsToCSS(prefs: TypographyPrefs): string {
 	const HORIZONTAL_PADDING = 96; // 48px × 2
 	const contentMaxPx = Math.round(prefs.measure * prefs.fontSize * 0.5) + HORIZONTAL_PADDING;
 	return [
+		`--font-sans: ${ui}`,
 		`--font-reading: ${readingStack}`,
 		`--font-reading-code: ${codeStack}`,
+		`--font-reading-heading: ${readingHeading}`,
+		`--font-ui-heading: ${uiHeading}`,
 		`--font-base-size: ${prefs.fontSize}px`,
 		`--line-height-reading: ${prefs.lineHeight}`,
 		`--measure: ${prefs.measure}ch`,

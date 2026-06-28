@@ -2035,5 +2035,7 @@
 	"settings_history_desc": "How much edit history to keep per document.",
 	"settings_history_versions_label": "Versions kept per document",
 	"settings_history_versions_hint": "Keep the last {min}–{max} versions. Older fine-grained history is compacted away to save space; named checkpoints are always kept.",
-	"settings_history_saved": "History settings saved."
+	"settings_history_saved": "History settings saved.",
+	"settings_theme_palette_orimora": "Orimora",
+	"settings_theme_palette_orimora_desc": "The brand colours — Pergament & Terracotta (light), Espresso (dark)."
 }

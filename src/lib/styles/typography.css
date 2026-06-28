@@ -46,7 +46,11 @@
 	}
 
 	/* ── Überschriften – modular scale ────────────────────────── */
+	/* The large headings (h1–h3) use the optional display font (`--font-reading-
+	   heading`); when a preset sets none it resolves to the reading font, so the
+	   behaviour is unchanged. h4–h6 stay in the reading/UI font (small-caps labels). */
 	.reading-typography h1 {
+		font-family: var(--font-reading-heading, var(--font-reading, var(--font-sans)));
 		font-size: var(--text-reading-h1, 2.441em);
 		line-height: 1.15;
 		letter-spacing: -0.02em;
@@ -56,6 +60,7 @@
 	}
 
 	.reading-typography h2 {
+		font-family: var(--font-reading-heading, var(--font-reading, var(--font-sans)));
 		font-size: var(--text-reading-h2, 1.953em);
 		line-height: 1.2;
 		letter-spacing: -0.015em;
@@ -63,6 +68,7 @@
 	}
 
 	.reading-typography h3 {
+		font-family: var(--font-reading-heading, var(--font-reading, var(--font-sans)));
 		font-size: var(--text-reading-h3, 1.563em);
 		line-height: 1.25;
 		letter-spacing: -0.01em;
