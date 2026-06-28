@@ -26,7 +26,12 @@ import { getEditorSchema } from '$lib/editor-schema';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
 import { assertResourceAccess, type ServiceActor } from '$lib/server/services/access-control';
 import { persistContent, recordContentUpdate } from '$lib/server/services/documents';
-import { appendDocumentUpdate, getLoggedStateVector } from '$lib/server/services/document-history';
+import {
+	appendDocumentUpdate,
+	getLoggedStateVector,
+	maybeCreateSnapshot,
+} from '$lib/server/services/document-history';
+import { logger } from '$lib/server/logger';
 import type { DocumentUpdateOrigin } from '$lib/server/db/schema';
 import { ValidationError } from '$lib/server/errors';
 import { getCollaborationServer } from './hocuspocus';
@@ -237,6 +242,17 @@ export async function applyBodyCommand(
 				origin: opts?.origin ?? 'rest',
 			});
 		});
+
+		// Bound the replay window: snapshot once enough deltas have accrued.
+		// Best-effort — the write is already committed above.
+		try {
+			await maybeCreateSnapshot(db, documentId, actor.teamId);
+		} catch (err) {
+			logger.error('Failed to create history snapshot after body command', {
+				documentId,
+				error: err,
+			});
+		}
 	} finally {
 		await conn.disconnect();
 	}

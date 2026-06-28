@@ -5,6 +5,7 @@ import {
 	customType,
 	pgEnum,
 	bigserial,
+	bigint,
 	index,
 } from 'drizzle-orm/pg-core';
 import { documents } from './documents';
@@ -77,3 +78,30 @@ export const documentUpdates = pgTable(
 );
 
 export type DocumentUpdate = typeof documentUpdates.$inferSelect;
+
+/**
+ * Periodic full-state snapshot of the history log (Option C, Phase 2). A snapshot
+ * at `up_to_seq` is `Y.encodeStateAsUpdate` of the document replayed through that
+ * seq, so reconstruction = nearest snapshot ≤ target + replay of the trailing
+ * window (not replay-from-zero). Also the anchor that lets old deltas be GC'd
+ * later (Phase 2b). One document has many snapshots over its lifetime.
+ */
+export const documentSnapshots = pgTable(
+	'document_snapshots',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		documentId: uuid('document_id')
+			.notNull()
+			.references(() => documents.id, { onDelete: 'cascade' }),
+		teamId: uuid('team_id')
+			.notNull()
+			.references(() => teams.id, { onDelete: 'cascade' }),
+		/** Highest update `seq` included in this snapshot. */
+		upToSeq: bigint('up_to_seq', { mode: 'number' }).notNull(),
+		state: bytea('state').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [index('document_snapshots_doc_seq_idx').on(t.documentId, t.upToSeq)]
+);
+
+export type DocumentSnapshot = typeof documentSnapshots.$inferSelect;

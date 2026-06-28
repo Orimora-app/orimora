@@ -18,7 +18,11 @@ import type { Doc as YDoc } from 'yjs';
 import type { DbOrTx } from '$lib/server/db';
 import { documents } from '$lib/server/db/schema';
 import { logger } from '$lib/server/logger';
-import { appendDocumentUpdate, getLoggedStateVector } from '$lib/server/services/document-history';
+import {
+	appendDocumentUpdate,
+	getLoggedStateVector,
+	maybeCreateSnapshot,
+} from '$lib/server/services/document-history';
 
 /** The slice of the Hocuspocus connection context we use for attribution. */
 type CaptureContext = { user?: { id?: string | null } } | undefined;
@@ -65,5 +69,9 @@ export async function captureEditorUpdate(
 			documentId,
 			limitBytes: res.limit,
 		});
+		return;
 	}
+
+	// Bound the replay window: snapshot once enough deltas have accrued.
+	await maybeCreateSnapshot(db, documentId, teamId);
 }

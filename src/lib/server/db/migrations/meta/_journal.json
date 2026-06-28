@@ -575,6 +575,13 @@
 			"when": 1781799200000,
 			"tag": "0095_document_updates_history",
 			"breakpoints": true
+		},
+		{
+			"idx": 82,
+			"version": "7",
+			"when": 1781799300000,
+			"tag": "0096_document_snapshots",
+			"breakpoints": true
 		}
 	]
 }

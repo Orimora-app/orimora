@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as Y from 'yjs';
 import * as ypm from 'y-prosemirror';
+import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
@@ -15,7 +16,9 @@ import {
 	appendDocumentUpdate,
 	reconstructDocumentAt,
 	listDocumentUpdates,
+	createDocumentSnapshot,
 } from './document-history';
+import { documentSnapshots } from '$lib/server/db/schema';
 import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 
 function paragraph(text: string): DocJson {
@@ -131,5 +134,94 @@ describe('document-history (Option C, Phase 1)', () => {
 		});
 		expect(res.ok).toBe(false);
 		if (!res.ok) expect(res.reason).toBe('too_large');
+	});
+});
+
+describe('document-history snapshots (Option C, Phase 2)', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+	let ownerId: string;
+	let documentId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const seed = await seedTestTeam('snap-' + Date.now(), db);
+		teamId = seed.team.id;
+		ownerId = seed.user.id;
+		const col = await createCollection(db, { name: 'S', teamId, createdById: ownerId });
+		const doc = await createDocument(db, {
+			title: 'Snap',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		documentId = doc.id;
+	});
+
+	it('snapshots the log and reconstructs via snapshot+window (incl. pre/post-snapshot cuts)', async () => {
+		const db = getDb();
+		const ydoc = new Y.Doc();
+		const append = async (content: DocJson) => {
+			const r = await appendDocumentUpdate(db, {
+				documentId,
+				teamId,
+				update: deltaFor(ydoc, content),
+				authorUserId: ownerId,
+				origin: 'editor',
+			});
+			if (!r.ok) throw new Error('append failed');
+			return r.seq;
+		};
+
+		await append(paragraph('A'));
+		const seq2 = await append(paragraph('A B'));
+		const seq3 = await append(paragraph('A B C'));
+
+		// Snapshot at the current max seq (= seq3).
+		const snapSeq = await createDocumentSnapshot(db, documentId, teamId);
+		expect(snapSeq).toBe(seq3);
+		const snaps = await db
+			.select({ upToSeq: documentSnapshots.upToSeq })
+			.from(documentSnapshots)
+			.where(eq(documentSnapshots.documentId, documentId));
+		expect(snaps).toHaveLength(1);
+		expect(snaps[0]!.upToSeq).toBe(seq3);
+
+		// A further edit after the snapshot → reconstructed via snapshot + window.
+		await append(paragraph('A B C D'));
+		const latest = await reconstructDocumentAt(db, documentId, teamId);
+		expect(tiptapJsonToPlainText(latest!)).toBe('A B C D');
+
+		// Cut AT the snapshot seq → snapshot + empty window.
+		const atSnap = await reconstructDocumentAt(db, documentId, teamId, seq3);
+		expect(tiptapJsonToPlainText(atSnap!)).toBe('A B C');
+
+		// Cut BEFORE the snapshot → no snapshot ≤ seq2, replays from the start.
+		const beforeSnap = await reconstructDocumentAt(db, documentId, teamId, seq2);
+		expect(tiptapJsonToPlainText(beforeSnap!)).toBe('A B');
+	});
+
+	it('createDocumentSnapshot is a no-op when there is nothing new since the last snapshot', async () => {
+		const db = getDb();
+		// First call already snapshotted up to the latest seq in the prior test's
+		// document; use a fresh document for determinism.
+		const col = await createCollection(db, { name: 'S2', teamId, createdById: ownerId });
+		const doc = await createDocument(db, {
+			title: 'Snap2',
+			teamId,
+			collectionId: col.id,
+			createdById: ownerId,
+		});
+		const ydoc = new Y.Doc();
+		await appendDocumentUpdate(db, {
+			documentId: doc.id,
+			teamId,
+			update: deltaFor(ydoc, paragraph('only')),
+			authorUserId: ownerId,
+			origin: 'editor',
+		});
+		expect(await createDocumentSnapshot(db, doc.id, teamId)).not.toBeNull();
+		// Nothing appended since → second snapshot is a no-op.
+		expect(await createDocumentSnapshot(db, doc.id, teamId)).toBeNull();
 	});
 });

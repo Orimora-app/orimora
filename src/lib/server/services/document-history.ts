@@ -8,11 +8,22 @@
  * the `documents.ts` monolith. Design + threat model + phase-0 spike results:
  * `audit/2026-06-28-collaborative-history-design.md`.
  */
-import { and, asc, desc, eq, lte } from 'drizzle-orm';
-import { documentUpdates, type DocumentUpdateOrigin } from '$lib/server/db/schema';
+import { and, asc, count, desc, eq, gt, lte } from 'drizzle-orm';
+import {
+	documentUpdates,
+	documentSnapshots,
+	type DocumentUpdateOrigin,
+} from '$lib/server/db/schema';
 import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
 import { config } from '$lib/server/config';
 import { checkYjsStateSize } from '$lib/server/collaboration/yjs-state-size-guard';
+
+/**
+ * Create a snapshot once this many updates have accumulated since the last one.
+ * Bounds the replay window (reconstruction = nearest snapshot + ≤ this many
+ * deltas) and the snapshot-build cost (amortized O(log)/N per write).
+ */
+export const SNAPSHOT_EVERY = 100;
 
 export interface AppendUpdateInput {
 	documentId: string;
@@ -57,17 +68,36 @@ export async function appendDocumentUpdate(
 }
 
 /**
- * Reconstructs the ProseMirror-JSON body at a point in history by replaying the
- * logged updates (full replay for now; Phase 2 adds snapshot+window). `upToSeq`
- * = inclusive cut (omit for the latest reconstructed state). Returns `null` if
- * the document has no history yet. Team-scoped.
+ * Internal: build a live Y.Doc from history = nearest snapshot with
+ * `up_to_seq ≤ upToSeq` (or the latest snapshot when `upToSeq` is omitted), then
+ * replay the trailing window of updates. Bounds work to one snapshot + ≤
+ * SNAPSHOT_EVERY deltas instead of replay-from-zero. Caller MUST `doc.destroy()`.
+ * `hasAny` is false when neither a snapshot nor any update exists up to the cut.
  */
-export async function reconstructDocumentAt(
+async function loadReconstructedDoc(
 	db: DbOrTx,
 	documentId: string,
 	teamId: string,
-	upToSeq?: number
-): Promise<Record<string, unknown> | null> {
+	upToSeq: number | undefined,
+	Y: typeof import('yjs')
+): Promise<{ doc: import('yjs').Doc; hasAny: boolean }> {
+	const [snap] = await db
+		.select({ upToSeq: documentSnapshots.upToSeq, state: documentSnapshots.state })
+		.from(documentSnapshots)
+		.where(
+			and(
+				eq(documentSnapshots.documentId, documentId),
+				eq(documentSnapshots.teamId, teamId),
+				upToSeq != null ? lte(documentSnapshots.upToSeq, upToSeq) : undefined
+			)
+		)
+		.orderBy(desc(documentSnapshots.upToSeq))
+		.limit(1);
+
+	const doc = new Y.Doc();
+	const fromSeq = snap?.upToSeq ?? 0;
+	if (snap) Y.applyUpdate(doc, snap.state);
+
 	const rows = await db
 		.select({ update: documentUpdates.update })
 		.from(documentUpdates)
@@ -75,17 +105,33 @@ export async function reconstructDocumentAt(
 			and(
 				eq(documentUpdates.documentId, documentId),
 				eq(documentUpdates.teamId, teamId),
+				gt(documentUpdates.seq, fromSeq),
 				upToSeq != null ? lte(documentUpdates.seq, upToSeq) : undefined
 			)
 		)
 		.orderBy(asc(documentUpdates.seq));
-	if (rows.length === 0) return null;
+	for (const r of rows) Y.applyUpdate(doc, r.update);
 
+	return { doc, hasAny: snap != null || rows.length > 0 };
+}
+
+/**
+ * Reconstructs the ProseMirror-JSON body at a point in history (nearest snapshot
+ * + replay window). `upToSeq` = inclusive cut (omit for the latest reconstructed
+ * state). Returns `null` if the document has no history up to that point.
+ * Team-scoped.
+ */
+export async function reconstructDocumentAt(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string,
+	upToSeq?: number
+): Promise<Record<string, unknown> | null> {
 	const Y = await import('yjs');
 	const { yDocToProsemirrorJSON } = await import('y-prosemirror');
-	const doc = new Y.Doc();
+	const { doc, hasAny } = await loadReconstructedDoc(db, documentId, teamId, upToSeq, Y);
 	try {
-		for (const r of rows) Y.applyUpdate(doc, r.update);
+		if (!hasAny) return null;
 		return yDocToProsemirrorJSON(doc, 'prosemirror') as Record<string, unknown>;
 	} finally {
 		doc.destroy();
@@ -94,32 +140,96 @@ export async function reconstructDocumentAt(
 
 /**
  * The Yjs **state vector** of everything currently in the history log for a
- * document (replays the log to a fresh doc). `null` if the log is empty. Writers
- * compute their history delta relative to THIS — not the live doc's loaded base —
- * so the log stays self-contained (the first entry is a full genesis state, every
- * later entry a delta on top). Team-scoped. O(log) for now; Phase 2 snapshots
- * bound it, and an in-memory cursor will cache it for the hot path.
+ * document. `null` if there is no history. Writers compute their history delta
+ * relative to THIS — not the live doc's loaded base — so the log stays
+ * self-contained (first entry = full genesis state, later entries = deltas on
+ * top). Team-scoped; uses snapshot+window so it is not O(log).
  */
 export async function getLoggedStateVector(
 	db: DbOrTx,
 	documentId: string,
 	teamId: string
 ): Promise<Buffer | null> {
-	const rows = await db
-		.select({ update: documentUpdates.update })
-		.from(documentUpdates)
-		.where(and(eq(documentUpdates.documentId, documentId), eq(documentUpdates.teamId, teamId)))
-		.orderBy(asc(documentUpdates.seq));
-	if (rows.length === 0) return null;
-
 	const Y = await import('yjs');
-	const doc = new Y.Doc();
+	const { doc, hasAny } = await loadReconstructedDoc(db, documentId, teamId, undefined, Y);
 	try {
-		for (const r of rows) Y.applyUpdate(doc, r.update);
+		if (!hasAny) return null;
 		return Buffer.from(Y.encodeStateVector(doc));
 	} finally {
 		doc.destroy();
 	}
+}
+
+/** The highest update `seq` for a document, or 0 if the log is empty. */
+async function maxUpdateSeq(db: DbOrTx, documentId: string, teamId: string): Promise<number> {
+	const [row] = await db
+		.select({ seq: documentUpdates.seq })
+		.from(documentUpdates)
+		.where(and(eq(documentUpdates.documentId, documentId), eq(documentUpdates.teamId, teamId)))
+		.orderBy(desc(documentUpdates.seq))
+		.limit(1);
+	return row?.seq ?? 0;
+}
+
+/** The highest snapshotted `up_to_seq` for a document, or 0 if none. */
+async function latestSnapshotSeq(db: DbOrTx, documentId: string, teamId: string): Promise<number> {
+	const [row] = await db
+		.select({ upToSeq: documentSnapshots.upToSeq })
+		.from(documentSnapshots)
+		.where(
+			and(eq(documentSnapshots.documentId, documentId), eq(documentSnapshots.teamId, teamId))
+		)
+		.orderBy(desc(documentSnapshots.upToSeq))
+		.limit(1);
+	return row?.upToSeq ?? 0;
+}
+
+/**
+ * Creates a snapshot at the current max `seq` (full state via snapshot+window).
+ * No-op (returns null) when there are no new updates since the last snapshot.
+ */
+export async function createDocumentSnapshot(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string
+): Promise<number | null> {
+	const maxSeq = await maxUpdateSeq(db, documentId, teamId);
+	const lastSnap = await latestSnapshotSeq(db, documentId, teamId);
+	if (maxSeq <= lastSnap) return null; // nothing new to snapshot
+
+	const Y = await import('yjs');
+	const { doc, hasAny } = await loadReconstructedDoc(db, documentId, teamId, undefined, Y);
+	try {
+		if (!hasAny) return null;
+		const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+		await db.insert(documentSnapshots).values({ documentId, teamId, upToSeq: maxSeq, state });
+		return maxSeq;
+	} finally {
+		doc.destroy();
+	}
+}
+
+/**
+ * Creates a snapshot iff ≥ {@link SNAPSHOT_EVERY} updates have accumulated since
+ * the last one. Called best-effort after capture; keeps the replay window bounded.
+ */
+export async function maybeCreateSnapshot(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string
+): Promise<void> {
+	const lastSnap = await latestSnapshotSeq(db, documentId, teamId);
+	const rows = await db
+		.select({ n: count() })
+		.from(documentUpdates)
+		.where(
+			and(
+				eq(documentUpdates.documentId, documentId),
+				eq(documentUpdates.teamId, teamId),
+				gt(documentUpdates.seq, lastSnap)
+			)
+		);
+	if ((rows[0]?.n ?? 0) >= SNAPSHOT_EVERY) await createDocumentSnapshot(db, documentId, teamId);
 }
 
 export interface DocumentUpdateLogEntry {
