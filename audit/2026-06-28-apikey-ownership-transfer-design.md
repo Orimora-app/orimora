@@ -2,7 +2,7 @@
 
 - **Datum:** 2026-06-28
 - **Typ:** Design- + Threat-Doc (das WAS/WIE). **Sicherheitskritisch (Auth)** — Sign-off abwarten, dann Code.
-- **Status:** **Signed off (Sebastian, 2026-06-28).** §7-Entscheidung: **Variante A als Default + opt-in B** (Token bleibt; Empfänger kann beim Accept „Token neu erzeugen" wählen). Umsetzung gem. §8.
+- **Status:** **Implemented 2026-06-28** (signed off; §7 = Variante A Default + opt-in B). Backend, 4 Endpunkte, UI (developer settings, EN/DE), 24 Tests — Commits `4473778`, `d1eff95`, `cca868a` auf `dev`. Offen: optionaler Cron für `expireStalePendingTransfers` (lazy-expiry deckt Korrektheit bereits ab).
 - **Bezug:** Schließt **M-AUDIT-2** (`audit/2026-06-28-body-write-auth-quality-security-audit.md`) und ist der in `audit/2026-06-27-mcp-collab-write-yjs-design.md` §13 (E6/E7) geplante Ausweg für den mit dem Model-A-Release ausgelieferten Breaking Change.
 
 ---
