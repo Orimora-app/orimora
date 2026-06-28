@@ -1,0 +1,122 @@
+# Technical Debt Register — Orimora-App
+
+Living list of known, deliberate technical debt: things we shipped a pragmatic
+interim for, with the proper fix recorded. Append new items; keep `Status` current.
+Severity reflects user/operational impact, not effort.
+
+| ID   | Item                                                     | Severity | Status          |
+| ---- | -------------------------------------------------------- | -------- | --------------- |
+| TD-1 | Container image is amd64-only (no arm64)                 | Low      | Open (deferred) |
+| TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Open            |
+
+---
+
+## TD-1 — Container image is amd64-only (no arm64)
+
+**Opened:** 2026-06-23 · **Status:** Open (deferred) · **Severity:** Low
+
+### What
+
+The released container image (`ghcr.io/orimora-app/orimora`) is built for
+**`linux/amd64` only** (`.github/workflows/release.yml`, `platforms: linux/amd64`).
+There is no `linux/arm64` variant.
+
+### Why (the interim)
+
+The release workflow originally targeted `linux/amd64,linux/arm64`. Building arm64
+on the amd64 GitHub-hosted runner means **QEMU emulation**, which is so slow and
+memory-hungry that the runner was OOM-killed ~20 min into the arm64 stage (the job
+died with all post-Trivy steps showing null conclusions) — both with and without
+layer cache. arm64 multi-arch never built successfully. To unblock the
+`v0.1.0-beta.22` release we dropped to amd64-only (commit `aad944e`).
+
+### Impact
+
+- **None for current production:** the deploy target (Coolify on Hetzner) is amd64.
+- **Affects only ARM self-hosters:** Apple Silicon, ARM VMs, AWS Graviton / Ampere
+  cannot `docker pull` a matching image. Relevant for open-beta distribution
+  breadth, not for our own hosting.
+
+### Proper fix
+
+Re-add arm64 via a **native arm64 runner**, not QEMU:
+
+- A matrix build — amd64 on an x86 runner, arm64 on `ubuntu-24.04-arm` (GitHub-hosted
+  ARM) or a self-hosted ARM runner — each pushing a per-arch digest, then a final
+  step that merges them into one **multi-arch manifest** (`docker buildx imagetools
+create`). Native builds are fast and don't exhaust the runner.
+- Re-run Trivy per-arch (or on the merged manifest) before publishing.
+
+### Effort / priority
+
+Medium effort (CI matrix + manifest merge + verify), low priority — no current
+deployment needs arm64. Revisit if/when ARM self-hosting is a real beta ask.
+
+### References
+
+- `.github/workflows/release.yml` (the `platforms: linux/amd64` comment)
+- Release saga + decision: `CHANGELOG.md` (0.1.0-beta.22), memory `release-process-and-pipeline`
+
+---
+
+## TD-2 — Full Playwright E2E suite drifted from the current UI and is not CI-gated
+
+**Opened:** 2026-06-28 · **Status:** Open · **Severity:** Medium
+
+### What
+
+The full E2E suite (`yarn test:e2e`) is **partially broken against the current UI**. A
+clean local run (fresh prod build of `main` @ `80c5876`, fresh migrated test DB, Mailpit
+magic-link auth, prod `node server.js` on :4000) produced **30 passed / 28 failed / 5
+skipped**. The failures are entirely in the UI-interaction specs:
+`editor.spec.ts`, `documents.spec.ts`, `collections.spec.ts`, `groups.spec.ts`,
+`sidebar-context-menu.spec.ts`.
+
+The failures are **not application regressions** — they are stale tests + a missing seed:
+
+- **No seed data:** the editor/document specs click `.action-btn` (the per-collection
+  "New document" button). On a fresh DB with no collection that button does not exist →
+  the page shows "No documents yet" and the click times out. There is no global seed that
+  creates a starter collection (`e2e/global-setup.ts` only establishes the auth session).
+- **UI drift:** e.g. `collections.spec.ts` expects a "New Collection" click to navigate to
+  `/collection/…`; the current UI stays on `/home`, so the assertion fails.
+
+Verified non-regression: the release that prompted this run changed **0 `.svelte`/frontend
+files** (server-only: collaboration, services, mcp, v1 API, hooks), the server logged **0
+errors** during the run, and the app shell rendered fine. The `@smoke` subset
+(`yarn test:e2e:smoke`, 14 tests) passed **14/14**.
+
+### Why it went unnoticed
+
+CI only gates on the **smoke** subset (`.github/workflows/ci.yml` runs
+`yarn test:e2e:smoke`). The full suite is never executed in CI, so these specs silently
+drifted from the UI as it evolved.
+
+### Impact
+
+- **No production impact** — purely test-suite rot.
+- **Coverage gap:** the interactive editor/collection/groups flows have no working
+  automated regression net today; a real break in those areas would not be caught.
+
+### Proper fix
+
+- Add E2E seeding (a starter collection + a document) — either in `global-setup.ts` or a
+  per-spec fixture — so interaction specs have something to act on.
+- Update the drifted specs to the current UI (collection creation flow, sidebar context
+  menus, editor entry points).
+- Once green, **add the full suite to the CI gate** (or a nightly job) so it can't drift
+  again. If keeping it smoke-only is the deliberate choice, mark the rest `test.fixme()`
+  with a reason rather than leaving them silently failing.
+
+### How to reproduce locally
+
+Fresh prod-like harness (what CI's E2E job approximates): create + migrate a
+`knowledgebase_test` DB, `yarn build`, start `node server.js` on `:4000` with the E2E env
+(`DATABASE_URL`→test DB, `SMTP_HOST/PORT`→Mailpit, `MAILPIT_URL`, `ORIGIN=APP_URL=http://localhost:4000`,
+prod encryption keys), then `E2E_BASE_URL=http://localhost:4000 yarn test:e2e`.
+
+### Effort / priority
+
+Medium effort (seeding + spec updates + CI wiring), medium priority — worth doing before
+relying on E2E as a safety net for editor/collection work (e.g. the upcoming Option-C
+collaborative-history feature, which reworks the editor save path).
