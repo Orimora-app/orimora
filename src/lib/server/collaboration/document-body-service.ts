@@ -228,13 +228,28 @@ export async function applyBodyCommand(
 			// Collaborative history (Option C): record this external write as an
 			// attributed delta. Exact author (the actor) + origin — no double-count
 			// (the editor store-hook capture coordinates via the shared SV cursor).
-			await appendDocumentUpdate(tx, {
+			const appendRes = await appendDocumentUpdate(tx, {
 				documentId,
 				teamId: actor.teamId,
 				update: historyDelta,
 				authorUserId: actor.userId,
 				origin: opts?.origin ?? 'rest',
 			});
+			if (!appendRes.ok) {
+				if (appendRes.reason === 'invalid') {
+					// An undecodable delta is an internal bug — fail the whole write
+					// (rolls back state+content+metadata) rather than persist a change
+					// we cannot record in history.
+					throw new ValidationError('Body command produced an invalid history update');
+				}
+				// too_large (M-4): the write is valid but exceeds the history size
+				// limit. Keep the write; surface the dropped-history gap for alerting
+				// instead of losing it silently.
+				logger.error(
+					'External body write exceeds the history size limit — persisted but NOT recorded in history',
+					{ documentId, origin: opts?.origin ?? 'rest', limitBytes: appendRes.limit }
+				);
+			}
 		});
 
 		// Bound the replay window: snapshot once enough deltas have accrued.

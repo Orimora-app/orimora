@@ -17,10 +17,10 @@ HIGH = funktionaler Bruch / Sicherheitslücke mit realem Impact · MEDIUM = echt
 | H-2  | Monolith `documents.ts` 1877 Z. — §12a-Ziel (<1700) verfehlt                                            | HIGH     | Open (Plan)              |
 | H-3  | Baseline-Integrität: `+page.svelte`-Ceiling angehoben; zwei >500-Dateien grandfathered                  | HIGH     | Open (eingestanden)      |
 | M-1  | Dual-Flush nicht atomar (`persistYState` außerhalb der Tx)                                              | MEDIUM   | **Fixed**                |
-| M-2  | DSGVO-Export lässt nutzer-authored Historie + Checkpoints aus (Art. 15/20)                              | MEDIUM   | Open                     |
+| M-2  | DSGVO-Export lässt nutzer-authored Historie + Checkpoints aus (Art. 15/20)                              | MEDIUM   | **Fixed**                |
 | M-3  | Replay ohne `try/catch` → eine korrupte Zeile bricht die ganze Rekonstruktion (T-C-8)                   | MEDIUM   | **Fixed**                |
-| M-3b | Append-Zeit-Validierung der Update-Dekodierbarkeit (T-C-8, zweite Hälfte) fehlt                         | MEDIUM   | Open                     |
-| M-4  | Überdimensionierte Delta stallt History-Capture dauerhaft (still, ohne Metrik)                          | MEDIUM   | Open                     |
+| M-3b | Append-Zeit-Validierung der Update-Dekodierbarkeit (T-C-8, zweite Hälfte) fehlt                         | MEDIUM   | **Fixed**                |
+| M-4  | Überdimensionierte Delta stallt History-Capture dauerhaft (still, ohne Metrik)                          | MEDIUM   | **Fixed**                |
 | M-5  | Toter `fromMarkdown`/`toMarkdown`-Pfad (Hot-Path-Verschwendung)                                         | MEDIUM   | **Fixed**                |
 | M-6  | Diff-Highlighting bricht über Block-Grenzen (annotate-then-render)                                      | MEDIUM   | Open                     |
 | M-7  | Diff-Render ohne Fehlerbehandlung → Endlos-Spinner                                                      | MEDIUM   | **Fixed**                |
@@ -93,7 +93,7 @@ content+revision+history schrieb. Bei Tx-Fehler war der CRDT-State der Projektio
 für rein extern (MCP/REST) editierte, nie wieder im Editor geöffnete Docs **dauerhaft** divergent.
 **Fix:** `persistYState` in dieselbe Tx gezogen — alle vier Writes committen gemeinsam (L-AUDIT-1).
 
-### M-2 — DSGVO-Export ohne Historie (Open)
+### M-2 — DSGVO-Export ohne Historie (Fixed)
 
 `user-export.ts` (`collectUserExport`) exportiert documents/comments/audit/storage/… aber **nicht**
 `document_updates` (author = user) oder `document_checkpoints` (created_by = user). Design §9 T-C-9 /
@@ -101,22 +101,26 @@ für rein extern (MCP/REST) editierte, nie wieder im Editor geöffnete Docs **da
 15/20). **Fix:** Timeline-Metadaten der eigenen Bursts + rekonstruierte Checkpoint-Bodies + erstellte
 Checkpoints in den Export aufnehmen (kein Roh-Yjs-Binär — nicht nutzer-sinnvoll).
 
-### M-3 — Replay ohne try/catch (Fixed) / M-3b — Append-Validierung (Open)
+### M-3 — Replay ohne try/catch (Fixed) / M-3b — Append-Validierung (Fixed)
 
 `loadReconstructedDoc` rief `Y.applyUpdate` pro Zeile ohne `try/catch` — eine korrupte Zeile hätte
 **alle** Rekonstruktion/Timeline/Diff/Restore (und via `getLoggedStateVector` auch den nächsten
-Write) gesprengt (T-C-8 unerfüllt). **Fix:** Snapshot- und Per-Delta-Apply in `try/catch`,
+Write) gesprengt (T-C-8 unerfüllt). **Fix (M-3):** Snapshot- und Per-Delta-Apply in `try/catch`,
 korrupte Zeile wird übersprungen + geloggt (best-effort, Yjs-Apply ist idempotent/ordnungstolerant).
-**Offen (M-3b):** die zweite T-C-8-Hälfte — Dekodierbarkeits-Validierung beim Append — fehlt noch
-(Hot-Path-Kosten abwägen).
+**Fix (M-3b):** `appendDocumentUpdate` validiert die Bytes jetzt vor dem Insert via `Y.decodeUpdate`
+(try/catch → neue Failure-Reason `invalid`); der Port lässt den Write bei `invalid` fehlschlagen
+(Rollback statt nicht-aufzeichenbarem Write), die Capture loggt + überspringt. Test ergänzt.
 
-### M-4 — Oversized-Delta stallt Capture dauerhaft (Open)
+### M-4 — Oversized-Delta stallt Capture dauerhaft (Fixed: Sichtbarkeit)
 
-`history-capture.ts` berechnet das Delta gegen den **Log**-State (kumulativ). Wird ein Capture wegen
-`too_large` verworfen, wächst das Delta bei jedem weiteren Versuch → Capture friert für das Dokument
-**dauerhaft** ein, während `documents.content` weiterläuft. Nur ein `warn`, keine Metrik (T-C-4
-„Backlog-Sichtbarkeit" für Historie nicht implementiert). **Fix:** Stall erkennen → frischer
-Genesis-Re-Base/Snapshot; Per-Delta-Limit vom Full-State-Limit entkoppeln; Backlog-Metrik.
+`history-capture.ts` berechnet das Delta gegen den **Log**-State. Übersteigt der Live-`doc` das
+Collab-Limit (8 MiB; der Store-Guard blockt nur das _Persistieren_, der Live-`doc` akkumuliert via
+`maxPayload` weiter), wird die Delta dauerhaft `too_large` → Capture friert ein, während die Projektion
+ggf. weiterläuft. Da Delta ≤ State, hilft **kein** Re-Base (ein Snapshot wäre ebenfalls > Limit) —
+der Stall **ist** „Dokument über dem Collab-Größenlimit". **Fix:** den stillen Drop von `warn` auf
+**`error`** eskaliert (vom Error-Tracker erfasst = Alerting-Pfad), in **beiden** Capture-Pfaden
+(Store-Hook + Port), mit Doc/Origin/Limit-Kontext. **Offen (Enhancement):** dedizierter Prometheus-
+Counter (bräuchte Bundle-Plumbing) und echte >8-MiB-Dokument-Historie (eigene Architektur-Frage).
 
 ### L-1 — Concurrent Capture: Doppelzählung/Fehlattribution
 

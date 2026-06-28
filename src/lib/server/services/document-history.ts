@@ -59,12 +59,16 @@ export interface AppendUpdateInput {
 
 export type AppendUpdateResult =
 	| { ok: true; seq: number }
-	| { ok: false; reason: 'too_large'; limit: number };
+	| { ok: false; reason: 'too_large'; limit: number }
+	| { ok: false; reason: 'invalid' };
 
 /**
- * Appends one update to the history log (size-guarded with the same ceiling as
- * the collab state). Returns the assigned `seq`, or `too_large` so the caller can
- * decide (the capture path skips; an explicit writer can surface an error).
+ * Appends one update to the history log. Two boundary checks before persisting
+ * (T-C-4 / T-C-8): size-guarded with the same ceiling as the collab state, and
+ * validated as a decodable Yjs update so a malformed delta is rejected here rather
+ * than breaking reconstruction later. Returns the assigned `seq`, or a failure
+ * reason so the caller can decide (capture skips + surfaces; the Port fails the
+ * write on `invalid`).
  */
 export async function appendDocumentUpdate(
 	db: DbOrTx,
@@ -72,6 +76,14 @@ export async function appendDocumentUpdate(
 ): Promise<AppendUpdateResult> {
 	const sizeCheck = checkYjsStateSize(input.update, config.collabMaxYjsStateBytes);
 	if (!sizeCheck.ok) return { ok: false, reason: 'too_large', limit: sizeCheck.limit };
+
+	// Integrity check (T-C-8): reject bytes that are not a decodable Yjs update.
+	const Y = await import('yjs');
+	try {
+		Y.decodeUpdate(input.update);
+	} catch {
+		return { ok: false, reason: 'invalid' };
+	}
 
 	const row = firstRowOrThrow(
 		await db

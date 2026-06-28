@@ -65,10 +65,22 @@ export async function captureEditorUpdate(
 		origin: 'editor',
 	});
 	if (!res.ok) {
-		logger.warn('Editor history update exceeds size limit, dropped from history log', {
-			documentId,
-			limitBytes: res.limit,
-		});
+		// Error-level (M-4 visibility / T-C-4): a dropped capture means the history
+		// log silently falls behind the live document — surface it for alerting
+		// instead of a quiet warn. `invalid` is an internal bug; `too_large` means
+		// the document exceeds the collaborative size limit (its persistence is
+		// blocked too) and its history stops until it shrinks.
+		if (res.reason === 'invalid') {
+			logger.error('Editor history update failed validation, dropped from history log', {
+				documentId,
+				authorUserId,
+			});
+		} else {
+			logger.error(
+				'Editor history update exceeds the size limit — change NOT recorded in history (document over the collaborative size limit)',
+				{ documentId, limitBytes: res.limit }
+			);
+		}
 		return;
 	}
 

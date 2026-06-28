@@ -14,6 +14,8 @@ import {
 	mfaBackupCodes,
 	webauthnCredentials,
 	notifications,
+	documentUpdates,
+	documentCheckpoints,
 } from '$lib/server/db/schema';
 import { safeResolveInside } from '$lib/server/utils/path-containment';
 import { logger } from '$lib/server/logger';
@@ -66,6 +68,11 @@ export interface UserExport {
 	comments: Array<Record<string, unknown>>;
 	auditEvents: Array<Record<string, unknown>>;
 	attachments: UserExportAttachmentMeta[];
+	// T-C-9 (GDPR): the user's collaborative-history contributions, attributed to
+	// them. Metadata only — the raw Yjs binary deltas are not user-meaningful and
+	// the resulting document content is already in `documents.json`.
+	documentHistory: Array<Record<string, unknown>>;
+	checkpoints: Array<Record<string, unknown>>;
 	// A3-L-17: previously-omitted personal-data categories (metadata only, no secrets).
 	webPushSubscriptions: Array<Record<string, unknown>>;
 	mfa: {
@@ -187,12 +194,37 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 			.where(eq(notifications.userId, userId)),
 	]);
 
+	// T-C-9: the user's authored history bursts + the checkpoints they created.
+	// Metadata only (no raw Yjs binary). Scoped to `authorUserId`/`createdById`.
+	const [historyRows, checkpointRows] = await Promise.all([
+		db
+			.select({
+				documentId: documentUpdates.documentId,
+				seq: documentUpdates.seq,
+				origin: documentUpdates.origin,
+				createdAt: documentUpdates.createdAt,
+			})
+			.from(documentUpdates)
+			.where(eq(documentUpdates.authorUserId, userId)),
+		db
+			.select({
+				documentId: documentCheckpoints.documentId,
+				label: documentCheckpoints.label,
+				atSeq: documentCheckpoints.atSeq,
+				createdAt: documentCheckpoints.createdAt,
+			})
+			.from(documentCheckpoints)
+			.where(eq(documentCheckpoints.createdById, userId)),
+	]);
+
 	return {
 		profile: profileRow ?? null,
 		documents: docRows,
 		comments: commentRows,
 		auditEvents: auditRows,
 		attachments: storageRows.map((r) => ({ ...r, bundledAs: null })),
+		documentHistory: historyRows,
+		checkpoints: checkpointRows,
 		webPushSubscriptions: pushRows,
 		mfa: {
 			totp: totpRows.map((r) => ({ enrolled: r.confirmedAt != null, ...r })),
@@ -219,6 +251,9 @@ Contents:
 - audit_events.json  Audit-log entries where you were the actor.
 - attachments.json   Metadata for files you uploaded.
 - attachments/        The uploaded files themselves (where still available).
+- document_history.json  Edit-history entries attributed to you (which document,
+                     when, and via which client) — metadata only.
+- checkpoints.json   Named version checkpoints you created.
 - web_push_subscriptions.json  Your registered browser push endpoints (no keys).
 - mfa.json           Your TOTP enrolment + backup-code counts (no secrets).
 - passkeys.json      Your registered passkeys (names + timestamps, no key material).
@@ -276,6 +311,9 @@ export async function buildUserExportZip(db: DbOrTx, userId: string): Promise<Ui
 	zip.file('comments.json', json(data.comments));
 	zip.file('audit_events.json', json(data.auditEvents));
 	zip.file('attachments.json', json(data.attachments));
+	// T-C-9: collaborative-history contributions (metadata only).
+	zip.file('document_history.json', json(data.documentHistory));
+	zip.file('checkpoints.json', json(data.checkpoints));
 	// A3-L-17: additional Art. 15/20 categories (metadata only, no secrets).
 	zip.file('web_push_subscriptions.json', json(data.webPushSubscriptions));
 	zip.file('mfa.json', json(data.mfa));

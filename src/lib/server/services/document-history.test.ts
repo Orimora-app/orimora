@@ -97,6 +97,19 @@ describe('document-history (Option C, Phase 1)', () => {
 		expect(tiptapJsonToPlainText(latest!).trim()).toBe('Hello World');
 	});
 
+	it('rejects an undecodable update at append time (T-C-8)', async () => {
+		const db = getDb();
+		const res = await appendDocumentUpdate(db, {
+			documentId,
+			teamId,
+			update: Buffer.from([0xff, 0xff, 0xff, 0xff, 0xff]), // not a valid Yjs update
+			authorUserId: ownerId,
+			origin: 'editor',
+		});
+		expect(res.ok).toBe(false);
+		if (!res.ok) expect(res.reason).toBe('invalid');
+	});
+
 	it('lists the log newest-first with author + origin attribution', async () => {
 		const db = getDb();
 		const log = await listDocumentUpdates(db, documentId, teamId);

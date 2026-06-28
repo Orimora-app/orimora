@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { documents, comments } from '$lib/server/db/schema';
+import { documents, comments, documentUpdates, documentCheckpoints } from '$lib/server/db/schema';
 import { logAuditEvent } from './audit';
 import { collectUserExport, buildUserExportZip } from './user-export';
 
@@ -82,10 +82,49 @@ describe('user-export service (E1.5)', () => {
 			'comments.json',
 			'audit_events.json',
 			'attachments.json',
+			'document_history.json',
+			'checkpoints.json',
 		]) {
 			expect(zip.file(name), `missing ${name}`).not.toBeNull();
 		}
 		const docs = JSON.parse(await zip.file('documents.json')!.async('string'));
 		expect(docs).toHaveLength(1);
+	});
+
+	it('includes the user’s history contributions + checkpoints, not other users’ (T-C-9)', async () => {
+		const { db, team, user, doc } = await seedUserWithContent('history');
+		// The user's own authored update + checkpoint.
+		await db.insert(documentUpdates).values({
+			documentId: doc.id,
+			teamId: team.id,
+			authorUserId: user.id,
+			origin: 'editor',
+			update: Buffer.from([1, 2, 3]),
+		});
+		await db.insert(documentCheckpoints).values({
+			documentId: doc.id,
+			teamId: team.id,
+			createdById: user.id,
+			label: 'My checkpoint',
+			atSeq: 1,
+		});
+		// Another user's update on the same doc must NOT appear.
+		const { user: other } = await seedTestTeam('export-history-other', db);
+		await db.insert(documentUpdates).values({
+			documentId: doc.id,
+			teamId: team.id,
+			authorUserId: other.id,
+			origin: 'editor',
+			update: Buffer.from([9, 9, 9]),
+		});
+
+		const exp = await collectUserExport(db, user.id);
+		// Only the user's own authored update (the other user's is excluded).
+		expect(exp.documentHistory).toHaveLength(1);
+		expect(exp.documentHistory[0]!.documentId).toBe(doc.id);
+		expect(exp.checkpoints).toHaveLength(1);
+		expect(exp.checkpoints[0]!.label).toBe('My checkpoint');
+		// The raw Yjs binary (`update` bytea) is deliberately NOT exported.
+		expect(Object.keys(exp.documentHistory[0]!)).not.toContain('update');
 	});
 });
