@@ -232,6 +232,25 @@ export async function assertResourceAccess(
 	return { permission, isOwner };
 }
 
+/**
+ * Guards a destructive action (delete/purge): allowed for system admins, the
+ * resource owner, or holders of the given destructive capability — else throws
+ * `AccessDeniedError(NO_CAPABILITY)`. Pairs with {@link assertResourceAccess}
+ * (pass its `isOwner`). Lives here (the authz module) so every service —
+ * documents, revisions, … — shares one definition.
+ */
+export function requireDestructiveCapability(
+	actor: ServiceActor,
+	isOwner: boolean,
+	capability: Capability,
+	resource: ResourceSpec
+): void {
+	if (actor.isSystemAdmin) return;
+	if (isOwner) return;
+	if (actor.capabilities.has(capability)) return;
+	throw new AccessDeniedError('NO_CAPABILITY', resource, { capability });
+}
+
 // ── Internal ─────────────────────────────────────────────────────────────────
 
 const LEVEL_RANK: Record<PermissionLevel, number> = {

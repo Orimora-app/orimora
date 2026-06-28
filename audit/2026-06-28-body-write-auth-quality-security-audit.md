@@ -38,11 +38,11 @@ Das Release hat den Breaking Change ausgeliefert: ein write-scoped API-Key, dess
 
 #### M-AUDIT-1 — `services/documents.ts` ist ein Monolith (≈2247 Zeilen) und wächst weiter
 
-**Severity:** MEDIUM · **Status:** Open · **Kategorie:** Qualität/Wartbarkeit
+**Severity:** MEDIUM · **Status:** ✅ Behoben — 1. Schnitt (2026-06-28) · **Kategorie:** Qualität/Wartbarkeit
 
-`services/documents.ts` ist mit Abstand die größte Service-Datei (file-size-Baseline: 2247) und hat durch diese Arbeit weiter zugenommen (Extraktion von `recordContentUpdate`, Einzug von `persistContent`). Das ist ein Wartbarkeits- und Review-Risiko (genau die Stelle, an der Body-Writes, Revisions, Snapshots, Backlinks und Projektion zusammenlaufen) und untergräbt das Monolithen-Budget der `lint:file-size`-Ratchet auf Dauer.
+`services/documents.ts` ist mit Abstand die größte Service-Datei (file-size-Baseline: 2247) und hatte durch diese Arbeit weiter zugenommen (Extraktion von `recordContentUpdate`, Einzug von `persistContent`).
 
-**Empfehlung:** `documents.ts` entlang klarer Schnitte aufteilen (z. B. `documents-content.ts` für `persistContent`/`recordContentUpdate`/Snapshot/Backlink-Sync, getrennt von CRUD/Query). Baseline danach via `node scripts/check-file-size.mjs --write` neu seeden. Eigener `refactor:`-Commit, verhaltensneutral.
+**Fix (1. Schnitt):** Die Revisions-Historie (`deleteRevision`, `listRevisions`, `getDocumentRevisionDiff`, `restoreDocumentFromRevision` + `RevisionDiffMeta`/`RevisionDiffView`) → neues `services/document-revisions.ts`; aus `documents.ts` re-exportiert (verhaltensneutral, **null** Importer-Änderung). Der geteilte Authz-Helfer `requireDestructiveCapability` wanderte nach `access-control.ts` (Authz-Modul, kein Zyklus). `documents.ts` **2247 → 2004** (−243), Baseline neu geseedet. Voller Test-Lauf grün (1974). Weitere Schnitte (Content-Write-Pfad: `persistContent`/`recordContentUpdate`/Snapshot/Backlink) möglich, aber stärker mit dem Port gekoppelt → späterer eigener Schritt.
 
 ### LOW
 
