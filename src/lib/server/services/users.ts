@@ -321,7 +321,7 @@ export const preferencesPatchSchema = z
 		 * honoured on desktop; narrow viewports open the panel as a transient drawer.
 		 */
 		docPanelTab: z
-			.enum(['toc', 'revisions', 'backlinks', 'comments', 'ai'])
+			.enum(['toc', 'history', 'backlinks', 'comments', 'ai'])
 			.nullable()
 			.optional(),
 		/* ── Typography preferences ── */
