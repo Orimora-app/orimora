@@ -7,6 +7,12 @@
 - **Leitplanke:** Der tippende Nutzer darf **nichts** verlieren und keine Verhaltensänderung spüren. Kein
   „20 Features brechen". Maximale Umsicht, gateter Cutover, jederzeit reversibel.
 
+> **Scope-Abgrenzung (2026-06-28):** Dieser Block lässt das **Revisions-Modell unverändert** (gleiche Drossel/
+> Cap/Snapshot-Semantik) und attribuiert collab-Edits an den letzten Writer (`store`-Payload `lastContext.user`,
+> `null` nur als Fallback). Die _richtige_ „wer hat was wann"-Historie (Yjs-Update-Log + wiederherstellbare
+> Punkte) ist bewusst **separat** als Anforderungsdokument festgehalten:
+> `audit/2026-06-28-collaborative-history-requirements.md` (Entscheidung: Option C, eigener Workstream nach S3).
+
 ---
 
 ## 1. Ziel / Endform
