@@ -110,6 +110,19 @@ Option C ist die **holistische Gelegenheit, den zweiten `documents.ts`-Schnitt**
 - **Budget-Guard:** Keine Phase darf `documents.ts` über die `lint:file-size`-Baseline wachsen lassen; das Gate erzwingt es. Ziel: `documents.ts` sinkt durch C **unter ~1700 Zeilen** (von heute 2004), nicht nur „nicht wachsen".
 - **`document-revisions.ts`** (aus M-AUDIT-1) wird Teil der Migration (§11): es liest die Alt-Revisions, bis der Log sie als Checkpoints abgelöst hat — dann kann es schrumpfen/entfallen.
 
+## 12b. Phase-0-Spike — Ergebnisse (verifiziert 2026-06-28, yjs 13.6.30)
+
+Spike (`scratchpad/yjs-spike.cjs`) gegen die installierte yjs 13.6.30 — alle „⟂ verify"-Punkte bestätigt:
+
+- **Origin-Propagation:** `doc.transact(fn, origin)` reicht den Origin an `doc.on('update', (u, origin) => …)` durch → Attribution (Autor/Quelle) trägt. ✓
+- **Replay aus dem Log korrekt + GC-unabhängig:** Anwenden der Update-Sequenz auf eine frische `Y.Doc` rekonstruiert jeden Prefix-Stand exakt; der rekonstruierte Verlauf ist bei `gc:true`/`gc:false` identisch. **Konsequenz (Design-Verfeinerung zu §4): die Live-Hocuspocus-Doc behält GC `true`** — wir rekonstruieren über den **Update-Log** (frische Docs), nicht über `Y.snapshot` am Live-Doc. Kein Storage-Nachteil durch deaktiviertes GC.
+- **`Y.mergeUpdates`:** batcht einen Burst verlustfrei (Anwenden des Merges == Einzeln-Anwenden), Ergebnis ≤ Summe der Einzel-Updates. → Autor-Burst-Batching trägt.
+- **Snapshot-Anker:** `encodeStateAsUpdate(anchor)` + Fenster-Replay == Voll-Replay; ein Snapshot ist ein voll-anwendbares State-Encoding. → §4-Kompaktierungsmodell trägt.
+- **Restore-als-Merge:** Zielzustand als **neues** Update (Origin `restore`) auf die laufende Doc → append-only + attribuierbar. → §6 trägt.
+- **Storage-Signal:** 200 Keystroke-Updates = 3740 B roh vs. 215 B gesquashter State (~17×). → Batching + periodische Kompaktierung sind **Pflicht** (N1), nicht optional.
+
+Offen für **Phase 5** (nicht in Node spike-bar): die reale `y-indexeddb`-Integration im Browser-Editor (Paket 9.0.12 ist installiert). Mechanik oben auf `Y.Text` verifiziert; die ProseMirror-Projektion (`yDocToProsemirrorJSON`) ist bereits in Produktion bewährt — die Update-Log-Mechanik ist Yjs-typ-agnostisch und gilt für die `XmlFragment`-Doc gleichermaßen.
+
 ## 13. Umsetzungs-Phasen (gated PRs, nach Sign-off)
 
 0. **Spike** (Yjs-APIs/GC/Storage/Perf verifizieren; Schema final).
