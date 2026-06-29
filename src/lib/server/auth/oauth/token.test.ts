@@ -1,13 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import {
-	oauthAuthorizationCodes,
-	oauthAccessTokens,
-	oauthRefreshTokens,
-	oauthConsents,
-} from '$lib/server/db/schema';
+import { oauthAuthorizationCodes, oauthConsents } from '$lib/server/db/schema';
 import { registerClient } from './client-registration';
 import { issueAuthorizationCode } from './authorize';
 import { grantAuthorizationCode, grantRefreshToken, revokeToken, TokenError } from './token';
@@ -145,48 +140,54 @@ describe('oauth/token (Integration)', () => {
 		expect(second.refreshToken).toBeTruthy();
 	});
 
-	it('detects refresh-token reuse and revokes the whole family', async () => {
-		const { db, user, client, verifier, code } = await setup('reuse');
-		const first = await grantAuthorizationCode(db, {
-			code,
-			redirectUri: 'https://app.example/cb',
-			clientId: client.clientId,
-			codeVerifier: verifier,
-		});
-		// Rotate once → `first.refreshToken` is now revoked.
-		await grantRefreshToken(db, {
-			refreshToken: first.refreshToken,
+	it('reuse-detection revokes only the replayed chain, not other sessions (TD-4)', async () => {
+		const { db, team, user, client } = await setup('reuse');
+
+		const grant = async (seed: string) => {
+			const { verifier, challenge } = pkce(seed);
+			const code = await issueAuthorizationCode(db, {
+				client,
+				userId: user.id,
+				teamId: team.id,
+				redirectUri: 'https://app.example/cb',
+				scope: 'mcp:read mcp:write',
+				codeChallenge: challenge,
+			});
+			return grantAuthorizationCode(db, {
+				code,
+				redirectUri: 'https://app.example/cb',
+				clientId: client.clientId,
+				codeVerifier: verifier,
+			});
+		};
+
+		// Session A: one rotation → a1.refreshToken revoked, a2 is chain A's active token.
+		const a1 = await grant('reuse-a');
+		const a2 = await grantRefreshToken(db, {
+			refreshToken: a1.refreshToken,
 			clientId: client.clientId,
 		});
 
-		// Present the OLD (revoked) refresh token again → reuse detected.
+		// Session B: a SECOND independent session for the SAME (user, client).
+		const b1 = await grant('reuse-b');
+
+		// Replay session A's OLD (rotated) refresh token → reuse detected on chain A.
 		await expect(
-			grantRefreshToken(db, { refreshToken: first.refreshToken, clientId: client.clientId })
+			grantRefreshToken(db, { refreshToken: a1.refreshToken, clientId: client.clientId })
 		).rejects.toMatchObject({ code: 'invalid_grant', context: { reuse: true } });
 
-		// All access + refresh tokens for (user, client) are now revoked.
-		const liveAccess = await db
-			.select()
-			.from(oauthAccessTokens)
-			.where(
-				and(
-					eq(oauthAccessTokens.userId, user.id),
-					eq(oauthAccessTokens.clientId, client.clientId),
-					isNull(oauthAccessTokens.revokedAt)
-				)
-			);
-		const liveRefresh = await db
-			.select()
-			.from(oauthRefreshTokens)
-			.where(
-				and(
-					eq(oauthRefreshTokens.userId, user.id),
-					eq(oauthRefreshTokens.clientId, client.clientId),
-					isNull(oauthRefreshTokens.revokedAt)
-				)
-			);
-		expect(liveAccess).toHaveLength(0);
-		expect(liveRefresh).toHaveLength(0);
+		// Chain A is dead — its active token can no longer refresh.
+		await expect(
+			grantRefreshToken(db, { refreshToken: a2.refreshToken, clientId: client.clientId })
+		).rejects.toMatchObject({ code: 'invalid_grant' });
+
+		// TD-4: session B (a different chain on the same user+client) SURVIVES — no
+		// collateral revocation. Before the fix, revokeAllForUserClient nuked it too.
+		const b2 = await grantRefreshToken(db, {
+			refreshToken: b1.refreshToken,
+			clientId: client.clientId,
+		});
+		expect(b2.accessToken.startsWith('mcp_')).toBe(true);
 	});
 
 	it('rejects a refresh token presented with the wrong client_id', async () => {

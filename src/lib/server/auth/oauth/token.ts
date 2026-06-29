@@ -1,5 +1,5 @@
 import type { DbOrTx } from '$lib/server/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
 	oauthAccessTokens,
 	oauthRefreshTokens,
@@ -127,6 +127,32 @@ export async function revokeAllForUserClient(
 		);
 }
 
+/**
+ * TD-4: revoke only the rotation chain descended from `tokenId` (the token itself
+ * + every successor via `replaced_by_token_id`). Reuse-detection uses this so a
+ * replayed stale refresh token kills only ITS family, not every other legitimate
+ * session on the same (user, client) — e.g. a second device/connector stays
+ * connected. Access tokens are short-lived (≤ accessTokenTtlSeconds) and expire on
+ * their own; per RFC-6819 reuse-detection revokes the refresh family, and our
+ * access tokens carry no chain link to scope by.
+ */
+async function revokeRefreshTokenChain(db: DbOrTx, tokenId: string): Promise<void> {
+	await db.execute(sql`
+		WITH RECURSIVE chain AS (
+			SELECT id, replaced_by_token_id
+			FROM oauth_refresh_tokens
+			WHERE id = ${tokenId}
+			UNION ALL
+			SELECT t.id, t.replaced_by_token_id
+			FROM oauth_refresh_tokens t
+			JOIN chain c ON t.id = c.replaced_by_token_id
+		)
+		UPDATE oauth_refresh_tokens
+		SET revoked_at = now()
+		WHERE id IN (SELECT id FROM chain) AND revoked_at IS NULL
+	`);
+}
+
 /** `grant_type=authorization_code` with PKCE. */
 export async function grantAuthorizationCode(
 	db: DbOrTx,
@@ -219,11 +245,12 @@ export async function grantRefreshToken(
 	}
 
 	// Reuse-detection: a revoked refresh token presented again means the chain was
-	// rotated (or revoked) and this is a stolen/old copy. Nuke the whole (user,
-	// client) family — committed BEFORE we throw (must not roll back) — and the
-	// legitimate client is forced to re-authorize.
+	// rotated (or revoked) and this is a stolen/old copy. Revoke just THIS rotation
+	// chain (TD-4) — committed BEFORE we throw (must not roll back) — so the
+	// compromised lineage is dead and its client must re-authorize, without
+	// collateral-revoking other legitimate sessions on the same (user, client).
 	if (rt.revokedAt) {
-		await revokeAllForUserClient(db, rt.userId, rt.clientId);
+		await revokeRefreshTokenChain(db, rt.id);
 		throw new TokenError('invalid_grant', 'refresh token reuse detected', {
 			...ctx,
 			reuse: true,
