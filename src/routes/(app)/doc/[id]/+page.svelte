@@ -1440,7 +1440,8 @@
 	.doc-history-diff-layer {
 		flex: 1;
 		min-height: 0;
-		background: var(--color-bg);
+		/* Paper tone — the diff reads as the document body, not the chrome bars. */
+		background: var(--bg-surface);
 		/* overflow: clip instead of hidden so position: sticky in
 		   DocumentHistoryDiff.revision-diff-banner works relative to
 		   .main-content (overflow: hidden creates a scroll ancestor, clip does not). */

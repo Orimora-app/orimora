@@ -367,8 +367,9 @@
 	--color-sidebar-item-active: #e2d8c7;
 	--color-sidebar-text: #4c4539;
 
-	/* Title row = bright Pergament-white panel (the one distinct surface). */
-	--doc-title-bg: #fdfaf6;
+	/* Title row stays on the page bg (beige) — the only distinct surface is the
+	   document body (paper, --color-surface), not the title/subdocs area. */
+	--doc-title-bg: transparent;
 
 	--color-accent: #c5562c; /* Terrakotta */
 	--color-accent-hover: #9e4222;
@@ -404,8 +405,8 @@
 	--color-sidebar-item-active: #2a251e;
 	--color-sidebar-text: #d8ccb8;
 
-	/* Dark counterpart: a warm-dark surface for the title row. */
-	--doc-title-bg: #211d18;
+	/* Dark counterpart: title row stays on the page bg (see light block). */
+	--doc-title-bg: transparent;
 
 	--color-accent: #c5562c; /* Terrakotta */
 	--color-accent-hover: #d86a3c;
