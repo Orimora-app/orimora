@@ -1153,6 +1153,10 @@
 	.doc-page {
 		display: flex;
 		flex-direction: column;
+		/* The document column is the paper surface (heading + body); the beige
+		   chrome is the sidebar, the right panel and the sticky top bar (which
+		   keeps its own --color-bg). */
+		background: var(--bg-surface);
 		/*
 		 * Use min-height (not height) so a long document can grow past
 		 * the viewport and let .main-content do the scrolling. We deliberately
