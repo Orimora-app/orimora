@@ -1,7 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { requirePageUser } from '$lib/server/api-helpers';
-import { getUserXP, calculateStreak } from '$lib/server/gamification/gamification-engine';
+import { getUserXP } from '$lib/server/gamification/gamification-engine';
+import { calculateStreak } from '$lib/server/gamification/gamification-config';
 import {
 	getLeaderboard,
 	getUserBadges,

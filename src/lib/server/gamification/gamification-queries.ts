@@ -2,14 +2,13 @@
  * Gamification read queries (service.ts decomposition, PR-5).
  *
  * Pure reads for the UI/API: badge progress, leaderboard, point history, team
- * stats, user badges. Depends on gamification-config (flags/expiry) and the
- * engine's calculateStreak.
+ * stats, user badges. Depends only on gamification-config (flags/expiry/streak) —
+ * no coupling to the write-path engine.
  */
 import { eq, and, desc, count, sum, sql } from 'drizzle-orm';
 import { pointEvents, userBadges, badges, users } from '$lib/server/db/schema';
 import { type DbOrTx as Db } from '$lib/server/db';
-import { getTeamConfig, pointsExpiryWhere } from './gamification-config';
-import { calculateStreak } from './gamification-engine';
+import { getTeamConfig, pointsExpiryWhere, calculateStreak } from './gamification-config';
 
 export async function getTeamPointsExpiryDays(db: Db, teamId: string): Promise<number | null> {
 	const cfg = await getTeamConfig(db, teamId);

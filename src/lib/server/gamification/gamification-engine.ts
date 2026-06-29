@@ -14,39 +14,12 @@ import { notify } from '$lib/server/services/notify';
 import { logger } from '$lib/server/logger';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { type DbOrTx as Db } from '$lib/server/db';
-import { getCachedRule, getTeamConfig, pointsExpiryWhere } from './gamification-config';
-
-export async function calculateStreak(db: Db, userId: string, teamId: string): Promise<number> {
-	const result = await db.execute(sql`
-		WITH daily_activity AS (
-			SELECT DISTINCT DATE(${pointEvents.createdAt} AT TIME ZONE 'UTC') AS active_date
-			FROM ${pointEvents}
-			WHERE ${pointEvents.userId} = ${userId}
-				AND ${pointEvents.teamId} = ${teamId}
-				AND ${pointEvents.createdAt} > NOW() - INTERVAL '365 days'
-		),
-		streak_calc AS (
-			SELECT
-				active_date,
-				active_date - (ROW_NUMBER() OVER (ORDER BY active_date))::integer AS grp
-			FROM daily_activity
-		),
-		streaks AS (
-			SELECT
-				MAX(active_date) AS streak_end,
-				COUNT(*) AS streak_length
-			FROM streak_calc
-			GROUP BY grp
-		)
-		SELECT streak_length
-		FROM streaks
-		WHERE streak_end >= CURRENT_DATE - INTERVAL '1 day'
-		ORDER BY streak_end DESC
-		LIMIT 1
-	`);
-
-	return Number(result[0]?.streak_length ?? 0);
-}
+import {
+	getCachedRule,
+	getTeamConfig,
+	pointsExpiryWhere,
+	calculateStreak,
+} from './gamification-config';
 
 /**
  * Returns the per-event streak bonus based on current streak length.
@@ -187,13 +160,16 @@ export async function awardPoints(
 				entityType: entityType ?? null,
 			});
 
-			// 7. Evaluate badges (may insert badge rows + bonus point events)
-			const newlyEarned = await evaluateBadges(tx, userId, teamId);
-
-			// 8. Post-insert: recompute streak and RE-READ XP so the level-up check
-			//    includes the badge BONUS points just inserted (G-4), not only base+streak.
+			// 7. Recompute the streak ONCE post-insert and pass it into badge
+			//    evaluation, so streak badges and the milestone check share one read
+			//    instead of each running the (heavy) window query again (L-3).
 			const streakDaysAfter = await calculateStreak(tx, userId, teamId);
-			const xpAfter = await getUserXP(tx, userId, teamId);
+			const newlyEarned = await evaluateBadges(tx, userId, teamId, streakDaysAfter);
+
+			// 8. Derive post-insert XP exactly from what we just inserted (base+streak
+			//    plus any badge bonus points) instead of re-summing the table (L-3, G-4).
+			const bonusXp = newlyEarned.reduce((sumXp, b) => sumXp + b.bonusPoints, 0);
+			const xpAfter = xpBefore + totalPoints + bonusXp;
 
 			return {
 				ok: true as const,
@@ -326,7 +302,9 @@ async function dispatchGamificationNotifications(
 async function evaluateBadges(
 	db: Db,
 	userId: string,
-	teamId: string
+	teamId: string,
+	/** Pre-computed current streak (post-insert) — see awardPoints step 7 (L-3). */
+	streak: number
 ): Promise<AwardResult['badgesEarned']> {
 	// Only load badges the user has NOT yet earned (LEFT JOIN filter)
 	const unearnedBadges = await db
@@ -383,7 +361,6 @@ async function evaluateBadges(
 	}
 
 	let totalXp: number | null = null;
-	let streak: number | null = null;
 	// Expiry applies only to total_points badges, NOT to count badges
 	// (otherwise already-completed activities would become invisible).
 	const cfg = await getTeamConfig(db, teamId);
@@ -408,9 +385,6 @@ async function evaluateBadges(
 				await awardBadge(db, userId, teamId, badge, newlyEarned);
 			}
 		} else if (badge.conditionType === 'streak') {
-			if (streak === null) {
-				streak = await calculateStreak(db, userId, teamId);
-			}
 			if (streak >= badge.conditionThreshold) {
 				await awardBadge(db, userId, teamId, badge, newlyEarned);
 			}

@@ -1,7 +1,8 @@
 import type { PageServerLoad } from './$types';
 import { listDocuments } from '$lib/server/services/document-queries';
 import { getRecentDocuments } from '$lib/server/services/views';
-import { getUserXP, calculateStreak } from '$lib/server/gamification/gamification-engine';
+import { getUserXP } from '$lib/server/gamification/gamification-engine';
+import { calculateStreak } from '$lib/server/gamification/gamification-config';
 import { getUserBadges } from '$lib/server/gamification/gamification-queries';
 import { calculateKaizenScore, type KaizenScore } from '$lib/server/gamification/kaizen';
 import { getOpenRequiredDocuments } from '$lib/server/services/required-documents';

@@ -142,4 +142,38 @@ export async function seedBadges(db: Db): Promise<void> {
  * Calculates the current consecutive-day streak for a user.
  * A streak counts today or yesterday as the latest active day.
  * Uses the gap-and-islands approach from the gameability reference.
+ *
+ * Lives here (config, the shared leaf) rather than in the engine, so the read
+ * queries can use it without the queries→engine coupling (I-1).
  */
+export async function calculateStreak(db: Db, userId: string, teamId: string): Promise<number> {
+	const result = await db.execute(sql`
+		WITH daily_activity AS (
+			SELECT DISTINCT DATE(${pointEvents.createdAt} AT TIME ZONE 'UTC') AS active_date
+			FROM ${pointEvents}
+			WHERE ${pointEvents.userId} = ${userId}
+				AND ${pointEvents.teamId} = ${teamId}
+				AND ${pointEvents.createdAt} > NOW() - INTERVAL '365 days'
+		),
+		streak_calc AS (
+			SELECT
+				active_date,
+				active_date - (ROW_NUMBER() OVER (ORDER BY active_date))::integer AS grp
+			FROM daily_activity
+		),
+		streaks AS (
+			SELECT
+				MAX(active_date) AS streak_end,
+				COUNT(*) AS streak_length
+			FROM streak_calc
+			GROUP BY grp
+		)
+		SELECT streak_length
+		FROM streaks
+		WHERE streak_end >= CURRENT_DATE - INTERVAL '1 day'
+		ORDER BY streak_end DESC
+		LIMIT 1
+	`);
+
+	return Number(result[0]?.streak_length ?? 0);
+}
