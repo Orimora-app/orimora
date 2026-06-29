@@ -1331,16 +1331,16 @@
 		box-sizing: border-box;
 	}
 
-	/* Required-reading banner/badge align with the title + body text column.
-	   Mirror the .doc-header / .doc-header__inner structure exactly (full-bleed
-	   outer flex item + centred inner) so the banner sits in the same column as
-	   the title in every mode. The assign Modal is a fixed overlay, unaffected. */
+	/* Required-reading banner/badge share the SUBDOCUMENTS container width (1200px
+	   cap + 48px gutter, full-bleed outer + centred inner) — so the Pflichtlektüre
+	   bar lines up edge-to-edge with the Unterdokumente block below it, not with the
+	   narrower text column. The assign Modal is a fixed overlay, unaffected. */
 	.doc-required-reading {
 		width: 100%;
 	}
 
 	.doc-required-reading__inner {
-		max-width: var(--content-max-width, 616px);
+		max-width: 1200px; /* keep in sync with .nested-docs--grid */
 		margin-inline: auto;
 		padding-inline: 48px;
 		box-sizing: border-box;

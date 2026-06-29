@@ -259,14 +259,16 @@
 	}
 
 	.req-admin-badge {
-		display: inline-flex;
+		/* Full-width bar (not a pill) so it spans the same width as the
+		   subdocuments container; horizontal gutter comes from the wrapper. */
+		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-1) var(--space-3);
-		margin: 0 0 var(--space-4);
+		padding: var(--space-2) var(--space-3);
+		margin: var(--space-5) 0;
 		background: var(--color-surface-2, color-mix(in srgb, var(--color-text) 5%, transparent));
 		border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
-		border-radius: var(--radius-full, 999px);
+		border-radius: var(--radius-md);
 		color: var(--color-text-secondary, var(--color-text));
 		font-size: var(--text-xs);
 		font-weight: 500;
