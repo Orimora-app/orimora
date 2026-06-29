@@ -13,7 +13,7 @@ once we exit the pre-release window.
 
 ---
 
-## [Unreleased]
+## [0.1.0-beta.24] — 2026-06-29
 
 ### Added
 
@@ -24,6 +24,13 @@ once we exit the pre-release window.
 ### Removed
 
 - **Retired the old revision-snapshot system** in favour of the collaborative history above (BREAKING). The throttled per-document revision snapshots are no longer written, and the following internal endpoints are removed: `documents.revisions`, `documents.revisionDiff`, `documents.deleteRevision`, and the `revisionId` option on `documents.restore` (which now only restores a trashed document — point-in-time rollback moves to `documents.historyRestore`). The old “maximum revisions per document” setting is replaced by the configurable history retention above. Existing pre-migration revision snapshots are not carried over.
+
+### Security
+
+- **Permanent trash deletion is now authorized** — permanently deleting a document from the trash, and emptying the trash, previously required only being signed in: any team member could permanently destroy any document in their team (including ones in restricted collections they cannot read) and even live, non-trashed documents via a crafted request. Both actions now require the same authority as the regular delete (the `document.delete_any` capability plus per-document access), and only documents actually in the trash can be hard-deleted.
+- **Document reordering enforces per-document access** — drag-reordering a document in the sidebar now checks write access on that specific document, not just the global capability, closing an IDOR where a member could move documents they may not edit.
+- **Restricted-collection documents no longer leak into trash, archive and sidebar lists** — these listings now filter through the same read policy as every other read surface, so documents in collections a member cannot access no longer appear there.
+- **Document modifier identity is server-derived** — the “last modified by” field is now always taken from the authenticated user and can no longer be spoofed by the caller.
 
 ## [0.1.0-beta.23] — 2026-06-28
 
