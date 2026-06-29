@@ -8,7 +8,8 @@ import {
 	capabilityUserFromLocals,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
-import { deleteDocument, getDocumentBreadcrumb } from '$lib/server/services/documents';
+import { deleteDocument } from '$lib/server/services/documents';
+import { getDocumentBreadcrumb } from '$lib/server/services/document-breadcrumb';
 import { findDocument, listChildDocuments } from '$lib/server/services/document-queries';
 import { canReadDocument } from '$lib/server/services/access-control';
 import { listDocumentTags } from '$lib/server/services/tags';

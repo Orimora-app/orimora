@@ -12,7 +12,6 @@ import type { DbOrTx } from '$lib/server/db';
 import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
 import { searchDocuments } from '$lib/server/services/search';
 import {
-	getDocumentBreadcrumb,
 	createDocument,
 	updateDocument,
 	deleteDocument,
@@ -21,6 +20,7 @@ import {
 import { listDocuments, findDocument, countDocuments } from '$lib/server/services/document-queries';
 import { moveDocument } from '$lib/server/services/document-tree';
 import { copyDocument } from '$lib/server/services/document-copy';
+import { getDocumentBreadcrumb } from '$lib/server/services/document-breadcrumb';
 import {
 	DOCUMENT_IS_COLLABORATIVE,
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,

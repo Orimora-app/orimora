@@ -90,7 +90,7 @@ Ziel `documents.ts < ~1700` ist mit **einem** Schnitt erreichbar; sinnvoll sind 
 1. ✅ **`document-tree.ts`** (~360 Z., **zuerst** — löst die Cluster-Verflechtung): die Tree-Primitiven `listActiveDescendantIds`, `isAncestor`, `propagateCollectionToDescendants`, `renumberSiblings` **plus** die Operationen `moveDocument`, `reorderDocument`. `deleteDocument` (bleibt im Kern) importiert `listActiveDescendantIds`, `copyDocument` importiert `isAncestor` von hier. **Gleichzeitig D-1 fixen** (reorderDocument auf ServiceActor+assertResourceAccess) und intern `reorderDocument` in into/before-after splitten (SoC). Risiko: mittel (dichtester Code, aber eigenständig + gut testbar; Tests bestehen). → ~1500. **Erledigt** (`028346a`): 465 Z. neues Modul, D-1 geschlossen, documents.ts → 1464.
 2. ✅ **`document-queries.ts`** (~240 Z.): der ganze Read-Cluster + `buildActiveDocumentsWhere`/`buildCursorWhere` + Read-Typen. Größter sauberer Gate-Gewinn. **Achtung:** Soft-Delete-Gate scannt die neue Datei → `deletedAt`-Filter mitnehmen; **D-3 beim Umzug** mit schließen. `findDocument` hat 15 Importstellen → mechanische Import-Updates (kein Re-Export-Barrel; das Projekt verbietet Barrels für interne Module). Risiko: niedrig (reine Reads), aber breite Import-Churn. → ~1260. **Erledigt**: 498 Z. kohäsives Read-Modul (Count/Sidebar/List/Paginated/Trash/Archive/Find/Children), D-3 geschlossen (`resolveDocumentReadFilter` in den Sidebar-/Trash-/Archive-Readern), `findDocument`-No-Authz-Vertrag (D-4) am Modul dokumentiert, ~22 Importstellen umgehängt, documents.ts → 959.
 3. ✅ **`document-copy.ts`** (~185 Z.): `duplicateDocument` + `copyDocument` (importiert `isAncestor` aus document-tree). **D-5 mitfixen.** Risiko: niedrig. → ~1075. **Erledigt**: 258 Z. kohäsives Copy-Modul (geteilter read+create-Authz-Vertrag dokumentiert), D-5 geschlossen (`duplicateDocument` indiziert jetzt die Backlinks der Kopie — vorher übersprungen) inkl. neuem Regressionstest in `backlinks.test.ts`, documents.ts → 735.
-4. **`document-cleanup.ts`** (~22 Z.) + **`document-breadcrumb.ts`** (~85 Z.): triviale, koppungsfreie Schnitte. Risiko: minimal. → ~970.
+4. ✅ **`document-cleanup.ts`** (~22 Z.) + **`document-breadcrumb.ts`** (~85 Z.): triviale, koppungsfreie Schnitte. Risiko: minimal. → ~970. **Erledigt**: `document-cleanup.ts` (47 Z.) bündelt die **einzigen** echten `db.delete(documents)`-Aufrufe (permanentlyDelete/emptyTrash/purgeExpiredTrash) als isolierte, irreversible Hard-Deletion-Verantwortung; `document-breadcrumb.ts` (121 Z.) löst zusätzlich die in §3 bemängelte Verschränkung — die Collection-Crumb-Auflösung steckt jetzt in `resolveCollectionCrumb`, sodass der Parent-Walk als Walk lesbar bleibt (Verhalten identisch). documents.ts → **598**.
 
 Nach jedem Schritt: eigener gated Commit, `--write` der File-Size-Baseline **nach unten**, volle Suite. So sinken die in H-3 hochgesetzten Ceilings real.
 
@@ -108,4 +108,14 @@ Nach jedem Schritt: eigener gated Commit, `--write` der File-Size-Baseline **nac
 
 Die Datei ist **nicht** chaotisch gewachsen: die Cluster sind real und der Aufrufgraph flach. Der Monolith-Charakter kommt von **drei** großen, eigenständigen Clustern (Tree/Ordering ~360, Read ~240, Copy ~185), die sich sauber herauslösen lassen — die einzige Verflechtung sind drei Tree-Primitiven, die ein `document-tree.ts` zentralisiert. Reihenfolge `tree → queries → copy → cleanup/breadcrumb` bringt `documents.ts` von 1877 auf ~970 Zeilen, senkt die File-Size-Baselines real und ist je Schritt risikoarm + testgedeckt.
 
-**Unabhängig vom Refactor** sollten die Security-Befunde adressiert werden — vor allem **D-1 (reorderDocument-Authz)** und **D-3 (Restricted-Collection-Predicate in Trash/Archive/Sidebar)**; D-1 lässt sich beim Tree-Schnitt direkt mitziehen.
+> **Umsetzung abgeschlossen** (alle vier Schritte): `documents.ts` 1877 → **598** Zeilen
+> (deutlich unter dem ~970-Richtwert, weil die Module kohäsiver geschnitten wurden als
+> grob geschätzt). Fünf neue Module: `document-tree.ts` (465), `document-queries.ts` (498),
+> `document-copy.ts` (258), `document-breadcrumb.ts` (121), `document-cleanup.ts` (47).
+> `documents.ts` ist jetzt der reine Document-Core (CRUD + Lebenszyklus + der CRDT-
+> Content-Schreibpfad). Security-Befunde **D-1/D-2/D-3/D-5 geschlossen** und je beim
+> zugehörigen Schnitt getestet; D-4 (findDocument no-authz) ist dokumentierter Vertrag,
+> D-6/D-7 sind bewusst belassen (siehe Befundliste). File-Size-Baseline bei jedem Schritt
+> real nach unten gezogen, volle Server-Suite nach jedem Commit grün.
+
+**Unabhängig vom Refactor** sollten die Security-Befunde adressiert werden — vor allem **D-1 (reorderDocument-Authz)** und **D-3 (Restricted-Collection-Predicate in Trash/Archive/Sidebar)**; D-1 lässt sich beim Tree-Schnitt direkt mitziehen. _(Erledigt — siehe Umsetzungs-Hinweis oben.)_

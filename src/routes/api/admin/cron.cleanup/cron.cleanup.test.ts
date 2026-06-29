@@ -31,7 +31,9 @@ const {
 	listInvitationsNeedingReminder,
 } = m;
 
-vi.mock('$lib/server/services/documents', () => ({ purgeExpiredTrash: m.purgeExpiredTrash }));
+vi.mock('$lib/server/services/document-cleanup', () => ({
+	purgeExpiredTrash: m.purgeExpiredTrash,
+}));
 vi.mock('$lib/server/services/notifications', () => ({
 	pruneOldNotifications: m.pruneOldNotifications,
 	pruneOrphanedNotifications: m.pruneOrphanedNotifications,

@@ -1,14 +1,11 @@
-import { eq, and, isNull, isNotNull, desc, sql, lt, count, inArray } from 'drizzle-orm';
+import { eq, and, isNull, isNotNull, desc, sql, count, inArray } from 'drizzle-orm';
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
 import { documents, collections } from '$lib/server/db/schema';
 import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 import {
 	assertResourceAccess,
-	canAccessCollection,
-	canReadDocument,
 	requireDestructiveCapability,
 	type ServiceActor,
-	type ReadAccessContext,
 } from './access-control';
 import { getTemplateForTeam, TEMPLATE_NOT_FOUND } from './templates';
 import { updateDocumentLinks } from './backlinks';
@@ -598,138 +595,4 @@ export async function togglePublish(db: Db, actor: ServiceActor, id: string) {
 		)
 		.returning({ id: documents.id, publishedAt: documents.publishedAt });
 	return updated ?? null;
-}
-
-/**
- * Permanently deletes a document. Irreversible.
- */
-export async function permanentlyDeleteDocument(db: Db, id: string, teamId: string) {
-	const [deleted] = await db
-		.delete(documents)
-		.where(and(eq(documents.id, id), eq(documents.teamId, teamId)))
-		.returning({ id: documents.id });
-	return deleted ?? null;
-}
-
-/**
- * Permanently deletes ALL soft-deleted documents for a team.
- * Returns the number of documents removed.
- */
-export async function emptyTrash(db: Db, teamId: string): Promise<number> {
-	const deleted = await db
-		.delete(documents)
-		.where(and(eq(documents.teamId, teamId), isNotNull(documents.deletedAt)))
-		.returning({ id: documents.id });
-	return deleted.length;
-}
-
-/**
- * Permanently deletes documents that have been in the trash for more than `olderThanDays` days.
- * Intended for scheduled cleanup jobs. Returns the number of documents removed.
- */
-export async function purgeExpiredTrash(db: Db, olderThanDays = 30): Promise<number> {
-	const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
-	const deleted = await db
-		.delete(documents)
-		.where(and(isNotNull(documents.deletedAt), lt(documents.deletedAt, cutoff)))
-		.returning({ id: documents.id });
-	return deleted.length;
-}
-
-export interface BreadcrumbItem {
-	id: string;
-	title: string;
-	type: 'collection' | 'document';
-}
-
-/**
- * Resolves the full breadcrumb path for a document:
- * Collection → (parent docs…) → current document title.
- *
- * Walks the parentDocumentId chain upward (max 10 levels to prevent cycles).
- */
-export async function getDocumentBreadcrumb(
-	db: Db,
-	documentId: string,
-	teamId: string,
-	access?: ReadAccessContext
-): Promise<BreadcrumbItem[]> {
-	const MAX_DEPTH = 10;
-	const crumbs: BreadcrumbItem[] = [];
-
-	let currentId: string | null = documentId;
-	let depth = 0;
-	let collectionId: string | null = null;
-
-	while (currentId && depth < MAX_DEPTH) {
-		const [row] = await db
-			.select({
-				id: documents.id,
-				title: documents.title,
-				parentDocumentId: documents.parentDocumentId,
-				collectionId: documents.collectionId,
-				createdById: documents.createdById,
-			})
-			.from(documents)
-			.where(
-				and(
-					eq(documents.id, currentId),
-					eq(documents.teamId, teamId),
-					isNull(documents.deletedAt)
-				)
-			)
-			.limit(1);
-
-		if (!row) break;
-
-		if (depth === 0) {
-			// Skip the current doc itself from breadcrumb (it shows as the page title)
-			collectionId = row.collectionId;
-			currentId = row.parentDocumentId;
-			depth++;
-			continue;
-		}
-
-		// A3-M-17: omit an ancestor whose title the actor may not read (restricted
-		// collection, no grant) — keep traversing so a readable grandparent still
-		// shows. System admin / no-actor reads everything.
-		const ancestorReadable = access ? await canReadDocument(db, access, row) : true;
-		if (ancestorReadable) {
-			crumbs.unshift({
-				id: row.id,
-				title: row.title ?? 'Untitled',
-				type: 'document',
-			});
-		}
-
-		collectionId = row.collectionId;
-		currentId = row.parentDocumentId;
-		depth++;
-	}
-
-	if (collectionId) {
-		// A3-M-17: suppress the collection crumb when the actor cannot access it.
-		const collectionVisible = access
-			? await canAccessCollection(db, access, collectionId)
-			: true;
-		if (collectionVisible) {
-			const [col] = await db
-				.select({ id: collections.id, name: collections.name })
-				.from(collections)
-				.where(
-					and(
-						eq(collections.id, collectionId),
-						eq(collections.teamId, teamId),
-						isNull(collections.deletedAt)
-					)
-				)
-				.limit(1);
-
-			if (col) {
-				crumbs.unshift({ id: col.id, title: col.name, type: 'collection' });
-			}
-		}
-	}
-
-	return crumbs;
 }

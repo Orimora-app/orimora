@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from '@sveltejs/kit';
 import { ok, fail } from '$lib/server/api-helpers';
 import { checkRateLimit } from '$lib/server/rate-limit';
-import { purgeExpiredTrash } from '$lib/server/services/documents';
+import { purgeExpiredTrash } from '$lib/server/services/document-cleanup';
 import {
 	pruneOldNotifications,
 	pruneOrphanedNotifications,
