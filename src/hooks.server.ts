@@ -26,6 +26,7 @@ import {
 	authorizationServerMetadata,
 } from '$lib/server/auth/oauth/discovery';
 import { seedBadges, awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 import { bootstrapSystemGroups } from '$lib/server/setup/bootstrapSystemGroups';
 import { eq } from 'drizzle-orm';
 import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
@@ -278,7 +279,7 @@ const authHandle: Handle = async ({ event, resolve }) => {
 						event.locals.db,
 						result.user.id,
 						result.user.teamId,
-						'daily_active'
+						GAMIFICATION_ACTIONS.DAILY_ACTIVE
 					).catch((err) => logger.warn('awardPoints failed', { error: String(err) }));
 				}
 			} else {

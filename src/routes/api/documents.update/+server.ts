@@ -19,6 +19,7 @@ import { findDocument } from '$lib/server/services/document-queries';
 import { notify, dispatchDocumentUpdatedNotifications } from '$lib/server/services/notify';
 import { listDocumentReaderIds } from '$lib/server/services/access-control';
 import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 import { emitDocumentContentUpdated } from '$lib/server/services/document-events';
 import { resolveNewMentions } from '$lib/server/services/mentions';
 
@@ -67,7 +68,7 @@ export const POST: RequestHandler = async (event) => {
 			db,
 			user.id,
 			user.teamId,
-			'document_updated',
+			GAMIFICATION_ACTIONS.DOCUMENT_UPDATED,
 			id,
 			'document'
 		);

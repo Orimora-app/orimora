@@ -1,4 +1,5 @@
 import type { badges } from '$lib/server/db/schema';
+import { GAMIFICATION_ACTIONS as GA } from './actions';
 
 /**
  * Seed data for badges table. conditionType drives the evaluation engine:
@@ -19,7 +20,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'writing',
 		bonusPoints: 50,
 		conditionType: 'count',
-		conditionEvent: 'document_created',
+		conditionEvent: GA.DOCUMENT_CREATED,
 		conditionThreshold: 1,
 	},
 	{
@@ -30,7 +31,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'writing',
 		bonusPoints: 100,
 		conditionType: 'count',
-		conditionEvent: 'document_created',
+		conditionEvent: GA.DOCUMENT_CREATED,
 		conditionThreshold: 10,
 	},
 	{
@@ -41,7 +42,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'writing',
 		bonusPoints: 300,
 		conditionType: 'count',
-		conditionEvent: 'document_created',
+		conditionEvent: GA.DOCUMENT_CREATED,
 		conditionThreshold: 50,
 	},
 	{
@@ -52,7 +53,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'writing',
 		bonusPoints: 75,
 		conditionType: 'count',
-		conditionEvent: 'document_published',
+		conditionEvent: GA.DOCUMENT_PUBLISHED,
 		conditionThreshold: 1,
 	},
 	{
@@ -63,7 +64,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'writing',
 		bonusPoints: 200,
 		conditionType: 'count',
-		conditionEvent: 'document_published',
+		conditionEvent: GA.DOCUMENT_PUBLISHED,
 		conditionThreshold: 10,
 	},
 
@@ -76,7 +77,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'exploration',
 		bonusPoints: 25,
 		conditionType: 'count',
-		conditionEvent: 'document_tagged',
+		conditionEvent: GA.DOCUMENT_TAGGED,
 		conditionThreshold: 1,
 	},
 	{
@@ -87,7 +88,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'exploration',
 		bonusPoints: 10,
 		conditionType: 'count',
-		conditionEvent: 'document_starred',
+		conditionEvent: GA.DOCUMENT_STARRED,
 		conditionThreshold: 1,
 	},
 	{
@@ -98,7 +99,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'exploration',
 		bonusPoints: 50,
 		conditionType: 'count',
-		conditionEvent: 'document_imported',
+		conditionEvent: GA.DOCUMENT_IMPORTED,
 		conditionThreshold: 1,
 	},
 	{
@@ -109,7 +110,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'exploration',
 		bonusPoints: 15,
 		conditionType: 'count',
-		conditionEvent: 'document_duplicated',
+		conditionEvent: GA.DOCUMENT_DUPLICATED,
 		conditionThreshold: 1,
 	},
 
@@ -157,7 +158,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'social',
 		bonusPoints: 25,
 		conditionType: 'count',
-		conditionEvent: 'comment_created',
+		conditionEvent: GA.COMMENT_CREATED,
 		conditionThreshold: 1,
 	},
 	{
@@ -168,7 +169,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'social',
 		bonusPoints: 100,
 		conditionType: 'count',
-		conditionEvent: 'comment_created',
+		conditionEvent: GA.COMMENT_CREATED,
 		conditionThreshold: 10,
 	},
 	{
@@ -179,7 +180,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'social',
 		bonusPoints: 75,
 		conditionType: 'count',
-		conditionEvent: 'document_updated_other',
+		conditionEvent: GA.DOCUMENT_UPDATED_OTHER,
 		conditionThreshold: 5,
 	},
 
@@ -192,7 +193,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'kaizen',
 		bonusPoints: 100,
 		conditionType: 'count',
-		conditionEvent: 'knowledge_maintained',
+		conditionEvent: GA.KNOWLEDGE_MAINTAINED,
 		conditionThreshold: 10,
 	},
 	{
@@ -203,7 +204,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'kaizen',
 		bonusPoints: 300,
 		conditionType: 'count',
-		conditionEvent: 'knowledge_maintained',
+		conditionEvent: GA.KNOWLEDGE_MAINTAINED,
 		conditionThreshold: 50,
 	},
 
@@ -216,7 +217,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'kaizen',
 		bonusPoints: 100,
 		conditionType: 'count',
-		conditionEvent: 'required_document_completed',
+		conditionEvent: GA.REQUIRED_DOCUMENT_COMPLETED,
 		conditionThreshold: 5,
 	},
 	{
@@ -227,7 +228,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 		category: 'kaizen',
 		bonusPoints: 300,
 		conditionType: 'count',
-		conditionEvent: 'required_document_completed',
+		conditionEvent: GA.REQUIRED_DOCUMENT_COMPLETED,
 		conditionThreshold: 25,
 	},
 
@@ -289,98 +290,98 @@ export const DEFAULT_POINT_RULES: PointRuleSeed[] = [
 	// This is the primary streak driver — 23h cooldown avoids edge cases with
 	// the strict 24h window (e.g. editing at 14:00 → cooldown blocks next day 13:55).
 	{
-		action: 'daily_active',
+		action: GA.DAILY_ACTIVE,
 		points: 1,
 		cooldownMinutes: 1380,
 		maxPerDay: 1,
 		description: 'Täglich aktiv (Streak-Treiber)',
 	},
 	{
-		action: 'document_created',
+		action: GA.DOCUMENT_CREATED,
 		points: 20,
 		cooldownMinutes: 0,
 		maxPerDay: 50,
 		description: 'Neues Dokument erstellt',
 	},
 	{
-		action: 'document_published',
+		action: GA.DOCUMENT_PUBLISHED,
 		points: 30,
 		cooldownMinutes: 0,
 		maxPerDay: 20,
 		description: 'Dokument veröffentlicht',
 	},
 	{
-		action: 'document_unpublished',
+		action: GA.DOCUMENT_UNPUBLISHED,
 		points: 5,
 		cooldownMinutes: 0,
 		maxPerDay: 20,
 		description: 'Dokument zurückgezogen',
 	},
 	{
-		action: 'document_updated',
+		action: GA.DOCUMENT_UPDATED,
 		points: 5,
 		cooldownMinutes: 60,
 		maxPerDay: 10,
 		description: 'Dokument aktualisiert (1h Cooldown)',
 	},
 	{
-		action: 'document_archived',
+		action: GA.DOCUMENT_ARCHIVED,
 		points: 10,
 		cooldownMinutes: 0,
 		maxPerDay: 20,
 		description: 'Dokument archiviert',
 	},
 	{
-		action: 'document_duplicated',
+		action: GA.DOCUMENT_DUPLICATED,
 		points: 15,
 		cooldownMinutes: 0,
 		maxPerDay: 10,
 		description: 'Dokument dupliziert',
 	},
 	{
-		action: 'document_imported',
+		action: GA.DOCUMENT_IMPORTED,
 		points: 25,
 		cooldownMinutes: 0,
 		maxPerDay: 20,
 		description: 'Markdown importiert',
 	},
 	{
-		action: 'document_tagged',
+		action: GA.DOCUMENT_TAGGED,
 		points: 5,
 		cooldownMinutes: 0,
 		maxPerDay: 30,
 		description: 'Dokument getaggt',
 	},
 	{
-		action: 'document_starred',
+		action: GA.DOCUMENT_STARRED,
 		points: 2,
 		cooldownMinutes: 0,
 		maxPerDay: 30,
 		description: 'Dokument favorisiert',
 	},
 	{
-		action: 'comment_created',
+		action: GA.COMMENT_CREATED,
 		points: 10,
 		cooldownMinutes: 5,
 		maxPerDay: 20,
 		description: 'Kommentar geschrieben',
 	},
 	{
-		action: 'document_updated_other',
+		action: GA.DOCUMENT_UPDATED_OTHER,
 		points: 10,
 		cooldownMinutes: 30,
 		maxPerDay: 10,
 		description: 'Fremdes Dokument aktualisiert',
 	},
 	{
-		action: 'knowledge_maintained',
+		action: GA.KNOWLEDGE_MAINTAINED,
 		points: 10,
 		cooldownMinutes: 0,
 		maxPerDay: 10,
 		description: 'Wissen gepflegt (Dokument >14 Tage aktualisiert)',
 	},
 	{
-		action: 'required_document_completed',
+		action: GA.REQUIRED_DOCUMENT_COMPLETED,
 		points: 15,
 		cooldownMinutes: 0,
 		maxPerDay: 50,

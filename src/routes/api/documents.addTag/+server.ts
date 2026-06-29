@@ -12,6 +12,7 @@ import { can } from '$lib/server/policies';
 import { addTagToDocument } from '$lib/server/services/tags';
 import { AddDocumentTagSchema } from '$lib/server/schemas/tags';
 import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 /**
  * Tag-Welle migration: the tag-ACL + document-write checks now live in the
@@ -47,7 +48,7 @@ export const POST: RequestHandler = async (event) => {
 		event.locals.db,
 		user.id,
 		user.teamId,
-		'document_tagged',
+		GAMIFICATION_ACTIONS.DOCUMENT_TAGGED,
 		parsed.data.documentId,
 		'document'
 	);

@@ -12,6 +12,7 @@ import {
 import { togglePublish } from '$lib/server/services/documents';
 import { findDocument } from '$lib/server/services/document-queries';
 import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';
 import { dispatchDocumentPublishedNotifications } from '$lib/server/services/notify';
@@ -70,7 +71,9 @@ export const POST: RequestHandler = async (event) => {
 		});
 	}
 
-	const action = result.publishedAt ? 'document_published' : 'document_unpublished';
+	const action = result.publishedAt
+		? GAMIFICATION_ACTIONS.DOCUMENT_PUBLISHED
+		: GAMIFICATION_ACTIONS.DOCUMENT_UNPUBLISHED;
 	const award = await awardPoints(
 		event.locals.db,
 		user.id,

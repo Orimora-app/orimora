@@ -11,6 +11,7 @@ import {
 } from '$lib/server/api-helpers';
 import { duplicateDocument } from '$lib/server/services/document-copy';
 import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 const Schema = z.object({ id: z.string().uuid() });
 
@@ -36,7 +37,7 @@ export const POST: RequestHandler = async (event) => {
 		event.locals.db,
 		user.id,
 		user.teamId,
-		'document_duplicated',
+		GAMIFICATION_ACTIONS.DOCUMENT_DUPLICATED,
 		copy.id,
 		'document'
 	);

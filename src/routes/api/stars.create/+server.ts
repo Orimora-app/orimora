@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireAuth, parseBody, ok, fail, buildGamificationMeta } from '$lib/server/api-helpers';
 import { createStar } from '$lib/server/services/stars';
 import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 const Schema = z.object({ documentId: z.string().uuid() });
 
@@ -24,7 +25,7 @@ export const POST: RequestHandler = async (event) => {
 		event.locals.db,
 		user.id,
 		user.teamId,
-		'document_starred',
+		GAMIFICATION_ACTIONS.DOCUMENT_STARRED,
 		parsed.data.documentId,
 		'document'
 	);

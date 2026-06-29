@@ -3,6 +3,7 @@ import { requireAuth, ok, fail, buildGamificationMeta } from '$lib/server/api-he
 import { z } from 'zod';
 import { completeRequiredDocument } from '$lib/server/services/required-documents';
 import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 const CompleteSchema = z.object({
 	requiredDocumentId: z.string().uuid(),
@@ -27,7 +28,7 @@ export const POST: RequestHandler = async (event) => {
 		event.locals.db,
 		user.id,
 		user.teamId,
-		'required_document_completed',
+		GAMIFICATION_ACTIONS.REQUIRED_DOCUMENT_COMPLETED,
 		parsed.data.requiredDocumentId,
 		'required_document'
 	);

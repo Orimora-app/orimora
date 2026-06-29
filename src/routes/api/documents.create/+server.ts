@@ -12,6 +12,7 @@ import { CreateDocumentSchema } from '$lib/server/schemas/documents';
 import { createDocument } from '$lib/server/services/documents';
 import { TEMPLATE_NOT_FOUND } from '$lib/server/services/templates';
 import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 import { emitDocumentCreated } from '$lib/server/services/document-events';
 
 export const POST: RequestHandler = async (event) => {
@@ -47,7 +48,7 @@ export const POST: RequestHandler = async (event) => {
 		event.locals.db,
 		user.id,
 		user.teamId,
-		'document_created',
+		GAMIFICATION_ACTIONS.DOCUMENT_CREATED,
 		doc.id,
 		'document'
 	);

@@ -1,6 +1,7 @@
 import { eq, and, sum, count, desc, sql, gte, isNull, type SQL } from 'drizzle-orm';
 import { pointEvents, userBadges, badges, users, teams, pointRules } from '$lib/server/db/schema';
 import { DEFAULT_BADGES, DEFAULT_POINT_RULES, STREAK_BONUS_TIERS } from './badges';
+import type { GamificationAction } from './actions';
 import { logger } from '$lib/server/logger';
 import { notify } from '$lib/server/services/notify';
 import { xpToLevel, isStreakMilestone } from '$lib/shared/gamification-levels';
@@ -215,7 +216,7 @@ export async function awardPoints(
 	db: Db,
 	userId: string,
 	teamId: string,
-	action: string,
+	action: GamificationAction,
 	entityId?: string,
 	entityType?: string
 ): Promise<AwardResult> {
