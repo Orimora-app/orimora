@@ -3,13 +3,16 @@ import { can } from '$lib/server/policies';
 import { capabilityUserFromLocals } from '$lib/server/api-helpers';
 import { logAuditEvent } from '$lib/server/services/audit';
 import type { PageServerLoad, Actions } from './$types';
+import { invalidateRuleCache } from '$lib/server/gamification/gamification-config';
+import {
+	getTeamPointsExpiryDays,
+	getGamificationStats,
+	getLeaderboard,
+} from '$lib/server/gamification/gamification-queries';
 import {
 	getAllBadges,
 	getAllPointRules,
 	getTeamGamificationEnabled,
-	getTeamPointsExpiryDays,
-	getGamificationStats,
-	getLeaderboard,
 	setTeamGamification,
 	setTeamGamificationPointsExpiry,
 	upsertBadge,
@@ -18,8 +21,7 @@ import {
 	deletePointRule,
 	resetUserPoints,
 	adminAwardPoints,
-	invalidateRuleCache,
-} from '$lib/server/gamification/service';
+} from '$lib/server/gamification/gamification-admin';
 import { z } from 'zod';
 
 const BadgeUpsertSchema = z.object({

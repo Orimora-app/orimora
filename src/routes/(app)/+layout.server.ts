@@ -9,12 +9,9 @@ import { listSidebarDocuments, type SidebarDocument } from '$lib/server/services
 import { listVisibleTags, listAllCollectionTagsForTeam } from '$lib/server/services/tags';
 import { listStars } from '$lib/server/services/stars';
 import { listPins } from '$lib/server/services/pins';
-import {
-	getUserXP,
-	getUserBadges,
-	getTeamGamificationEnabled,
-	calculateStreak,
-} from '$lib/server/gamification/service';
+import { getUserXP, calculateStreak } from '$lib/server/gamification/gamification-engine';
+import { getUserBadges } from '$lib/server/gamification/gamification-queries';
+import { getTeamGamificationEnabled } from '$lib/server/gamification/gamification-admin';
 import { listTemplatesForTeam } from '$lib/server/services/templates';
 import { getTeamPreferences } from '$lib/server/services/teams';
 import { isSmtpConfigured } from '$lib/server/config';

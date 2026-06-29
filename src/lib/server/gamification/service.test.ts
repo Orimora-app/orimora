@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { awardPoints, seedBadges } from './service';
+import { awardPoints } from './gamification-engine';
+import { seedBadges } from './gamification-config';
 import { GAMIFICATION_ACTIONS } from './actions';
 import { pointEvents, userBadges, users } from '$lib/server/db/schema';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';

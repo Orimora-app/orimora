@@ -12,7 +12,7 @@ import {
 import { can } from '$lib/server/policies';
 import { createComment, createCommentSchema } from '$lib/server/services/comments';
 import { dispatchCommentNotifications } from '$lib/server/services/notify';
-import { awardPoints } from '$lib/server/gamification/service';
+import { awardPoints } from '$lib/server/gamification/gamification-engine';
 import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 /**

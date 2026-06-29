@@ -1,6 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { requireAuth, ok } from '$lib/server/api-helpers';
-import { getUserXP, getUserBadges, getPointHistory } from '$lib/server/gamification/service';
+import { getUserXP } from '$lib/server/gamification/gamification-engine';
+import { getUserBadges, getPointHistory } from '$lib/server/gamification/gamification-queries';
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);

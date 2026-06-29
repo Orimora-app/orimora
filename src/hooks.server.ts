@@ -25,7 +25,8 @@ import {
 	protectedResourceMetadata,
 	authorizationServerMetadata,
 } from '$lib/server/auth/oauth/discovery';
-import { seedBadges, awardPoints } from '$lib/server/gamification/service';
+import { awardPoints } from '$lib/server/gamification/gamification-engine';
+import { seedBadges } from '$lib/server/gamification/gamification-config';
 import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 import { bootstrapSystemGroups } from '$lib/server/setup/bootstrapSystemGroups';
 import { eq } from 'drizzle-orm';

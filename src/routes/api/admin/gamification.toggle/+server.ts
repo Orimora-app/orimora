@@ -2,7 +2,10 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
-import { setTeamGamification, getTeamGamificationEnabled } from '$lib/server/gamification/service';
+import {
+	setTeamGamification,
+	getTeamGamificationEnabled,
+} from '$lib/server/gamification/gamification-admin';
 
 const Schema = z.object({ enabled: z.boolean() });
 

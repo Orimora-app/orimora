@@ -11,7 +11,7 @@ import {
 import { can } from '$lib/server/policies';
 import { addTagToDocument } from '$lib/server/services/tags';
 import { AddDocumentTagSchema } from '$lib/server/schemas/tags';
-import { awardPoints } from '$lib/server/gamification/service';
+import { awardPoints } from '$lib/server/gamification/gamification-engine';
 import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 /**

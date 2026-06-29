@@ -1,14 +1,13 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { requirePageUser } from '$lib/server/api-helpers';
+import { getUserXP, calculateStreak } from '$lib/server/gamification/gamification-engine';
 import {
 	getLeaderboard,
 	getUserBadges,
-	getUserXP,
-	getTeamGamificationEnabled,
 	getBadgeProgress,
-	calculateStreak,
-} from '$lib/server/gamification/service';
+} from '$lib/server/gamification/gamification-queries';
+import { getTeamGamificationEnabled } from '$lib/server/gamification/gamification-admin';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requirePageUser(locals, url);

@@ -11,7 +11,7 @@ import { can } from '$lib/server/policies';
 import { CreateDocumentSchema } from '$lib/server/schemas/documents';
 import { createDocument } from '$lib/server/services/documents';
 import { TEMPLATE_NOT_FOUND } from '$lib/server/services/templates';
-import { awardPoints } from '$lib/server/gamification/service';
+import { awardPoints } from '$lib/server/gamification/gamification-engine';
 import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 import { emitDocumentCreated } from '$lib/server/services/document-events';
 

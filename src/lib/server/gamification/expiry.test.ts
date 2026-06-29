@@ -13,13 +13,9 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { useTestTransaction, seedTestTeam, takeFirst } from '../../../tests/helpers/db';
 import { pointEvents, userBadges, teams, users, badges } from '$lib/server/db/schema';
-import {
-	getUserXP,
-	getLeaderboard,
-	getGamificationStats,
-	setTeamGamificationPointsExpiry,
-	getBadgeProgress,
-} from './service';
+import { getUserXP } from './gamification-engine';
+import { getLeaderboard, getGamificationStats, getBadgeProgress } from './gamification-queries';
+import { setTeamGamificationPointsExpiry } from './gamification-admin';
 
 const SUFFIX = `expiry-${Date.now()}`;
 

@@ -11,7 +11,7 @@ import {
 } from '$lib/server/api-helpers';
 import { togglePublish } from '$lib/server/services/documents';
 import { findDocument } from '$lib/server/services/document-queries';
-import { awardPoints } from '$lib/server/gamification/service';
+import { awardPoints } from '$lib/server/gamification/gamification-engine';
 import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';

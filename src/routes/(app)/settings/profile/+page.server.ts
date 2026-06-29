@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { mergeUserPreferences, updateUser } from '$lib/server/services/users';
-import { setUserGamificationOptOut } from '$lib/server/gamification/service';
+import { setUserGamificationOptOut } from '$lib/server/gamification/gamification-admin';
 import { users } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';

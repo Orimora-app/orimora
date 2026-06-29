@@ -3,11 +3,10 @@ import { z } from 'zod';
 import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import {
-	resetUserPoints,
-	adminAwardPoints,
 	getGamificationStats,
 	getLeaderboard,
-} from '$lib/server/gamification/service';
+} from '$lib/server/gamification/gamification-queries';
+import { resetUserPoints, adminAwardPoints } from '$lib/server/gamification/gamification-admin';
 
 const ResetSchema = z.object({ userId: z.string().uuid() });
 

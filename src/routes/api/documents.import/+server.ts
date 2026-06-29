@@ -5,7 +5,7 @@ import { requireAuth, ok, fail, buildGamificationMeta } from '$lib/server/api-he
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { createDocument } from '$lib/server/services/documents';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
-import { awardPoints } from '$lib/server/gamification/service';
+import { awardPoints } from '$lib/server/gamification/gamification-engine';
 import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;

@@ -18,7 +18,7 @@ import {
 import { findDocument } from '$lib/server/services/document-queries';
 import { notify, dispatchDocumentUpdatedNotifications } from '$lib/server/services/notify';
 import { listDocumentReaderIds } from '$lib/server/services/access-control';
-import { awardPoints } from '$lib/server/gamification/service';
+import { awardPoints } from '$lib/server/gamification/gamification-engine';
 import {
 	GAMIFICATION_ACTIONS,
 	resolveDocumentUpdateAction,
