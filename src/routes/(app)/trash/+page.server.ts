@@ -16,8 +16,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-	// ADR 0003 § 7 — service-side authorization for restore. `permanentlyDeleteDocument`
-	// + `emptyTrash` keep their teamId-only signature until Welle 4.
+	// ADR 0003 § 7 — every action authorizes service-side via the actor
+	// (capability + per-resource ACL); the route only builds the actor and maps
+	// AccessDeniedError to HTTP. H-1: purge/emptyTrash were previously called
+	// teamId-only without any authorization — now closed.
 	restore: async (event) => {
 		const { request, locals } = event;
 		const data = await request.formData();
@@ -40,18 +42,39 @@ export const actions: Actions = {
 		return { restored: true };
 	},
 
-	purge: async ({ request, locals }) => {
+	purge: async (event) => {
+		const { request, locals } = event;
 		const data = await request.formData();
 		const id = data.get('id');
 		if (typeof id !== 'string') {
 			error(400, 'Missing document ID');
 		}
-		await permanentlyDeleteDocument(locals.db, id, locals.user!.teamId!);
+		try {
+			const purged = await permanentlyDeleteDocument(locals.db, toServiceActor(event), id);
+			if (!purged) {
+				error(404, 'Document not found in trash');
+			}
+		} catch (err) {
+			const denied = mapAppError(err, event);
+			if (denied) {
+				error(denied.status, denied.message);
+			}
+			throw err;
+		}
 		return { purged: true };
 	},
 
-	emptyTrash: async ({ locals }) => {
-		const count = await emptyTrash(locals.db, locals.user!.teamId!);
-		return { emptied: count };
+	emptyTrash: async (event) => {
+		const { locals } = event;
+		try {
+			const count = await emptyTrash(locals.db, toServiceActor(event));
+			return { emptied: count };
+		} catch (err) {
+			const denied = mapAppError(err, event);
+			if (denied) {
+				error(denied.status, denied.message);
+			}
+			throw err;
+		}
 	},
 };
