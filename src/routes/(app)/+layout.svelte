@@ -155,6 +155,31 @@
 		}
 	});
 
+	// Pre-paint theme vars (typography + team branding) rendered into <svelte:head>
+	// during SSR, so the initial HTML already carries them and there is no FOUC
+	// before the $effects above re-apply them after hydration (theme-init.js only
+	// covers light/dark + palette from localStorage; these come from server data).
+	// Values are controlled — font stacks from FONT_PRESET_META, schema-bounded
+	// numbers, and a regex-validated hex — so injecting them as CSS text is safe.
+	const initialThemeCss = $derived.by(() => {
+		const prefs =
+			data.user?.preferences &&
+			typeof data.user.preferences === 'object' &&
+			!Array.isArray(data.user.preferences)
+				? (data.user.preferences as Record<string, unknown>)
+				: {};
+		let css = typographyPrefsToCSS(parseTypographyPrefs(prefs));
+		if (css && !css.trimEnd().endsWith(';')) css += ';';
+		const brand = data.teamBranding?.brandColor;
+		if (brand && /^#[0-9a-fA-F]{6}$/.test(brand)) {
+			css +=
+				`--color-accent:${brand};` +
+				`--color-accent-hover:color-mix(in srgb, ${brand} 80%, black);` +
+				`--color-accent-subtle:color-mix(in srgb, ${brand} 10%, white);`;
+		}
+		return css;
+	});
+
 	// Lock body scroll when mobile drawer is open
 	$effect(() => {
 		if (typeof document === 'undefined') return;
@@ -248,6 +273,14 @@
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
+
+<!-- SSR-render typography + branding vars into <head> so they apply before the
+     first paint (no FOUC). The $effects above re-apply them live after hydration. -->
+<svelte:head>
+	{#if initialThemeCss}
+		{@html `<style>:root{${initialThemeCss}}</style>`}
+	{/if}
+</svelte:head>
 
 <div
 	class="app-shell"
