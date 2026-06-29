@@ -2,7 +2,7 @@
 	"files": {
 		"src/hooks.server.ts": 669,
 		"src/lib/components/doc/DocMetaBar.svelte": 905,
-		"src/lib/components/doc/NestedDocuments.svelte": 501,
+		"src/lib/components/doc/NestedDocuments.svelte": 507,
 		"src/lib/components/editor/AiPanel.svelte": 967,
 		"src/lib/components/editor/CommentPanel.svelte": 1175,
 		"src/lib/components/editor/DocumentHistoryDiff.svelte": 968,
@@ -38,7 +38,7 @@
 		"src/lib/server/services/webhooks.ts": 547,
 		"src/lib/utils/markdown.ts": 612,
 		"src/routes/(app)/+layout.svelte": 1350,
-		"src/routes/(app)/doc/[id]/+page.svelte": 1763,
+		"src/routes/(app)/doc/[id]/+page.svelte": 1784,
 		"src/routes/(app)/home/+page.svelte": 860,
 		"src/routes/(app)/notifications/+page.svelte": 572,
 		"src/routes/(app)/search/+page.svelte": 844,

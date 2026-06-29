@@ -383,9 +383,38 @@
 	});
 
 	function handleTitleInput(e: Event) {
-		const input = e.currentTarget as HTMLInputElement;
+		const input = e.currentTarget as HTMLTextAreaElement;
 		title = input.value;
 		docSave.queueTitle(input.value);
+	}
+
+	/**
+	 * Auto-grow the title <textarea> to fit its content, so a long title wraps to
+	 * multiple lines within the content width instead of being clipped on one line
+	 * (the old single-line <input> behaviour). `use:autosizeTitle={title}` re-runs
+	 * the measurement whenever the title changes (doc switch, collab update).
+	 */
+	function autosizeTitle(node: HTMLTextAreaElement, _title: string) {
+		const resize = () => {
+			node.style.height = 'auto';
+			node.style.height = `${node.scrollHeight}px`;
+		};
+		resize();
+		node.addEventListener('input', resize);
+		return {
+			// Re-measure when the bound title changes (doc switch, collab update).
+			update: (_next: string) => resize(),
+			destroy: () => node.removeEventListener('input', resize),
+		};
+	}
+
+	function handleTitleKeydown(e: KeyboardEvent) {
+		// A title is a single logical line; Enter must not insert a newline. Move
+		// focus into the document body instead.
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			editorInstance?.commands.focus();
+		}
 	}
 
 	/**
@@ -604,7 +633,7 @@
 	     it: if there's nothing to show (no breadcrumbs, no reading time,
 	     no collab-id), the bar is omitted entirely so the editor toolbar
 	     can take the visual top spot. -->
-		{#if data.breadcrumb.length > 0 || readingTimeLabel || data.document.collaborativeId}
+		{#if data.breadcrumb.length > 0 || readingTimeLabel}
 			<div class="doc-sticky-bar" class:zen-hidden={zen.active}>
 				{#if data.breadcrumb.length > 0}
 					<nav class="breadcrumb" aria-label={m.doc_breadcrumb_label()}>
@@ -629,11 +658,6 @@
 					<span class="doc-sticky-bar__spacer" aria-hidden="true"></span>
 				{/if}
 				<PresenceAvatars provider={collabConnection?.provider ?? null} />
-				{#if data.document.collaborativeId}
-					<span class="doc-collab-id" title={m.doc_ref_id_title()}
-						>{data.document.collaborativeId}</span
-					>
-				{/if}
 				{#if readingTimeLabel}
 					<span
 						class="doc-reading-time"
@@ -736,14 +760,16 @@
 					{#if viewMode}
 						<h1 class="doc-title-view">{title || m.doc_untitled()}</h1>
 					{:else}
-						<input
+						<textarea
 							class="doc-title-input"
-							type="text"
+							rows="1"
 							value={title}
 							oninput={handleTitleInput}
+							onkeydown={handleTitleKeydown}
+							use:autosizeTitle={title}
 							placeholder={m.doc_untitled()}
 							aria-label={m.doc_title_label()}
-						/>
+						></textarea>
 					{/if}
 				</div>
 				<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
@@ -1221,20 +1247,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.doc-collab-id {
-		flex-shrink: 0;
-		font-size: 11px;
-		font-weight: var(--font-weight-medium, 500);
-		line-height: 1.3;
-		color: var(--color-text-tertiary, #9ca3af);
-		white-space: nowrap;
-		font-family: var(--font-mono, monospace);
-		padding: 1px 5px;
-		border: 1px solid var(--color-border, #e5e7eb);
-		border-radius: var(--radius-sm, 3px);
-		user-select: all;
-	}
-
 	.breadcrumb-sep {
 		color: var(--color-text-tertiary, #9ca3af);
 		opacity: 0.5;
@@ -1400,6 +1412,15 @@
 		font-family: var(--font-reading, var(--font-sans));
 		width: 100%;
 		padding: 0;
+		/* <textarea> so a long title wraps within the content width instead of being
+		   clipped on one line. JS (autosizeTitle) grows the height to fit; these keep
+		   it looking like plain text (no resize grip, no scrollbar, normal wrapping). */
+		display: block;
+		resize: none;
+		overflow: hidden;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		field-sizing: content;
 	}
 
 	.doc-title-input::placeholder {

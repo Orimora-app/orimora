@@ -236,6 +236,12 @@
 		padding: 0 48px var(--space-lg, 24px);
 		box-sizing: border-box;
 		width: 100%;
+		/* Cap the block at four columns and centre it on wide / full-bleed layouts
+		   (e.g. 21:9) instead of letting cards sprawl across the whole width. ~1200px
+		   fits four ~270px cards (incl. the 48px side padding); a fifth column would
+		   need ~1230px, so it stays at four. Narrower layouts are unaffected. */
+		max-width: 1200px;
+		margin-inline: auto;
 	}
 
 	.nested-docs--list {
