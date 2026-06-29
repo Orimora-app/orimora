@@ -1,20 +1,15 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
 	import { LEVEL_THRESHOLDS, xpToLevel } from '$lib/shared/gamification-levels';
 
+	// Pure display: renders level + XP progress. The level-up toast lives in the
+	// persistent StreakPill (topbar), so this bar can be mounted anywhere
+	// (leaderboard, …) without duplicating side-effects.
 	interface Props {
 		xp: number;
-		/**
-		 * Fire a level-up toast when the level increases. Default `false` so the
-		 * toast fires from exactly ONE instance — the persistent sidebar XpBar.
-		 * Other mounts (e.g. the leaderboard page) render the same bar without
-		 * duplicating the toast.
-		 */
-		notifyLevelUp?: boolean;
 	}
 
-	let { xp, notifyLevelUp = false }: Props = $props();
+	let { xp }: Props = $props();
 
 	const MAX_LEVEL = LEVEL_THRESHOLDS.length;
 	const level = $derived(xpToLevel(xp));
@@ -29,19 +24,6 @@
 					Math.round(((xp - currentLevelXp) / (nextLevelXp - currentLevelXp)) * 100)
 				)
 	);
-
-	let _prevLevel: number | undefined;
-
-	$effect(() => {
-		if (_prevLevel === undefined) {
-			_prevLevel = level;
-			return;
-		}
-		if (notifyLevelUp && level > _prevLevel) {
-			toast.success(m.gamification_level_up({ level: String(level) }), 5000);
-		}
-		_prevLevel = level;
-	});
 </script>
 
 <div class="xp-bar" title={m.ui_xp_title({ xp, level })}>

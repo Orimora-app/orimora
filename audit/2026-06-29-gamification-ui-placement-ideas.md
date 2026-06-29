@@ -1,9 +1,10 @@
 # Gamification-UI — Platzierungs-Ideenfindung
 
 - **Datum:** 2026-06-29
-- **Status:** ✅ **Richtung gewählt: A — Topbar-Pill (cross-viewport).** Umsetzung erst auf Signal.
-  Offene Unterfrage: Sidebar-`XpBar` als Desktop-Detail behalten **oder** entfernen (dann ist die
-  Topbar die einzige persistente Anzeige). Styling-Bugs sind separat bereits gefixt (`185bead`).
+- **Status:** ✅ **Umgesetzt — A (Topbar-Pill, cross-viewport).** `StreakPill` in der Topbar
+  (`🔥Streak · Lv`, alle Viewports, Tap → `/home#achievements`); Sidebar-`XpBar` **und** Streak-Chip
+  entfernt (Topbar ist die einzige persistente Anzeige), Leaderboard-Link bleibt Sidebar-Nav. Der
+  Level-up-Toast lebt jetzt im Pill; `XpBar` ist reine Anzeige (nur noch `/leaderboard`).
 - **Grundlage:** UI-Abschnitt in `audit/2026-06-29-gamification-events-notifications-audit.md` + der
   Refactor-Plan (§C).
 

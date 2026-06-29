@@ -8,7 +8,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import Sidebar from '$lib/components/sidebar/Sidebar.svelte';
 	import Toasts from '$lib/components/ui/Toasts.svelte';
-	import XpBar from '$lib/components/gamification/XpBar.svelte';
+	import StreakPill from '$lib/components/gamification/StreakPill.svelte';
 	import { theme } from '$lib/stores/theme.svelte';
 	import { zen } from '$lib/stores/zen.svelte';
 	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
@@ -362,6 +362,12 @@
 		</form>
 
 		<nav class="topbar-right" aria-label={m.nav_account_menu()}>
+			<!-- Persistent gamification pill (cross-viewport, mobile-visible);
+			     tap → /home#achievements (XP / streak / badges). -->
+			{#if data.gamificationActive}
+				<StreakPill xp={data.xp ?? 0} streak={data.streak ?? 0} />
+			{/if}
+
 			<!-- Visible affordance for the existing Cmd+K command palette
 			     (desktop only). The palette is mounted at the bottom of
 			     this layout; the hint just toggles `paletteOpen`. -->
@@ -640,17 +646,8 @@
 
 		{#if data.gamificationActive}
 			<div class="sidebar-footer">
-				<div class="sidebar-gamification">
-					<XpBar xp={data.xp ?? 0} notifyLevelUp />
-					{#if (data.streak ?? 0) > 0}
-						<span
-							class="sidebar-streak"
-							title={m.nav_streak_title({ count: String(data.streak ?? 0) })}
-						>
-							🔥 {data.streak}d
-						</span>
-					{/if}
-				</div>
+				<!-- XP/streak moved to the persistent topbar pill (cross-viewport,
+				     mobile-visible). The leaderboard stays as a sidebar nav entry. -->
 				<a
 					href="/leaderboard"
 					class="nav-item leaderboard-link"
@@ -1191,21 +1188,6 @@
 		flex-shrink: 0;
 		border-top: 1px solid var(--color-border);
 		padding-bottom: var(--space-2);
-	}
-
-	.sidebar-gamification {
-		display: flex;
-		align-items: center;
-		gap: var(--space-1);
-	}
-
-	.sidebar-streak {
-		font-size: 10px;
-		font-weight: 700;
-		color: var(--color-text-tertiary);
-		padding: 2px 6px;
-		white-space: nowrap;
-		flex-shrink: 0;
 	}
 
 	.leaderboard-link {
