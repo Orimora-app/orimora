@@ -153,6 +153,11 @@
 				</div>
 			{/if}
 
+			<a href="/leaderboard" class="achievements-leaderboard-link">
+				<span aria-hidden="true">🏆</span>
+				{m.nav_leaderboard()}
+			</a>
+
 			{#if data.gamification.kaizen.total > 0}
 				<div class="kaizen-section">
 					<div class="kaizen-header">
@@ -576,6 +581,24 @@
 
 	.badge-more:hover {
 		text-decoration: underline;
+	}
+
+	.achievements-leaderboard-link {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: 44px;
+		padding-inline: var(--space-2);
+		border-radius: var(--radius-md);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--color-accent);
+		text-decoration: none;
+		transition: background var(--transition-fast);
+	}
+
+	.achievements-leaderboard-link:hover {
+		background: var(--color-bg-overlay);
 	}
 
 	/* ── Kaizen Score ── */

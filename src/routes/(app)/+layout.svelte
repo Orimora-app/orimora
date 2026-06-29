@@ -644,36 +644,9 @@
 			</a>
 		</nav>
 
-		{#if data.gamificationActive}
-			<div class="sidebar-footer">
-				<!-- XP/streak moved to the persistent topbar pill (cross-viewport,
-				     mobile-visible). The leaderboard stays as a sidebar nav entry. -->
-				<a
-					href="/leaderboard"
-					class="nav-item leaderboard-link"
-					aria-current={$page.url.pathname === '/leaderboard' ? 'page' : undefined}
-					onclick={closeDrawer}
-				>
-					<svg
-						width="14"
-						height="14"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						aria-hidden="true"
-					>
-						<rect x="18" y="3" width="4" height="18" /><rect
-							x="10"
-							y="8"
-							width="4"
-							height="13"
-						/><rect x="2" y="13" width="4" height="8" />
-					</svg>
-					{m.nav_leaderboard()}
-				</a>
-			</div>
-		{/if}
+		<!-- Gamification (XP/streak/level + leaderboard) is consolidated into the
+		     topbar pill → /home#achievements; nothing gamification-related lives in
+		     the sidebar anymore. -->
 
 		{#if data.storageStatus && (data.storageStatus.team.state === 'warn' || data.storageStatus.team.state === 'over')}
 			{@const storageHref = canClient(data.capabilities, 'settings.team_edit')
@@ -1182,17 +1155,6 @@
 		flex: 1;
 		min-height: 0;
 		overflow: hidden;
-	}
-
-	.sidebar-footer {
-		flex-shrink: 0;
-		border-top: 1px solid var(--color-border);
-		padding-bottom: var(--space-2);
-	}
-
-	.leaderboard-link {
-		margin: 0 var(--space-2);
-		font-size: var(--text-sm);
 	}
 
 	/* ── Storage quota badge (warn/over only) ──────────────────────────── */
