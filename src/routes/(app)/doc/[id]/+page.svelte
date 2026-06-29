@@ -356,7 +356,12 @@
 			docViewMode.syncTo(data.document.id, !!data.document.publishedAt);
 			zen.exit();
 			docSave.reset(data.document.id);
-			docPanel.close();
+			// The side-panel view (which tab is open / closed) is a GLOBAL, persisted
+			// preference — keep it across document navigation. Do NOT close here:
+			// closing fired the persist effect with `null` and wiped the saved tab for
+			// every document (the "new doc → closed, old doc now closed too" bug). The
+			// panel CONTENT is keyed on the document id below, so it reloads for the
+			// new doc while the panel stays open on the same tab.
 			pendingComment = null;
 			scrollToCommentId = null;
 			// NOTE: do NOT set `editorInstance = null` here.
@@ -940,79 +945,88 @@
 			{/each}
 		{/snippet}
 		{#snippet children()}
-			{#if panelView === 'toc'}
-				<div id="panel-tabpanel-toc" role="tabpanel" aria-labelledby="panel-tab-toc">
-					<TableOfContents editor={editorInstance} />
-				</div>
-			{:else if panelView === 'history'}
-				<div
-					id="panel-tabpanel-history"
-					role="tabpanel"
-					aria-labelledby="panel-tab-history"
-				>
-					<DocumentHistoryPanel
-						documentId={data.document.id}
-						oncompare={openEntryDiff}
-						oncomparecheckpoint={openCheckpointDiff}
-						onrestore={async () => {
-							await invalidate('app:document');
-							title = data.document.title ?? '';
-							editorMountKey++;
-						}}
-					/>
-				</div>
-			{:else if panelView === 'backlinks'}
-				<div
-					id="panel-tabpanel-backlinks"
-					role="tabpanel"
-					aria-labelledby="panel-tab-backlinks"
-					class="backlinks-panel"
-				>
-					{#if data.backlinks.length === 0}
-						<p class="backlinks-empty">{m.doc_backlinks_empty()}</p>
-					{:else}
-						<ul class="backlinks-list" role="list">
-							{#each data.backlinks as link (link.id)}
-								<li>
-									<a href="/doc/{link.id}" class="backlink-item">
-										<span class="backlink-emoji" aria-hidden="true">
-											{link.emoji ?? '📄'}
-										</span>
-										<span class="backlink-title">{link.title}</span>
-									</a>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
-			{:else if panelView === 'comments'}
-				<div
-					id="panel-tabpanel-comments"
-					role="tabpanel"
-					aria-labelledby="panel-tab-comments"
-				>
-					<CommentPanel
-						documentId={data.document.id}
-						currentUserId={data.user.id}
-						{pendingComment}
-						{scrollToCommentId}
-						onCancelPending={handleCancelPendingComment}
-						onDeleteMark={handleDeleteCommentMark}
-					/>
-				</div>
-			{/if}
+			<!-- Keyed on the document id so the panel content (comments/history/AI,
+			     which load on mount) refreshes when navigating to another doc, while
+			     the panel itself stays open on the same tab (global preference). -->
+			{#key data.document.id}
+				{#if panelView === 'toc'}
+					<div id="panel-tabpanel-toc" role="tabpanel" aria-labelledby="panel-tab-toc">
+						<TableOfContents editor={editorInstance} />
+					</div>
+				{:else if panelView === 'history'}
+					<div
+						id="panel-tabpanel-history"
+						role="tabpanel"
+						aria-labelledby="panel-tab-history"
+					>
+						<DocumentHistoryPanel
+							documentId={data.document.id}
+							oncompare={openEntryDiff}
+							oncomparecheckpoint={openCheckpointDiff}
+							onrestore={async () => {
+								await invalidate('app:document');
+								title = data.document.title ?? '';
+								editorMountKey++;
+							}}
+						/>
+					</div>
+				{:else if panelView === 'backlinks'}
+					<div
+						id="panel-tabpanel-backlinks"
+						role="tabpanel"
+						aria-labelledby="panel-tab-backlinks"
+						class="backlinks-panel"
+					>
+						{#if data.backlinks.length === 0}
+							<p class="backlinks-empty">{m.doc_backlinks_empty()}</p>
+						{:else}
+							<ul class="backlinks-list" role="list">
+								{#each data.backlinks as link (link.id)}
+									<li>
+										<a href="/doc/{link.id}" class="backlink-item">
+											<span class="backlink-emoji" aria-hidden="true">
+												{link.emoji ?? '📄'}
+											</span>
+											<span class="backlink-title">{link.title}</span>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
+				{:else if panelView === 'comments'}
+					<div
+						id="panel-tabpanel-comments"
+						role="tabpanel"
+						aria-labelledby="panel-tab-comments"
+					>
+						<CommentPanel
+							documentId={data.document.id}
+							currentUserId={data.user.id}
+							{pendingComment}
+							{scrollToCommentId}
+							onCancelPending={handleCancelPendingComment}
+							onDeleteMark={handleDeleteCommentMark}
+						/>
+					</div>
+				{/if}
 
-			<!-- AI stays mounted (hidden when inactive) so an in-flight stream and the
+				<!-- AI stays mounted (hidden when inactive) so an in-flight stream and the
 				 typed prompt survive switching to another tab. Other tabs use {#if}. -->
-			<div
-				id="panel-tabpanel-ai"
-				class="ai-tabpanel"
-				role="tabpanel"
-				aria-labelledby="panel-tab-ai"
-				hidden={panelView !== 'ai'}
-			>
-				<AiPanel editor={editorInstance} active={panelView === 'ai'} onClose={closePanel} />
-			</div>
+				<div
+					id="panel-tabpanel-ai"
+					class="ai-tabpanel"
+					role="tabpanel"
+					aria-labelledby="panel-tab-ai"
+					hidden={panelView !== 'ai'}
+				>
+					<AiPanel
+						editor={editorInstance}
+						active={panelView === 'ai'}
+						onClose={closePanel}
+					/>
+				</div>
+			{/key}
 		{/snippet}
 	</DocSidePanel>
 </div>
