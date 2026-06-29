@@ -7,11 +7,11 @@ import { invalidateRuleCache } from '$lib/server/gamification/gamification-confi
 import {
 	getTeamPointsExpiryDays,
 	getGamificationStats,
-	getLeaderboard,
 } from '$lib/server/gamification/gamification-queries';
 import {
 	getAllBadges,
 	getAllPointRules,
+	getGamificationUserOverview,
 	getTeamGamificationEnabled,
 	setTeamGamification,
 	setTeamGamificationPointsExpiry,
@@ -92,7 +92,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		await Promise.all([
 			getAllBadges(locals.db),
 			getGamificationStats(locals.db, teamId),
-			getLeaderboard(locals.db, teamId, 50),
+			getGamificationUserOverview(locals.db, teamId, 50),
 			getAllPointRules(locals.db),
 			getTeamGamificationEnabled(locals.db, teamId),
 			getTeamPointsExpiryDays(locals.db, teamId),

@@ -125,11 +125,13 @@ export async function getUserBadges(db: Db, userId: string) {
 export async function getLeaderboard(db: Db, teamId: string, limit = 20) {
 	const cfg = await getTeamConfig(db, teamId);
 	const totalXp = sum(pointEvents.points).as('total_xp');
+	// M-1: deliberately NOT selecting users.email — the leaderboard ships to every
+	// teammate, and a raw e-mail per row is PII the UI does not need (data
+	// minimisation). Nameless users get a neutral fallback label client-side.
 	return db
 		.select({
 			userId: pointEvents.userId,
 			name: users.name,
-			email: users.email,
 			totalXp,
 		})
 		.from(pointEvents)

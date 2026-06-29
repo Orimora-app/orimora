@@ -5,12 +5,38 @@
  * guarded tables go through their repositories; cache writes invalidate the
  * config caches. Depends on gamification-config for invalidation.
  */
-import { eq, and } from 'drizzle-orm';
-import { pointEvents, userBadges, badges, pointRules, teams } from '$lib/server/db/schema';
+import { eq, and, sum, desc } from 'drizzle-orm';
+import { pointEvents, userBadges, badges, pointRules, teams, users } from '$lib/server/db/schema';
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
 import { userRepository } from '$lib/server/repositories/userRepository';
 import { teamRepository } from '$lib/server/repositories/teamRepository';
-import { invalidateTeamConfigCache } from './gamification-config';
+import { invalidateTeamConfigCache, getTeamConfig, pointsExpiryWhere } from './gamification-config';
+
+/**
+ * Admin user overview for the gamification settings table. Unlike the public
+ * `getLeaderboard` (M-1: email-free), this includes `email` as an identifier —
+ * the page is gated by the `settings.gamification` capability and admins already
+ * see member emails in settings/members. Kept in the admin module so email never
+ * leaks into the public leaderboard read.
+ */
+export async function getGamificationUserOverview(db: Db, teamId: string, limit = 50) {
+	const cfg = await getTeamConfig(db, teamId);
+	const totalXp = sum(pointEvents.points).as('total_xp');
+	return db
+		.select({ userId: pointEvents.userId, name: users.name, email: users.email, totalXp })
+		.from(pointEvents)
+		.innerJoin(users, eq(pointEvents.userId, users.id))
+		.where(
+			and(
+				eq(pointEvents.teamId, teamId),
+				eq(users.gamificationOptOut, false),
+				pointsExpiryWhere(cfg.expiryDays)
+			)
+		)
+		.groupBy(pointEvents.userId, users.name, users.email)
+		.orderBy(desc(totalXp))
+		.limit(limit);
+}
 
 export async function getAllPointRules(db: Db) {
 	return db.select().from(pointRules).orderBy(pointRules.action);
@@ -136,12 +162,16 @@ export async function deleteBadge(db: Db, badgeId: string): Promise<boolean> {
 }
 
 export async function resetUserPoints(db: Db, userId: string, teamId: string): Promise<void> {
-	await db
-		.delete(pointEvents)
-		.where(and(eq(pointEvents.userId, userId), eq(pointEvents.teamId, teamId)));
-	await db
-		.delete(userBadges)
-		.where(and(eq(userBadges.userId, userId), eq(userBadges.teamId, teamId)));
+	// L-1: both deletes in one transaction — a mid-way failure must not leave
+	// points cleared but badges intact (Atomicity, db/CLAUDE.md M-4).
+	await db.transaction(async (tx) => {
+		await tx
+			.delete(pointEvents)
+			.where(and(eq(pointEvents.userId, userId), eq(pointEvents.teamId, teamId)));
+		await tx
+			.delete(userBadges)
+			.where(and(eq(userBadges.userId, userId), eq(userBadges.teamId, teamId)));
+	});
 }
 
 export async function adminAwardPoints(

@@ -92,7 +92,7 @@
 							{#if i === 0}🥇{:else if i === 1}🥈{:else if i === 2}🥉{:else}{i +
 									1}{/if}
 						</span>
-						<span class="user-name">{entry.name || entry.email}</span>
+						<span class="user-name">{entry.name || m.nav_unnamed_user()}</span>
 						<span class="user-xp">{Number(entry.totalXp ?? 0).toLocaleString()} XP</span
 						>
 					</li>
