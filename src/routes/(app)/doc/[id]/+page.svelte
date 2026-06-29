@@ -29,6 +29,7 @@
 	import type { CollaborationConnection } from '$lib/components/editor/collaboration-provider';
 	import type { PageData } from './$types';
 	import { DEFAULT_READING_WPM, estimateReadingMinutes } from '$lib/utils/reading-time';
+	import { classifyRelativeUpdate } from '$lib/utils/date';
 	import { isTextEntryTarget, rovingIndex } from '$lib/utils/keyboard';
 	import { zen } from '$lib/stores/zen.svelte';
 	import { DocViewMode } from '$lib/stores/viewMode.svelte';
@@ -417,6 +418,23 @@
 		}
 	}
 
+	/** Relative "updated …" label for the meta line under the title (moved out of
+	 *  the merged top bar). */
+	function formatUpdatedAt(date: Date | string): string {
+		const d = typeof date === 'string' ? new Date(date) : date;
+		const rel = classifyRelativeUpdate(Date.now(), d.getTime());
+		switch (rel.kind) {
+			case 'just_now':
+				return m.doc_updated_just_now();
+			case 'minutes':
+				return m.doc_updated_min_ago({ count: String(rel.count) });
+			case 'hours':
+				return m.doc_updated_hours_ago({ count: String(rel.count) });
+			case 'date':
+				return m.doc_updated_date({ date: d.toLocaleDateString() });
+		}
+	}
+
 	/**
 	 * Persists the document icon immediately (discrete action, not debounced).
 	 * Optimistic: updates local state first, reverts on failure. Invalidates
@@ -627,46 +645,32 @@
 			</div>
 		{/if}
 
-		<!-- Sticky breadcrumb bar. Sits at the top of .doc-page (outside the
-	     scroll container), so it always stays visible while the rest of
-	     the document scrolls. The conditional matches the header below
-	     it: if there's nothing to show (no breadcrumbs, no reading time,
-	     no collab-id), the bar is omitted entirely so the editor toolbar
-	     can take the visual top spot. -->
-		{#if data.breadcrumb.length > 0 || readingTimeLabel}
-			<div class="doc-sticky-bar" class:zen-hidden={zen.active}>
-				{#if data.breadcrumb.length > 0}
-					<nav class="breadcrumb" aria-label={m.doc_breadcrumb_label()}>
-						{#each data.breadcrumb as crumb, i (crumb.id)}
-							{#if i > 0}
-								<span class="breadcrumb-sep" aria-hidden="true">/</span>
-							{/if}
-							{#if crumb.type === 'collection'}
-								<a href="/home" class="breadcrumb-item breadcrumb-collection"
-									>{crumb.title}</a
-								>
-							{:else}
-								<a href="/doc/{crumb.id}" class="breadcrumb-item">{crumb.title}</a>
-							{/if}
-						{/each}
-						<span class="breadcrumb-sep" aria-hidden="true">/</span>
-						<span class="breadcrumb-current" aria-current="page"
-							>{title || m.doc_untitled()}</span
-						>
-					</nav>
-				{:else}
-					<span class="doc-sticky-bar__spacer" aria-hidden="true"></span>
-				{/if}
-				<PresenceAvatars provider={collabConnection?.provider ?? null} />
-				{#if readingTimeLabel}
-					<span
-						class="doc-reading-time"
-						title={m.doc_reading_time_title({ wpm: String(DEFAULT_READING_WPM) })}
-						>{readingTimeLabel}</span
+		<!-- Breadcrumb (+ live presence) — injected as the leftmost element of the
+	     merged top bar (DocMetaBar), which owns sticky positioning + zen hiding.
+	     Reading time/author moved to the meta line under the title. -->
+		{#snippet breadcrumbBar()}
+			{#if data.breadcrumb.length > 0}
+				<nav class="breadcrumb" aria-label={m.doc_breadcrumb_label()}>
+					{#each data.breadcrumb as crumb, i (crumb.id)}
+						{#if i > 0}
+							<span class="breadcrumb-sep" aria-hidden="true">/</span>
+						{/if}
+						{#if crumb.type === 'collection'}
+							<a href="/home" class="breadcrumb-item breadcrumb-collection"
+								>{crumb.title}</a
+							>
+						{:else}
+							<a href="/doc/{crumb.id}" class="breadcrumb-item">{crumb.title}</a>
+						{/if}
+					{/each}
+					<span class="breadcrumb-sep" aria-hidden="true">/</span>
+					<span class="breadcrumb-current" aria-current="page"
+						>{title || m.doc_untitled()}</span
 					>
-				{/if}
-			</div>
-		{/if}
+				</nav>
+			{/if}
+			<PresenceAvatars provider={collabConnection?.provider ?? null} />
+		{/snippet}
 
 		<!-- Page body. No internal scroll container — the surrounding
 	     .main-content (in (app)/+layout.svelte) is the sole scroll
@@ -688,9 +692,8 @@
 				{starred}
 				{starLoading}
 				{panelView}
-				updatedAt={data.document.updatedAt}
-				lastModifiedByName={data.document.lastModifiedByName}
 				backlinksCount={data.backlinks.length}
+				breadcrumb={breadcrumbBar}
 				{requestPublishChange}
 				{setViewMode}
 				{saveEmoji}
@@ -773,6 +776,19 @@
 					{/if}
 				</div>
 				<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
+				<div class="doc-metaline">
+					<span>{formatUpdatedAt(data.document.updatedAt)}</span>
+					{#if data.document.lastModifiedByName}
+						<span class="doc-metaline__sep" aria-hidden="true">·</span>
+						<span>{m.doc_updated_by({ name: data.document.lastModifiedByName })}</span>
+					{/if}
+					{#if readingTimeLabel}
+						<span class="doc-metaline__sep" aria-hidden="true">·</span>
+						<span title={m.doc_reading_time_title({ wpm: String(DEFAULT_READING_WPM) })}
+							>{readingTimeLabel}</span
+						>
+					{/if}
+				</div>
 			</div>
 		</div>
 
@@ -1145,12 +1161,12 @@
 		min-height: 100%;
 
 		/*
-		 * Sticky-offset for the editor toolbar: breadcrumb bar (36px) +
-		 * doc-meta bar (~40px) = 76px. Keeps the formatting toolbar
-		 * visible directly below both sticky bars when scrolled.
-		 * Mobile override below uses smaller values.
+		 * Sticky-offset for the editor toolbar: the single merged top bar is
+		 * 60px (matches the side-column heads), so the formatting toolbar parks
+		 * directly beneath it. Batch 3 will derive this from the bar's real
+		 * height (it wraps taller on mobile).
 		 */
-		--editor-sticky-top: 76px;
+		--editor-sticky-top: 60px;
 	}
 
 	/* Document shell grid: content column + collapsible right-panel column.
@@ -1199,52 +1215,37 @@
 		}
 	}
 
-	/* ── Sticky breadcrumb bar ──
-	   Sticks to the top of .main-content (the only scroll container).
-	   Height (36px desktop, 32px mobile) is mirrored in .doc-page's
-	   --editor-sticky-top custom property so the editor toolbar sticks
-	   right beneath it instead of overlapping. */
-	.doc-sticky-bar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3, 12px);
-		flex-shrink: 0;
-		padding: 8px 48px;
-		min-height: 36px;
-		/* Document-body tone — matches the meta bar + sidebar (one continuous surface). */
-		background: var(--color-bg);
-		/* Idea C (seamless top): no border — the top chrome reads as one beige
-		   field; the only surface boundary is where the document body (paper) begins. */
-		position: sticky;
-		top: 0;
-		z-index: var(--z-raised, 4);
-	}
-
-	.doc-sticky-bar__spacer {
-		flex: 1;
-		min-width: 0;
-	}
-
+	/* Breadcrumb — leftmost element of the merged top bar (DocMetaBar owns the
+	   bar's sticky/background). Stays on one line; the current title ellipsises
+	   instead of pushing the action cluster off the edge. */
 	.breadcrumb {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		gap: 2px;
-		flex: 1;
+		flex: 0 1 auto;
 		min-width: 0;
 		margin: 0;
 		font-size: 12px;
 		color: var(--color-text-tertiary, #9ca3af);
 	}
 
-	.doc-reading-time {
-		flex-shrink: 0;
+	/* Meta line under the title: relative updated time · author · reading time
+	   (moved out of the merged top bar). */
+	.doc-metaline {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 6px;
 		font-size: 12px;
 		line-height: 1.3;
 		color: var(--color-text-tertiary, #9ca3af);
-		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.doc-metaline__sep {
+		opacity: 0.6;
 	}
 
 	.breadcrumb-sep {
@@ -1765,15 +1766,12 @@
 	   36px). */
 	@media (max-width: 767px) {
 		.doc-page {
-			--editor-sticky-top: 68px; /* 32px breadcrumb + 36px meta */
+			/* Provisional — the merged bar wraps to ~2 rows on mobile; Batch 3 makes
+			   this offset track the bar's real height. */
+			--editor-sticky-top: 60px;
 		}
 
-		.doc-sticky-bar {
-			padding: 6px 12px;
-			min-height: 32px;
-		}
-
-		.doc-header {
+		.doc-header__inner {
 			padding: 16px 16px 8px;
 		}
 

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
 	import { zen } from '$lib/stores/zen.svelte';
-	import { classifyRelativeUpdate } from '$lib/utils/date';
 	import EmojiPicker from '$lib/components/ui/EmojiPicker.svelte';
 	import type { PanelView } from '$lib/stores/docPanel.svelte';
+	import type { Snippet } from 'svelte';
 
 	interface Props {
 		documentId: string;
@@ -16,9 +16,9 @@
 		starred: boolean;
 		starLoading: boolean;
 		panelView: PanelView | null;
-		updatedAt: string | Date;
-		lastModifiedByName?: string | null;
 		backlinksCount: number;
+		/** Breadcrumb (+ presence) rendered as the leftmost element of the bar. */
+		breadcrumb?: Snippet;
 		// Callbacks — business logic stays in the page.
 		requestPublishChange: (target: boolean) => void;
 		setViewMode: (next: boolean) => void;
@@ -44,9 +44,8 @@
 		starred,
 		starLoading,
 		panelView,
-		updatedAt,
-		lastModifiedByName = null,
 		backlinksCount,
+		breadcrumb,
 		requestPublishChange,
 		setViewMode,
 		saveEmoji,
@@ -67,21 +66,6 @@
 		actionsOpen = false;
 	}
 
-	function formatUpdatedAt(date: Date | string): string {
-		const d = typeof date === 'string' ? new Date(date) : date;
-		const rel = classifyRelativeUpdate(Date.now(), d.getTime());
-		switch (rel.kind) {
-			case 'just_now':
-				return m.doc_updated_just_now();
-			case 'minutes':
-				return m.doc_updated_min_ago({ count: String(rel.count) });
-			case 'hours':
-				return m.doc_updated_hours_ago({ count: String(rel.count) });
-			case 'date':
-				return m.doc_updated_date({ date: d.toLocaleDateString() });
-		}
-	}
-
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape' && actionsOpen) closeAllMenus();
 	}
@@ -100,6 +84,9 @@
 {/if}
 
 <div class="doc-meta" class:zen-hidden={zen.active}>
+	{#if breadcrumb}
+		{@render breadcrumb()}
+	{/if}
 	<div
 		class="segmented-toggle segmented-toggle--status"
 		role="group"
@@ -128,13 +115,6 @@
 			{m.doc_published_badge()}
 		</button>
 	</div>
-
-	<span class="updated-at">
-		{formatUpdatedAt(updatedAt)}
-		{#if lastModifiedByName}
-			<span class="updated-by">{m.doc_updated_by({ name: lastModifiedByName })}</span>
-		{/if}
-	</span>
 
 	<div
 		class="segmented-toggle segmented-toggle--view"
@@ -563,16 +543,27 @@
 		flex-direction: row;
 		gap: 12px;
 		padding: 8px 48px;
+		/* Match the 60px side-column heads (sidebar + right panel) so all three
+		   column heads share one baseline — the single, aligned topbar. */
+		min-height: 60px;
+		box-sizing: border-box;
 		font-size: 12px;
 		color: var(--text-secondary, #6b7280);
 		flex-shrink: 0;
-		justify-content: flex-end;
+		justify-content: flex-start;
 		position: sticky;
-		top: 36px; /* park directly below .doc-sticky-bar */
+		top: 0; /* the merged breadcrumb + actions bar is the top sticky element */
 		/* Keep --z-dropdown so the actions dropdown (.actions-menu) remains
 		   accessible above the side panel. */
 		z-index: var(--z-dropdown, 100);
 		background: var(--color-bg, #fff);
+	}
+
+	/* Pushes the action cluster (view toggle … panel button) to the right edge,
+	   leaving breadcrumb + status on the left. Replaces the old .updated-at auto
+	   margin (the updated/author text now lives in the meta line under the title). */
+	.segmented-toggle--view {
+		margin-left: auto;
 	}
 
 	.zen-hidden {
@@ -669,23 +660,6 @@
 
 	.segmented-option.active .segmented-dot--published {
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-success) 18%, transparent);
-	}
-
-	.updated-at {
-		margin-right: auto;
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-	}
-
-	.updated-by {
-		color: var(--text-secondary, #6b7280);
-		font-size: 12px;
-
-		&::before {
-			content: '·';
-			margin-right: 5px;
-		}
 	}
 
 	/* ── Generic meta bar button ── */
@@ -845,14 +819,10 @@
 			flex-wrap: wrap;
 			gap: var(--space-1, 4px);
 			padding: var(--space-2, 8px) var(--space-3, 12px);
-			top: 32px; /* smaller breadcrumb on mobile */
+			min-height: 0; /* allow the wrapped bar to size to its rows */
+			top: 0; /* merged bar is the top sticky element */
 			/* No overflow clip — the absolute dropdown menus must escape the bar. */
 			overflow: visible;
-		}
-
-		.updated-at,
-		.updated-by {
-			display: none;
 		}
 
 		.meta-btn {
