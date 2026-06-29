@@ -5,9 +5,16 @@
 
 	interface Props {
 		xp: number;
+		/**
+		 * Fire a level-up toast when the level increases. Default `false` so the
+		 * toast fires from exactly ONE instance — the persistent sidebar XpBar.
+		 * Other mounts (e.g. the leaderboard page) render the same bar without
+		 * duplicating the toast.
+		 */
+		notifyLevelUp?: boolean;
 	}
 
-	let { xp }: Props = $props();
+	let { xp, notifyLevelUp = false }: Props = $props();
 
 	const MAX_LEVEL = LEVEL_THRESHOLDS.length;
 	const level = $derived(xpToLevel(xp));
@@ -30,7 +37,7 @@
 			_prevLevel = level;
 			return;
 		}
-		if (level > _prevLevel) {
+		if (notifyLevelUp && level > _prevLevel) {
 			toast.success(m.gamification_level_up({ level: String(level) }), 5000);
 		}
 		_prevLevel = level;
@@ -78,8 +85,10 @@
 		font-weight: 700;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
-		color: var(--color-accent, #3b82f6);
-		background: rgba(59, 130, 246, 0.12);
+		/* Theme tokens, not hardcoded blue — follows the active palette (incl.
+		   the Orimora terracotta) and dark mode. */
+		color: var(--color-accent);
+		background: color-mix(in srgb, var(--color-accent) 12%, transparent);
 		padding: 1px 5px;
 		border-radius: 99px;
 		line-height: 1.5;
@@ -87,19 +96,23 @@
 
 	.xp-text {
 		font-size: 10px;
-		color: var(--color-text-tertiary, #9ca3af);
+		color: var(--color-text-tertiary);
 	}
 
 	.xp-track {
 		height: 4px;
-		background: var(--color-bg-secondary, #f3f4f6);
+		background: var(--color-bg-secondary);
 		border-radius: 99px;
 		overflow: hidden;
 	}
 
 	.xp-fill {
 		height: 100%;
-		background: linear-gradient(90deg, var(--color-accent, #3b82f6), #60a5fa);
+		background: linear-gradient(
+			90deg,
+			var(--color-accent),
+			color-mix(in srgb, var(--color-accent) 60%, white)
+		);
 		border-radius: 99px;
 		transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 	}

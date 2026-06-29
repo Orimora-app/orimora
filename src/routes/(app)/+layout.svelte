@@ -641,7 +641,7 @@
 		{#if data.gamificationActive}
 			<div class="sidebar-footer">
 				<div class="sidebar-gamification">
-					<XpBar xp={data.xp ?? 0} />
+					<XpBar xp={data.xp ?? 0} notifyLevelUp />
 					{#if (data.streak ?? 0) > 0}
 						<span
 							class="sidebar-streak"
