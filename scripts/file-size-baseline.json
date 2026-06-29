@@ -39,7 +39,7 @@
 		"src/lib/utils/markdown.ts": 612,
 		"src/routes/(app)/+layout.svelte": 1314,
 		"src/routes/(app)/doc/[id]/+page.svelte": 1737,
-		"src/routes/(app)/home/+page.svelte": 856,
+		"src/routes/(app)/home/+page.svelte": 860,
 		"src/routes/(app)/notifications/+page.svelte": 572,
 		"src/routes/(app)/search/+page.svelte": 844,
 		"src/routes/(app)/settings/+layout.svelte": 707,

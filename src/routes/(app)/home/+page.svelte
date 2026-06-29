@@ -584,9 +584,13 @@
 	}
 
 	.achievements-leaderboard-link {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
+		justify-content: center;
 		gap: var(--space-1);
+		width: fit-content;
+		margin-inline: auto;
+		margin-block-start: var(--space-4);
 		min-height: 44px;
 		padding-inline: var(--space-2);
 		border-radius: var(--radius-md);
