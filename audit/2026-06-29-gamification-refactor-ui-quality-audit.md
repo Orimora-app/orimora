@@ -18,6 +18,20 @@
 
 HIGH (sofort) · MEDIUM (vor nächstem Release) · LOW (Backlog) · INFORMATIONAL (Notiz).
 
+## Remediation-Status (2026-06-29, alle am selben Tag behoben)
+
+- **M-1 — behoben:** `getLeaderboard` E-Mail-frei; Admin-Tabelle nutzt dedizierte
+  `getGamificationUserOverview`. Fallback `nav_unnamed_user`.
+- **L-1 — behoben:** `resetUserPoints` in einer Transaktion.
+- **L-2 — behoben:** In-Process-Throttle (1h) für `daily_active` im Hook.
+- **L-3 — behoben:** Streak einmal post-insert + an `evaluateBadges` übergeben; XP exakt abgeleitet.
+- **L-4 — behoben:** `--editor-sticky-top` dynamisch aus der gemessenen Balkenhöhe (ResizeObserver).
+- **I-1 / I-4 — behoben:** `calculateStreak` nach `gamification-config` verschoben; toter Kommentar weg.
+- **I-2 — akzeptiert:** Multi-Instance-Cache-Staleness durch 60s-TTL begrenzt, bewusst.
+- **I-3 — bestätigt:** Event-Bus-Warn ist korrekt non-fatal, keine Änderung nötig.
+
+14 Gamification-Tests grün, svelte-check 0 Fehler, `yarn lint` + `build` grün.
+
 ---
 
 ## Findings
