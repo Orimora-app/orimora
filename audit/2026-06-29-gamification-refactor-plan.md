@@ -108,7 +108,9 @@ Kein Re-Export-Barrel (Projektregel); Importstellen direkt umhängen.
 > PR-6 ✅ (`98cfaa5`), PR-5 ✅ (`9261f75`). **PR-4 herabgestuft/übersprungen** — sein Hauptargument
 > („kein Award vergessen") ist durch das PR-1-Gate bereits gelöst; die Bus/Award-Dopplung existiert
 > nur in 3 Routen mit route-spezifischer Koordination, eine generische Naht wäre dort eine
-> schlechtere Abstraktion. **Offen: PR-7** (stdio-MCP-Events, E-1, separater Track). Reihenfolge
+> schlechtere Abstraktion. **PR-7 teilweise:** fail-loud-Guard für die leere Registry umgesetzt
+> (macht den E-1-Verlust sichtbar); der eigentliche stdio-Event-RPC bleibt offen als eigener,
+> designter PR (sicherheitssensibel — neuer auth'd RPC, der Webhooks/Push auslöst). Reihenfolge
 > wurde wert-/risikogetrieben angepasst (PR-6 vor PR-4/5 vorgezogen, da es das gemeldete
 > Streak-Symptom S-1 behebt). `service.ts` als Datei entfällt; 4 Module statt 5 (Notify-Dispatch
 > bewusst in die Engine gefaltet — einziger Aufrufer).

@@ -114,11 +114,29 @@ export interface EventBus {
 /** Creates a fresh, isolated EventBus. Use this for tests. */
 export function createBus(): EventBus {
 	const registry = new Map<string, Subscriber>();
+	let warnedEmptyRegistry = false;
 
 	return {
 		emit(event) {
 			const correlationId = randomUUID();
 			const handlers = [...registry.values()];
+
+			// E-1 (audit/2026-06-29-gamification-events-notifications-audit.md): emitting
+			// into a process with NO subscribers is silent data loss — outbound webhooks /
+			// push / git-mirror never fire. This legitimately happens in the stdio-MCP
+			// process (no subscribers registered there); until those write paths are
+			// routed through the app via RPC, make the gap LOUD instead of invisible.
+			// Warn once per process to flag the misconfiguration without log spam.
+			if (handlers.length === 0 && !warnedEmptyRegistry) {
+				warnedEmptyRegistry = true;
+				logger.warn(
+					'EventBus: event emitted with no subscribers registered (events dropped)',
+					{
+						eventType: event.type,
+						teamId: event.teamId,
+					}
+				);
+			}
 
 			void Promise.allSettled(
 				handlers.map(async (sub) => {

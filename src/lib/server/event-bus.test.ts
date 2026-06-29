@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createBus, type AppEvent, type Subscriber } from './event-bus';
+import { logger } from '$lib/server/logger';
 
 // Minimal DB stub — EventBus only passes db through to subscribers
 const db = {} as Parameters<Subscriber>[0]['db'];
@@ -104,6 +105,33 @@ describe('EventBus', () => {
 
 			bus.emit({ type: 'collection.created', ...baseEvent });
 			await vi.waitFor(() => expect(safe).toHaveBeenCalledOnce());
+		});
+	});
+
+	describe('empty registry (fail-loud, E-1)', () => {
+		it('warns ONCE when emitting into a bus with no subscribers (silent-loss guard)', () => {
+			const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+			try {
+				const bus = createBus();
+				bus.emit({ type: 'document.created', ...baseEvent });
+				bus.emit({ type: 'document.deleted', ...baseEvent });
+				expect(warn).toHaveBeenCalledTimes(1);
+				expect(String(warn.mock.calls[0]![0])).toMatch(/no subscribers/i);
+			} finally {
+				warn.mockRestore();
+			}
+		});
+
+		it('does NOT warn when at least one subscriber is registered', () => {
+			const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+			try {
+				const bus = createBus();
+				bus.registerSubscriber('x', vi.fn());
+				bus.emit({ type: 'document.created', ...baseEvent });
+				expect(warn).not.toHaveBeenCalled();
+			} finally {
+				warn.mockRestore();
+			}
 		});
 	});
 

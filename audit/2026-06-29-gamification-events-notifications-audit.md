@@ -174,6 +174,13 @@ Der stdio-MCP-Prozess (`src/mcp-server/index.ts`, `yarn mcp`, Claude Desktop/Cur
 create/publish/delete im App-Prozess emittieren. Zusätzlich billig & unabhängig: `emit` **fail-loud** machen —
 einmal pro Prozess warnen, wenn ein nicht-internes Event in eine leere Registry läuft.
 
+**Status (PR-7, teilweise):** Der **fail-loud-Guard ist umgesetzt** (`event-bus.ts`: `emit` warnt einmal
+pro Prozess bei leerer Registry; Test in `event-bus.test.ts`) — der Verlust ist damit **sichtbar** statt
+still. Der **eigentliche Fix (stdio-Events über einen App-RPC) ist bewusst offen**: ein neuer interner
+RPC, der ausgehende Webhooks/Push auslöst, ist sicherheitssensibel (Auth-Re-Check wie bei body-command)
+und gehört — wie der Body-Pfad — in eine eigene Design-/Threat-Doc, nicht in einen Ad-hoc-Schnellschuss.
+Empfohlen als eigener, designter PR.
+
 ### E-2 (MEDIUM) — Verlustfenster zwischen `emit` und `enqueue`, ohne Retry
 
 `push-auto-send` und `git-mirror` machen **vor** dem BullMQ-Enqueue einen DB-`SELECT` (Opt-Ins bzw.
