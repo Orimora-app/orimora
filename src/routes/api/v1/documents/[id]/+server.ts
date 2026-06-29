@@ -12,12 +12,8 @@ import {
 	toServiceActor,
 	mapAppError,
 } from '$lib/server/api-helpers';
-import {
-	findDocument,
-	deleteDocument,
-	renameDocument,
-	updateDocument,
-} from '$lib/server/services/documents';
+import { deleteDocument, renameDocument, updateDocument } from '$lib/server/services/documents';
+import { findDocument } from '$lib/server/services/document-queries';
 import {
 	canReadDocument,
 	assertResourceAccess,

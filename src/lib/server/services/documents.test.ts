@@ -2,13 +2,6 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { eq, and, asc, isNull } from 'drizzle-orm';
 import {
 	createDocument,
-	findDocument,
-	listDocuments,
-	listDocumentsPaginated,
-	countDocuments,
-	listDeletedDocuments,
-	listArchivedDocuments,
-	listSidebarDocuments,
 	archiveDocument,
 	unarchiveDocument,
 	deleteDocument,
@@ -18,8 +11,17 @@ import {
 	togglePublish,
 	updateDocument,
 	copyDocument,
-	type DocumentListCursor,
 } from './documents';
+import {
+	findDocument,
+	listDocuments,
+	listDocumentsPaginated,
+	countDocuments,
+	listDeletedDocuments,
+	listArchivedDocuments,
+	listSidebarDocuments,
+	type DocumentListCursor,
+} from './document-queries';
 import {
 	listActiveDescendantIds,
 	reorderDocument,

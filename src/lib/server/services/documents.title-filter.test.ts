@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { documents } from '$lib/server/db/schema';
-import { listDocuments, countDocuments } from './documents';
+import { listDocuments, countDocuments } from './document-queries';
 
 describe('listDocuments title filter (O1)', () => {
 	const { getDb } = useTestTransaction();

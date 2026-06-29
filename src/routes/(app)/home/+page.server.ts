@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { listDocuments } from '$lib/server/services/documents';
+import { listDocuments } from '$lib/server/services/document-queries';
 import { getRecentDocuments } from '$lib/server/services/views';
 import { getUserXP, calculateStreak, getUserBadges } from '$lib/server/gamification/service';
 import { calculateKaizenScore, type KaizenScore } from '$lib/server/gamification/kaizen';

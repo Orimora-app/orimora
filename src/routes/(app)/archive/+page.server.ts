@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { listArchivedDocuments, unarchiveDocument } from '$lib/server/services/documents';
+import { unarchiveDocument } from '$lib/server/services/documents';
+import { listArchivedDocuments } from '$lib/server/services/document-queries';
 import { can } from '$lib/server/policies';
 import {
 	capabilityUserFromLocals,

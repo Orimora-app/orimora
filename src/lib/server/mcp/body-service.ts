@@ -15,7 +15,8 @@
 import type { Server } from '@hocuspocus/server';
 import type { DbOrTx } from '$lib/server/db';
 import type { ServiceActor } from '$lib/server/services/access-control';
-import { findDocument, saveDocumentContent } from '$lib/server/services/documents';
+import { saveDocumentContent } from '$lib/server/services/documents';
+import { findDocument } from '$lib/server/services/document-queries';
 import { hasCollabState } from '$lib/server/collaboration/collab-state';
 import {
 	replaceDocumentBody,

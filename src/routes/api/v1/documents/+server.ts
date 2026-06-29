@@ -6,13 +6,8 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { json } from '@sveltejs/kit';
 import { requireUser, requireApiOrCapability, mapAppError } from '$lib/server/api-helpers';
-import {
-	listDocuments,
-	countDocuments,
-	createDocument,
-	togglePublish,
-	findDocument,
-} from '$lib/server/services/documents';
+import { createDocument, togglePublish } from '$lib/server/services/documents';
+import { listDocuments, countDocuments, findDocument } from '$lib/server/services/document-queries';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';
 import { markdownToTiptapJson, tiptapJsonToMarkdown } from '$lib/utils/markdown';

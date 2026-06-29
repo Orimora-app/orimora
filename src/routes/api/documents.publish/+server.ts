@@ -9,7 +9,8 @@ import {
 	toServiceActor,
 	mapAppError,
 } from '$lib/server/api-helpers';
-import { findDocument, togglePublish } from '$lib/server/services/documents';
+import { togglePublish } from '$lib/server/services/documents';
+import { findDocument } from '$lib/server/services/document-queries';
 import { awardPoints } from '$lib/server/gamification/service';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';

@@ -2,11 +2,11 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { requirePageUser, toServiceActor, mapAppError } from '$lib/server/api-helpers';
 import {
-	listDeletedDocuments,
 	restoreDocument,
 	permanentlyDeleteDocument,
 	emptyTrash,
 } from '$lib/server/services/documents';
+import { listDeletedDocuments } from '$lib/server/services/document-queries';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requirePageUser(locals, url);

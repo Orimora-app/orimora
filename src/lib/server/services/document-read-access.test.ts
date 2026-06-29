@@ -21,7 +21,8 @@ import {
 } from './access-control';
 import { makeTestActor } from '../../../tests/helpers/db';
 import { createCollection } from './collections';
-import { createDocument, listDocuments, countDocuments } from './documents';
+import { createDocument } from './documents';
+import { listDocuments, countDocuments } from './document-queries';
 import { moveDocument } from './document-tree';
 import { trackDocumentView, getRecentDocuments } from './views';
 import { setPermission } from './permissions';

@@ -16,6 +16,13 @@
     - **Repo-Boundary-Gate:** `documents` ist **keine** bewachte Tabelle (bewacht: users/teams/notifications/apiKeys/apiKeyOwnershipTransfers). Direkte `db.insert/update/delete(documents)` sind erlaubt → Extraktion berührt das Gate nicht.
     - **File-Size-Ratchet:** Baseline 1877. Extraktion senkt sie real (Gegenstück zu H-2/H-3 aus dem Vor-Audit).
 
+> **Leitlinie (wichtig):** Die Zeilenzahl ist ein **Warnsignal, kein Ziel.** „< 1700" bedeutet
+> nicht „passt, fertig". Das eigentliche Ziel ist **Trennung der Verantwortlichkeiten**,
+> einzeln verständliche/transparente Methoden und klare Modulgrenzen (SoC/DRY) — also
+> wartbare Struktur. Jede Extraktion wird daran gemessen, ob sie einen kohäsiven, gut
+> dokumentierten Baustein schafft, nicht ob sie eine Zahl senkt. Mängel werden beim
+> Herauslösen mitbehoben (nicht nur verschoben).
+
 ---
 
 ## 2. Architektur-Karte (Cluster + interne Kopplung)
@@ -80,8 +87,8 @@ Der interne Aufrufgraph ist **flach** (max. Tiefe 2). Cluster:
 
 Ziel `documents.ts < ~1700` ist mit **einem** Schnitt erreichbar; sinnvoll sind aber mehrere kohäsive Module, die die Datei auf **~1000** Zeilen Kern bringen. Reihenfolge nach Wert/Enabling/Risiko:
 
-1. **`document-tree.ts`** (~360 Z., **zuerst** — löst die Cluster-Verflechtung): die Tree-Primitiven `listActiveDescendantIds`, `isAncestor`, `propagateCollectionToDescendants`, `renumberSiblings` **plus** die Operationen `moveDocument`, `reorderDocument`. `deleteDocument` (bleibt im Kern) importiert `listActiveDescendantIds`, `copyDocument` importiert `isAncestor` von hier. **Gleichzeitig D-1 fixen** (reorderDocument auf ServiceActor+assertResourceAccess) und intern `reorderDocument` in into/before-after splitten (SoC). Risiko: mittel (dichtester Code, aber eigenständig + gut testbar; Tests bestehen). → ~1500.
-2. **`document-queries.ts`** (~240 Z.): der ganze Read-Cluster + `buildActiveDocumentsWhere`/`buildCursorWhere` + Read-Typen. Größter sauberer Gate-Gewinn. **Achtung:** Soft-Delete-Gate scannt die neue Datei → `deletedAt`-Filter mitnehmen; **D-3 beim Umzug** mit schließen. `findDocument` hat 15 Importstellen → mechanische Import-Updates (kein Re-Export-Barrel; das Projekt verbietet Barrels für interne Module). Risiko: niedrig (reine Reads), aber breite Import-Churn. → ~1260.
+1. ✅ **`document-tree.ts`** (~360 Z., **zuerst** — löst die Cluster-Verflechtung): die Tree-Primitiven `listActiveDescendantIds`, `isAncestor`, `propagateCollectionToDescendants`, `renumberSiblings` **plus** die Operationen `moveDocument`, `reorderDocument`. `deleteDocument` (bleibt im Kern) importiert `listActiveDescendantIds`, `copyDocument` importiert `isAncestor` von hier. **Gleichzeitig D-1 fixen** (reorderDocument auf ServiceActor+assertResourceAccess) und intern `reorderDocument` in into/before-after splitten (SoC). Risiko: mittel (dichtester Code, aber eigenständig + gut testbar; Tests bestehen). → ~1500. **Erledigt** (`028346a`): 465 Z. neues Modul, D-1 geschlossen, documents.ts → 1464.
+2. ✅ **`document-queries.ts`** (~240 Z.): der ganze Read-Cluster + `buildActiveDocumentsWhere`/`buildCursorWhere` + Read-Typen. Größter sauberer Gate-Gewinn. **Achtung:** Soft-Delete-Gate scannt die neue Datei → `deletedAt`-Filter mitnehmen; **D-3 beim Umzug** mit schließen. `findDocument` hat 15 Importstellen → mechanische Import-Updates (kein Re-Export-Barrel; das Projekt verbietet Barrels für interne Module). Risiko: niedrig (reine Reads), aber breite Import-Churn. → ~1260. **Erledigt**: 498 Z. kohäsives Read-Modul (Count/Sidebar/List/Paginated/Trash/Archive/Find/Children), D-3 geschlossen (`resolveDocumentReadFilter` in den Sidebar-/Trash-/Archive-Readern), `findDocument`-No-Authz-Vertrag (D-4) am Modul dokumentiert, ~22 Importstellen umgehängt, documents.ts → 959.
 3. **`document-copy.ts`** (~185 Z.): `duplicateDocument` + `copyDocument` (importiert `isAncestor` aus document-tree). **D-5 mitfixen.** Risiko: niedrig. → ~1075.
 4. **`document-cleanup.ts`** (~22 Z.) + **`document-breadcrumb.ts`** (~85 Z.): triviale, koppungsfreie Schnitte. Risiko: minimal. → ~970.
 

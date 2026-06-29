@@ -4,7 +4,7 @@ import {
 	listDocumentsPaginated,
 	listDeletedDocuments,
 	type DocumentListCursor,
-} from '$lib/server/services/documents';
+} from '$lib/server/services/document-queries';
 import {
 	paginationQueryShape,
 	decodeCursor,

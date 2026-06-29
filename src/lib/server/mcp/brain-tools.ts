@@ -26,7 +26,8 @@ import {
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
 } from '$lib/server/collaboration/collab-state';
 import type { McpBodyService } from '$lib/server/mcp/body-service';
-import { createDocument, listDocuments } from '$lib/server/services/documents';
+import { createDocument } from '$lib/server/services/documents';
+import { listDocuments } from '$lib/server/services/document-queries';
 import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
 import {
 	emitDocumentCreated,

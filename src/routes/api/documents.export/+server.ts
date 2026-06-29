@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { requireAuth, parseQuery } from '$lib/server/api-helpers';
-import { findDocument } from '$lib/server/services/documents';
+import { findDocument } from '$lib/server/services/document-queries';
 import { canReadDocument } from '$lib/server/services/access-control';
 import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
 import { error } from '@sveltejs/kit';

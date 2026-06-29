@@ -5,7 +5,7 @@ import { teams } from '$lib/server/db/schema';
 import { countUnread } from '$lib/server/services/notifications';
 import { listCollections } from '$lib/server/services/collections';
 import { getUserGroupIds } from '$lib/server/services/groups';
-import { listSidebarDocuments, type SidebarDocument } from '$lib/server/services/documents';
+import { listSidebarDocuments, type SidebarDocument } from '$lib/server/services/document-queries';
 import { listVisibleTags, listAllCollectionTagsForTeam } from '$lib/server/services/tags';
 import { listStars } from '$lib/server/services/stars';
 import { listPins } from '$lib/server/services/pins';

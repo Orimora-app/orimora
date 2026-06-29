@@ -6,7 +6,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { requireApiOrCapability, mapAppError } from '$lib/server/api-helpers';
-import { findDocument, restoreDocument } from '$lib/server/services/documents';
+import { restoreDocument } from '$lib/server/services/documents';
+import { findDocument } from '$lib/server/services/document-queries';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';
 import {

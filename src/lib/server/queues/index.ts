@@ -372,7 +372,7 @@ export function startWorkers(): void {
 				const { webhookId, url, teamId, documentId, actorId } =
 					job.data as DebouncedDocUpdateJob;
 
-				const { findDocument } = await import('../services/documents');
+				const { findDocument } = await import('../services/document-queries');
 				const { buildDocumentModel, loadWebhookSecretById } =
 					await import('../services/webhooks');
 				const db = getDb();

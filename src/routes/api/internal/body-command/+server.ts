@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { requireUser, mapAppError } from '$lib/server/api-helpers';
 import { isMcpEnabled } from '$lib/server/services/teams';
 import { hasScope } from '$lib/server/services/api-keys';
-import { findDocument } from '$lib/server/services/documents';
+import { findDocument } from '$lib/server/services/document-queries';
 import { serviceActorForApiKey } from '$lib/server/services/access-control';
 import {
 	loadAccessMap,

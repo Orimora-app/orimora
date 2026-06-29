@@ -15,7 +15,7 @@ import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
 import { slugify } from '$lib/utils/slug';
 import { logger } from '$lib/server/logger';
 import { assertResourceAccess, AccessDeniedError, type ServiceActor } from './access-control';
-import { findDocument } from './documents';
+import { findDocument } from './document-queries';
 import { signPayload, deliverWebhook } from './webhooks';
 import { auditBestEffort } from './audit';
 

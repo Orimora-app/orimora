@@ -12,16 +12,14 @@ import type { DbOrTx } from '$lib/server/db';
 import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
 import { searchDocuments } from '$lib/server/services/search';
 import {
-	listDocuments,
-	findDocument,
 	getDocumentBreadcrumb,
-	countDocuments,
 	createDocument,
 	updateDocument,
 	deleteDocument,
 	copyDocument,
 	restoreDocument,
 } from '$lib/server/services/documents';
+import { listDocuments, findDocument, countDocuments } from '$lib/server/services/document-queries';
 import { moveDocument } from '$lib/server/services/document-tree';
 import {
 	DOCUMENT_IS_COLLABORATIVE,

@@ -9,7 +9,8 @@ import {
 	logAuditFromEvent,
 } from '$lib/server/api-helpers';
 import { DeleteDocumentSchema } from '$lib/server/schemas/documents';
-import { deleteDocument, findDocument } from '$lib/server/services/documents';
+import { deleteDocument } from '$lib/server/services/documents';
+import { findDocument } from '$lib/server/services/document-queries';
 import { buildDocumentModel } from '$lib/server/services/webhooks';
 import { bus } from '$lib/server/event-bus';
 
