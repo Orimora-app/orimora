@@ -11,7 +11,7 @@ Severity reflects user/operational impact, not effort.
 | TD-3 | Attachment GC does not protect history-only image refs   | Low      | Open            |
 | TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Fixed (06-29)   |
 | TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Fixed (06-29)   |
-| TD-6 | dev:main back-merge commits break release-please         | Medium   | Open            |
+| TD-6 | dev:main back-merge commits break release-please         | Medium   | Fixed (06-29)   |
 
 ---
 
@@ -277,7 +277,14 @@ Small. Priority **medium** (it's a plainly-wrong API response).
 
 ## TD-6 — The dev:main back-merge workflow breaks release-please auto-detection
 
-**Opened:** 2026-06-29 · **Status:** Open · **Severity:** Medium
+**Opened:** 2026-06-29 · **Status:** Fixed (2026-06-29) · **Severity:** Medium
+
+> **Resolution (2026-06-29):** (1) the Git workflow in root `CLAUDE.md` now
+> **rebases** `dev` onto `origin/main` (`--force-with-lease`) instead of merging, so
+> `main` stays linear and release-please only ever sees conventional commits; (2)
+> `release-please-action` pinned back to **@v4** in the workflow (the v5 bump produced
+> the broken 1.0.0 run); (3) dependabot now ignores the v5+ major until it's verified
+> on a linear-history release. The "verify v5" item below remains the open follow-up.
 
 ### What
 

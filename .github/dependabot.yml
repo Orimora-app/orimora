@@ -125,6 +125,12 @@ updates:
           actions-docker:
               patterns:
                   - 'docker/*'
+      ignore:
+          # TD-6: the v4→v5 major broke our release (mis-computed 1.0.0, no tag).
+          # Pinned to v4 in release-please.yml; block the auto-major until v5 is
+          # verified on a linear-history release.
+          - dependency-name: 'googleapis/release-please-action'
+            update-types: ['version-update:semver-major']
       labels:
           - 'dependencies'
           - 'ci'

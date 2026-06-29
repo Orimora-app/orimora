@@ -81,16 +81,20 @@ Debugging, Security-relevante Logik, Trade-off-Analyse), den User **aktiv inform
 2. Atomare Commits auf `dev` (eine Änderung pro Commit).
 3. Push immer auf `dev`: `git push origin dev`.
 4. `main` wird **ausschließlich** via `git push origin dev:main` aktualisiert – erst nachdem
-   `dev` vollständig mit `origin/main` gemergt wurde:
+   `dev` **linear auf `origin/main` rebased** wurde. **Rebase, kein Merge** (TD-6):
+   release-please committet selbst auf `main` (Release-Commits); ein `git merge origin/main`
+   erzeugt dann einen nicht-konventionellen Merge-Commit, an dem release-please erstickt
+   (parst 0 Commits → kein Release). Rebase hält die History linear:
     ```bash
     git fetch origin
-    git merge origin/main      # main in dev integrieren
-    git push origin dev        # dev aktualisieren
-    git push origin dev:main   # main fast-forward auf dev
+    git rebase origin/main                 # dev linear auf main aufsetzen (KEIN Merge-Commit)
+    git push --force-with-lease origin dev # dev nach Rebase neu schreiben (dev ist Solo-Branch)
+    git push origin dev:main               # main fast-forward auf dev (linear)
     ```
 5. Vor jedem `dev:main`-Push: `git log --oneline origin/main..origin/dev` zeigt Commits,
    `git log --oneline origin/dev..origin/main` ist leer (kein non-fast-forward).
-6. **Keine** Force-Pushes auf `main` – niemals.
+6. **Keine** Force-Pushes auf `main` – niemals. `--force-with-lease` ist **nur** für den
+   Rebase von `dev` erlaubt (Solo-Branch), nie für `main`.
 
 ### Versionierung (SemVer)
 

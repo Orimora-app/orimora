@@ -28,7 +28,11 @@ jobs:
     release-please:
         runs-on: ubuntu-latest
         steps:
-            - uses: googleapis/release-please-action@v5
+            # Pinned to v4 (TD-6): the v4→v5 bump (PR #22) coincided with a broken
+            # run that mis-computed a 1.0.0 major bump from a 0.1.0-beta prerelease
+            # base and produced no tag. v4 cut beta.22–25 cleanly. Re-evaluate v5 on
+            # a linear-history release before adopting (dependabot ignores its major).
+            - uses: googleapis/release-please-action@v4
               with:
                   token: ${{ secrets.GITHUB_TOKEN }}
                   # config-file / manifest-file default to release-please-config.json
