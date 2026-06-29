@@ -13,6 +13,30 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.25] — 2026-06-29
+
+### Added
+
+- **Gamification at a glance in the top bar** — your current streak, level and XP now appear as a compact pill in the top bar across the whole app, linking straight to the achievements section on the home page (previously the XP bar lived only in the sidebar).
+- **Reworked document header** — the breadcrumb and all document actions (publish status, read/edit, icon, focus mode, the actions menu and the panel toggle) are merged into a single, aligned top bar. The publish status is now a clear dropdown, long titles wrap instead of being cut off, the document icon hangs in the margin so the title stays flush, and the action labels collapse to icons automatically when space gets tight.
+
+### Changed
+
+- **Document view visual refresh** — the document now sits on the light “paper” surface while the surrounding chrome (sidebar, top bar, side panel) shares one calm tone, so the document is clearly framed. Sub-documents sit in a bordered container, the required-reading bar and the version-compare view adopt the matching surfaces, and the top region reads as one seamless band.
+- **Gamification reliability hardened** — point awards are now atomic and race-safe (no double awards, no orphaned badges), badge bonus XP is granted exactly once, and the point actions that had silently stopped firing are wired up again — so streak, level-up and milestone notifications work as intended. Internally the engine was split into focused modules and the daily-activity award no longer hits the database on every page navigation.
+- **Leaderboard moved into the home achievements hub** — rankings, your badges and your progress now live on the home page instead of a separate route.
+
+### Fixed
+
+- **The right side panel remembers its state** — its open/closed state and active tab now persist across document navigation, and entering focus mode closes it cleanly.
+- **No more theme flash on load** — the colour palette, typography and team branding are applied before first paint, eliminating the brief flash of the default theme.
+- **Inflated badge counts corrected** — a data cleanup removes stray “Expiry Test” badges that had leaked into the global badge set and were padding everyone’s badge totals.
+- Assorted Orimora-theme polish — comment buttons use the palette accent on hover (no longer blue), and hardcoded colour fallbacks were replaced with theme tokens.
+
+### Security
+
+- **The leaderboard no longer exposes teammates’ e-mail addresses** — the data sent to the browser dropped the e-mail field it never displayed; users without a name now show a neutral label. (The capability-gated admin gamification tools still resolve e-mail for user management.)
+
 ## [0.1.0-beta.24] — 2026-06-29
 
 ### Added
