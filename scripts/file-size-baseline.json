@@ -2,7 +2,7 @@
 	"files": {
 		"src/hooks.server.ts": 669,
 		"src/lib/components/doc/DocMetaBar.svelte": 957,
-		"src/lib/components/doc/NestedDocuments.svelte": 507,
+		"src/lib/components/doc/NestedDocuments.svelte": 521,
 		"src/lib/components/editor/AiPanel.svelte": 967,
 		"src/lib/components/editor/CommentPanel.svelte": 1175,
 		"src/lib/components/editor/DocumentHistoryDiff.svelte": 968,

@@ -77,81 +77,125 @@
 	class:nested-docs--list={mode === 'list'}
 	aria-label={m.nested_docs_title()}
 >
-	<header class="nested-docs__header">
-		<h2 class="nested-docs__heading">
-			{#snippet iconNested()}
-				<svg
-					width="14"
-					height="14"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
+	<div class="nested-docs__frame">
+		<header class="nested-docs__header">
+			<h2 class="nested-docs__heading">
+				{#snippet iconNested()}
+					<svg
+						width="14"
+						height="14"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+						<polyline points="14 2 14 8 20 8" />
+						<line x1="8" y1="13" x2="16" y2="13" />
+						<line x1="8" y1="17" x2="11" y2="17" />
+					</svg>
+				{/snippet}
+				{@render iconNested()}
+				{m.nested_docs_title()}
+				{#if documents.length > 0}
+					<span class="nested-docs__count" aria-label="({documents.length})"
+						>{documents.length}</span
+					>
+				{/if}
+			</h2>
+
+			{#if canWrite}
+				<button
+					class="nested-docs__add-btn"
+					onclick={createChild}
+					disabled={creating}
+					type="button"
+					title={m.nested_docs_new()}
+					aria-label={m.nested_docs_new()}
 				>
-					<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-					<polyline points="14 2 14 8 20 8" />
-					<line x1="8" y1="13" x2="16" y2="13" />
-					<line x1="8" y1="17" x2="11" y2="17" />
-				</svg>
-			{/snippet}
-			{@render iconNested()}
-			{m.nested_docs_title()}
-			{#if documents.length > 0}
-				<span class="nested-docs__count" aria-label="({documents.length})"
-					>{documents.length}</span
-				>
+					<svg
+						width="13"
+						height="13"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.5"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<line x1="12" y1="5" x2="12" y2="19" />
+						<line x1="5" y1="12" x2="19" y2="12" />
+					</svg>
+					{m.nested_docs_new()}
+				</button>
 			{/if}
-		</h2>
+		</header>
 
-		{#if canWrite}
-			<button
-				class="nested-docs__add-btn"
-				onclick={createChild}
-				disabled={creating}
-				type="button"
-				title={m.nested_docs_new()}
-				aria-label={m.nested_docs_new()}
-			>
-				<svg
-					width="13"
-					height="13"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2.5"
-					stroke-linecap="round"
-					aria-hidden="true"
-				>
-					<line x1="12" y1="5" x2="12" y2="19" />
-					<line x1="5" y1="12" x2="19" y2="12" />
-				</svg>
-				{m.nested_docs_new()}
-			</button>
-		{/if}
-	</header>
-
-	{#if documents.length === 0}
-		<p class="nested-docs__empty">{m.nested_docs_empty()}</p>
-	{:else if mode === 'grid'}
-		<ul class="nested-docs__grid" role="list">
-			{#each documents as doc (doc.id)}
-				<li>
-					<a href="/doc/{doc.id}" class="nested-docs__card">
-						<div class="nested-docs__card-header">
-							<span class="nested-docs__card-icon" aria-hidden="true">
+		{#if documents.length === 0}
+			<p class="nested-docs__empty">{m.nested_docs_empty()}</p>
+		{:else if mode === 'grid'}
+			<ul class="nested-docs__grid" role="list">
+				{#each documents as doc (doc.id)}
+					<li>
+						<a href="/doc/{doc.id}" class="nested-docs__card">
+							<div class="nested-docs__card-header">
+								<span class="nested-docs__card-icon" aria-hidden="true">
+									{#if doc.emoji}
+										{doc.emoji}
+									{:else}
+										<svg
+											width="15"
+											height="15"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.75"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+										>
+											<path
+												d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+											/>
+											<polyline points="14 2 14 8 20 8" />
+										</svg>
+									{/if}
+								</span>
+								<span class="nested-docs__card-title"
+									>{doc.title || m.sidebar_untitled()}</span
+								>
+							</div>
+							{#if textPreview(doc.text)}
+								<span class="nested-docs__card-preview"
+									>{textPreview(doc.text)}</span
+								>
+							{/if}
+							<span class="nested-docs__card-meta">
+								{m.nested_docs_updated({ time: formatRelativeTime(doc.updatedAt) })}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<ul class="nested-docs__list" role="list">
+				{#each documents as doc (doc.id)}
+					<li>
+						<a href="/doc/{doc.id}" class="nested-docs__row">
+							<span class="nested-docs__row-icon" aria-hidden="true">
 								{#if doc.emoji}
 									{doc.emoji}
 								{:else}
 									<svg
-										width="15"
-										height="15"
+										width="14"
+										height="14"
 										viewBox="0 0 24 24"
 										fill="none"
 										stroke="currentColor"
-										stroke-width="1.75"
+										stroke-width="2"
 										stroke-linecap="round"
 										stroke-linejoin="round"
 										aria-hidden="true"
@@ -163,58 +207,18 @@
 									</svg>
 								{/if}
 							</span>
-							<span class="nested-docs__card-title"
+							<span class="nested-docs__row-title"
 								>{doc.title || m.sidebar_untitled()}</span
 							>
-						</div>
-						{#if textPreview(doc.text)}
-							<span class="nested-docs__card-preview">{textPreview(doc.text)}</span>
-						{/if}
-						<span class="nested-docs__card-meta">
-							{m.nested_docs_updated({ time: formatRelativeTime(doc.updatedAt) })}
-						</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<ul class="nested-docs__list" role="list">
-			{#each documents as doc (doc.id)}
-				<li>
-					<a href="/doc/{doc.id}" class="nested-docs__row">
-						<span class="nested-docs__row-icon" aria-hidden="true">
-							{#if doc.emoji}
-								{doc.emoji}
-							{:else}
-								<svg
-									width="14"
-									height="14"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path
-										d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-									/>
-									<polyline points="14 2 14 8 20 8" />
-								</svg>
-							{/if}
-						</span>
-						<span class="nested-docs__row-title"
-							>{doc.title || m.sidebar_untitled()}</span
-						>
-						<span class="nested-docs__row-meta">
-							{formatRelativeTime(doc.updatedAt)}
-						</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+							<span class="nested-docs__row-meta">
+								{formatRelativeTime(doc.updatedAt)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
 </section>
 
 <style>
@@ -242,6 +246,16 @@
 		   need ~1230px, so it stays at four. Narrower layouts are unaffected. */
 		max-width: 1200px;
 		margin-inline: auto;
+	}
+
+	/* Overview (grid) mode: wrap header + cards in a bordered container so the
+	   section reads as one grouped block on the paper background. The outer
+	   --grid padding keeps this frame aligned with the body-text gutter. */
+	.nested-docs--grid .nested-docs__frame {
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg, 10px);
+		padding: var(--space-4);
+		background: color-mix(in srgb, var(--color-text, #1a1a1a) 2%, transparent);
 	}
 
 	.nested-docs--list {

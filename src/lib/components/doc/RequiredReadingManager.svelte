@@ -245,8 +245,9 @@
 		background: color-mix(in srgb, var(--color-accent) 8%, transparent);
 		border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
 		border-radius: var(--radius-md);
-		/* Horizontal gutter comes from the .doc-required-reading wrapper (page). */
-		margin: 0 0 var(--space-4);
+		/* Horizontal gutter comes from the .doc-required-reading wrapper (page);
+		   a touch more breathing room above + below than the rest. */
+		margin: var(--space-5) 0;
 		color: var(--color-accent);
 	}
 
