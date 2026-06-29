@@ -136,6 +136,10 @@
 	--accent: var(--color-accent);
 	--accent-hover: var(--color-accent-hover);
 	--accent-tint: var(--color-accent-subtle);
+	/* Doc-page surfaces — default to the current look (transparent title row over
+	   the page bg, meta bar = page bg). The Orimora palette overrides these. */
+	--doc-title-bg: transparent;
+	--doc-meta-bg: var(--color-bg);
 	--bg-code: rgba(0, 0, 0, 0.06);
 	--bg-code-block: #1e1e2e;
 	--text-code: #cdd6f4;
@@ -196,6 +200,10 @@
 	--accent: var(--color-accent);
 	--accent-hover: var(--color-accent-hover);
 	--accent-tint: var(--color-accent-subtle);
+	/* Doc-page surfaces — default to the current look (transparent title row over
+	   the page bg, meta bar = page bg). The Orimora palette overrides these. */
+	--doc-title-bg: transparent;
+	--doc-meta-bg: var(--color-bg);
 	--bg-code: rgba(255, 255, 255, 0.1);
 	--bg-code-block: #12121a;
 	--text-code: #e4e6ea;
@@ -359,6 +367,10 @@
 	--color-sidebar-item-active: #e2d8c7;
 	--color-sidebar-text: #4c4539;
 
+	/* Doc title row = bright Pergament-white panel; meta bar blends with the sidebar. */
+	--doc-title-bg: #fdfaf6;
+	--doc-meta-bg: var(--color-sidebar-bg);
+
 	--color-accent: #c5562c; /* Terrakotta */
 	--color-accent-hover: #9e4222;
 	--color-accent-subtle: #f4e2d4; /* Akzent-Wash */
@@ -391,6 +403,10 @@
 	--color-sidebar-item-hover: #211d18;
 	--color-sidebar-item-active: #2a251e;
 	--color-sidebar-text: #d8ccb8;
+
+	/* Dark counterpart: a warm-dark surface for the title row; meta bar = sidebar. */
+	--doc-title-bg: #211d18;
+	--doc-meta-bg: var(--color-sidebar-bg);
 
 	--color-accent: #c5562c; /* Terrakotta */
 	--color-accent-hover: #d86a3c;

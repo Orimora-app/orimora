@@ -1184,7 +1184,9 @@
 		flex-shrink: 0;
 		padding: 8px 48px;
 		min-height: 36px;
-		background: var(--color-bg);
+		/* Defaults to the page bg; the Orimora palette sets it to the sidebar
+		   colour so this bar reads as one surface with the left panel. */
+		background: var(--doc-meta-bg);
 		border-bottom: 1px solid var(--color-border, #e5e7eb);
 		position: sticky;
 		top: 0;
@@ -1272,6 +1274,9 @@
 	/* ── Title area ── */
 	.doc-header {
 		padding: 24px 48px 8px;
+		/* Title-row surface — transparent by default; the Orimora palette tints it
+		   (see --doc-title-bg in tokens.css). */
+		background: var(--doc-title-bg);
 		flex-shrink: 0;
 		max-width: var(--content-max-width, 616px);
 		margin-left: auto;
