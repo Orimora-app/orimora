@@ -729,7 +729,6 @@ export async function createMcpServer(
 			if (publish) {
 				await updateDocument(db, actor, doc.id, {
 					publishedAt: new Date(),
-					lastModifiedById: auth.userId,
 				});
 			}
 
@@ -1234,7 +1233,7 @@ export async function createMcpServer(
 			if (fullWidth !== undefined) metaUpdate.fullWidth = fullWidth;
 			if (publish === true) metaUpdate.publishedAt = new Date();
 			if (publish === false) metaUpdate.publishedAt = null;
-			metaUpdate.lastModifiedById = auth.userId;
+			// lastModifiedById is stamped server-side by updateDocument from the actor (D-2).
 
 			const hasMetaChanges =
 				title !== undefined ||

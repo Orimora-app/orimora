@@ -8,6 +8,7 @@ import {
 	countDocuments,
 	listDeletedDocuments,
 	listArchivedDocuments,
+	listSidebarDocuments,
 	archiveDocument,
 	unarchiveDocument,
 	deleteDocument,
@@ -25,7 +26,7 @@ import {
 } from './documents';
 import { createCollection } from './collections';
 import { setPermission } from './permissions';
-import { documents, users } from '$lib/server/db/schema';
+import { documents, users, collections } from '$lib/server/db/schema';
 import { TEMPLATE_NOT_FOUND } from './templates';
 import {
 	seedTestTeam,
@@ -492,7 +493,7 @@ describe('Documents Service (Integration)', () => {
 				makeTestActor({ userId, teamId, isSystemAdmin: true }),
 				doc.id
 			);
-			const trash = await listDeletedDocuments(db, teamId);
+			const trash = await listDeletedDocuments(db, { userId, teamId, isSystemAdmin: true });
 			const found = trash.find((d) => d.id === doc.id);
 
 			expect(found).toBeDefined();
@@ -807,7 +808,7 @@ describe('Documents Service (Integration)', () => {
 			const archived = await archiveDocument(db, ownerActor, doc.id);
 			expect(archived?.id).toBe(doc.id);
 
-			const listed = await listArchivedDocuments(db, teamId);
+			const listed = await listArchivedDocuments(db, { userId, teamId, isSystemAdmin: true });
 			const row = listed.find((d) => d.id === doc.id);
 			expect(row).toBeDefined();
 			expect(row?.archivedAt).not.toBeNull();
@@ -816,7 +817,7 @@ describe('Documents Service (Integration)', () => {
 			const unarchived = await unarchiveDocument(db, ownerActor, doc.id);
 			expect(unarchived?.id).toBe(doc.id);
 
-			const after = await listArchivedDocuments(db, teamId);
+			const after = await listArchivedDocuments(db, { userId, teamId, isSystemAdmin: true });
 			expect(after.find((d) => d.id === doc.id)).toBeUndefined();
 		});
 	});
@@ -2147,5 +2148,68 @@ describe('Documents Service (Integration)', () => {
 			});
 			expect(result).toBeNull();
 		});
+	});
+});
+
+describe('D-3 — restricted-collection read filter on trash/archive/sidebar readers', () => {
+	const { getDb } = useTestTransaction();
+	let teamId: string;
+	let ownerId: string;
+	let excludedId: string;
+	let restrictedDocId: string;
+
+	beforeAll(async () => {
+		const db = getDb();
+		const seed = await seedTestTeam('d3-' + Date.now(), db);
+		teamId = seed.team.id;
+		ownerId = seed.user.id;
+		excludedId = takeFirst(
+			await db
+				.insert(users)
+				.values({ email: `d3-excl-${Date.now()}@example.com`, name: 'Excluded', teamId })
+				.returning(),
+			'd3 excluded'
+		).id;
+
+		const restricted = await createCollection(db, {
+			name: 'Restricted',
+			teamId,
+			createdById: ownerId,
+		});
+		await db
+			.update(collections)
+			.set({ isRestricted: true })
+			.where(eq(collections.id, restricted.id));
+
+		const doc = await createDocument(db, {
+			title: 'Secret',
+			teamId,
+			collectionId: restricted.id,
+			createdById: ownerId,
+		});
+		restrictedDocId = doc.id;
+	});
+
+	const access = (userId: string) => ({ userId, teamId, isSystemAdmin: false });
+
+	it('hides a restricted-collection doc from an excluded member in the sidebar', async () => {
+		const db = getDb();
+		const owned = await listSidebarDocuments(db, access(ownerId));
+		expect(owned.some((d) => d.id === restrictedDocId)).toBe(true); // owner sees it
+		const excluded = await listSidebarDocuments(db, access(excludedId));
+		expect(excluded.some((d) => d.id === restrictedDocId)).toBe(false); // member does not
+	});
+
+	it('hides a restricted-collection doc from an excluded member in the archive', async () => {
+		const db = getDb();
+		await archiveDocument(
+			db,
+			makeTestActor({ userId: ownerId, teamId, isSystemAdmin: true }),
+			restrictedDocId
+		);
+		const excluded = await listArchivedDocuments(db, access(excludedId));
+		expect(excluded.some((d) => d.id === restrictedDocId)).toBe(false);
+		const owned = await listArchivedDocuments(db, access(ownerId));
+		expect(owned.some((d) => d.id === restrictedDocId)).toBe(true);
 	});
 });

@@ -10,7 +10,11 @@ import {
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requirePageUser(locals, url);
-	const docs = await listDeletedDocuments(locals.db, user.teamId);
+	const docs = await listDeletedDocuments(locals.db, {
+		userId: user.id,
+		teamId: user.teamId,
+		isSystemAdmin: user.isSystemAdmin ?? false,
+	});
 	return { documents: docs };
 };
 

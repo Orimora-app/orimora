@@ -163,7 +163,6 @@ export const PATCH: RequestHandler = async (event) => {
 		try {
 			const updated = await updateDocument(db, actor, id, {
 				publishedAt: published ? new Date() : null,
-				lastModifiedById: user.id,
 			});
 			if (!updated) return restError('Document not found', 404);
 		} catch (err) {

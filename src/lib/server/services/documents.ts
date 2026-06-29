@@ -169,7 +169,8 @@ export interface UpdateDocumentInput {
 	text?: string;
 	fullWidth?: boolean;
 	publishedAt?: Date | null;
-	lastModifiedById?: string;
+	// `lastModifiedById` is NOT caller-settable (D-2): updateDocument stamps it from
+	// the authenticated actor so the modifier identity cannot be spoofed.
 }
 
 /** Maximum documents loaded per team for the sidebar to protect against memory spikes. */
@@ -197,7 +198,15 @@ export type SidebarDocument = {
  * Hard-capped at SIDEBAR_DOCUMENT_LIMIT rows. When the cap is hit, a server-side warning
  * is logged — that signals it is time to introduce lazy/paginated sidebar loading.
  */
-export async function listSidebarDocuments(db: Db, teamId: string): Promise<SidebarDocument[]> {
+export async function listSidebarDocuments(
+	db: Db,
+	access: ReadAccessContext
+): Promise<SidebarDocument[]> {
+	// D-3: apply the same restricted-collection read filter as listDocuments, so the
+	// sidebar tree never surfaces titles/structure from collections the actor can't
+	// read. The predicate is collection-coherent (children inherit their parent's
+	// collection), so whole subtrees are kept/dropped together — no orphaned nodes.
+	const accessPredicate = await resolveDocumentReadFilter(db, access);
 	const rows = await db
 		.select({
 			id: documents.id,
@@ -212,16 +221,19 @@ export async function listSidebarDocuments(db: Db, teamId: string): Promise<Side
 		.from(documents)
 		.where(
 			and(
-				eq(documents.teamId, teamId),
+				eq(documents.teamId, access.teamId),
 				isNull(documents.deletedAt),
-				isNull(documents.archivedAt)
+				isNull(documents.archivedAt),
+				accessPredicate
 			)
 		)
 		.orderBy(asc(documents.collectionId), asc(documents.sortOrder), asc(documents.createdAt))
 		.limit(SIDEBAR_DOCUMENT_LIMIT + 1);
 
 	if (rows.length > SIDEBAR_DOCUMENT_LIMIT) {
-		logger.warn('[sidebar] document cap reached — consider lazy sidebar loading', { teamId });
+		logger.warn('[sidebar] document cap reached — consider lazy sidebar loading', {
+			teamId: access.teamId,
+		});
 		return rows.slice(0, SIDEBAR_DOCUMENT_LIMIT);
 	}
 
@@ -418,18 +430,29 @@ function buildCursorWhere(cursor: DocumentListCursor): SQL {
 /**
  * Lists soft-deleted documents for a team (trash view).
  */
-export async function listDeletedDocuments(db: Db, teamId: string) {
+export async function listDeletedDocuments(db: Db, access: ReadAccessContext) {
+	// D-3: trash view must not surface docs from restricted collections the actor
+	// can't read (same model as listDocuments).
+	const accessPredicate = await resolveDocumentReadFilter(db, access);
 	return db
 		.select()
 		.from(documents)
-		.where(and(eq(documents.teamId, teamId), isNotNull(documents.deletedAt)))
+		.where(
+			and(
+				eq(documents.teamId, access.teamId),
+				isNotNull(documents.deletedAt),
+				accessPredicate
+			)
+		)
 		.orderBy(desc(documents.deletedAt));
 }
 
 /**
  * Lists archived documents (not in trash) for the archive view.
  */
-export async function listArchivedDocuments(db: Db, teamId: string) {
+export async function listArchivedDocuments(db: Db, access: ReadAccessContext) {
+	// D-3: archive view honours the restricted-collection read filter.
+	const accessPredicate = await resolveDocumentReadFilter(db, access);
 	return db
 		.select({
 			id: documents.id,
@@ -444,9 +467,10 @@ export async function listArchivedDocuments(db: Db, teamId: string) {
 		.leftJoin(collections, eq(documents.collectionId, collections.id))
 		.where(
 			and(
-				eq(documents.teamId, teamId),
+				eq(documents.teamId, access.teamId),
 				isNull(documents.deletedAt),
-				isNotNull(documents.archivedAt)
+				isNotNull(documents.archivedAt),
+				accessPredicate
 			)
 		)
 		.orderBy(desc(documents.archivedAt));
@@ -633,6 +657,8 @@ export async function updateDocument(
 		.update(documents)
 		.set({
 			...input,
+			// Server-derived modifier identity (D-2) — never from caller input.
+			lastModifiedById: actor.userId,
 			revision: sql`${documents.revision} + 1`,
 			updatedAt: new Date(),
 		})

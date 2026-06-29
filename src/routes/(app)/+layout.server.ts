@@ -181,7 +181,7 @@ export const load: LayoutServerLoad = async ({ locals, url, depends }) => {
 			.then((rows) => rows[0] ?? null),
 		listTemplatesForTeam(db, teamId),
 		// Single bulk query for all sidebar docs — replaces N per-collection queries
-		listSidebarDocuments(db, teamId),
+		listSidebarDocuments(db, { userId, teamId, isSystemAdmin }),
 		// Single bulk query for all collection tags — replaces N per-collection queries
 		listAllCollectionTagsForTeam(db, teamId),
 		// F-03-021: lightweight quota snapshot for sidebar badge + profile page.

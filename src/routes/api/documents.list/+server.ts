@@ -74,7 +74,11 @@ export const GET: RequestHandler = async (event) => {
 	if (trash) {
 		// Trash view: hard-cap and return paginated wrapper for shape
 		// consistency. See JSDoc above for the follow-up note.
-		const allDeleted = await listDeletedDocuments(event.locals.db, user.teamId);
+		const allDeleted = await listDeletedDocuments(event.locals.db, {
+			userId: user.id,
+			teamId: user.teamId,
+			isSystemAdmin: user.isSystemAdmin ?? false,
+		});
 		const items = allDeleted.slice(0, MAX_LIMIT);
 		return ok({ items, limit: MAX_LIMIT, nextCursor: null });
 	}

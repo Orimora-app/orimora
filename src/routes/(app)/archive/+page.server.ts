@@ -11,8 +11,11 @@ import {
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requirePageUser(locals, url);
-	const teamId = user.teamId;
-	const documents = await listArchivedDocuments(locals.db, teamId);
+	const documents = await listArchivedDocuments(locals.db, {
+		userId: user.id,
+		teamId: user.teamId,
+		isSystemAdmin: user.isSystemAdmin ?? false,
+	});
 	const cu = capabilityUserFromLocals(locals);
 	const canWrite = can(cu, 'document.create');
 	return { documents, canWrite };
