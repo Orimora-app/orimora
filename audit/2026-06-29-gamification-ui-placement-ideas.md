@@ -1,8 +1,9 @@
 # Gamification-UI — Platzierungs-Ideenfindung
 
 - **Datum:** 2026-06-29
-- **Status:** Ideenfindung / Diskussion. **Keine Umsetzung** — Positionierung ist bewusst offen
-  (die Styling-Bugs sind separat bereits gefixt: `185bead`).
+- **Status:** ✅ **Richtung gewählt: A — Topbar-Pill (cross-viewport).** Umsetzung erst auf Signal.
+  Offene Unterfrage: Sidebar-`XpBar` als Desktop-Detail behalten **oder** entfernen (dann ist die
+  Topbar die einzige persistente Anzeige). Styling-Bugs sind separat bereits gefixt (`185bead`).
 - **Grundlage:** UI-Abschnitt in `audit/2026-06-29-gamification-events-notifications-audit.md` + der
   Refactor-Plan (§C).
 
@@ -109,4 +110,6 @@ ich vermeiden (zwei Wahrheiten für dieselbe Info).
 Mobile-First-Pflicht in jedem Fall: auf 375px Touch-Target ≥44px, Bedeutung ohne `title` (Tap →
 Sheet/`/home`), kein horizontaler Scroll in der Topbar.
 
-> Entscheidung offen — kein Code, bis eine Richtung gewählt ist.
+> **Gewählt: A (Topbar-Pill, cross-viewport).** Umsetzung als eigener PR auf Signal — inkl.
+> Mobile-First (375px: Pill → `🔥N`, Bedeutung per Tap-Sheet statt `title`, Touch-Target ≥44px,
+> kein Topbar-Overflow) und der Sidebar-`XpBar`-Unterentscheidung (behalten vs. entfernen).
