@@ -7,10 +7,13 @@ import {
 	toServiceActor,
 	mapAppError,
 	logAuditFromEvent,
+	buildGamificationMeta,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { createComment, createCommentSchema } from '$lib/server/services/comments';
 import { dispatchCommentNotifications } from '$lib/server/services/notify';
+import { awardPoints } from '$lib/server/gamification/service';
+import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
 
 /**
  * Route-level cap check stays as defense-in-depth (ADR 0003 § 7) — the
@@ -46,7 +49,16 @@ export const POST: RequestHandler = async (event) => {
 			metadata: { documentId: parsed.data.documentId },
 		});
 
-		return ok(comment, 201);
+		const award = await awardPoints(
+			db,
+			user.id,
+			user.teamId,
+			GAMIFICATION_ACTIONS.COMMENT_CREATED,
+			comment.id,
+			'comment'
+		);
+
+		return ok(comment, 201, buildGamificationMeta(award));
 	} catch (err) {
 		const denied = mapAppError(err, event);
 		if (denied) return fail(denied.message, denied.status);

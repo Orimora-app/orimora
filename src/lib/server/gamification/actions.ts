@@ -39,3 +39,36 @@ export type GamificationAction = (typeof GAMIFICATION_ACTIONS)[keyof typeof GAMI
 /** Every defined action value — for the registry/gate cross-check. */
 export const ALL_GAMIFICATION_ACTIONS: readonly GamificationAction[] =
 	Object.values(GAMIFICATION_ACTIONS);
+
+/**
+ * A document untouched for longer than this counts as "maintained" when edited
+ * again — drives the `KNOWLEDGE_MAINTAINED` action (reviving stale knowledge).
+ * The document-update producer derives one of UPDATED / UPDATED_OTHER /
+ * KNOWLEDGE_MAINTAINED per edit (mutually exclusive — no point stacking).
+ */
+export const KNOWLEDGE_MAINTENANCE_WINDOW_DAYS = 14;
+
+/**
+ * Picks the single gamification action for a document edit — mutually exclusive,
+ * so one edit never stacks points across multiple actions:
+ *   - editing someone else's document → `DOCUMENT_UPDATED_OTHER` (collaboration)
+ *   - editing your own document untouched beyond the maintenance window
+ *     → `KNOWLEDGE_MAINTAINED` (reviving stale knowledge)
+ *   - otherwise → `DOCUMENT_UPDATED`
+ *
+ * `lastUpdatedAt` is the document's pre-edit `updatedAt`. `now` is injectable for
+ * deterministic tests.
+ */
+export function resolveDocumentUpdateAction(params: {
+	actorId: string;
+	ownerId: string | null;
+	lastUpdatedAt: Date;
+	now?: number;
+}): GamificationAction {
+	const { actorId, ownerId, lastUpdatedAt } = params;
+	if (ownerId !== actorId) return GAMIFICATION_ACTIONS.DOCUMENT_UPDATED_OTHER;
+	const now = params.now ?? Date.now();
+	const staleMs = KNOWLEDGE_MAINTENANCE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+	if (now - lastUpdatedAt.getTime() > staleMs) return GAMIFICATION_ACTIONS.KNOWLEDGE_MAINTAINED;
+	return GAMIFICATION_ACTIONS.DOCUMENT_UPDATED;
+}

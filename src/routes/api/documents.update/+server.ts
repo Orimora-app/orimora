@@ -19,7 +19,11 @@ import { findDocument } from '$lib/server/services/document-queries';
 import { notify, dispatchDocumentUpdatedNotifications } from '$lib/server/services/notify';
 import { listDocumentReaderIds } from '$lib/server/services/access-control';
 import { awardPoints } from '$lib/server/gamification/service';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+import {
+	GAMIFICATION_ACTIONS,
+	resolveDocumentUpdateAction,
+	type GamificationAction,
+} from '$lib/server/gamification/actions';
 import { emitDocumentContentUpdated } from '$lib/server/services/document-events';
 import { resolveNewMentions } from '$lib/server/services/mentions';
 
@@ -64,14 +68,17 @@ export const POST: RequestHandler = async (event) => {
 			throw err;
 		}
 		if (!updated) return fail('Document not found', 404);
-		const award = await awardPoints(
-			db,
-			user.id,
-			user.teamId,
-			GAMIFICATION_ACTIONS.DOCUMENT_UPDATED,
-			id,
-			'document'
-		);
+		// One edit awards exactly one action (no point stacking) — resolved from the
+		// pre-edit row (`before`: createdById + updatedAt). Falls back to a plain
+		// update if the pre-edit row could not be loaded.
+		const updateAction: GamificationAction = before
+			? resolveDocumentUpdateAction({
+					actorId: user.id,
+					ownerId: before.createdById,
+					lastUpdatedAt: before.updatedAt,
+				})
+			: GAMIFICATION_ACTIONS.DOCUMENT_UPDATED;
+		const award = await awardPoints(db, user.id, user.teamId, updateAction, id, 'document');
 		meta = buildGamificationMeta(award);
 		// A3-H-20: backlink maintenance now lives inside saveDocumentContent — no
 		// per-route call needed (and it is now atomic with the content write).

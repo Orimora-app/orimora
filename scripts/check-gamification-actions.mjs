@@ -31,13 +31,12 @@ const ROUTES_DIR = 'src/routes';
 /**
  * Known-dead actions: defined in rules/badges but no producer fires them yet (G-1).
  * Tracked for PR-2 (wire the producer OR remove the rule/badge). Ratchet: shrink only.
+ *
+ * Empty since PR-2: all former G-1 gaps are now wired (comment_created in
+ * comments.create; document_updated_other + knowledge_maintained derived in the
+ * document-update route). A new dead action now fails the gate immediately.
  */
-const ALLOWLIST = {
-	comment_created:
-		'PR-2: wire awardPoints in comments.create (or drop the rule + first/ten_comments badges)',
-	document_updated_other: 'PR-2: emit when editing another user’s doc (or drop team_helper)',
-	knowledge_maintained: 'PR-2: emit on editing a stale doc (or drop knowledge_keeper badges)',
-};
+const ALLOWLIST = {};
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
@@ -59,7 +58,12 @@ function collectKeys(text, re) {
 }
 
 function listProducerFiles() {
-	const files = [HOOKS_FILE];
+	// Producers = route handlers + hooks, PLUS the actions module itself: it holds
+	// producer-decision helpers (resolveDocumentUpdateAction) that select an action
+	// the route then passes to awardPoints. The registry DEFINITIONS there use the
+	// bare `KEY: 'value'` form, which does not match the `GAMIFICATION_ACTIONS.X`
+	// scan pattern — so only genuinely-referenced actions are counted as produced.
+	const files = [HOOKS_FILE, ACTIONS_FILE];
 	const entries = fs.readdirSync(path.join(ROOT, ROUTES_DIR), { recursive: true });
 	for (const e of entries) {
 		const rel = path.join(ROUTES_DIR, e.toString());
