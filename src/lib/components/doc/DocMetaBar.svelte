@@ -59,22 +59,24 @@
 		onDelete,
 	}: Props = $props();
 
-	// Actions dropdown state is local to the meta bar.
+	// Dropdown state is local to the meta bar (actions menu + status menu).
 	let actionsOpen = $state(false);
+	let statusOpen = $state(false);
 
 	function closeAllMenus() {
 		actionsOpen = false;
+		statusOpen = false;
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && actionsOpen) closeAllMenus();
+		if (e.key === 'Escape' && (actionsOpen || statusOpen)) closeAllMenus();
 	}
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
 <!-- Close dropdown on outside click -->
-{#if actionsOpen}
+{#if actionsOpen || statusOpen}
 	<div
 		class="overlay-dismiss"
 		role="presentation"
@@ -87,33 +89,74 @@
 	{#if breadcrumb}
 		{@render breadcrumb()}
 	{/if}
-	<div
-		class="segmented-toggle segmented-toggle--status"
-		role="group"
-		aria-label={m.doc_status_label()}
-	>
+
+	<!-- Status: a dropdown pill (sits left of the view toggle so the breadcrumb
+		keeps room). Distinct styling from the Lesen/Bearbeiten segmented toggle. -->
+	<div class="status-wrapper">
 		<button
 			type="button"
-			class="segmented-option"
-			class:active={!isPublished}
-			aria-pressed={!isPublished}
-			title={m.doc_status_set_draft_title()}
-			onclick={() => requestPublishChange(false)}
+			class="status-pill"
+			class:status-pill--published={isPublished}
+			onclick={() => {
+				actionsOpen = false;
+				statusOpen = !statusOpen;
+			}}
+			aria-haspopup="menu"
+			aria-expanded={statusOpen}
+			aria-label={m.doc_status_label()}
+			title={m.doc_status_label()}
 		>
-			<span class="segmented-dot segmented-dot--draft" aria-hidden="true"></span>
-			{m.doc_draft_badge()}
+			<span
+				class="segmented-dot"
+				class:segmented-dot--draft={!isPublished}
+				class:segmented-dot--published={isPublished}
+				aria-hidden="true"
+			></span>
+			<span class="status-pill__label"
+				>{isPublished ? m.doc_published_badge() : m.doc_draft_badge()}</span
+			>
+			<svg
+				class="status-pill__caret"
+				width="10"
+				height="10"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2.5"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg
+			>
 		</button>
-		<button
-			type="button"
-			class="segmented-option"
-			class:active={isPublished}
-			aria-pressed={isPublished}
-			title={m.doc_status_set_published_title()}
-			onclick={() => requestPublishChange(true)}
-		>
-			<span class="segmented-dot segmented-dot--published" aria-hidden="true"></span>
-			{m.doc_published_badge()}
-		</button>
+
+		{#if statusOpen}
+			<div class="actions-menu status-menu" role="menu">
+				<button
+					class="menu-item"
+					role="menuitemradio"
+					aria-checked={!isPublished}
+					onclick={() => {
+						statusOpen = false;
+						requestPublishChange(false);
+					}}
+				>
+					<span class="segmented-dot segmented-dot--draft" aria-hidden="true"></span>
+					{m.doc_draft_badge()}
+				</button>
+				<button
+					class="menu-item"
+					role="menuitemradio"
+					aria-checked={isPublished}
+					onclick={() => {
+						statusOpen = false;
+						requestPublishChange(true);
+					}}
+				>
+					<span class="segmented-dot segmented-dot--published" aria-hidden="true"></span>
+					{m.doc_published_badge()}
+				</button>
+			</div>
+		{/if}
 	</div>
 
 	<div
@@ -237,6 +280,7 @@
 		<button
 			class="meta-btn"
 			onclick={() => {
+				statusOpen = false;
 				actionsOpen = !actionsOpen;
 			}}
 			aria-haspopup="menu"
@@ -244,9 +288,9 @@
 			aria-label={m.doc_actions_label()}
 		>
 			<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-				<circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
-					cx="19"
-					cy="12"
+				<circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
+					cx="12"
+					cy="19"
 					r="1.5"
 				/>
 			</svg>
@@ -547,6 +591,9 @@
 		   column heads share one baseline — the single, aligned topbar. */
 		min-height: 60px;
 		box-sizing: border-box;
+		/* Query container for the button labels: shown when the bar is wide,
+		   hidden (icon-only) when narrow — like the right panel tab strip. */
+		container-type: inline-size;
 		font-size: 12px;
 		color: var(--text-secondary, #6b7280);
 		flex-shrink: 0;
@@ -559,11 +606,61 @@
 		background: var(--color-bg, #fff);
 	}
 
-	/* Pushes the action cluster (view toggle … panel button) to the right edge,
-	   leaving breadcrumb + status on the left. Replaces the old .updated-at auto
-	   margin (the updated/author text now lives in the meta line under the title). */
-	.segmented-toggle--view {
+	/* Status is the first item of the right cluster; its auto margin pushes the
+	   whole cluster (status · view · icon · focus · actions · panel) to the right
+	   edge, leaving the breadcrumb the rest of the row. */
+	.status-wrapper {
+		position: relative;
 		margin-left: auto;
+		display: inline-flex;
+	}
+
+	.status-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 3px 8px 3px 10px;
+		min-height: 28px;
+		border: 1px solid var(--color-border, #e5e7eb);
+		border-radius: var(--radius-full, 999px);
+		background: var(--color-bg-secondary, #f3f4f6);
+		color: var(--color-text-secondary, #6b7280);
+		font-size: 12px;
+		font-weight: 500;
+		font-family: inherit;
+		line-height: 1.2;
+		cursor: pointer;
+		transition:
+			background var(--transition-fast),
+			color var(--transition-fast),
+			border-color var(--transition-fast);
+	}
+
+	.status-pill:hover {
+		background: color-mix(
+			in srgb,
+			var(--color-text, #1a1a1a) 5%,
+			var(--color-bg-secondary, #f3f4f6)
+		);
+		color: var(--color-text, #1a1a1a);
+	}
+
+	.status-pill:focus-visible {
+		outline: 2px solid var(--color-accent, #3b82f6);
+		outline-offset: 1px;
+	}
+
+	.status-pill__caret {
+		flex-shrink: 0;
+		opacity: 0.6;
+	}
+
+	/* Drop the status menu below the pill, left-aligned (the shared .actions-menu
+	   is right-aligned for the kebab). */
+	.status-menu {
+		left: 0;
+		right: auto;
+		min-width: 160px;
 	}
 
 	.zen-hidden {
@@ -636,30 +733,14 @@
 		border-radius: 999px;
 		flex-shrink: 0;
 		display: inline-block;
-		filter: saturate(0.4);
-		transition:
-			filter var(--transition-fast),
-			box-shadow var(--transition-fast);
-	}
-
-	.segmented-option.active .segmented-dot {
-		filter: saturate(1);
 	}
 
 	.segmented-dot--draft {
 		background: var(--color-warning);
 	}
 
-	.segmented-option.active .segmented-dot--draft {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-warning) 18%, transparent);
-	}
-
 	.segmented-dot--published {
 		background: var(--color-success);
-	}
-
-	.segmented-option.active .segmented-dot--published {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-success) 18%, transparent);
 	}
 
 	/* ── Generic meta bar button ── */
@@ -802,8 +883,13 @@
 	}
 
 	/* Mobile: labels hidden, icon-only meta buttons. */
-	@media (max-width: 639px) {
-		.meta-btn__label {
+	/* Hide every button label (icon-only) once the bar itself is too narrow —
+	   measured on the bar's width (container query), so it also triggers when the
+	   side panel opens, not just on small viewports. Threshold tunable. */
+	@container (max-width: 720px) {
+		.meta-btn__label,
+		.segmented-option__label,
+		.status-pill__label {
 			display: none;
 		}
 
@@ -811,6 +897,10 @@
 			padding: 6px 8px;
 			min-width: 36px;
 			justify-content: center;
+		}
+
+		.status-pill {
+			padding: 3px 8px;
 		}
 	}
 
@@ -845,14 +935,6 @@
 
 		.segmented-toggle {
 			min-height: 36px;
-		}
-
-		.segmented-toggle--status .segmented-option {
-			padding: 6px 8px;
-			font-size: 0;
-			gap: 0;
-			min-width: 36px;
-			justify-content: center;
 		}
 
 		.segmented-toggle--view .segmented-option__label {
