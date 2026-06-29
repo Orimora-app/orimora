@@ -1589,7 +1589,11 @@
 		cursor: default;
 	}
 
-	.doc-page.full-width .doc-header {
+	/* Full-width mode: the title header, the body and the required-reading banner
+	   all drop their content cap so they span the pane (the max-width lives on
+	   __inner / the wrapper since the full-bleed refactor, not on .doc-header). */
+	.doc-page.full-width .doc-header__inner,
+	.doc-page.full-width .doc-required-reading {
 		max-width: none;
 	}
 
