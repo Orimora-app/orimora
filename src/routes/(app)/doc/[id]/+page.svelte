@@ -120,7 +120,17 @@
 		if (!browser || !panelHydrated || !isDesktop) return;
 		if (tab === lastPersistedTab) return;
 		lastPersistedTab = tab;
+		// Don't persist the auto-close that focus mode performs — keep the user's
+		// real tab preference so the panel reopens at it after leaving focus mode.
+		if (zen.active) return;
 		persistPanelTab(tab);
+	});
+
+	// Focus mode hides the chrome; close the right panel too (it would otherwise
+	// keep its grid column). The persist guard above keeps the saved tab intact,
+	// and DocPanel remembers the last tab for the meta-bar toggle on exit.
+	$effect(() => {
+		if (zen.active && docPanel.view !== null) docPanel.close();
 	});
 
 	function handleTabKeydown(e: KeyboardEvent) {
