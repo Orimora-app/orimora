@@ -172,3 +172,96 @@ share the history's retention window, not outlive or under-live it.
 
 - `services/attachment-gc.ts` (the `KNOWN LIMITATION (TECH-DEBT TD-3)` comment)
 - `audit/2026-06-28-collaborative-history-design.md` §10 (retention / DSGVO)
+
+---
+
+## TD-4 — MCP OAuth reuse-detection over-revokes (re-auth loop with >1 client)
+
+### What
+
+`grantRefreshToken` reuse-detection, on seeing an already-revoked refresh token,
+calls `revokeAllForUserClient(userId, clientId)` — it nukes **every** access +
+refresh token for the whole `(user, client)` pair, not just the rotation chain the
+stale token belonged to (`token.ts:225-226`).
+
+### Why (the interim)
+
+Strict RFC-6819 reuse-detection: a replayed (rotated/stolen) refresh token must
+invalidate the compromised lineage. Revoking by `(user, client)` was the simplest
+blast radius and is "fail-safe" security-wise (revokes too much, never too little).
+
+### Impact
+
+Availability/UX, not a vulnerability — but it breaks the "authorize once, stay
+connected" goal:
+
+- A client gets a **1h** access token (`accessTokenTtlSeconds`) + a **30d** refresh
+  token (`refreshTokenTtlSeconds`), rotated on every refresh.
+- claude.ai connectors occasionally present a slightly stale refresh token (retry /
+  concurrent refresh / cached token). That trips reuse-detection.
+- Because revocation is scoped to `(user, client)`, this **collateral-revokes every
+  other legitimate session on the same client_id** — e.g. two Claude connectors the
+  user authorized → both die together → forced re-authorization, with no expiry
+  shown on Orimora's "authorized apps" page (that lists the consent grant, not the
+  tokens). Observed live 2026-06-29: "both Claudes authorized 08.06, suddenly need
+  re-auth."
+- Note: concurrent rotation of the _same_ token is already handled gracefully (the
+  `revoked_at IS NULL` claim guard, `token.ts:242`, returns `already rotated` without
+  nuking) — the over-revocation is specifically the reuse path.
+
+### Proper fix
+
+Scope reuse-detection revocation to the **rotation family**, not `(user, client)`:
+
+- Cheapest, no migration: from the presented (revoked) token, walk
+  `replacedByTokenId` forward and revoke only that chain (+ its access tokens). The
+  forward link already exists (`db/schema/oauth.ts:149`); other clients' chains stay
+  intact.
+- Cleaner long-term: add a `family_id` (root-token id, inherited on rotation) and
+  `revoke … WHERE family_id = rt.family_id`.
+- Optionally also push the access-token TTL up (e.g. 1h → a few hours) and/or ensure
+  each connector/device registers a **distinct client_id** so families never overlap.
+
+### Effort / priority
+
+Small (the chain-walk variant is ~20 lines + tests). Priority **medium** — it
+directly undermines the MCP-connection reliability we're maturing toward, and is a
+recurring "why do I keep getting logged out" papercut.
+
+### References
+
+- `src/lib/server/auth/oauth/token.ts` (`grantRefreshToken`, `revokeAllForUserClient`)
+- `src/lib/server/db/schema/oauth.ts:149` (`replaced_by_token_id` lineage link)
+- `src/lib/server/config.ts:516-518` (access/refresh TTLs)
+
+---
+
+## TD-5 — MCP `list_documents` ignores the collectionId filter on the returned list
+
+### What
+
+`list_documents` with a `collectionId` filter returns the correct filtered `total`
+(e.g. `total: 1` for Inbox) but the `documents` array is **unfiltered** — it returns
+documents from every collection (observed 2026-06-29: Inbox filter → `total: 1` but
+50 docs from Areas/Projekte/… in the array).
+
+### Impact
+
+Wrong/misleading results for any MCP client that filters by collection — the count
+says one thing, the list another. Low security impact (still team-scoped, no
+cross-team leak), but a correctness bug that makes the tool unreliable for scoped
+listing.
+
+### Proper fix
+
+Apply the `collectionId` predicate to the document query, not only to the count.
+Add an integration test asserting every returned doc has the requested
+`collectionId` and that `documents.length === total` for a single-doc collection.
+
+### Effort / priority
+
+Small. Priority **medium** (it's a plainly-wrong API response).
+
+### References
+
+- MCP `list_documents` handler (`src/lib/server/mcp/…` document listing)
