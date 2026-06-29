@@ -794,14 +794,16 @@
 
 		{#key data.document.id}
 			<div class="doc-required-reading">
-				<RequiredReadingManager
-					bind:assignOpen={requiredReadingOpen}
-					documentId={data.document.id}
-					status={data.requiredDocStatus}
-					assignment={data.requiredDocAssignment}
-					groups={data.groups ?? []}
-					{isAdmin}
-				/>
+				<div class="doc-required-reading__inner">
+					<RequiredReadingManager
+						bind:assignOpen={requiredReadingOpen}
+						documentId={data.document.id}
+						status={data.requiredDocStatus}
+						assignment={data.requiredDocAssignment}
+						groups={data.groups ?? []}
+						{isAdmin}
+					/>
+				</div>
 			</div>
 		{/key}
 
@@ -1306,10 +1308,15 @@
 		box-sizing: border-box;
 	}
 
-	/* Required-reading banner/badge align with the title + body text column
-	   (same max-width + gutter as .doc-header__inner) instead of spanning the
-	   full doc width. The assign Modal is a fixed overlay, unaffected. */
+	/* Required-reading banner/badge align with the title + body text column.
+	   Mirror the .doc-header / .doc-header__inner structure exactly (full-bleed
+	   outer flex item + centred inner) so the banner sits in the same column as
+	   the title in every mode. The assign Modal is a fixed overlay, unaffected. */
 	.doc-required-reading {
+		width: 100%;
+	}
+
+	.doc-required-reading__inner {
 		max-width: var(--content-max-width, 616px);
 		margin-inline: auto;
 		padding-inline: 48px;
@@ -1317,7 +1324,7 @@
 	}
 
 	@media (max-width: 767px) {
-		.doc-required-reading {
+		.doc-required-reading__inner {
 			padding-inline: 16px;
 		}
 	}
@@ -1593,7 +1600,7 @@
 	   all drop their content cap so they span the pane (the max-width lives on
 	   __inner / the wrapper since the full-bleed refactor, not on .doc-header). */
 	.doc-page.full-width .doc-header__inner,
-	.doc-page.full-width .doc-required-reading {
+	.doc-page.full-width .doc-required-reading__inner {
 		max-width: none;
 	}
 
