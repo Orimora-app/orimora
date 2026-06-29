@@ -682,70 +682,72 @@
 		{/key}
 
 		<div class="doc-header">
-			<div class="doc-title-row">
-				{#if emoji}
-					{#if canWrite && !viewMode}
+			<div class="doc-header__inner">
+				<div class="doc-title-row">
+					{#if emoji}
+						{#if canWrite && !viewMode}
+							<EmojiPicker value={emoji} align="start" onValueChange={saveEmoji}>
+								{#snippet trigger({ props })}
+									<button
+										{...props}
+										type="button"
+										class="doc-title-emoji"
+										aria-label={m.doc_icon_change()}
+										title={m.doc_icon_change()}>{emoji}</button
+									>
+								{/snippet}
+							</EmojiPicker>
+						{:else}
+							<span class="doc-title-emoji doc-title-emoji--static" aria-hidden="true"
+								>{emoji}</span
+							>
+						{/if}
+					{:else if canWrite && !viewMode}
 						<EmojiPicker value={emoji} align="start" onValueChange={saveEmoji}>
 							{#snippet trigger({ props })}
 								<button
 									{...props}
 									type="button"
-									class="doc-title-emoji"
-									aria-label={m.doc_icon_change()}
-									title={m.doc_icon_change()}>{emoji}</button
+									class="doc-title-add-icon"
+									aria-label={m.doc_icon_add()}
+									title={m.doc_icon_add()}
 								>
+									<svg
+										width="20"
+										height="20"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<circle cx="12" cy="12" r="10" />
+										<path d="M8 14s1.5 2 4 2 4-2 4-2" />
+										<line x1="9" y1="9" x2="9.01" y2="9" />
+										<line x1="15" y1="9" x2="15.01" y2="9" />
+									</svg>
+								</button>
 							{/snippet}
 						</EmojiPicker>
-					{:else}
-						<span class="doc-title-emoji doc-title-emoji--static" aria-hidden="true"
-							>{emoji}</span
-						>
 					{/if}
-				{:else if canWrite && !viewMode}
-					<EmojiPicker value={emoji} align="start" onValueChange={saveEmoji}>
-						{#snippet trigger({ props })}
-							<button
-								{...props}
-								type="button"
-								class="doc-title-add-icon"
-								aria-label={m.doc_icon_add()}
-								title={m.doc_icon_add()}
-							>
-								<svg
-									width="20"
-									height="20"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<circle cx="12" cy="12" r="10" />
-									<path d="M8 14s1.5 2 4 2 4-2 4-2" />
-									<line x1="9" y1="9" x2="9.01" y2="9" />
-									<line x1="15" y1="9" x2="15.01" y2="9" />
-								</svg>
-							</button>
-						{/snippet}
-					</EmojiPicker>
-				{/if}
 
-				{#if viewMode}
-					<h1 class="doc-title-view">{title || m.doc_untitled()}</h1>
-				{:else}
-					<input
-						class="doc-title-input"
-						type="text"
-						value={title}
-						oninput={handleTitleInput}
-						placeholder={m.doc_untitled()}
-						aria-label={m.doc_title_label()}
-					/>
-				{/if}
+					{#if viewMode}
+						<h1 class="doc-title-view">{title || m.doc_untitled()}</h1>
+					{:else}
+						<input
+							class="doc-title-input"
+							type="text"
+							value={title}
+							oninput={handleTitleInput}
+							placeholder={m.doc_untitled()}
+							aria-label={m.doc_title_label()}
+						/>
+					{/if}
+				</div>
+				<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
 			</div>
-			<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
 		</div>
 
 		{#key data.document.id}
@@ -1272,16 +1274,20 @@
 
 	/* ── Title area ── */
 	.doc-header {
-		padding: 24px 48px 8px;
 		/* Title-row surface — transparent by default; the Orimora palette tints it
-		   (see --doc-title-bg in tokens.css). */
+		   (see --doc-title-bg in tokens.css). Full-bleed across the whole column
+		   (like the meta + breadcrumb bars) so the tint reaches both edges; the
+		   inner wrapper keeps the title aligned with the body text. */
 		background: var(--doc-title-bg);
 		flex-shrink: 0;
-		max-width: var(--content-max-width, 616px);
-		margin-left: auto;
-		margin-right: auto;
-		box-sizing: border-box;
 		width: 100%;
+	}
+
+	.doc-header__inner {
+		padding: 24px 48px 8px;
+		max-width: var(--content-max-width, 616px);
+		margin-inline: auto;
+		box-sizing: border-box;
 	}
 
 	.doc-title-row {

@@ -1164,7 +1164,10 @@
 
 	.sidebar-nav {
 		flex-shrink: 0;
-		padding: var(--space-3) var(--space-2);
+		/* Vertical padding matches the right doc-panel header (--space-2) so this
+		   header's divider lines up with the panel's tab-strip divider — both
+		   bars resolve to 8px + a 44px touch target = 60px. */
+		padding: var(--space-2);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
