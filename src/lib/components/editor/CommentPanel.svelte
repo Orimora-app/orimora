@@ -762,20 +762,20 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 12px 16px 8px;
-		border-bottom: 1px solid var(--border, #e5e7eb);
+		border-bottom: 1px solid var(--border);
 	}
 
 	.comment-panel__title {
 		font-size: 12px;
 		font-weight: 600;
-		color: var(--text-secondary, #6b7280);
+		color: var(--text-secondary);
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
 	}
 
 	.comment-panel__toggle-resolved {
 		font-size: 11px;
-		color: var(--accent, #3b82f6);
+		color: var(--accent);
 		background: none;
 		border: none;
 		cursor: pointer;
@@ -784,7 +784,7 @@
 	}
 
 	.comment-panel__toggle-resolved:hover {
-		background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+		background: var(--bg-hover);
 	}
 
 	.comment-panel__state {
@@ -794,12 +794,12 @@
 		justify-content: center;
 		padding: 32px 16px;
 		gap: 8px;
-		color: var(--text-secondary, #6b7280);
+		color: var(--text-secondary);
 		font-size: 13px;
 	}
 
 	.comment-panel__state--error {
-		color: var(--red, #ef4444);
+		color: var(--color-danger);
 	}
 
 	.comment-panel__empty {
@@ -808,7 +808,7 @@
 		align-items: center;
 		padding: 40px 20px 24px;
 		gap: 8px;
-		color: var(--text-tertiary, #9ca3af);
+		color: var(--color-text-tertiary);
 		text-align: center;
 	}
 
@@ -816,21 +816,21 @@
 		margin: 0;
 		font-size: 13px;
 		font-weight: 500;
-		color: var(--text-secondary, #6b7280);
+		color: var(--text-secondary);
 	}
 
 	.comment-panel__empty-hint {
 		font-size: 12px !important;
 		font-weight: 400 !important;
-		color: var(--text-tertiary, #9ca3af) !important;
+		color: var(--color-text-tertiary) !important;
 		line-height: 1.5;
 	}
 
 	.comment-spinner {
 		width: 20px;
 		height: 20px;
-		border: 2px solid var(--border, #e5e7eb);
-		border-top-color: var(--accent, #3b82f6);
+		border: 2px solid var(--border);
+		border-top-color: var(--accent);
 		border-radius: 50%;
 		animation: spin 0.7s linear infinite;
 	}
@@ -853,7 +853,7 @@
 
 	/* Thread */
 	.comment-thread {
-		border-bottom: 1px solid var(--border, #e5e7eb);
+		border-bottom: 1px solid var(--border);
 		padding: 12px 16px;
 	}
 
@@ -867,7 +867,7 @@
 
 	@keyframes comment-flash {
 		0% {
-			background: var(--accent-tint, rgba(59, 130, 246, 0.15));
+			background: var(--accent-tint);
 		}
 		100% {
 			background: transparent;
@@ -875,14 +875,14 @@
 	}
 
 	.comment-thread--pending {
-		background: var(--accent-tint, rgba(59, 130, 246, 0.05));
-		border-left: 3px solid var(--accent, #3b82f6);
+		background: var(--accent-tint);
+		border-left: 3px solid var(--accent);
 	}
 
 	.comment-anchor-text {
 		font-size: 12px;
-		color: var(--text-secondary, #6b7280);
-		border-left: 2px solid var(--accent, #3b82f6);
+		color: var(--text-secondary);
+		border-left: 2px solid var(--accent);
 		padding: 2px 8px;
 		margin: 0 0 8px;
 		line-height: 1.5;
@@ -903,7 +903,7 @@
 	.comment-item--reply {
 		margin-top: 10px;
 		padding-left: 20px;
-		border-left: 2px solid var(--border, #e5e7eb);
+		border-left: 2px solid var(--border);
 	}
 
 	.comment-item__meta {
@@ -933,7 +933,7 @@
 		height: 24px;
 		min-width: 24px;
 		border-radius: 50%;
-		background: var(--accent, #3b82f6);
+		background: var(--accent);
 		color: #fff;
 		font-size: 11px;
 		font-weight: 600;
@@ -953,7 +953,7 @@
 	.comment-author {
 		font-size: 12px;
 		font-weight: 600;
-		color: var(--text-primary, #1a1a1a);
+		color: var(--text-primary);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -962,7 +962,7 @@
 
 	.comment-time {
 		font-size: 11px;
-		color: var(--text-tertiary, #9ca3af);
+		color: var(--color-text-tertiary);
 		white-space: nowrap;
 		flex-shrink: 0;
 	}
@@ -970,8 +970,8 @@
 	.comment-resolved-badge {
 		font-size: 10px;
 		font-weight: 500;
-		color: var(--green, #10b981);
-		background: rgba(16, 185, 129, 0.1);
+		color: var(--color-success);
+		background: var(--color-success-subtle);
 		padding: 1px 6px;
 		border-radius: 10px;
 		white-space: nowrap;
@@ -989,14 +989,14 @@
 		border: none;
 		border-radius: 4px;
 		background: none;
-		color: var(--text-secondary, #6b7280);
+		color: var(--text-secondary);
 		cursor: pointer;
 		padding: 0;
 	}
 
 	.comment-action-btn:hover {
-		background: var(--bg-hover, rgba(0, 0, 0, 0.06));
-		color: var(--text-primary, #1a1a1a);
+		background: var(--bg-hover);
+		color: var(--text-primary);
 	}
 
 	/* Context menu */
@@ -1008,10 +1008,10 @@
 		position: absolute;
 		right: 0;
 		top: calc(100% + 4px);
-		background: var(--bg-elevated, #fff);
-		border: 1px solid var(--border, #e5e7eb);
+		background: var(--bg-elevated);
+		border: 1px solid var(--border);
 		border-radius: 6px;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-md);
 		min-width: 140px;
 		z-index: 100;
 		padding: 4px;
@@ -1027,23 +1027,23 @@
 		border-radius: 4px;
 		background: none;
 		font-size: 12px;
-		color: var(--text-primary, #1a1a1a);
+		color: var(--text-primary);
 		cursor: pointer;
 		text-align: left;
 		min-height: 32px;
 	}
 
 	.comment-menu__item:hover {
-		background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+		background: var(--bg-hover);
 	}
 
 	.comment-menu__item--danger {
-		color: var(--red, #ef4444);
+		color: var(--color-danger);
 	}
 
 	.comment-menu__sep {
 		height: 1px;
-		background: var(--border, #e5e7eb);
+		background: var(--border);
 		margin: 4px 0;
 	}
 
@@ -1052,7 +1052,7 @@
 		margin: 0;
 		font-size: 13px;
 		line-height: 1.55;
-		color: var(--text-primary, #1a1a1a);
+		color: var(--text-primary);
 		white-space: pre-wrap;
 		word-break: break-word;
 	}
@@ -1062,7 +1062,7 @@
 	 * authors can still see the thread structure without being misled into
 	 * thinking the placeholder is real content. */
 	.comment-body--deleted {
-		color: var(--text-tertiary, #999);
+		color: var(--color-text-tertiary);
 		font-style: italic;
 	}
 
@@ -1073,7 +1073,7 @@
 		gap: 4px;
 		font-size: 11px;
 		font-weight: 500;
-		color: var(--text-secondary, #6b7280);
+		color: var(--text-secondary);
 		background: none;
 		border: none;
 		cursor: pointer;
@@ -1084,7 +1084,7 @@
 	}
 
 	.comment-reply-trigger:hover {
-		color: var(--text-primary, #1a1a1a);
+		color: var(--text-primary);
 	}
 
 	/* Compose */
@@ -1103,21 +1103,21 @@
 	.comment-textarea {
 		width: 100%;
 		padding: 8px 10px;
-		border: 1px solid var(--border, #e5e7eb);
+		border: 1px solid var(--border);
 		border-radius: 6px;
 		font-size: 13px;
 		font-family: inherit;
 		line-height: 1.5;
 		resize: vertical;
-		background: var(--bg-base, #fff);
-		color: var(--text-primary, #1a1a1a);
+		background: var(--bg-surface);
+		color: var(--text-primary);
 		box-sizing: border-box;
 	}
 
 	.comment-textarea:focus {
 		outline: none;
-		border-color: var(--accent, #3b82f6);
-		box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+		border-color: var(--accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent);
 	}
 
 	.comment-compose__actions {
@@ -1142,9 +1142,9 @@
 	}
 
 	.comment-btn--primary {
-		background: var(--accent, #3b82f6);
+		background: var(--accent);
 		color: #fff;
-		border-color: var(--accent, #3b82f6);
+		border-color: var(--accent);
 	}
 
 	.comment-btn--primary:hover:not(:disabled) {
@@ -1158,13 +1158,13 @@
 
 	.comment-btn--ghost {
 		background: none;
-		color: var(--text-secondary, #6b7280);
-		border-color: var(--border, #e5e7eb);
+		color: var(--text-secondary);
+		border-color: var(--border);
 	}
 
 	.comment-btn--ghost:hover {
-		background: var(--bg-hover, rgba(0, 0, 0, 0.05));
-		color: var(--text-primary, #1a1a1a);
+		background: var(--bg-hover);
+		color: var(--text-primary);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
