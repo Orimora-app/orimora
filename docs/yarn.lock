@@ -1291,10 +1291,10 @@ astro-expressive-code@^0.43.1:
   dependencies:
     rehype-expressive-code "^0.43.1"
 
-astro-mermaid@^2.0.4:
-  version "2.0.4"
-  resolved "https://registry.yarnpkg.com/astro-mermaid/-/astro-mermaid-2.0.4.tgz#e3af204e4848c22e2bd42b25c7152d61b8e13cad"
-  integrity sha512-9oTGCdgnRs2PShPgyhkA45EvRVr3NcgZmFgQBaZywVijwwQm+RYvAL5XM4lgMQZc+pCrNM76hkZl85ioeKkEFQ==
+astro-mermaid@^2.1.0:
+  version "2.1.0"
+  resolved "https://registry.yarnpkg.com/astro-mermaid/-/astro-mermaid-2.1.0.tgz#56f9a69ff6ae487c8109c3368157c21e7c5c8aa2"
+  integrity sha512-fFRUN0BTZh+DZhDiLyblXoO26XqJ1Rr+qK3JGgSu7OBspKHDm59jkztg/aHsrdo1vO/tIq/+xhP/vgT8Mp92XA==
   dependencies:
     import-meta-resolve "^4.2.0"
     mdast-util-to-string "^4.0.0"
