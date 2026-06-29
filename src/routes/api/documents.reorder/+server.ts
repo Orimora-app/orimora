@@ -9,7 +9,7 @@ import {
 	mapAppError,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
-import { reorderDocument } from '$lib/server/services/documents';
+import { reorderDocument } from '$lib/server/services/document-tree';
 
 const Schema = z.object({
 	/** The document being moved. */

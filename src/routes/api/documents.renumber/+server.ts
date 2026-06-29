@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { eq, and, isNull } from 'drizzle-orm';
 import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
-import { renumberSiblings } from '$lib/server/services/documents';
+import { renumberSiblings } from '$lib/server/services/document-tree';
 import { documents } from '$lib/server/db/schema/documents';
 
 /**

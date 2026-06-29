@@ -19,10 +19,10 @@ import {
 	createDocument,
 	updateDocument,
 	deleteDocument,
-	moveDocument,
 	copyDocument,
 	restoreDocument,
 } from '$lib/server/services/documents';
+import { moveDocument } from '$lib/server/services/document-tree';
 import {
 	DOCUMENT_IS_COLLABORATIVE,
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,

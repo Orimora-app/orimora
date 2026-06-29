@@ -9,7 +9,7 @@ import {
 	mapAppError,
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
-import { moveDocument } from '$lib/server/services/documents';
+import { moveDocument } from '$lib/server/services/document-tree';
 
 const Schema = z.object({
 	id: z.string().uuid(),

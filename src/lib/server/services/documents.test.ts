@@ -12,18 +12,20 @@ import {
 	archiveDocument,
 	unarchiveDocument,
 	deleteDocument,
-	listActiveDescendantIds,
 	restoreDocument,
 	renameDocument,
-	reorderDocument,
-	moveDocument,
-	renumberSiblings,
 	saveDocumentContent,
 	togglePublish,
 	updateDocument,
 	copyDocument,
 	type DocumentListCursor,
 } from './documents';
+import {
+	listActiveDescendantIds,
+	reorderDocument,
+	moveDocument,
+	renumberSiblings,
+} from './document-tree';
 import { createCollection } from './collections';
 import { setPermission } from './permissions';
 import { documents, users, collections } from '$lib/server/db/schema';
