@@ -13,46 +13,29 @@ once we exit the pre-release window.
 
 ---
 
-## [0.1.0-beta.25](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.24...v0.1.0-beta.25) (2026-06-29)
-
+## [0.1.0-beta.25] — 2026-06-29
 
 ### Added
 
-* **doc:** Batch 1 — wrap title, drop DOC-id display, cap subdoc grid ([32fce1d](https://github.com/Orimora-app/orimora/commit/32fce1d78fdb680ae899546593220411bc58b144))
-* **doc:** Batch 2 — merge breadcrumb + meta into one aligned topbar ([f608b80](https://github.com/Orimora-app/orimora/commit/f608b80cd0d86982f2b5bc873ba3d78f38bf6c0a))
-* **doc:** status dropdown + container-query labels in the top bar ([832267c](https://github.com/Orimora-app/orimora/commit/832267c87038ce9fac41613531527b9259e9b5cf))
-* **event-bus:** fail-loud on emit into an empty subscriber registry (PR-7, partial) ([318e0aa](https://github.com/Orimora-app/orimora/commit/318e0aa0ab6309ca97bab18cfd05587a7f1e7e27))
-* **gamification:** central action registry + blocking lint gate (PR-1) ([2d57062](https://github.com/Orimora-app/orimora/commit/2d5706286dbc7f1d96ac9490d365ecac986d9974))
-* **gamification:** cross-viewport topbar streak/level pill (placement A) ([a866505](https://github.com/Orimora-app/orimora/commit/a8665058cb0fca31f444fd93710dc17b70b43534))
-* **gamification:** show XP in the topbar pill + add leaked-badge cleanup script ([e00bc02](https://github.com/Orimora-app/orimora/commit/e00bc026e953cb590bcda43137dfe0f4b6ef67b8))
-* **gamification:** streak milestones beyond 365 + align badge thresholds (PR-6) ([98cfaa5](https://github.com/Orimora-app/orimora/commit/98cfaa5f71213c02c6a1214b2de68ae09d9c36d7))
-* **gamification:** wire the three dead actions, closing G-1 (PR-2) ([8722e96](https://github.com/Orimora-app/orimora/commit/8722e9695b742bcbe2eb75ef8a7df6ed4af37b4b))
-
-
-### Fixed
-
-* **doc-panel:** right panel = sidebar tone; wrap AI chips + checkpoint rows ([0640aea](https://github.com/Orimora-app/orimora/commit/0640aea7a45004027f3d62b29bb1b0d14f0405b2))
-* **doc:** focus mode closes the right panel (without clobbering tab pref) ([ff1e6e1](https://github.com/Orimora-app/orimora/commit/ff1e6e1b849721e459d1789db7eabe7973060264))
-* **doc:** keep the side-panel open/closed state across document navigation ([7fda9ae](https://github.com/Orimora-app/orimora/commit/7fda9aec9eeade1c93e2faa8a4ad9fcbc41c20fd))
-* **doc:** keep title icon in the gutter; constrain required-reading to text column ([c7d84f9](https://github.com/Orimora-app/orimora/commit/c7d84f90d083a0479a82ae50fc213d3c6d1d167c))
-* **doc:** L-4 derive --editor-sticky-top from the real top-bar height ([249a495](https://github.com/Orimora-app/orimora/commit/249a495e21f1afb7ad4359d7d147ae19c885e5b8))
-* **doc:** mirror header structure for required-reading so it aligns with title ([b76dda3](https://github.com/Orimora-app/orimora/commit/b76dda366ef360d4054f436f2053a7f42fb34b56))
-* **doc:** required-reading width tracks full-width mode + fix header override ([860b14b](https://github.com/Orimora-app/orimora/commit/860b14bf39d1f49317280666b6a801fafa5c9cb1))
-* **gamification:** atomic + race-safe awardPoints, idempotent badge bonus (PR-3) ([5c94369](https://github.com/Orimora-app/orimora/commit/5c943695a17c96438335e8ba12f472a87bde14a9))
-* **gamification:** data migration to purge leaked "Expiry Test" badges (0099) ([d65cc11](https://github.com/Orimora-app/orimora/commit/d65cc116cc9dc14b53e948eafb3b75d89ed8147d))
-* **gamification:** M-1 leaderboard PII + L-1 resetUserPoints atomicity ([dd61f16](https://github.com/Orimora-app/orimora/commit/dd61f16ab42eafe8c977f8cfbe6c6f7b4fe3bb8e))
-* **gamification:** XpBar follows the theme + fires the level-up toast once ([185bead](https://github.com/Orimora-app/orimora/commit/185beada47e568a28d728d04649fde110bcfa285))
-* **theme:** comment primary-button hover uses the palette accent, not blue ([7a71b70](https://github.com/Orimora-app/orimora/commit/7a71b70549d7904a52cff6e94586d498fe48d950))
-* **theme:** eliminate the load FOUC (orimora palette + typography + branding) ([f5074d4](https://github.com/Orimora-app/orimora/commit/f5074d426ae0814c1cb81baf6dd14c0df8381bae))
-* **theme:** replace hardcoded color fallbacks in CommentPanel with tokens ([600914a](https://github.com/Orimora-app/orimora/commit/600914aa3bc6f5ef8e08f928ad1f51179bbd2b20))
-
+- **Gamification at a glance in the top bar** — your current streak, level and XP now appear as a compact pill in the top bar across the whole app, linking straight to the achievements section on the home page (previously the XP bar lived only in the sidebar).
+- **Reworked document header** — the breadcrumb and all document actions (publish status, read/edit, icon, focus mode, the actions menu and the panel toggle) are merged into a single, aligned top bar. The publish status is now a clear dropdown, long titles wrap instead of being cut off, the document icon hangs in the margin so the title stays flush, and the action labels collapse to icons automatically when space gets tight.
 
 ### Changed
 
-* **gamification:** decompose service.ts into 4 cohesive modules (PR-5) ([9261f75](https://github.com/Orimora-app/orimora/commit/9261f754e915b6214874b49bbe3b5ecc9b62bf42))
-* **gamification:** L-2 throttle daily_active so it doesn't hit the DB per nav ([a5dc312](https://github.com/Orimora-app/orimora/commit/a5dc3124a78ad48925b84e469d1375291319dfb6))
-* **gamification:** L-3 fewer award queries; I-1 move calculateStreak to config ([97f471c](https://github.com/Orimora-app/orimora/commit/97f471c30996c86248e9fc14649eaff5cbc2297a))
-* **gamification:** move the leaderboard into the /home achievements hub ([861133e](https://github.com/Orimora-app/orimora/commit/861133ee1403b72a2772b99c680659196890932b))
+- **Document view visual refresh** — the document now sits on the light “paper” surface while the surrounding chrome (sidebar, top bar, side panel) shares one calm tone, so the document is clearly framed. Sub-documents sit in a bordered container, the required-reading bar and the version-compare view adopt the matching surfaces, and the top region reads as one seamless band.
+- **Gamification reliability hardened** — point awards are now atomic and race-safe (no double awards, no orphaned badges), badge bonus XP is granted exactly once, and the point actions that had silently stopped firing are wired up again — so streak, level-up and milestone notifications work as intended. Internally the engine was split into focused modules and the daily-activity award no longer hits the database on every page navigation.
+- **Leaderboard moved into the home achievements hub** — rankings, your badges and your progress now live on the home page instead of a separate route.
+
+### Fixed
+
+- **The right side panel remembers its state** — its open/closed state and active tab now persist across document navigation, and entering focus mode closes it cleanly.
+- **No more theme flash on load** — the colour palette, typography and team branding are applied before first paint, eliminating the brief flash of the default theme.
+- **Inflated badge counts corrected** — a data cleanup removes stray “Expiry Test” badges that had leaked into the global badge set and were padding everyone’s badge totals.
+- Assorted Orimora-theme polish — comment buttons use the palette accent on hover (no longer blue), and hardcoded colour fallbacks were replaced with theme tokens.
+
+### Security
+
+- **The leaderboard no longer exposes teammates’ e-mail addresses** — the data sent to the browser dropped the e-mail field it never displayed; users without a name now show a neutral label. (The capability-gated admin gamification tools still resolve e-mail for user management.)
 
 ## [0.1.0-beta.24] — 2026-06-29
 
