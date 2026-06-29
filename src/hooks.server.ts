@@ -40,6 +40,16 @@ import {
 } from '$lib/server/observability/metrics';
 import type { Capability } from '$lib/server/policies/capabilities';
 
+// L-2: in-process throttle for the daily_active award. Without it, every page
+// navigation opens a gamification transaction (advisory lock + cooldown query)
+// only to be blocked by the 23h DB cooldown. We skip the DB round-trip entirely
+// if we already attempted for this user within the window. The DB cooldown stays
+// the source of truth (a fresh process / another instance just retries once and
+// is blocked there), so the window can be well below the real cooldown — this is
+// a pure perf throttle, never an over-skip. Bounded by team size.
+const DAILY_ACTIVE_THROTTLE_MS = 60 * 60 * 1000; // 1h ≪ 23h cooldown
+const dailyActiveAttempts = new Map<string, number>();
+
 // Register EventBus subscribers (idempotent — safe under Vite HMR re-evaluation)
 bus.registerSubscriber('webhook', webhookSubscriber);
 // "Senden an" (Mechanik B) auto-on-publish: pushes a document to its opted-in
@@ -271,11 +281,16 @@ const authHandle: Handle = async ({ event, resolve }) => {
 				// The 23h cooldown (1380 min) ensures it only awards once per day.
 				// Fire-and-forget — no await, never blocks the response.
 				const { pathname } = event.url;
+				const lastDailyActive = dailyActiveAttempts.get(result.user.id);
+				const nowMs = Date.now();
 				if (
 					result.user.teamId &&
 					!pathname.startsWith('/api/') &&
-					!pathname.startsWith('/_app/')
+					!pathname.startsWith('/_app/') &&
+					(lastDailyActive === undefined ||
+						nowMs - lastDailyActive > DAILY_ACTIVE_THROTTLE_MS)
 				) {
+					dailyActiveAttempts.set(result.user.id, nowMs);
 					awardPoints(
 						event.locals.db,
 						result.user.id,

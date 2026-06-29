@@ -1,6 +1,6 @@
 {
 	"files": {
-		"src/hooks.server.ts": 669,
+		"src/hooks.server.ts": 684,
 		"src/lib/components/doc/DocMetaBar.svelte": 957,
 		"src/lib/components/doc/NestedDocuments.svelte": 521,
 		"src/lib/components/editor/AiPanel.svelte": 967,
