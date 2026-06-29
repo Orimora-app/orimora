@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { updateDocumentLinks, getBacklinks } from './backlinks';
-import { createDocument, saveDocumentContent, copyDocument } from './documents';
+import { createDocument, saveDocumentContent } from './documents';
+import { copyDocument, duplicateDocument } from './document-copy';
 import { createCollection } from './collections';
 import type { ServiceActor } from './access-control';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
@@ -389,6 +390,31 @@ describe('backlink index is maintained inside the document service (A3-H-20)', (
 		const backlinks = await getBacklinks(db, target.id, teamId);
 		// Both the original and the copy now link to the target.
 		expect(backlinks.some((b) => b.id === source.id)).toBe(true);
+		expect(backlinks.some((b) => b.id === copy!.id)).toBe(true);
+	});
+
+	it('duplicateDocument records backlinks for the duplicated body (D-5)', async () => {
+		const db = getDb();
+		const target = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Dup-Target',
+		});
+		const source = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Dup-Source',
+			content: docLinkingTo(target.id),
+		});
+
+		const copy = await duplicateDocument(db, actor, source.id);
+		expect(copy).not.toBeNull();
+
+		// D-5: the shallow duplicate carries the source's link, so its backlink
+		// must be indexed too — previously duplicateDocument skipped the index.
+		const backlinks = await getBacklinks(db, target.id, teamId);
 		expect(backlinks.some((b) => b.id === copy!.id)).toBe(true);
 	});
 });

@@ -29,7 +29,7 @@
 		"src/lib/server/services/backup.ts": 935,
 		"src/lib/server/services/collection-zip.ts": 571,
 		"src/lib/server/services/document-history.ts": 552,
-		"src/lib/server/services/documents.ts": 959,
+		"src/lib/server/services/documents.ts": 735,
 		"src/lib/server/services/identity-providers.ts": 588,
 		"src/lib/server/services/invitations.ts": 525,
 		"src/lib/server/services/notify.ts": 739,

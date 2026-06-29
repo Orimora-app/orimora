@@ -9,7 +9,7 @@ import {
 	toServiceActor,
 	mapAppError,
 } from '$lib/server/api-helpers';
-import { duplicateDocument } from '$lib/server/services/documents';
+import { duplicateDocument } from '$lib/server/services/document-copy';
 import { awardPoints } from '$lib/server/gamification/service';
 
 const Schema = z.object({ id: z.string().uuid() });

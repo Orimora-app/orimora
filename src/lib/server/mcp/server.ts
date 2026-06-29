@@ -16,11 +16,11 @@ import {
 	createDocument,
 	updateDocument,
 	deleteDocument,
-	copyDocument,
 	restoreDocument,
 } from '$lib/server/services/documents';
 import { listDocuments, findDocument, countDocuments } from '$lib/server/services/document-queries';
 import { moveDocument } from '$lib/server/services/document-tree';
+import { copyDocument } from '$lib/server/services/document-copy';
 import {
 	DOCUMENT_IS_COLLABORATIVE,
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,

@@ -10,8 +10,8 @@ import {
 	saveDocumentContent,
 	togglePublish,
 	updateDocument,
-	copyDocument,
 } from './documents';
+import { copyDocument } from './document-copy';
 import {
 	findDocument,
 	listDocuments,
