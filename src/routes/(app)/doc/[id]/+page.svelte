@@ -1188,7 +1188,8 @@
 		min-height: 36px;
 		/* Document-body tone — matches the meta bar + sidebar (one continuous surface). */
 		background: var(--color-bg);
-		border-bottom: 1px solid var(--color-border, #e5e7eb);
+		/* Idea C (seamless top): no border — the top chrome reads as one beige
+		   field; the only surface boundary is where the document body (paper) begins. */
 		position: sticky;
 		top: 0;
 		z-index: var(--z-raised, 4);

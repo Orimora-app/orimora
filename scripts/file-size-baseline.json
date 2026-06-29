@@ -38,7 +38,7 @@
 		"src/lib/server/services/webhooks.ts": 547,
 		"src/lib/utils/markdown.ts": 612,
 		"src/routes/(app)/+layout.svelte": 1350,
-		"src/routes/(app)/doc/[id]/+page.svelte": 1762,
+		"src/routes/(app)/doc/[id]/+page.svelte": 1763,
 		"src/routes/(app)/home/+page.svelte": 860,
 		"src/routes/(app)/notifications/+page.svelte": 572,
 		"src/routes/(app)/search/+page.svelte": 844,

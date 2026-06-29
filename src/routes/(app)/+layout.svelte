@@ -1164,14 +1164,14 @@
 
 	.sidebar-nav {
 		flex-shrink: 0;
-		/* Vertical padding matches the right doc-panel header (--space-2) so this
-		   header's divider lines up with the panel's tab-strip divider — both
-		   bars resolve to 8px + a 44px touch target = 60px. */
+		/* --space-2 keeps this header the same 60px band as the right doc-panel
+		   header (8px + a 44px touch target), so the two column heads share a
+		   height even though Idea C drops the dividers. */
 		padding: var(--space-2);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
-		border-bottom: 1px solid var(--color-border);
+		/* Idea C (seamless top): no divider — flat beige sidebar, no competing line. */
 	}
 
 	.sidebar-nav--secondary {

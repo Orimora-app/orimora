@@ -149,7 +149,7 @@
 		display: flex;
 		align-items: center;
 		padding: var(--space-2, 8px) var(--space-3, 12px);
-		border-bottom: 1px solid var(--color-border, var(--border, #e5e7eb));
+		/* Idea C (seamless top): no divider — flat beige panel chrome. */
 		flex-shrink: 0;
 	}
 
