@@ -37,6 +37,7 @@
 		<span class="flame" aria-hidden="true">🔥 {streak}</span>
 	{/if}
 	<span class="lvl">{m.ui_xp_level_badge({ level })}</span>
+	<span class="xp">{xp.toLocaleString()} XP</span>
 </a>
 
 <style>
@@ -75,14 +76,21 @@
 		font-weight: 700;
 	}
 
-	/* Tight viewports (≈375px): keep only the streak flame; the level chip is the
-	   first thing to drop so the topbar never overflows. The flame alone still
-	   reaches /home#achievements where the full breakdown lives. */
+	.xp {
+		color: var(--color-text-tertiary);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Tight viewports (≈375px): drop the level + XP so the topbar never overflows;
+	   keep only the streak flame (full breakdown is one tap away on
+	   /home#achievements). If there is no streak yet, fall back to the level so the
+	   pill is never empty. */
 	@media (max-width: 480px) {
-		.lvl {
+		.lvl,
+		.xp {
 			display: none;
 		}
-		/* If there is no streak yet, show the level so the pill is never empty. */
 		.streak-pill:not(:has(.flame)) .lvl {
 			display: inline;
 		}
