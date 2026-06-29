@@ -245,7 +245,8 @@
 		background: color-mix(in srgb, var(--color-accent) 8%, transparent);
 		border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
 		border-radius: var(--radius-md);
-		margin: 0 var(--space-4) var(--space-4);
+		/* Horizontal gutter comes from the .doc-required-reading wrapper (page). */
+		margin: 0 0 var(--space-4);
 		color: var(--color-accent);
 	}
 
@@ -261,7 +262,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-1) var(--space-3);
-		margin: 0 var(--space-4) var(--space-4);
+		margin: 0 0 var(--space-4);
 		background: var(--color-surface-2, color-mix(in srgb, var(--color-text) 5%, transparent));
 		border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
 		border-radius: var(--radius-full, 999px);

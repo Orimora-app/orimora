@@ -793,14 +793,16 @@
 		</div>
 
 		{#key data.document.id}
-			<RequiredReadingManager
-				bind:assignOpen={requiredReadingOpen}
-				documentId={data.document.id}
-				status={data.requiredDocStatus}
-				assignment={data.requiredDocAssignment}
-				groups={data.groups ?? []}
-				{isAdmin}
-			/>
+			<div class="doc-required-reading">
+				<RequiredReadingManager
+					bind:assignOpen={requiredReadingOpen}
+					documentId={data.document.id}
+					status={data.requiredDocStatus}
+					assignment={data.requiredDocAssignment}
+					groups={data.groups ?? []}
+					{isAdmin}
+				/>
+			</div>
 		{/key}
 
 		{#if showNestedDocs && nestedDocsPosition === 'top'}
@@ -1304,6 +1306,22 @@
 		box-sizing: border-box;
 	}
 
+	/* Required-reading banner/badge align with the title + body text column
+	   (same max-width + gutter as .doc-header__inner) instead of spanning the
+	   full doc width. The assign Modal is a fixed overlay, unaffected. */
+	.doc-required-reading {
+		max-width: var(--content-max-width, 616px);
+		margin-inline: auto;
+		padding-inline: 48px;
+		box-sizing: border-box;
+	}
+
+	@media (max-width: 767px) {
+		.doc-required-reading {
+			padding-inline: 16px;
+		}
+	}
+
 	.doc-title-row {
 		display: flex;
 		align-items: center;
@@ -1311,10 +1329,10 @@
 		position: relative;
 	}
 
-	/* Inline icon sits flush with the body's left edge; the title flows after it.
-	   When absent, no slot is reserved so the title stays flush with the body.
-	   Negative left margin pulls the glyph toward the gutter so the title indent
-	   stays modest while the button keeps a 44px touch target. */
+	/* The icon hangs in the left gutter (same slot as the hover add-icon below) so
+	   the title text stays flush whether or not an icon is set — setting an icon no
+	   longer indents the heading. Mobile keeps it inline (the 16px gutter is too
+	   narrow to hold the glyph). */
 	.doc-title-emoji {
 		flex-shrink: 0;
 		display: inline-flex;
@@ -1326,12 +1344,15 @@
 		border-radius: var(--radius-md, 8px);
 		background: transparent;
 		font-family: inherit;
+		position: absolute;
+		left: -48px;
+		top: 50%;
+		transform: translateY(-50%);
 	}
 
 	button.doc-title-emoji {
 		min-width: 44px;
 		min-height: 44px;
-		margin-left: -8px;
 		padding: 0;
 		cursor: pointer;
 	}
@@ -1353,6 +1374,10 @@
 	@media (max-width: 767px) {
 		.doc-title-emoji {
 			font-size: 1.5rem;
+			/* Narrow gutter can't hold the glyph — keep the emoji inline here. */
+			position: static;
+			transform: none;
+			margin-left: -4px;
 		}
 	}
 
