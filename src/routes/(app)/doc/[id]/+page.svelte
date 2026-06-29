@@ -1331,16 +1331,15 @@
 		box-sizing: border-box;
 	}
 
-	/* Required-reading banner/badge share the SUBDOCUMENTS container width (1200px
-	   cap + 48px gutter, full-bleed outer + centred inner) — so the Pflichtlektüre
-	   bar lines up edge-to-edge with the Unterdokumente block below it, not with the
-	   narrower text column. The assign Modal is a fixed overlay, unaffected. */
+	/* Required-reading bar sits in the content column (same width + gutter as the
+	   title/body via .doc-header__inner) — a full-width bar within that column, not
+	   across the whole pane. The assign Modal is a fixed overlay, unaffected. */
 	.doc-required-reading {
 		width: 100%;
 	}
 
 	.doc-required-reading__inner {
-		max-width: 1200px; /* keep in sync with .nested-docs--grid */
+		max-width: var(--content-max-width, 616px);
 		margin-inline: auto;
 		padding-inline: 48px;
 		box-sizing: border-box;
