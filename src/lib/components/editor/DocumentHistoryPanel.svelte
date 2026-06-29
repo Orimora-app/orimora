@@ -316,6 +316,9 @@
 	}
 	.cp__list {
 		gap: var(--space-1);
+		/* Resizable panel (260–720px) → query the list's own width, not the
+		   viewport, to decide when a checkpoint row stacks. */
+		container-type: inline-size;
 	}
 	.cp__item {
 		display: flex;
@@ -323,6 +326,15 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-1) 0;
+	}
+	/* Narrow panel: stack label above its actions so the label no longer gets
+	   crushed to a one-character-wide column ("T e s t"). */
+	@container (max-width: 360px) {
+		.cp__item {
+			flex-direction: column;
+			align-items: stretch;
+			gap: var(--space-1);
+		}
 	}
 	.cp__label {
 		min-width: 0;
@@ -336,6 +348,8 @@
 		display: flex;
 		gap: var(--space-2);
 		flex-shrink: 0;
+		/* Let the action buttons wrap rather than overflow once stacked. */
+		flex-wrap: wrap;
 	}
 
 	/* ── Timeline ── */

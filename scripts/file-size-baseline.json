@@ -3,7 +3,7 @@
 		"src/hooks.server.ts": 669,
 		"src/lib/components/doc/DocMetaBar.svelte": 905,
 		"src/lib/components/doc/NestedDocuments.svelte": 501,
-		"src/lib/components/editor/AiPanel.svelte": 960,
+		"src/lib/components/editor/AiPanel.svelte": 967,
 		"src/lib/components/editor/CommentPanel.svelte": 1175,
 		"src/lib/components/editor/DocumentHistoryDiff.svelte": 968,
 		"src/lib/components/editor/Editor.svelte": 1228,

@@ -434,6 +434,9 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2, 8px);
+		/* Let the context chips drop below the title on a narrow panel instead of
+		   overflowing (the last chip "Ganzes Dokument" was being clipped). */
+		flex-wrap: wrap;
 	}
 
 	.ai-panel__icon {
@@ -859,6 +862,10 @@
 		gap: 4px;
 		margin-left: auto;
 		flex-shrink: 0;
+		/* Wrap the chips themselves too, so all three stay fully visible even when
+		   the group has dropped to its own line in a narrow panel. */
+		flex-wrap: wrap;
+		justify-content: flex-end;
 	}
 
 	.ai-panel__chip {

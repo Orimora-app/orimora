@@ -112,7 +112,9 @@
 		height: calc(100dvh - var(--topbar-height, 0px));
 		width: 100%;
 		min-width: 0;
-		background: var(--color-surface, var(--bg-surface, #fff));
+		/* Same tone as the left nav sidebar (--color-bg) so the doc sits framed
+		   between two matching chrome surfaces. */
+		background: var(--color-bg, var(--bg-surface, #fff));
 		border-left: 1px solid var(--color-border, var(--border, #e5e7eb));
 		display: flex;
 		flex-direction: column;
