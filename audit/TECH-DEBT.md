@@ -9,6 +9,8 @@ Severity reflects user/operational impact, not effort.
 | TD-1 | Container image is amd64-only (no arm64)                 | Low      | Open (deferred) |
 | TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Open            |
 | TD-3 | Attachment GC does not protect history-only image refs   | Low      | Open            |
+| TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Open            |
+| TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Open            |
 
 ---
 
@@ -177,6 +179,8 @@ share the history's retention window, not outlive or under-live it.
 
 ## TD-4 — MCP OAuth reuse-detection over-revokes (re-auth loop with >1 client)
 
+**Opened:** 2026-06-29 · **Status:** Open · **Severity:** Medium
+
 ### What
 
 `grantRefreshToken` reuse-detection, on seeing an already-revoked refresh token,
@@ -237,6 +241,8 @@ recurring "why do I keep getting logged out" papercut.
 ---
 
 ## TD-5 — MCP `list_documents` ignores the collectionId filter on the returned list
+
+**Opened:** 2026-06-29 · **Status:** Open · **Severity:** Medium
 
 ### What
 
