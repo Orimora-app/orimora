@@ -30,8 +30,6 @@ interface ActiveDocumentFilterOptions {
 	/** Exact title match, case-insensitive. Enables targeted existence lookups. */
 	title?: string;
 	publishStatus?: DocumentPublishStatusFilter;
-	/** When false (e.g. `recent` lists), collection/parent filters are skipped. */
-	applyCollectionFilters: boolean;
 	/** Filter to documents carrying this tag (by name, case-insensitive). */
 	tag?: string;
 	/**
@@ -73,18 +71,18 @@ function buildActiveDocumentsWhere(teamId: string, options: ActiveDocumentFilter
 		conditions.push(tagPredicate);
 	}
 
-	if (options.applyCollectionFilters) {
-		if (options.collectionId !== undefined) {
-			conditions.push(eq(documents.collectionId, options.collectionId));
-		}
-		if (options.parentDocumentId === null) {
-			conditions.push(isNull(documents.parentDocumentId));
-		} else if (options.parentDocumentId !== undefined) {
-			conditions.push(eq(documents.parentDocumentId, options.parentDocumentId));
-		}
-		if (options.title !== undefined) {
-			conditions.push(sql`lower(${documents.title}) = lower(${options.title})`);
-		}
+	// Explicit caller filters — always applied when provided, independent of the
+	// `recent` ordering mode (TD-5: a recent list must still honour collectionId).
+	if (options.collectionId !== undefined) {
+		conditions.push(eq(documents.collectionId, options.collectionId));
+	}
+	if (options.parentDocumentId === null) {
+		conditions.push(isNull(documents.parentDocumentId));
+	} else if (options.parentDocumentId !== undefined) {
+		conditions.push(eq(documents.parentDocumentId, options.parentDocumentId));
+	}
+	if (options.title !== undefined) {
+		conditions.push(sql`lower(${documents.title}) = lower(${options.title})`);
 	}
 
 	if (options.publishStatus === 'published') {
@@ -120,7 +118,6 @@ export async function countDocuments(
 	const where = buildActiveDocumentsWhere(teamId, {
 		...options,
 		accessPredicate: await resolveDocumentReadFilter(db, options.access),
-		applyCollectionFilters: true,
 	});
 	const [row] = await db.select({ total: count() }).from(documents).where(where);
 	return Number(row?.total ?? 0);
@@ -196,7 +193,8 @@ export async function listSidebarDocuments(
 /**
  * Lists active (non-deleted, non-archived) documents.
  *
- * - `recent: true` — returns the most recently updated docs across all collections
+ * - `recent: true` — orders by most-recently-updated (across all collections by
+ *   default, but still scoped when `collectionId`/`parentDocumentId` is given)
  * - `updatedSince` — filters to documents with `updatedAt > updatedSince` (ISO string or Date);
  *   used by the Obsidian Selective-Pull (Stufe 2) to fetch only changed documents
  */
@@ -238,7 +236,6 @@ export async function listDocuments(
 		tags: options.tags,
 		deleted: options.deleted,
 		accessPredicate: await resolveDocumentReadFilter(db, options.access),
-		applyCollectionFilters: !options.recent,
 	});
 
 	const since =
@@ -348,7 +345,6 @@ export async function listDocumentsPaginated(
 		parentDocumentId: options.parentDocumentId,
 		publishStatus: options.publishStatus,
 		accessPredicate: await resolveDocumentReadFilter(db, options.access),
-		applyCollectionFilters: true,
 	});
 
 	const where = options.cursor ? and(baseWhere, buildCursorWhere(options.cursor)) : baseWhere;
