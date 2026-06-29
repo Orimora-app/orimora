@@ -1,6 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
+import {
+	requireCapabilityUser,
+	parseBody,
+	ok,
+	fail,
+	toServiceActor,
+	mapAppError,
+} from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { reorderDocument } from '$lib/server/services/documents';
 
@@ -17,11 +24,10 @@ const Schema = z.object({
 });
 
 export const POST: RequestHandler = async (event) => {
-	// Reordering is a tree-mutation, not a read — gate behind document.create
-	// (the same capability that lets a member produce or rearrange content).
-	// Viewers explicitly have no doc-write capabilities and must not be able
-	// to silently restructure the tree.
-	const { user, capabilityUser } = requireCapabilityUser(event);
+	// Reordering is a tree-mutation, not a read — gate behind document.create as a
+	// fast-fail (viewers have no doc-write capability). The BINDING authz (capability
+	// + per-resource ACL on `id`) lives in the service via assertResourceAccess (D-1).
+	const { capabilityUser } = requireCapabilityUser(event);
 	if (!can(capabilityUser, 'document.create')) {
 		return fail('Insufficient permissions', 403);
 	}
@@ -34,14 +40,25 @@ export const POST: RequestHandler = async (event) => {
 
 	if (id === targetId) return fail('Cannot reorder a document relative to itself');
 
-	const result = await reorderDocument(event.locals.db, id, user.teamId, targetId, position);
-	if (!result) {
-		const msg =
-			parsed.data.position === 'into'
-				? 'Cannot move document into its own descendant'
-				: 'Document not found or target is not a sibling';
-		return fail(msg, 404);
+	try {
+		const result = await reorderDocument(
+			event.locals.db,
+			toServiceActor(event),
+			id,
+			targetId,
+			position
+		);
+		if (!result) {
+			const msg =
+				parsed.data.position === 'into'
+					? 'Cannot move document into its own descendant'
+					: 'Document not found or target is not a sibling';
+			return fail(msg, 404);
+		}
+		return ok(result);
+	} catch (err) {
+		const denied = mapAppError(err, event);
+		if (denied) return fail(denied.message, denied.status);
+		throw err;
 	}
-
-	return ok(result);
 };

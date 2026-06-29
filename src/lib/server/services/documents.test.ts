@@ -1441,6 +1441,15 @@ describe('Documents Service (Integration)', () => {
 	 *     the sidebar tree?" check.
 	 */
 	describe('reorderDocument', () => {
+		// These cases exercise the ordering ALGORITHM; authz is covered separately
+		// below. A system-admin actor bypasses the per-resource ACL (D-1) so the
+		// algorithm assertions stay focused. Built in beforeAll — teamId/userId are
+		// only assigned by the outer beforeAll, not at describe-collection time.
+		let actor: ReturnType<typeof makeTestActor>;
+		beforeAll(() => {
+			actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+		});
+
 		async function mkCollection(label: string) {
 			const db = getDb();
 			const col = await createCollection(db, {
@@ -1494,7 +1503,7 @@ describe('Documents Service (Integration)', () => {
 				const b = await mkDoc({ collectionId: col });
 				const c = await mkDoc({ collectionId: col });
 
-				const result = await reorderDocument(db, c.id, teamId, a.id, 'before');
+				const result = await reorderDocument(db, actor, c.id, a.id, 'before');
 
 				expect(result).not.toBeNull();
 				expect(await siblingsOf(null, { collectionId: col })).toEqual([c.id, a.id, b.id]);
@@ -1507,7 +1516,7 @@ describe('Documents Service (Integration)', () => {
 				const b = await mkDoc({ collectionId: col });
 				const c = await mkDoc({ collectionId: col });
 
-				const result = await reorderDocument(db, a.id, teamId, b.id, 'after');
+				const result = await reorderDocument(db, actor, a.id, b.id, 'after');
 
 				expect(result).not.toBeNull();
 				expect(await siblingsOf(null, { collectionId: col })).toEqual([b.id, a.id, c.id]);
@@ -1519,7 +1528,7 @@ describe('Documents Service (Integration)', () => {
 				const a = await mkDoc({ collectionId: col });
 				const b = await mkDoc({ collectionId: col });
 
-				await reorderDocument(db, b.id, teamId, a.id, 'before');
+				await reorderDocument(db, actor, b.id, a.id, 'before');
 
 				expect(await siblingsOf(null, { collectionId: col })).toEqual([b.id, a.id]);
 			});
@@ -1530,7 +1539,7 @@ describe('Documents Service (Integration)', () => {
 				const a = await mkDoc({ collectionId: col });
 				const b = await mkDoc({ collectionId: col });
 
-				await reorderDocument(db, a.id, teamId, b.id, 'after');
+				await reorderDocument(db, actor, a.id, b.id, 'after');
 
 				expect(await siblingsOf(null, { collectionId: col })).toEqual([b.id, a.id]);
 			});
@@ -1555,8 +1564,8 @@ describe('Documents Service (Integration)', () => {
 
 				const result = await reorderDocument(
 					db,
+					actor,
 					orphan.id,
-					teamId,
 					targetChild.id,
 					'before'
 				);
@@ -1581,7 +1590,7 @@ describe('Documents Service (Integration)', () => {
 				});
 				const orphan = await mkDoc({ collectionId: col });
 
-				await reorderDocument(db, orphan.id, teamId, targetChild.id, 'after');
+				await reorderDocument(db, actor, orphan.id, targetChild.id, 'after');
 
 				const moved = await findDocument(db, orphan.id, teamId);
 				expect(moved?.parentDocumentId).toBe(otherParent.id);
@@ -1595,7 +1604,7 @@ describe('Documents Service (Integration)', () => {
 				const rootDoc = await mkDoc({ collectionId: col });
 				const child = await mkDoc({ collectionId: col, parentDocumentId: parent.id });
 
-				await reorderDocument(db, child.id, teamId, rootDoc.id, 'after');
+				await reorderDocument(db, actor, child.id, rootDoc.id, 'after');
 
 				const moved = await findDocument(db, child.id, teamId);
 				expect(moved?.parentDocumentId).toBeNull();
@@ -1615,7 +1624,7 @@ describe('Documents Service (Integration)', () => {
 				const docInA = await mkDoc({ collectionId: colA });
 				const targetInB = await mkDoc({ collectionId: colB });
 
-				await reorderDocument(db, docInA.id, teamId, targetInB.id, 'after');
+				await reorderDocument(db, actor, docInA.id, targetInB.id, 'after');
 
 				const moved = await findDocument(db, docInA.id, teamId);
 				expect(moved?.collectionId).toBe(colB);
@@ -1634,7 +1643,7 @@ describe('Documents Service (Integration)', () => {
 				const parent = await mkDoc({ collectionId: col });
 				const orphan = await mkDoc({ collectionId: col });
 
-				const result = await reorderDocument(db, orphan.id, teamId, parent.id, 'into');
+				const result = await reorderDocument(db, actor, orphan.id, parent.id, 'into');
 
 				expect(result).not.toBeNull();
 				expect(await siblingsOf(parent.id)).toEqual([orphan.id]);
@@ -1651,7 +1660,7 @@ describe('Documents Service (Integration)', () => {
 				const existing = await mkDoc({ collectionId: col, parentDocumentId: parent.id });
 				const orphan = await mkDoc({ collectionId: col });
 
-				await reorderDocument(db, orphan.id, teamId, parent.id, 'into');
+				await reorderDocument(db, actor, orphan.id, parent.id, 'into');
 
 				expect(await siblingsOf(parent.id)).toEqual([existing.id, orphan.id]);
 			});
@@ -1663,7 +1672,7 @@ describe('Documents Service (Integration)', () => {
 				const parent = await mkDoc({ collectionId: colA });
 				const orphan = await mkDoc({ collectionId: colB });
 
-				await reorderDocument(db, orphan.id, teamId, parent.id, 'into');
+				await reorderDocument(db, actor, orphan.id, parent.id, 'into');
 
 				const moved = await findDocument(db, orphan.id, teamId);
 				expect(moved?.parentDocumentId).toBe(parent.id);
@@ -1678,7 +1687,7 @@ describe('Documents Service (Integration)', () => {
 				const movedRoot = await mkDoc({ collectionId: colB });
 				const child = await mkDoc({ collectionId: colB, parentDocumentId: movedRoot.id });
 
-				await reorderDocument(db, movedRoot.id, teamId, parent.id, 'into');
+				await reorderDocument(db, actor, movedRoot.id, parent.id, 'into');
 
 				// The dragged root reparents into colA, and its child follows.
 				expect((await findDocument(db, movedRoot.id, teamId))?.collectionId).toBe(colA);
@@ -1704,7 +1713,7 @@ describe('Documents Service (Integration)', () => {
 					parentDocumentId: parent.id,
 				});
 
-				const result = await reorderDocument(db, grandparent.id, teamId, child.id, 'into');
+				const result = await reorderDocument(db, actor, grandparent.id, child.id, 'into');
 
 				expect(result).toBeNull();
 				// Tree must remain unchanged
@@ -1730,8 +1739,8 @@ describe('Documents Service (Integration)', () => {
 				// grandparent).
 				const result = await reorderDocument(
 					db,
+					actor,
 					grandparent.id,
-					teamId,
 					sibling.id,
 					'before'
 				);
@@ -1750,8 +1759,8 @@ describe('Documents Service (Integration)', () => {
 
 				const result = await reorderDocument(
 					db,
+					actor,
 					doc.id,
-					teamId,
 					'00000000-0000-0000-0000-000000000000',
 					'before'
 				);
@@ -1776,7 +1785,7 @@ describe('Documents Service (Integration)', () => {
 				const myCol = await mkCollection('reorder-tenant');
 				const myDoc = await mkDoc({ collectionId: myCol });
 
-				const result = await reorderDocument(db, myDoc.id, teamId, otherDoc.id, 'before');
+				const result = await reorderDocument(db, actor, myDoc.id, otherDoc.id, 'before');
 
 				expect(result).toBeNull();
 			});
@@ -1820,7 +1829,7 @@ describe('Documents Service (Integration)', () => {
 
 				const c = await mkDoc({ collectionId: col });
 				// Place c between a and b — gap will be ~0.00005, below REINDEX_THRESHOLD = 1.
-				await reorderDocument(db, c.id, teamId, b.id, 'before');
+				await reorderDocument(db, actor, c.id, b.id, 'before');
 
 				const rows = await db
 					.select({ id: documents.id, sortOrder: documents.sortOrder })
@@ -1837,6 +1846,35 @@ describe('Documents Service (Integration)', () => {
 				// All sortOrders should now be clean multiples of 1000.
 				expect(rows.every((r) => r.sortOrder % 1000 === 0)).toBe(true);
 				expect(rows.map((r) => r.id)).toEqual([a.id, c.id, b.id]);
+			});
+		});
+
+		// D-1: per-resource authz. A member with document.create but NO ACL on the
+		// document must NOT be able to reorder/re-parent it (was an IDOR — only the
+		// route capability was checked, never the ACL).
+		it('denies a member without write access to the document (D-1, IDOR)', async () => {
+			const db = getDb();
+			const col = await mkCollection('reorder-authz');
+			const a = await mkDoc({ collectionId: col });
+			const b = await mkDoc({ collectionId: col });
+			const [member] = await db
+				.insert(users)
+				.values({
+					email: `reorder-authz-${Date.now()}@example.com`,
+					name: 'Member',
+					teamId,
+					role: 'member',
+				})
+				.returning();
+			const memberActor = makeTestActor({
+				userId: member!.id,
+				teamId,
+				capabilities: ['document.create'],
+			});
+			await expect(
+				reorderDocument(db, memberActor, a.id, b.id, 'before')
+			).rejects.toMatchObject({
+				name: 'AccessDeniedError',
 			});
 		});
 	});

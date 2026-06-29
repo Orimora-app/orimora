@@ -1576,14 +1576,24 @@ const REINDEX_THRESHOLD = 1;
  * Cycle-prevention: if 'into' would create an ancestor cycle, returns null.
  * Auto re-index: if the new float gap is < REINDEX_THRESHOLD, sibling sortOrders
  * are renumbered to multiples of 1000 after the move.
+ *
+ * Authz (D-1): a tree mutation is a WRITE on `id` — enforce capability + per-
+ * resource ACL via `assertResourceAccess`, not just the route capability (else any
+ * member with `document.create` could re-parent documents they cannot write — IDOR,
+ * the same gap `moveDocument` closed in F-06-011).
  */
 export async function reorderDocument(
 	db: Db,
+	actor: ServiceActor,
 	id: string,
-	teamId: string,
 	targetId: string,
 	position: 'before' | 'after' | 'into'
 ): Promise<{ id: string; sortOrder: number } | null> {
+	await assertResourceAccess(db, actor, { kind: 'document', id }, 'write', {
+		capability: 'document.create',
+	});
+	const teamId = actor.teamId;
+
 	// ── "into" branch ─────────────────────────────────────────────────────────
 	if (position === 'into') {
 		// Cycle guard runs before the transaction to avoid holding a lock
