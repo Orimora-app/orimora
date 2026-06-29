@@ -3,6 +3,7 @@ import { pointEvents, userBadges, badges, users, teams, pointRules } from '$lib/
 import { DEFAULT_BADGES, DEFAULT_POINT_RULES, STREAK_BONUS_TIERS } from './badges';
 import type { GamificationAction } from './actions';
 import { logger } from '$lib/server/logger';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import { notify } from '$lib/server/services/notify';
 import { xpToLevel, isStreakMilestone } from '$lib/shared/gamification-levels';
 import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
@@ -238,110 +239,134 @@ export async function awardPoints(
 		const basePoints = rule?.points ?? 0;
 		if (basePoints === 0) return EMPTY_RESULT;
 
-		// 3. Cooldown check
-		if (rule && rule.cooldownMinutes > 0) {
-			const [lastEvent] = await db
-				.select({ createdAt: pointEvents.createdAt })
-				.from(pointEvents)
-				.where(
-					and(
-						eq(pointEvents.userId, userId),
-						eq(pointEvents.teamId, teamId),
-						eq(pointEvents.action, action)
-					)
-				)
-				.orderBy(desc(pointEvents.createdAt))
-				.limit(1);
+		// G-2: cooldown/daily-limit checks AND all writes (point event + badge rows +
+		// bonus events) run in ONE transaction, serialized per (user, action) by a
+		// transaction-scoped advisory lock. Without the lock, two concurrent awards
+		// both read "allowed" before either inserts and both bypass the cooldown/limit;
+		// without the transaction, a mid-way badge failure would leave a committed
+		// point event with no badges. Read-then-write is now atomic + race-safe.
+		const outcome = await db.transaction(async (tx) => {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${userId}:${action}`}, 0))`
+			);
 
-			if (lastEvent) {
-				const cooldownMs = rule.cooldownMinutes * 60 * 1000;
-				const elapsed = Date.now() - lastEvent.createdAt.getTime();
-				if (elapsed < cooldownMs) {
+			// 3. Cooldown
+			if (rule && rule.cooldownMinutes > 0) {
+				const [lastEvent] = await tx
+					.select({ createdAt: pointEvents.createdAt })
+					.from(pointEvents)
+					.where(
+						and(
+							eq(pointEvents.userId, userId),
+							eq(pointEvents.teamId, teamId),
+							eq(pointEvents.action, action)
+						)
+					)
+					.orderBy(desc(pointEvents.createdAt))
+					.limit(1);
+				if (
+					lastEvent &&
+					Date.now() - lastEvent.createdAt.getTime() < rule.cooldownMinutes * 60 * 1000
+				) {
 					return {
-						...EMPTY_RESULT,
-						blocked: true,
-						blockReason: `Cooldown active (${rule.cooldownMinutes} min)`,
+						ok: false as const,
+						reason: `Cooldown active (${rule.cooldownMinutes} min)`,
 					};
 				}
 			}
-		}
 
-		// 4. Daily limit check
-		if (rule && rule.maxPerDay > 0) {
-			const [todayCount] = await db
-				.select({ total: count() })
-				.from(pointEvents)
-				.where(
-					and(
-						eq(pointEvents.userId, userId),
-						eq(pointEvents.teamId, teamId),
-						eq(pointEvents.action, action),
-						gte(pointEvents.createdAt, sql`CURRENT_DATE`)
-					)
-				);
-
-			if (Number(todayCount?.total ?? 0) >= rule.maxPerDay) {
-				return {
-					...EMPTY_RESULT,
-					blocked: true,
-					blockReason: `Daily limit reached (${rule.maxPerDay}/day)`,
-				};
+			// 4. Daily limit
+			if (rule && rule.maxPerDay > 0) {
+				const [todayCount] = await tx
+					.select({ total: count() })
+					.from(pointEvents)
+					.where(
+						and(
+							eq(pointEvents.userId, userId),
+							eq(pointEvents.teamId, teamId),
+							eq(pointEvents.action, action),
+							gte(pointEvents.createdAt, sql`CURRENT_DATE`)
+						)
+					);
+				if (Number(todayCount?.total ?? 0) >= rule.maxPerDay) {
+					return {
+						ok: false as const,
+						reason: `Daily limit reached (${rule.maxPerDay}/day)`,
+					};
+				}
 			}
-		}
 
-		// 5. Streak bonus – pre-insert snapshot for the later milestone comparison
-		const streakDaysBefore = await calculateStreak(db, userId, teamId);
-		const streakBonus = getStreakBonus(streakDaysBefore);
-		const totalPoints = basePoints + streakBonus;
+			// 5. Streak bonus + pre-insert XP snapshot (for precise level-up detection).
+			const streakDaysBefore = await calculateStreak(tx, userId, teamId);
+			const streakBonus = getStreakBonus(streakDaysBefore);
+			const totalPoints = basePoints + streakBonus;
+			const xpBefore = await getUserXP(tx, userId, teamId);
 
-		// 5a. XP snapshot before the insert, to detect level-ups precisely.
-		// Uses the same expiry filter as the display, so that level-up events
-		// are checked against the effectively visible XP.
-		const xpBefore = await getUserXP(db, userId, teamId);
+			// 6. Insert point event
+			await tx.insert(pointEvents).values({
+				userId,
+				teamId,
+				action,
+				points: totalPoints,
+				entityId: entityId ?? null,
+				entityType: entityType ?? null,
+			});
 
-		// 6. Insert point event
-		await db.insert(pointEvents).values({
-			userId,
-			teamId,
-			action,
-			points: totalPoints,
-			entityId: entityId ?? null,
-			entityType: entityType ?? null,
+			// 7. Evaluate badges (may insert badge rows + bonus point events)
+			const newlyEarned = await evaluateBadges(tx, userId, teamId);
+
+			// 8. Post-insert: recompute streak and RE-READ XP so the level-up check
+			//    includes the badge BONUS points just inserted (G-4), not only base+streak.
+			const streakDaysAfter = await calculateStreak(tx, userId, teamId);
+			const xpAfter = await getUserXP(tx, userId, teamId);
+
+			return {
+				ok: true as const,
+				totalPoints,
+				streakBonus,
+				streakDaysBefore,
+				streakDaysAfter,
+				newlyEarned,
+				levelBefore: xpToLevel(xpBefore),
+				levelAfter: xpToLevel(xpAfter),
+			};
 		});
 
-		// 7. Evaluate badges
-		const newlyEarned = await evaluateBadges(db, userId, teamId);
+		if (!outcome.ok) {
+			return { ...EMPTY_RESULT, blocked: true, blockReason: outcome.reason };
+		}
 
-		// 8. Post-insert: recompute the streak (day-based, may jump to the new
-		//    value for the first time today) and re-derive the level.
-		const streakDaysAfter = await calculateStreak(db, userId, teamId);
-		const xpAfter = xpBefore + totalPoints;
-		const levelBefore = xpToLevel(xpBefore);
-		const levelAfter = xpToLevel(xpAfter);
-
-		// 9. Notifications (fire-and-forget, swallows its own errors in notify()).
+		// 9. Notifications fire AFTER commit (fire-and-forget; notify() logs its own
+		//    errors). Uses the outer pool handle — the tx is already finished.
 		void dispatchGamificationNotifications(db, {
 			userId,
 			teamId,
-			newlyEarned,
-			levelBefore,
-			levelAfter,
-			streakDaysBefore,
-			streakDaysAfter,
+			newlyEarned: outcome.newlyEarned,
+			levelBefore: outcome.levelBefore,
+			levelAfter: outcome.levelAfter,
+			streakDaysBefore: outcome.streakDaysBefore,
+			streakDaysAfter: outcome.streakDaysAfter,
 		});
 
 		return {
-			pointsAwarded: totalPoints,
-			streakBonus,
-			streakDays: streakDaysAfter,
+			pointsAwarded: outcome.totalPoints,
+			streakBonus: outcome.streakBonus,
+			streakDays: outcome.streakDaysAfter,
 			blocked: false,
-			badgesEarned: newlyEarned,
+			badgesEarned: outcome.newlyEarned,
 		};
 	} catch (err) {
+		// G-3: a throw here is unexpected (DB/infra) — every domain case returns above.
+		// Log AND escalate so a gamification-path outage is visible instead of silently
+		// degrading to "0 points"; the award itself stays non-fatal for the user flow.
 		logger.error('awardPoints failed', {
 			action,
 			userId,
 			error: err instanceof Error ? err.message : String(err),
+		});
+		getErrorTracker().captureException(err, {
+			level: 'error',
+			tags: { subsystem: 'gamification' },
 		});
 		return EMPTY_RESULT;
 	}
@@ -527,7 +552,16 @@ async function awardBadge(
 	badge: { id: string; name: string; emoji: string; bonusPoints: number },
 	collector: AwardResult['badgesEarned']
 ): Promise<void> {
-	await db.insert(userBadges).values({ userId, teamId, badgeId: badge.id }).onConflictDoNothing();
+	// G-2: gate the bonus + collector on whether THIS call actually created the
+	// userBadges row. The unique (userId, badgeId) constraint means a concurrent or
+	// repeated award returns no row here — so the bonus points are inserted exactly
+	// once and the badge is reported earned exactly once (no double bonus XP).
+	const inserted = await db
+		.insert(userBadges)
+		.values({ userId, teamId, badgeId: badge.id })
+		.onConflictDoNothing()
+		.returning({ id: userBadges.id });
+	if (inserted.length === 0) return;
 
 	if (badge.bonusPoints > 0) {
 		await db.insert(pointEvents).values({
