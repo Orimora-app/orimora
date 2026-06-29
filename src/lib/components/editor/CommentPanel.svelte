@@ -1148,7 +1148,7 @@
 	}
 
 	.comment-btn--primary:hover:not(:disabled) {
-		background: var(--accent-hover, #2563eb);
+		background: var(--accent-hover);
 	}
 
 	.comment-btn--primary:disabled {

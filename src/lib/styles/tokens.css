@@ -134,6 +134,7 @@
 	--bg-hover: var(--color-bg-overlay);
 	--border: var(--color-border);
 	--accent: var(--color-accent);
+	--accent-hover: var(--color-accent-hover);
 	--accent-tint: var(--color-accent-subtle);
 	--bg-code: rgba(0, 0, 0, 0.06);
 	--bg-code-block: #1e1e2e;
@@ -193,6 +194,7 @@
 	--bg-hover: rgba(255, 255, 255, 0.06);
 	--border: var(--color-border);
 	--accent: var(--color-accent);
+	--accent-hover: var(--color-accent-hover);
 	--accent-tint: var(--color-accent-subtle);
 	--bg-code: rgba(255, 255, 255, 0.1);
 	--bg-code-block: #12121a;
