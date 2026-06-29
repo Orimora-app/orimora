@@ -13,6 +13,13 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.26] — 2026-06-29
+
+### Fixed
+
+- **Authorizing multiple AI assistants no longer logs them all out** — when more than one Claude connector was authorized for the same account, a single connector refreshing a slightly stale token would revoke _every_ session at once, forcing repeated re-authorization. Reuse-detection now revokes only the affected session's token chain, so other connected assistants stay signed in.
+- **MCP document listing respects the collection filter** — the `list_documents` tool, when filtered to one collection while sorting by most-recent, returned documents from all collections (the count was scoped but the list was not). It now returns only the requested collection's documents.
+
 ## [0.1.0-beta.25] — 2026-06-29
 
 ### Added
