@@ -11,6 +11,7 @@ Severity reflects user/operational impact, not effort.
 | TD-3 | Attachment GC does not protect history-only image refs   | Low      | Open            |
 | TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Fixed (06-29)   |
 | TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Fixed (06-29)   |
+| TD-6 | dev:main back-merge commits break release-please         | Medium   | Open            |
 
 ---
 
@@ -271,3 +272,54 @@ Small. Priority **medium** (it's a plainly-wrong API response).
 ### References
 
 - MCP `list_documents` handler (`src/lib/server/mcp/…` document listing)
+
+---
+
+## TD-6 — The dev:main back-merge workflow breaks release-please auto-detection
+
+**Opened:** 2026-06-29 · **Status:** Open · **Severity:** Medium
+
+### What
+
+Our release flow is a tension between two models:
+
+- **CLAUDE.md workflow:** all work on `dev`; `main` is only ever advanced via
+  `git push origin dev:main` (fast-forward), which requires `git merge origin/main`
+  into `dev` first whenever `main` has commits `dev` lacks.
+- **release-please:** creates commits **on `main`** (the merged Release PR = a
+  version-bump + CHANGELOG commit).
+
+So after a release PR merges, `main` has a commit `dev` doesn't, the next
+`git merge origin/main` creates a **non-conventional merge commit** ("Merge
+remote-tracking branch 'origin/main' into dev"), and the `dev:main` fast-forward
+puts that merge commit on `main`. release-please **v5** then collapses the range
+onto the merge commit, fails to parse it (`unexpected token ' '`), counts 0
+commits, and skips — so the real `fix`/`feat` commits underneath never produce a
+release PR (observed 2026-06-29: beta.26 had to be cut manually).
+
+### Impact
+
+- Every release after the first needs manual intervention (the back-merge commit
+  poisons the next release-please run). Defeats the automated-versioning goal.
+- No correctness/security impact — code still deploys via Coolify; only the
+  version/tag/changelog automation breaks.
+
+### Proper fix
+
+Make the dev↔main history **linear** so release-please only ever sees conventional
+commits. Options:
+
+- **Rebase, don't merge:** sync `dev` via `git rebase origin/main` (then
+  force-push `dev`) instead of `git merge origin/main`, so `dev:main` stays a clean
+  fast-forward with no merge commit. Simplest behavioural change.
+- **Drop the dev:main dance for releases:** let release-please own `main` and merge
+  feature work to `main` via squash-merged PRs (each a single conventional commit),
+  retiring the `dev:main` fast-forward for the release path.
+- Either way, verify under release-please **v5** (the v4→v5 bump landed 2026-06-29
+  and at minimum changed merge-commit handling; re-evaluate v5 vs pinning v4).
+
+### References
+
+- `.github/workflows/release-please.yml`, root `CLAUDE.md` (Git workflow §)
+- Run 28399019804 log ("commit could not be parsed: … Merge remote-tracking branch")
+- Manual beta.26 cut: `CHANGELOG.md` (0.1.0-beta.26)
