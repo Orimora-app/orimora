@@ -136,10 +136,9 @@
 	--accent: var(--color-accent);
 	--accent-hover: var(--color-accent-hover);
 	--accent-tint: var(--color-accent-subtle);
-	/* Doc-page surfaces — default to the current look (transparent title row over
-	   the page bg, meta bar = page bg). The Orimora palette overrides these. */
+	/* Doc title-row surface — transparent by default (shows the page bg); the
+	   Orimora palette tints it. */
 	--doc-title-bg: transparent;
-	--doc-meta-bg: var(--color-bg);
 	--bg-code: rgba(0, 0, 0, 0.06);
 	--bg-code-block: #1e1e2e;
 	--text-code: #cdd6f4;
@@ -200,10 +199,9 @@
 	--accent: var(--color-accent);
 	--accent-hover: var(--color-accent-hover);
 	--accent-tint: var(--color-accent-subtle);
-	/* Doc-page surfaces — default to the current look (transparent title row over
-	   the page bg, meta bar = page bg). The Orimora palette overrides these. */
+	/* Doc title-row surface — transparent by default (shows the page bg); the
+	   Orimora palette tints it. */
 	--doc-title-bg: transparent;
-	--doc-meta-bg: var(--color-bg);
 	--bg-code: rgba(255, 255, 255, 0.1);
 	--bg-code-block: #12121a;
 	--text-code: #e4e6ea;
@@ -362,14 +360,15 @@
 	--color-text-disabled: #a89e8d;
 	--color-text-inverse: #fcfaf5;
 
-	--color-sidebar-bg: #ece4d6;
+	/* Sidebar background = the document-body tone, so the left nav, the breadcrumb
+	   bar and the meta (Entwurf/Veröffentlicht) bar all read as one surface. */
+	--color-sidebar-bg: var(--color-bg);
 	--color-sidebar-item-hover: #e6ddcd;
 	--color-sidebar-item-active: #e2d8c7;
 	--color-sidebar-text: #4c4539;
 
-	/* Doc title row = bright Pergament-white panel; meta bar blends with the sidebar. */
+	/* Title row = bright Pergament-white panel (the one distinct surface). */
 	--doc-title-bg: #fdfaf6;
-	--doc-meta-bg: var(--color-sidebar-bg);
 
 	--color-accent: #c5562c; /* Terrakotta */
 	--color-accent-hover: #9e4222;
@@ -399,14 +398,14 @@
 	--color-text-disabled: #6a6052;
 	--color-text-inverse: #1c1915;
 
-	--color-sidebar-bg: #18150f;
+	/* Sidebar background = the document-body tone (see light block). */
+	--color-sidebar-bg: var(--color-bg);
 	--color-sidebar-item-hover: #211d18;
 	--color-sidebar-item-active: #2a251e;
 	--color-sidebar-text: #d8ccb8;
 
-	/* Dark counterpart: a warm-dark surface for the title row; meta bar = sidebar. */
+	/* Dark counterpart: a warm-dark surface for the title row. */
 	--doc-title-bg: #211d18;
-	--doc-meta-bg: var(--color-sidebar-bg);
 
 	--color-accent: #c5562c; /* Terrakotta */
 	--color-accent-hover: #d86a3c;

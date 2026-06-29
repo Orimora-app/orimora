@@ -1184,9 +1184,8 @@
 		flex-shrink: 0;
 		padding: 8px 48px;
 		min-height: 36px;
-		/* Defaults to the page bg; the Orimora palette sets it to the sidebar
-		   colour so this bar reads as one surface with the left panel. */
-		background: var(--doc-meta-bg);
+		/* Document-body tone — matches the meta bar + sidebar (one continuous surface). */
+		background: var(--color-bg);
 		border-bottom: 1px solid var(--color-border, #e5e7eb);
 		position: sticky;
 		top: 0;
