@@ -31,6 +31,9 @@
 		onMove: () => void;
 		onRequiredReadingOpen: () => void;
 		onDelete: () => void;
+		/** Reports the bar's rendered height so the page can sync --editor-sticky-top
+		 *  to it (L-4) — the bar wraps taller on mobile, where a fixed offset misaligns. */
+		onHeightChange?: (px: number) => void;
 	}
 
 	let {
@@ -57,11 +60,25 @@
 		onMove,
 		onRequiredReadingOpen,
 		onDelete,
+		onHeightChange,
 	}: Props = $props();
 
 	// Dropdown state is local to the meta bar (actions menu + status menu).
 	let actionsOpen = $state(false);
 	let statusOpen = $state(false);
+
+	// L-4: report the bar's real height (it wraps taller on mobile) so the page
+	// can park the editor toolbar directly beneath it via --editor-sticky-top.
+	let barEl = $state<HTMLDivElement>();
+	$effect(() => {
+		if (!barEl || !onHeightChange) return;
+		const el = barEl;
+		const report = () => onHeightChange?.(el.offsetHeight);
+		const ro = new ResizeObserver(report);
+		ro.observe(el);
+		report();
+		return () => ro.disconnect();
+	});
 
 	function closeAllMenus() {
 		actionsOpen = false;
@@ -85,7 +102,7 @@
 	></div>
 {/if}
 
-<div class="doc-meta" class:zen-hidden={zen.active}>
+<div class="doc-meta" class:zen-hidden={zen.active} bind:this={barEl}>
 	{#if breadcrumb}
 		{@render breadcrumb()}
 	{/if}

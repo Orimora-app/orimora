@@ -91,6 +91,9 @@
 
 	let editorInstance = $state<TipTapEditor | null>(null);
 	let collabConnection = $state<CollaborationConnection | null>(null);
+	// L-4: the merged top bar reports its real height (wraps taller on mobile);
+	// drives --editor-sticky-top so the editor toolbar parks right below it.
+	let metaBarHeight = $state(60);
 	// Side-panel state (which tab is open) lives in DocPanel; AI is just the 'ai'
 	// tab. Read-only alias keeps template/script reads as panelView; writes go
 	// through docPanel (open/close/toggle) or docPanel.view.
@@ -619,7 +622,12 @@
 	class:resizing={docPanelResize.resizing}
 	style="--doc-panel-width: {docPanelResize.width}px"
 >
-	<div class="doc-page" class:full-width={isFullWidth} class:zen-active={zen.active}>
+	<div
+		class="doc-page"
+		class:full-width={isFullWidth}
+		class:zen-active={zen.active}
+		style="--editor-sticky-top: {metaBarHeight}px"
+	>
 		{#if zen.active}
 			<div class="zen-controls">
 				<span class="zen-save-status">
@@ -715,6 +723,7 @@
 				onMove={() => (showMoveModal = true)}
 				onRequiredReadingOpen={() => (requiredReadingOpen = true)}
 				onDelete={() => (showDeleteConfirm = true)}
+				onHeightChange={(px) => (metaBarHeight = px)}
 			/>
 		{/key}
 
@@ -1179,10 +1188,10 @@
 		min-height: 100%;
 
 		/*
-		 * Sticky-offset for the editor toolbar: the single merged top bar is
-		 * 60px (matches the side-column heads), so the formatting toolbar parks
-		 * directly beneath it. Batch 3 will derive this from the bar's real
-		 * height (it wraps taller on mobile).
+		 * Sticky-offset for the editor toolbar = the merged top bar's height.
+		 * The page sets this inline from DocMetaBar's reported height (L-4), so it
+		 * tracks the bar wrapping taller on mobile. This 60px is just the SSR /
+		 * pre-hydration fallback (matches the desktop single-row bar).
 		 */
 		--editor-sticky-top: 60px;
 	}
@@ -1810,17 +1819,10 @@
 	}
 
 	/* ── Mobile responsive ──
-	   Same single-scroll model as desktop (via .main-content). Only
-	   adjustments here are paddings + the smaller editor sticky offset
-	   that matches the smaller breadcrumb bar height (32px instead of
-	   36px). */
+	   Same single-scroll model as desktop (via .main-content). The editor
+	   sticky offset is driven dynamically from the bar height (L-4), so no
+	   mobile override is needed here — only padding adjustments. */
 	@media (max-width: 767px) {
-		.doc-page {
-			/* Provisional — the merged bar wraps to ~2 rows on mobile; Batch 3 makes
-			   this offset track the bar's real height. */
-			--editor-sticky-top: 60px;
-		}
-
 		.doc-header__inner {
 			padding: 16px 16px 8px;
 		}
