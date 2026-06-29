@@ -104,7 +104,16 @@ Kein Re-Export-Barrel (Projektregel); Importstellen direkt umhängen.
 
 ## B. Gated PR-Sequenz
 
-1. **PR-1 (Fundament):** Action-Registry (D-1) + blockierendes Gate. Schließt G-1-Klasse. Risiko: niedrig.
+> **Umsetzungsstand (2026-06-29):** PR-1 ✅ (`2d57062`), PR-2 ✅ (`8722e96`), PR-3 ✅ (`5c94369`),
+> PR-6 ✅ (`98cfaa5`), PR-5 ✅ (`9261f75`). **PR-4 herabgestuft/übersprungen** — sein Hauptargument
+> („kein Award vergessen") ist durch das PR-1-Gate bereits gelöst; die Bus/Award-Dopplung existiert
+> nur in 3 Routen mit route-spezifischer Koordination, eine generische Naht wäre dort eine
+> schlechtere Abstraktion. **Offen: PR-7** (stdio-MCP-Events, E-1, separater Track). Reihenfolge
+> wurde wert-/risikogetrieben angepasst (PR-6 vor PR-4/5 vorgezogen, da es das gemeldete
+> Streak-Symptom S-1 behebt). `service.ts` als Datei entfällt; 4 Module statt 5 (Notify-Dispatch
+> bewusst in die Engine gefaltet — einziger Aufrufer).
+
+1. **PR-1 (Fundament):** Action-Registry (D-1) + blockierendes Gate. Schließt G-1-Klasse. Risiko: niedrig. ✅
 2. **PR-2 (Verdrahtungslücken):** fehlende Produzenten ergänzen (`comment_created`,
    `document_updated_other`, `knowledge_maintained`) **oder** tote Regeln/Badges entfernen — bewusste
    Produktentscheidung. Risiko: niedrig.
