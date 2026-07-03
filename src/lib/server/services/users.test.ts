@@ -1,5 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { listTeamUsers, suspendUser, LastAdminError } from './users';
+import { listTeamUsers, suspendUser, LastAdminError, preferencesPatchSchema } from './users';
+import { PALETTES } from '$lib/types/theme-palette';
 import { createApiKey, validateApiKey } from './api-keys';
 import {
 	registerCollabConnection,
@@ -207,5 +208,20 @@ describe('suspendUser — proactive credential kill-switch (A3-M-13)', () => {
 		);
 		const r = await suspendUser(db, seed.user.id, seed.team.id, second.id);
 		expect(r).not.toBeNull();
+	});
+});
+
+describe('preferencesPatchSchema — palette whitelist must not drift from PALETTES', () => {
+	it('should accept every canonical palette (regression: "orimora" was missing → 400)', () => {
+		for (const palette of PALETTES) {
+			const result = preferencesPatchSchema.safeParse({ palette });
+			expect(result.success, `palette "${palette}" should be accepted`).toBe(true);
+		}
+	});
+
+	it('should reject an unknown palette', () => {
+		expect(preferencesPatchSchema.safeParse({ palette: 'no-such-palette' }).success).toBe(
+			false
+		);
 	});
 });

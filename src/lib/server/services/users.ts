@@ -16,6 +16,7 @@ import {
 } from '$lib/server/db/schema';
 import { z } from 'zod';
 import { FONT_PRESETS } from '$lib/types/typography';
+import { PALETTES } from '$lib/types/theme-palette';
 import { SYSTEM_GROUP_NAMES, type SystemGroupName } from '$lib/server/policies/capabilities';
 import { deleteAllSessionsForUser } from '$lib/server/auth/session';
 import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
@@ -294,8 +295,9 @@ const TYPE_SCALES = [1.125, 1.2, 1.25, 1.333, 1.414] as const;
 export const preferencesPatchSchema = z
 	.object({
 		theme: z.enum(['light', 'dark', 'system']).optional(),
-		/** Colour palette / tint axis (orthogonal to light/dark). See theme-palette.ts. */
-		palette: z.enum(['neutral', 'warm', 'cool', 'dracula', 'everforest', 'custom']).optional(),
+		/** Colour palette / tint axis (orthogonal to light/dark). Derived from the
+		 * canonical PALETTES list so this whitelist can never drift from the UI. */
+		palette: z.enum(PALETTES as unknown as [string, ...string[]]).optional(),
 		/** Custom palette anchors (#rrggbb); shades are derived from these in CSS. */
 		customBg: z
 			.string()
