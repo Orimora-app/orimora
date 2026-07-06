@@ -733,43 +733,42 @@
   resolved "https://registry.yarnpkg.com/@hexagon/base64/-/base64-1.1.28.tgz#7d306a97f1423829be5b27c9d388fe50e3099d48"
   integrity sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==
 
-"@hocuspocus/common@^4.0.0":
-  version "4.0.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/common/-/common-4.0.0.tgz#65c642e674d341cf06838fd4dfbfe0772d32250d"
-  integrity sha512-7BE8TsKBkdiOZO6tfm3ny6bIHPbxkIZb3hsYdVn/X5xbXI8n8w9pnE6pXgEMKQhJm6zsWsa9IDRJIp/c9u+DmA==
+"@hocuspocus/common@^4.3.0":
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/common/-/common-4.3.0.tgz#d72660d7244e444e05b9134ae3302317c4dde024"
+  integrity sha512-8USsMvso01aMKOSSyvb8oTAlfES/nBM+Y74XjW5Fy5ovmOaVpoRRBrktIrEVwydrp8Cr6C66ivc0orcW/3P+Kg==
   dependencies:
     lib0 "^0.2.87"
 
-"@hocuspocus/extension-database@^4.0.0":
-  version "4.0.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-database/-/extension-database-4.0.0.tgz#67fda294a079b6d5aa6b4a986ed096379f8861a7"
-  integrity sha512-LbulNYn3Jtu/xp1di8VMHLu6lBtO4zlssIEXw3i1ddT/0A0AbXYSwYTr4LocpsRta4vsGwjEu3fDpFzwVfax8g==
+"@hocuspocus/extension-database@^4.3.0":
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-database/-/extension-database-4.3.0.tgz#7ce04368b486fd453de442faf95262dddebd9a79"
+  integrity sha512-iiFU2l+/lxXVREXS9VUMDJQCOzM3LWOlFs0ezNkFIrXUf7u4LyagCR5v5y8zoBxMGNE5NwzMkP4xBiDX/Tc90A==
   dependencies:
-    "@hocuspocus/server" "^4.0.0"
+    "@hocuspocus/server" "^4.3.0"
 
-"@hocuspocus/extension-throttle@^4.0.0":
-  version "4.0.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-throttle/-/extension-throttle-4.0.0.tgz#1d3122c805889f0c3e0234b2eb2bc68dd8d22032"
-  integrity sha512-0MJTk+FdLx6efgnr3yjdhN0hmnJsZlAu+NukTq5HEf8lt75Z1w4Jsbvm/qUQgnGIQ7c3uvgELvZsh5nKIojz+g==
+"@hocuspocus/extension-throttle@^4.3.0":
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-throttle/-/extension-throttle-4.3.0.tgz#b904344892b7a13b35d96b7a609e14abd2f6dba3"
+  integrity sha512-4tgpuQWxvKQ1kbe/bqMQJwaUzRzUPvoniS/EqJ9lqTR3R3m8zPDT2x3k43G8xCUb0BFLrWmWBDU2/hL9qnOLQA==
   dependencies:
-    "@hocuspocus/server" "^4.0.0"
+    "@hocuspocus/server" "^4.3.0"
 
-"@hocuspocus/provider@^4.0.0":
-  version "4.0.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/provider/-/provider-4.0.0.tgz#b0de9ec205bf532417e2ea43510caac5a097dc73"
-  integrity sha512-08gpeNZ6x2pmRD6m4XwRD52yQKnTl32a0HS9VSXZ5A1dIBVqxMz/x8Z06XbkKM2X8sp6vWEUCZCtzAGFSsofgg==
+"@hocuspocus/provider@^4.3.0":
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/provider/-/provider-4.3.0.tgz#03b40fc26c0d1b7b321ecc29fb8d733fde4db729"
+  integrity sha512-eS5dECLnJDgELI2AfZNvr5jS0B6IWFoo7eAUgwwOzy1bf7KdPagXAYCtSWqSXmLMwjABlubZJQg8FVrTefU0cA==
   dependencies:
-    "@hocuspocus/common" "^4.0.0"
+    "@hocuspocus/common" "^4.3.0"
     "@lifeomic/attempt" "^3.0.2"
     lib0 "^0.2.87"
-    ws "^8.17.1"
 
-"@hocuspocus/server@^4.0.0":
-  version "4.0.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/server/-/server-4.0.0.tgz#c67342d51ef36a132058bff562a09ad5ab3f5632"
-  integrity sha512-Pgm+kVtTrVvybIJUVot5XumSzD8rPLQglUV0QAAiN6J64dkYc2wWNdGcMwJz3q3yJPV0dO+eRU9JEck+iVdgzQ==
+"@hocuspocus/server@^4.0.0", "@hocuspocus/server@^4.3.0":
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/server/-/server-4.3.0.tgz#23c77c5a1ecb1b071f5b52a359788def889a3b25"
+  integrity sha512-GX9ohUJAr6aIa2ewS0EPeyf3w12wLCBBSGfc76ZMOuZJZPUzDH6BJWFjkVlaVW3OmwZ5+jxdXXFUf6sAi4EIrg==
   dependencies:
-    "@hocuspocus/common" "^4.0.0"
+    "@hocuspocus/common" "^4.3.0"
     async-mutex "^0.5.0"
     crossws "^0.4.4"
     kleur "^4.1.4"
@@ -6135,7 +6134,7 @@ wrappy@1:
   resolved "https://registry.yarnpkg.com/wrappy/-/wrappy-1.0.2.tgz#b5243d8f3ec1aa35f1364605bc0d1036e30ab69f"
   integrity sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==
 
-ws@^8.17.1, ws@^8.21.0:
+ws@^8.21.0:
   version "8.21.0"
   resolved "https://registry.yarnpkg.com/ws/-/ws-8.21.0.tgz#012e413fc07429945121b0c153158c4343086951"
   integrity sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==
