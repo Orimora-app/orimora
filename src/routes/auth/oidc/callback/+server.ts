@@ -156,8 +156,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	}
 
 	const oidcConfig = teamProvider?.config as
-		| { issuer: string; clientId: string; clientSecret: string }
-		| undefined;
+		{ issuer: string; clientId: string; clientSecret: string } | undefined;
 	const issuer = oidcConfig ? oidcConfig.issuer : config.oidcIssuer;
 	const clientId = oidcConfig ? oidcConfig.clientId : config.oidcClientId;
 	const clientSecret = oidcConfig ? oidcConfig.clientSecret : config.oidcClientSecret;

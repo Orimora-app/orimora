@@ -7,8 +7,7 @@ const YOUTUBE_ID = /^[\w-]{11}$/;
 const VIMEO_ID = /^\d+$/;
 
 export type ResolvedEmbed =
-	| { ok: true; src: string; title: string }
-	| { ok: false; reason: string };
+	{ ok: true; src: string; title: string } | { ok: false; reason: string };
 
 function normalizeHost(hostname: string): string {
 	return hostname.replace(/^www\./, '').toLowerCase();

@@ -22,9 +22,9 @@
 ## Badge-Conditions (drei Typen)
 
 ```yaml
-condition: { type: count, event: documents.create, value: 10 }   # Anzahl Event-Typ
-condition: { type: streak, days: 7 }                             # aufeinanderfolgende Tage
-condition: { type: special, check: night_docs, value: 10 }      # benutzerdefiniert
+condition: { type: count, event: documents.create, value: 10 } # Anzahl Event-Typ
+condition: { type: streak, days: 7 } # aufeinanderfolgende Tage
+condition: { type: special, check: night_docs, value: 10 } # benutzerdefiniert
 ```
 
 ## DB-Schema

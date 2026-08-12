@@ -18,14 +18,10 @@ import { Extension } from '@tiptap/core';
 export const CustomExtension = Extension.create({
 	name: 'customExtension',
 	addOptions() {
-		return {
-			/* typisierte Optionen */
-		};
+		return {/* typisierte Optionen */};
 	},
 	addCommands() {
-		return {
-			/* Commands */
-		};
+		return {/* Commands */};
 	},
 });
 ```

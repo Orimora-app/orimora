@@ -11,13 +11,7 @@ import { createHmac } from 'node:crypto';
 import { normalizeEmail } from '$lib/server/utils/normalize-email';
 
 type AuthenticatorTransport =
-	| 'ble'
-	| 'cable'
-	| 'hybrid'
-	| 'internal'
-	| 'nfc'
-	| 'smart-card'
-	| 'usb';
+	'ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb';
 import { webauthnCredentials, users } from '$lib/server/db/schema';
 import { config } from '$lib/server/config';
 import type { DbOrTx } from '$lib/server/db';

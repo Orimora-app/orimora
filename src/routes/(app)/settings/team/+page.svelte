@@ -113,8 +113,7 @@
 			}
 			if (result.type === 'success' || result.type === 'failure') {
 				const d = result.data as
-					| { deleteTeamError?: string; deleteTeamStepUpRequired?: boolean }
-					| undefined;
+					{ deleteTeamError?: string; deleteTeamStepUpRequired?: boolean } | undefined;
 				if (d?.deleteTeamStepUpRequired && !retried && (await reverifyStepUp())) {
 					deleteBusy = false;
 					return submitDeleteWorkspace(true);

@@ -524,8 +524,7 @@ export async function getDocumentTimeline(
 }
 
 export type TimelineDiff =
-	| { view: 'lines'; lines: RevisionDiffLine[] }
-	| { view: 'inline'; parts: InlineDiffPart[] };
+	{ view: 'lines'; lines: RevisionDiffLine[] } | { view: 'inline'; parts: InlineDiffPart[] };
 
 /**
  * The "what changed" for one timeline entry: the diff between the document state

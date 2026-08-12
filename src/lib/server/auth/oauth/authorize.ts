@@ -21,10 +21,7 @@ import {
  */
 
 export type AuthorizeErrorCode =
-	| 'invalid_request'
-	| 'unsupported_response_type'
-	| 'invalid_scope'
-	| 'access_denied';
+	'invalid_request' | 'unsupported_response_type' | 'invalid_scope' | 'access_denied';
 
 export class AuthorizeError extends Error {
 	constructor(

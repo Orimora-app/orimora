@@ -185,8 +185,7 @@ export async function notify(db: Db, input: NotifyInput): Promise<void> {
 		// postgres.js errors carry extra context fields (code, detail, hint, …)
 		const pgCode = (cause as Record<string, unknown> | undefined)?.code as string | undefined;
 		const pgDetail = (cause as Record<string, unknown> | undefined)?.detail as
-			| string
-			| undefined;
+			string | undefined;
 		logger.error('notify() failed', {
 			userId: input.userId,
 			teamId: input.teamId,

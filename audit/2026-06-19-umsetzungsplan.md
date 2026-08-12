@@ -375,10 +375,10 @@ die 5 Werte, außerhalb einer Transaktion). Dadurch konnte P0-4 überhaupt verif
    Coolify-MCP kann **kein SQL** ausführen → der Check muss **im Container** laufen. In der
    Coolify-UI → `orimora-db` → Terminal (oder `docker exec` auf dem Server):
    `sh
-    PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -c \
-      "SELECT enumlabel FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid \
-       WHERE t.typname='notification_type' ORDER BY 1;"
-    `
+ PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -c \
+"SELECT enumlabel FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid \
+ WHERE t.typname='notification_type' ORDER BY 1;"
+ `
    **Gesund** = 12 Werte inkl. `comment_new, comment_reply, badge_earned, level_up,
 streak_milestone`. **Defekt** = diese 5 fehlen → Kommentar-/Gamification-Notifications live
    kaputt (HIGH). Hinweis: frisch top-to-bottom migrierte DBs (Fast-Path, PG16) sind

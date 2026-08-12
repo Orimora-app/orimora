@@ -40,9 +40,7 @@ function readManager(
 	const reg = getYjsHistoryHandlers();
 	if (!reg) return null;
 	const pluginState = reg.pluginKey.getState(state) as
-		| { undoManager?: { canUndo: () => boolean; canRedo: () => boolean } }
-		| null
-		| undefined;
+		{ undoManager?: { canUndo: () => boolean; canRedo: () => boolean } } | null | undefined;
 	return pluginState?.undoManager ?? null;
 }
 

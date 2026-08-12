@@ -60,8 +60,7 @@
 			try {
 				const res = await fetch('/api/tags.list');
 				const payload = (await res.json()) as
-					| { ok: true; data: TeamTag[] }
-					| { ok: false; error: string };
+					{ ok: true; data: TeamTag[] } | { ok: false; error: string };
 
 				if (cancelled) return;
 
@@ -167,8 +166,7 @@
 				body: JSON.stringify({ documentId, tagId }),
 			});
 			const addPayload = (await addRes.json()) as
-				| { ok: true; data: unknown }
-				| { ok: false; error: string };
+				{ ok: true; data: unknown } | { ok: false; error: string };
 
 			if (!addRes.ok || !addPayload.ok) {
 				toast.error(addPayload.ok === false ? addPayload.error : m.tag_add_to_doc_failed());
@@ -214,8 +212,7 @@
 				body: JSON.stringify({ documentId, tagId }),
 			});
 			const payload = (await res.json()) as
-				| { ok: true; data: unknown }
-				| { ok: false; error: string };
+				{ ok: true; data: unknown } | { ok: false; error: string };
 
 			if (!res.ok || !payload.ok) {
 				toast.error(payload.ok === false ? payload.error : m.tag_remove_failed());
