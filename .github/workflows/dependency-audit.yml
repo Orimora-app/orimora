@@ -1,0 +1,101 @@
+name: Dependency Audit
+
+# Weekly dependency health check (root CLAUDE.md § "Wöchentlicher Cron").
+#
+# Why this exists as its own scheduled workflow: `yarn audit` otherwise only
+# runs inside CI, i.e. on a push or PR. A repository with no commits for a few
+# weeks therefore silently accumulates newly-published advisories — observed
+# 2026-08-12, when 59 advisories (22 high, 13 of them in production deps) had
+# piled up since the last commit on 2026-07-03 with nothing reporting them.
+# Dependency risk must not be coupled to commit cadence.
+#
+# This job never blocks anything; it reports. The merge-blocking gate stays in
+# ci.yml (`yarn audit --level moderate`).
+
+on:
+    schedule:
+        # Mondays 06:00 UTC
+        - cron: '0 6 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    issues: write
+
+env:
+    NODE_VERSION: '24'
+
+jobs:
+    audit:
+        name: Weekly dependency audit
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+
+            # `yarn audit` exits with a bitmask (1 info, 2 low, 4 moderate,
+            # 8 high, 16 critical), so a non-zero exit is a finding, not a
+            # failure of the step itself — capture it instead of failing.
+            - name: Audit dependencies
+              id: audit
+              run: |
+                  set +e
+                  yarn audit --level moderate > audit.txt 2>&1
+                  code=$?
+                  set -e
+                  echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+                  tail -3 audit.txt
+                  # Bit 8 = high, bit 16 = critical.
+                  if [ $(( code & 24 )) -ne 0 ]; then
+                      echo "severity=high" >> "$GITHUB_OUTPUT"
+                  elif [ "$code" -ne 0 ]; then
+                      echo "severity=moderate" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "severity=none" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Install sub-package deps (docs static site)
+              if: always()
+              run: (cd docs && yarn install --frozen-lockfile)
+
+            - name: Verify dependency licenses
+              if: always()
+              id: licenses
+              continue-on-error: true
+              run: yarn licenses:check
+
+            - name: List outdated packages (informational)
+              if: always()
+              continue-on-error: true
+              run: yarn outdated || true
+
+            # One open issue at a time: if a previous week's report is still
+            # open, comment on it instead of stacking duplicates.
+            - name: Report findings as an issue
+              if: always() && steps.audit.outputs.severity != 'none'
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  SEVERITY: ${{ steps.audit.outputs.severity }}
+              run: |
+                  title="Weekly dependency audit: ${SEVERITY} advisories found"
+                  body=$'`yarn audit --level moderate` reported findings on the weekly run.\n\n'
+                  body+=$'Fix path: a plain in-range lockfile refresh (`yarn upgrade`) usually clears these without any major bump. Verify with `yarn audit`, then run check/lint/test/build before pushing.\n\n<details><summary>Audit output (tail)</summary>\n\n```\n'
+                  body+="$(tail -40 audit.txt)"
+                  body+=$'\n```\n\n</details>\n\n'
+                  body+="Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+                  # The `dependencies` label is referenced by .github/dependabot.yml but
+                  # does not exist in the repo, so Dependabot silently drops it. Create
+                  # it idempotently rather than failing the report on a missing label.
+                  gh label create dependencies --color 0366d6 \
+                      --description "Dependency updates and advisories" 2>/dev/null || true
+                  existing=$(gh issue list --state open \
+                      --search "Weekly dependency audit in:title" --json number --jq '.[0].number')
+                  if [ -n "$existing" ]; then
+                      gh issue comment "$existing" --body "$body"
+                  else
+                      gh issue create --title "$title" --label dependencies --body "$body"
+                  fi

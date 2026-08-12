@@ -4,7 +4,7 @@ on:
     push:
         branches: [main, dev]
     pull_request:
-        branches: [main]
+        branches: [main, dev]
 
 # L-8: least-privilege default token. CI only reads the repo; any job that needs
 # more declares its own elevated `permissions:` block (see release.yml).
@@ -23,6 +23,14 @@ env:
 #                  E2E/security/licenses defer to main to keep dev iteration fast.
 #   main pushes  → full suite: lint, tests (unit + e2e), docker, security, licenses
 #   PRs → main   → full suite (same as main)
+#   PRs → dev    → full suite (same as main)
+#
+# PRs targeting `dev` are gated too: Dependabot opens every PR against `dev`,
+# so a `branches: [main]`-only trigger meant those PRs ran NO checks at all and
+# still showed up as mergeable/CLEAN (nothing red because nothing ran). That is
+# exactly backwards for dependency bumps, which are the changes most likely to
+# break a build silently. The job-level `github.event_name == 'pull_request'`
+# conditions already cover this case, so widening the trigger is enough.
 #
 # Rationale (F-12-004): unit tests are the cheapest layer that catches a
 # broken commit BEFORE it accumulates on dev. Without them on dev, a

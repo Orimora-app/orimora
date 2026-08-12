@@ -12,6 +12,7 @@ Severity reflects user/operational impact, not effort.
 | TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Fixed (06-29)   |
 | TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Fixed (06-29)   |
 | TD-6 | dev:main back-merge commits break release-please         | Medium   | Fixed (06-29)   |
+| TD-7 | Dependency security was coupled to commit cadence        | Medium   | Fixed (08-12)   |
 
 ---
 
@@ -330,3 +331,73 @@ commits. Options:
 - `.github/workflows/release-please.yml`, root `CLAUDE.md` (Git workflow §)
 - Run 28399019804 log ("commit could not be parsed: … Merge remote-tracking branch")
 - Manual beta.26 cut: `CHANGELOG.md` (0.1.0-beta.26)
+
+---
+
+## TD-7 — Dependency security was coupled to commit cadence
+
+**Opened:** 2026-08-12 · **Status:** Fixed (2026-08-12) · **Severity:** Medium
+
+> **Resolution (2026-08-12):** (1) new `.github/workflows/dependency-audit.yml` runs
+> `yarn audit` + `licenses:check` + `yarn outdated` every Monday 06:00 UTC and files
+> (or comments on) a `dependencies` issue on findings — the cron that root `CLAUDE.md`
+> already described but that never existed; (2) `ci.yml`'s `pull_request` trigger now
+> covers `dev`, so Dependabot PRs are actually gated; (3) the backlog itself was
+> cleared by an in-range lockfile refresh (`chore(deps)`, 59 → 0 advisories).
+
+### What
+
+Three independent gaps meant a newly-published advisory could sit unreported
+indefinitely:
+
+- **No scheduled audit.** Root `CLAUDE.md` documents a "Wöchentlicher Cron (Mo 06:00
+  UTC): `dependency-audit`, `outdated-check`, `license-check`" as established. No
+  workflow had a `schedule:` trigger at all — only `ci.yml`, `release-please.yml` and
+  `release.yml` existed. The documentation described intent, not reality.
+- **`yarn audit` only ran on push/PR.** So dependency risk was a function of commit
+  frequency. Between the last commit (2026-07-03) and 2026-08-12, **59 advisories**
+  accumulated — 5 low / 32 moderate / **22 high**, of which **13 high were in
+  production dependencies** (`undici`, `linkify-it`, `fast-uri`, `ip-address`) — with
+  nothing reporting them. The last CI run had been green because the advisories were
+  published after it.
+- **Dependabot PRs ran no checks.** `ci.yml` triggered on `pull_request: branches:
+[main]`, but Dependabot opens every PR against `dev`. All 16 open PRs had **zero**
+  status checks and therefore reported as `MERGEABLE / CLEAN` — "clean" meaning
+  "nothing ran", which reads identically to "everything passed".
+
+Compounding it, both npm PR limits were saturated (10/10 for `/`, 5/5 for `/docs`),
+so Dependabot had stopped opening anything new after 2026-07-20 — including any
+security-motivated bump.
+
+### Why (the interim)
+
+The strategy comment in `ci.yml` deliberately defers E2E/security/licenses from `dev`
+pushes to `main` to keep solo-dev iteration fast (F-12-004). That trade-off is sound
+on its own; what was missing is that nothing else covered the gap it opened. The
+`pull_request: [main]` scope looks correct until you notice which branch Dependabot
+actually targets.
+
+### Impact
+
+- **No exploitation path was found** — the accumulated advisories were reachable-in-
+  principle, not confirmed-exploited, and `ip-address` (a plausible SSRF-bypass
+  candidate) was verified **not** to be on the `safeOutboundFetch` path; it only
+  backs the MCP SDK's rate limiter.
+- **Real risk was the blind spot itself:** the first signal would have been a red
+  security gate on whatever unrelated PR came next, weeks later.
+
+### Follow-up (still open)
+
+The refresh surfaced a **phantom dependency**: `collaboration/hocuspocus.ts` imports
+`ws` directly while `package.json` never declared it — it resolved only via hoisting,
+and broke the moment `@hocuspocus/server` moved to `crossws`. `@types/ws` _was_
+declared, so the runtime package was a plain oversight. Nothing gates this class of
+bug today; a check that every bare import in `src/` maps to a declared dependency
+would catch the next one. Worth folding into `yarn lint` alongside the other
+architecture gates.
+
+### References
+
+- `.github/workflows/dependency-audit.yml` (new), `.github/workflows/ci.yml` (trigger)
+- `.github/dependabot.yml` (`open-pull-requests-limit` per ecosystem)
+- Root `CLAUDE.md` §"Wöchentlicher Cron", §"Security-Audits"
