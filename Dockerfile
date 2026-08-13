@@ -11,10 +11,20 @@ RUN yarn install --frozen-lockfile
 
 # ── Build ─────────────────────────────────────────────────────────
 FROM deps AS build
+# NODE_ENV stays `development` for the stage so any tooling that inspects it
+# still sees the full devDependency tree inherited from `deps`.
 ENV NODE_ENV=development
 COPY . .
 RUN npx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
-RUN ./node_modules/.bin/vite build
+# …but the bundle itself MUST be built as production. `esm-env` derives its
+# `DEV` export from NODE_ENV, and SvelteKit/Svelte gate their dev-only runtime
+# paths on it. Building with NODE_ENV=development shipped those paths to real
+# users: the client bundle carried SvelteKit's dev warnings (including the
+# `history.pushState` monkey-patch, whose console warning surfaced after the
+# 2.60→2.70 bump changed its suppression logic) and ~208 KB of extra JS.
+# No `yarn install` runs in this stage, so overriding it here cannot strip
+# devDependencies — it only affects what Vite compiles into the output.
+RUN NODE_ENV=production ./node_modules/.bin/vite build
 
 # ── Production ────────────────────────────────────────────────────
 FROM node:24-alpine AS production
