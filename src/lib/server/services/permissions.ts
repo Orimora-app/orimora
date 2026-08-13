@@ -189,9 +189,42 @@ const PERMISSION_RANK: Record<PermissionLevel, number> = {
 };
 
 /**
+ * What every team member holds on an OPEN (non-restricted) collection and on
+ * documents outside any collection (design doc 2026-08-13 §3.4a) — the UI
+ * promise "Everyone in the workspace can access this collection" (OC-1). The
+ * capability layer stays the second, independent gate; deliberately NOT
+ * `admin`, so permission management and destructive actions keep requiring an
+ * explicit grant or ownership.
+ */
+export const TEAM_DEFAULT_PERMISSION: PermissionLevel = 'read_write';
+
+/**
+ * Collection exists in `teamId` and is not restricted → `TEAM_DEFAULT_PERMISSION`,
+ * else `null`. Team-scoped and fail-closed (OC-5): dangling/foreign references
+ * deny — never mirror the retired `canReadDocument` fail-open shortcut.
+ * Soft-deleted collections are intentionally NOT filtered (restricted stays
+ * restricted through trash+restore, open stays open).
+ */
+async function teamDefaultForCollection(
+	db: DbOrTx,
+	teamId: string,
+	collectionId: string
+): Promise<PermissionLevel | null> {
+	const [col] = await db
+		.select({ isRestricted: collections.isRestricted })
+		.from(collections)
+		.where(and(eq(collections.id, collectionId), eq(collections.teamId, teamId)))
+		.limit(1);
+	if (col && !col.isRestricted) return TEAM_DEFAULT_PERMISSION;
+	return null;
+}
+
+/**
  * Computes the effective permission a user has on a collection.
- * Checks direct user permissions and group permissions, returns the highest.
- * Returns null if no explicit permission is set (falls back to team-level role).
+ * Explicit grants first (direct user + group, highest wins); with no explicit
+ * grant, an open (non-restricted) collection in the team yields
+ * `TEAM_DEFAULT_PERMISSION` (OC-1). `null` only for restricted collections
+ * without a grant and for dangling/foreign references (fail-closed, OC-5).
  */
 export async function getEffectiveCollectionPermission(
 	db: DbOrTx,
@@ -214,7 +247,9 @@ export async function getEffectiveCollectionPermission(
 		.from(collectionPermissions)
 		.where(and(...conditions));
 
-	if (rows.length === 0) return null;
+	if (rows.length === 0) {
+		return teamDefaultForCollection(db, teamId, collectionId);
+	}
 
 	let best: PermissionLevel = 'read_only';
 	for (const row of rows) {
@@ -227,7 +262,13 @@ export async function getEffectiveCollectionPermission(
 
 /**
  * Computes the effective permission a user has on a document.
- * Checks: document-level > collection-level > null (team default).
+ * Resolution order (design doc 2026-08-13 §5):
+ *   1. document-level ACL (direct user + group, highest wins)
+ *   2. collection-level ACL
+ *   3. document outside any collection → `TEAM_DEFAULT_PERMISSION` (§3.4a)
+ *   4. open (non-restricted) collection in the team → `TEAM_DEFAULT_PERMISSION`
+ *   5. otherwise `null` (fail-closed — restricted without grant, foreign team,
+ *      dangling reference)
  */
 export async function getEffectiveDocumentPermission(
 	db: DbOrTx,
@@ -260,17 +301,23 @@ export async function getEffectiveDocumentPermission(
 		return best;
 	}
 
+	// Team-scoped on purpose: a documentId from another team must resolve to
+	// `null` here even though callers (assertResourceAccess) already enforce
+	// team isolation — the team default below must never leak cross-team.
 	const [doc] = await db
 		.select({ collectionId: documents.collectionId })
 		.from(documents)
-		.where(eq(documents.id, documentId))
+		.where(and(eq(documents.id, documentId), eq(documents.teamId, teamId)))
 		.limit(1);
 
-	if (doc?.collectionId) {
+	if (!doc) return null;
+
+	if (doc.collectionId) {
 		return getEffectiveCollectionPermission(db, userId, teamId, doc.collectionId);
 	}
 
-	return null;
+	// §3.4 option (a): no collection ⇒ same team default as an open collection.
+	return TEAM_DEFAULT_PERMISSION;
 }
 
 // ── Bulk-Resolver (closes F-02-011 N+1) ──────────────────────────────────────
@@ -286,9 +333,10 @@ export async function getEffectiveDocumentPermission(
 /**
  * Bulk-resolves the effective collection permission for many collection IDs at once.
  *
- * Returns a Map keyed by collectionId. Missing entries (= explicit `null` value)
- * mean "no explicit ACL grant" — the caller decides whether that means deny
- * (current `assertResourceAccess` semantics) or fall-back to default.
+ * Mirrors `getEffectiveCollectionPermission`: explicit grants first, then the
+ * open-collection team default (team-scoped, fail-closed — OC-1/OC-5). A `null`
+ * value therefore means "restricted without grant, foreign team, or dangling
+ * reference" — deny.
  *
  * Empty input → empty Map (zero queries).
  */
@@ -331,20 +379,43 @@ export async function getEffectiveCollectionPermissionsBulk(
 		}
 	}
 
+	// Team default for open collections without an explicit grant — the bulk
+	// twin of `teamDefaultForCollection`. Team-scoped and fail-closed: ids that
+	// don't match (foreign team, dangling, restricted) simply stay `null`.
+	const withoutGrant = [...result.entries()]
+		.filter(([, perm]) => perm === null)
+		.map(([id]) => id);
+	if (withoutGrant.length > 0) {
+		const openCols = await db
+			.select({ id: collections.id })
+			.from(collections)
+			.where(
+				and(
+					inArray(collections.id, withoutGrant),
+					eq(collections.teamId, teamId),
+					eq(collections.isRestricted, false)
+				)
+			);
+		for (const row of openCols) result.set(row.id, TEAM_DEFAULT_PERMISSION);
+	}
+
 	return result;
 }
 
 /**
  * Bulk-resolves the effective document permission for many document IDs at once.
  *
- * Mirrors `getEffectiveDocumentPermission` (per-doc) inheritance rules:
+ * Mirrors `getEffectiveDocumentPermission` (per-doc) resolution rules:
  *   1. direct document-level ACL wins,
- *   2. else fall back to the parent collection ACL,
- *   3. else `null`.
+ *   2. else the parent collection ACL,
+ *   3. else no collection → `TEAM_DEFAULT_PERMISSION` (§3.4a),
+ *   4. else open collection in the team → `TEAM_DEFAULT_PERMISSION` (via the
+ *      collection bulk resolver),
+ *   5. else `null` (fail-closed).
  *
- * Costs at most 4 queries regardless of input size: groupIds + doc-ACL +
- * doc-collection-lookup + collection-ACL-bulk (last two only if any docs lack
- * a direct grant).
+ * Costs at most 5 queries regardless of input size: groupIds + doc-ACL +
+ * doc-collection-lookup + collection-ACL-bulk + open-collection-lookup (the
+ * last three only if any docs lack a direct grant).
  *
  * Empty input → empty Map (zero queries).
  */
@@ -395,6 +466,13 @@ export async function getEffectiveDocumentPermissionsBulk(
 		.select({ id: documents.id, collectionId: documents.collectionId })
 		.from(documents)
 		.where(and(inArray(documents.id, docsWithoutDirect), eq(documents.teamId, teamId)));
+
+	// §3.4 option (a): documents without a collection (row found in the team,
+	// `collection_id IS NULL`) get the team default. Docs whose row was NOT
+	// found (foreign team / deleted) stay `null` — fail-closed.
+	for (const row of docCollectionRows) {
+		if (row.collectionId === null) result.set(row.id, TEAM_DEFAULT_PERMISSION);
+	}
 
 	const collectionIds = [
 		...new Set(

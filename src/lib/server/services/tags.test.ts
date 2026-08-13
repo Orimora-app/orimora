@@ -37,7 +37,7 @@ import {
 	makeTestActor,
 	takeFirst,
 } from '../../../tests/helpers/db';
-import { users } from '$lib/server/db/schema';
+import { users, collections } from '$lib/server/db/schema';
 import type { Capability } from '$lib/server/policies/capabilities';
 
 const FULL_TAG_CAPS: Capability[] = [
@@ -482,8 +482,24 @@ describe('Tags Service (Integration)', () => {
 	describe('addTagToDocument / removeTagFromDocument', () => {
 		it('blocks non-owner without document write-permission', async () => {
 			const db = getDb();
+			const { eq } = await import('drizzle-orm');
 			const tag = await createTag(db, actor, `doc-tag-${Date.now()}`);
-			const doc = await createDocument(db, { teamId, createdById: userId, collectionId });
+			// OC-1: the deny-pin needs a restricted collection — an open one now
+			// grants the team default to every member.
+			const restrictedCol = await createCollection(db, {
+				name: `tag-authz-${Date.now()}`,
+				teamId,
+				createdById: userId,
+			});
+			await db
+				.update(collections)
+				.set({ isRestricted: true })
+				.where(eq(collections.id, restrictedCol.id));
+			const doc = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: restrictedCol.id,
+			});
 
 			const otherUser = takeFirst(
 				await db
@@ -550,8 +566,23 @@ describe('Tags Service (Integration)', () => {
 
 		it('removeTagFromDocument enforces same dual-write check', async () => {
 			const db = getDb();
+			const { eq } = await import('drizzle-orm');
 			const tag = await createTag(db, actor, `rm-tag-${Date.now()}`);
-			const doc = await createDocument(db, { teamId, createdById: userId, collectionId });
+			// OC-1: deny-pin on a restricted collection (see above).
+			const restrictedCol = await createCollection(db, {
+				name: `rm-authz-${Date.now()}`,
+				teamId,
+				createdById: userId,
+			});
+			await db
+				.update(collections)
+				.set({ isRestricted: true })
+				.where(eq(collections.id, restrictedCol.id));
+			const doc = await createDocument(db, {
+				teamId,
+				createdById: userId,
+				collectionId: restrictedCol.id,
+			});
 			await addTagToDocument(db, actor, doc.id, tag.id);
 
 			const stranger = takeFirst(

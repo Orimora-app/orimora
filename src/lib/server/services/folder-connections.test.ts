@@ -11,7 +11,13 @@ import { validateApiKey } from './api-keys';
 import { createCollection } from './collections';
 import { AccessDeniedError } from './access-control';
 import { seedTestTeam, useTestTransaction, makeTestActor } from '../../../tests/helpers/db';
-import { apiKeys, apiKeyCollectionScopes, folderConnections } from '$lib/server/db/schema';
+import {
+	apiKeys,
+	apiKeyCollectionScopes,
+	collections,
+	folderConnections,
+	users,
+} from '$lib/server/db/schema';
 import type { ServiceActor } from './access-control';
 
 describe('Folder shares (Integration)', () => {
@@ -110,18 +116,57 @@ describe('Folder shares (Integration)', () => {
 		).rejects.toBeInstanceOf(AccessDeniedError);
 	});
 
-	it('rejects creation by a non-owner without collection admin (NO_PERMISSION / NOT_FOUND)', async () => {
+	it('rejects creation on a RESTRICTED collection without grant (NO_PERMISSION)', async () => {
 		const db = getDb();
-		// Different user in the same team, holds the capability but does not own /
-		// manage the collection → second auth level (resource admin) denies.
+		// OC-1: an open collection resolves the team default, so the resource-level
+		// deny needs the real product model — a restricted collection. Capability
+		// alone (collection.share) must not be enough there.
+		const restrictedCol = await createCollection(db, {
+			name: `share-restricted-${Date.now()}`,
+			teamId,
+			createdById: userId,
+		});
+		await db
+			.update(collections)
+			.set({ isRestricted: true })
+			.where(eq(collections.id, restrictedCol.id));
 		const stranger = makeTestActor({
 			userId: '00000000-0000-0000-0000-0000000000ff',
 			teamId,
 			capabilities: ['collection.share'],
 		});
 		await expect(
-			createFolderShare(db, stranger, { collectionId, serviceType: 'cms' })
+			createFolderShare(db, stranger, { collectionId: restrictedCol.id, serviceType: 'cms' })
 		).rejects.toBeInstanceOf(AccessDeniedError);
+	});
+
+	it('allows creation on an OPEN collection for a capability holder (team default, OC-1)', async () => {
+		const db = getDb();
+		// The two-level model after OC-1: `collection.share` (admin-only by
+		// default) is the gate; the open collection supplies write via the team
+		// default. Pins the intended widening so it cannot regress silently.
+		// Real team member (not the collection owner) — the backing API key is
+		// FK-bound to a real user row.
+		const [member] = await db
+			.insert(users)
+			.values({
+				email: `share-holder-${Date.now()}@example.com`,
+				name: 'Share Holder',
+				teamId,
+				role: 'member',
+			})
+			.returning();
+		const holder = makeTestActor({
+			userId: member!.id,
+			teamId,
+			capabilities: ['collection.share'],
+		});
+		const share = await createFolderShare(db, holder, {
+			collectionId,
+			serviceType: 'cms',
+		});
+		expect(share.token).toMatch(/^kb_/);
+		expect(share.serviceType).toBe('cms');
 	});
 
 	it('rejects an unknown service type', async () => {

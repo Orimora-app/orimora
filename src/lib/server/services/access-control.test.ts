@@ -18,7 +18,7 @@ import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
 import { createGroup, addGroupMember } from './groups';
-import { documents } from '$lib/server/db/schema';
+import { documents, collections } from '$lib/server/db/schema';
 
 /**
  * Integration tests for the Strang-1 Foundation helper (ADR 0003).
@@ -244,16 +244,41 @@ describe('assertResourceAccess (Strang 1 Foundation)', () => {
 			).rejects.toMatchObject({ code: 'NO_PERMISSION' });
 		});
 
-		it('non-owner without explicit permission fails closed', async () => {
+		it('non-owner in an OPEN collection resolves the team default (OC-1)', async () => {
 			const db = getDb();
 			const actor = makeTestActor({
 				userId: '00000000-0000-0000-0000-000000000033',
 				teamId,
 				capabilities: ['document.create'],
 			});
-			await expect(
-				assertResourceAccess(db, actor, documentResource(), 'read')
-			).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+			// Design doc 2026-08-13 §3: open (non-restricted) collection ⇒ every
+			// team member holds TEAM_DEFAULT_PERMISSION — read AND write resolve.
+			const result = await assertResourceAccess(db, actor, documentResource(), 'read');
+			expect(result.isOwner).toBe(false);
+			expect(result.permission).toBe('read_write');
+		});
+
+		it('non-owner in a RESTRICTED collection without grant fails closed (F-02-013)', async () => {
+			const db = getDb();
+			await db
+				.update(collections)
+				.set({ isRestricted: true })
+				.where(eq(collections.id, collectionId));
+			try {
+				const actor = makeTestActor({
+					userId: '00000000-0000-0000-0000-000000000033',
+					teamId,
+					capabilities: ['document.create'],
+				});
+				await expect(
+					assertResourceAccess(db, actor, documentResource(), 'read')
+				).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+			} finally {
+				await db
+					.update(collections)
+					.set({ isRestricted: false })
+					.where(eq(collections.id, collectionId));
+			}
 		});
 
 		it('orphan resource (createdById = NULL) is never owned by anyone', async () => {
@@ -268,9 +293,12 @@ describe('assertResourceAccess (Strang 1 Foundation)', () => {
 					teamId,
 					capabilities: ['document.create'],
 				});
-				await expect(
-					assertResourceAccess(db, actor, documentResource(), 'read')
-				).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+				// The ownership property under test: the owner bypass (which would
+				// yield permission 'admin') must NOT fire for an orphan. Resolution
+				// falls through to the open-collection team default instead.
+				const result = await assertResourceAccess(db, actor, documentResource(), 'read');
+				expect(result.isOwner).toBe(false);
+				expect(result.permission).toBe('read_write');
 			} finally {
 				await db
 					.update(documents)
@@ -515,7 +543,7 @@ describe('assertResourceAccess (Strang 1 Foundation)', () => {
 			expect(result).toEqual([collectionId]);
 		});
 
-		it('non-owner without ACL is filtered out (fail-closed)', async () => {
+		it('non-owner without ACL on an OPEN collection passes the filter (team default, OC-1)', async () => {
 			const db = getDb();
 			const seed = await seedTestTeam('access-bulk-stranger-' + Date.now(), db);
 			// `seedTestTeam` defaults to `isSystemAdmin: true` which would
@@ -527,6 +555,31 @@ describe('assertResourceAccess (Strang 1 Foundation)', () => {
 			});
 			const result = await filterReadableResources(db, stranger, 'collection', [
 				collectionId,
+			]);
+			// List ↔ single-check equivalence (A3): the open-collection team
+			// default applies in the bulk filter exactly as in assertResourceAccess.
+			expect(result).toEqual([collectionId]);
+		});
+
+		it('non-owner without ACL on a RESTRICTED collection is filtered out (fail-closed)', async () => {
+			const db = getDb();
+			const restrictedCol = await createCollection(db, {
+				name: 'Bulk Restricted Col',
+				teamId,
+				createdById: userId,
+			});
+			await db
+				.update(collections)
+				.set({ isRestricted: true })
+				.where(eq(collections.id, restrictedCol.id));
+			const seed = await seedTestTeam('access-bulk-restr-' + Date.now(), db);
+			const stranger = makeTestActor({
+				userId: seed.user.id,
+				teamId,
+				capabilities: [],
+			});
+			const result = await filterReadableResources(db, stranger, 'collection', [
+				restrictedCol.id,
 			]);
 			expect(result).toEqual([]);
 		});

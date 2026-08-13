@@ -29,6 +29,7 @@ import { addGroupMember, createGroup } from './groups';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import {
 	collectionPermissions,
+	collections,
 	documentPermissions,
 	documents,
 	users,
@@ -405,6 +406,12 @@ describe('Permissions Service — Defense-in-Depth (F-02-009)', () => {
 				teamId: seed.team.id,
 				createdById: seed.user.id,
 			});
+			// "No ACL path" requires a RESTRICTED collection since OC-1: an open
+			// one now yields the team default (covered below).
+			await db
+				.update(collections)
+				.set({ isRestricted: true })
+				.where(eq(collections.id, col.id));
 			const doc = await createDocument(db, {
 				title: 'NoGrant Doc',
 				teamId: seed.team.id,
@@ -421,6 +428,169 @@ describe('Permissions Service — Defense-in-Depth (F-02-009)', () => {
 				[doc.id]
 			);
 			expect(bulk.get(doc.id)).toBeNull();
+		});
+	});
+
+	// ── Team-Default (OC-1 / OC-5, design doc 2026-08-13) ────────────────────
+
+	describe('open-collection team default', () => {
+		it('member without grant gets read_write on a doc in an OPEN collection — single and bulk agree', async () => {
+			const db = getDb();
+			const seed = await seedTestTeam('td-open-' + Date.now(), db);
+			const member = await seedTestTeam('td-open-m-' + Date.now(), db);
+			const col = await createCollection(db, {
+				name: 'Open Col',
+				teamId: seed.team.id,
+				createdById: seed.user.id,
+			});
+			const doc = await createDocument(db, {
+				title: 'Open Doc',
+				teamId: seed.team.id,
+				createdById: seed.user.id,
+				collectionId: col.id,
+			});
+
+			const single = await getEffectiveDocumentPermission(
+				db,
+				member.user.id,
+				seed.team.id,
+				doc.id
+			);
+			expect(single).toBe('read_write');
+
+			const bulk = await getEffectiveDocumentPermissionsBulk(
+				db,
+				member.user.id,
+				seed.team.id,
+				[doc.id]
+			);
+			expect(bulk.get(doc.id)).toBe('read_write');
+
+			const colSingle = await getEffectiveCollectionPermission(
+				db,
+				member.user.id,
+				seed.team.id,
+				col.id
+			);
+			expect(colSingle).toBe('read_write');
+		});
+
+		it('explicit read_only grant is NOT widened by the team default', async () => {
+			const db = getDb();
+			const seed = await seedTestTeam('td-explicit-' + Date.now(), db);
+			const member = await seedTestTeam('td-explicit-m-' + Date.now(), db);
+			const col = await createCollection(db, {
+				name: 'Open Col Explicit',
+				teamId: seed.team.id,
+				createdById: seed.user.id,
+			});
+			await setPermission(db, seed.team.id, {
+				resourceType: 'collection',
+				resourceId: col.id,
+				userId: member.user.id,
+				permission: 'read_only',
+			});
+			// Explicit grants win over the default — an admin can deliberately
+			// downgrade a member on an otherwise open collection.
+			const perm = await getEffectiveCollectionPermission(
+				db,
+				member.user.id,
+				seed.team.id,
+				col.id
+			);
+			expect(perm).toBe('read_only');
+		});
+
+		it('doc without a collection gets the team default (§3.4a) — single and bulk agree', async () => {
+			const db = getDb();
+			const seed = await seedTestTeam('td-nullcol-' + Date.now(), db);
+			const member = await seedTestTeam('td-nullcol-m-' + Date.now(), db);
+			const doc = await createDocument(db, {
+				title: 'Loose Doc',
+				teamId: seed.team.id,
+				createdById: seed.user.id,
+				collectionId: null,
+			});
+
+			const single = await getEffectiveDocumentPermission(
+				db,
+				member.user.id,
+				seed.team.id,
+				doc.id
+			);
+			expect(single).toBe('read_write');
+
+			const bulk = await getEffectiveDocumentPermissionsBulk(
+				db,
+				member.user.id,
+				seed.team.id,
+				[doc.id]
+			);
+			expect(bulk.get(doc.id)).toBe('read_write');
+		});
+
+		it('dangling/foreign collection reference fails CLOSED (OC-5) — single and bulk agree', async () => {
+			const db = getDb();
+			const seed = await seedTestTeam('td-dangle-' + Date.now(), db);
+			const member = await seedTestTeam('td-dangle-m-' + Date.now(), db);
+			const foreign = await seedTestTeam('td-dangle-f-' + Date.now(), db);
+			// A collection in ANOTHER team — the FK accepts it, the resolver must not.
+			const foreignCol = await createCollection(db, {
+				name: 'Foreign Col',
+				teamId: foreign.team.id,
+				createdById: foreign.user.id,
+			});
+			const doc = await createDocument(db, {
+				title: 'Dangling Doc',
+				teamId: seed.team.id,
+				createdById: seed.user.id,
+				collectionId: null,
+			});
+			await db
+				.update(documents)
+				.set({ collectionId: foreignCol.id })
+				.where(eq(documents.id, doc.id));
+
+			const single = await getEffectiveDocumentPermission(
+				db,
+				member.user.id,
+				seed.team.id,
+				doc.id
+			);
+			expect(single).toBeNull();
+
+			const bulk = await getEffectiveDocumentPermissionsBulk(
+				db,
+				member.user.id,
+				seed.team.id,
+				[doc.id]
+			);
+			expect(bulk.get(doc.id)).toBeNull();
+		});
+
+		it('foreign-team document resolves null even with the caller team id (no cross-team leak)', async () => {
+			const db = getDb();
+			const seed = await seedTestTeam('td-foreign-' + Date.now(), db);
+			const foreign = await seedTestTeam('td-foreign-f-' + Date.now(), db);
+			const foreignCol = await createCollection(db, {
+				name: 'Foreign Open Col',
+				teamId: foreign.team.id,
+				createdById: foreign.user.id,
+			});
+			const foreignDoc = await createDocument(db, {
+				title: 'Foreign Doc',
+				teamId: foreign.team.id,
+				createdById: foreign.user.id,
+				collectionId: foreignCol.id,
+			});
+
+			const perm = await getEffectiveDocumentPermission(
+				db,
+				seed.user.id,
+				seed.team.id,
+				foreignDoc.id
+			);
+			expect(perm).toBeNull();
 		});
 	});
 });

@@ -37,7 +37,7 @@ import { AccessDeniedError, makeSystemActor } from './access-control';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
-import { users, documents } from '$lib/server/db/schema';
+import { users, documents, collections } from '$lib/server/db/schema';
 
 describe('buildCollection*Zip — per-collection ACL gate (F-04-008)', () => {
 	const { getDb } = useTestTransaction();
@@ -93,6 +93,12 @@ describe('buildCollection*Zip — per-collection ACL gate (F-04-008)', () => {
 			createdById: ownerId,
 		});
 		restrictedColId = restrictedCol.id;
+		// Since OC-1 an OPEN collection is team-readable by default — the
+		// deny-pins below require the real product model: mark it restricted.
+		await db
+			.update(collections)
+			.set({ isRestricted: true })
+			.where(eq(collections.id, restrictedCol.id));
 		await createDocument(db, {
 			title: 'TopSecretDoc',
 			teamId,

@@ -25,7 +25,8 @@ import { buildTeamExportZip } from './collection-zip';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
-import { users } from '$lib/server/db/schema';
+import { collections, users } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 
 describe('buildTeamExportZip — per-collection ACL filter (F-03-027b)', () => {
 	const { getDb } = useTestTransaction();
@@ -77,6 +78,13 @@ describe('buildTeamExportZip — per-collection ACL filter (F-03-027b)', () => {
 			createdById: ownerId,
 		});
 		restrictedColId = restrictedCol.id;
+		// Since OC-1 an OPEN collection is team-readable by default — "no grant"
+		// alone no longer hides it. The hidden-collection premise of this suite
+		// requires the real product model: mark it restricted.
+		await db
+			.update(collections)
+			.set({ isRestricted: true })
+			.where(eq(collections.id, restrictedCol.id));
 		await createDocument(db, {
 			title: 'TopSecretDoc',
 			teamId,

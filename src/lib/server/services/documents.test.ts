@@ -925,13 +925,24 @@ describe('Documents Service (Integration)', () => {
 			expect(fresh?.title).toBe('Member RO');
 		});
 
-		it('member without any explicit permission is rejected (NO_PERMISSION)', async () => {
+		it('member without grant on a RESTRICTED collection is rejected (NO_PERMISSION)', async () => {
 			const db = getDb();
+			// OC-1: an open collection now resolves the team default, so the
+			// deny-pin needs the real product model — a restricted collection.
+			const restrictedCol = await createCollection(db, {
+				name: 'Rename Restricted',
+				teamId,
+				createdById: userId,
+			});
+			await db
+				.update(collections)
+				.set({ isRestricted: true })
+				.where(eq(collections.id, restrictedCol.id));
 			const doc = await createDocument(db, {
 				title: 'No ACL',
 				teamId,
 				createdById: userId,
-				collectionId,
+				collectionId: restrictedCol.id,
 			});
 			const memberActor = makeTestActor({
 				userId: memberId,
@@ -1860,6 +1871,9 @@ describe('Documents Service (Integration)', () => {
 		it('denies a member without write access to the document (D-1, IDOR)', async () => {
 			const db = getDb();
 			const col = await mkCollection('reorder-authz');
+			// OC-1: the deny-pin needs a restricted collection — an open one now
+			// grants the team default to every member.
+			await db.update(collections).set({ isRestricted: true }).where(eq(collections.id, col));
 			const a = await mkDoc({ collectionId: col });
 			const b = await mkDoc({ collectionId: col });
 			const [member] = await db

@@ -433,19 +433,18 @@ async function loadResourceOwnerInfosBulk(
 
 // ── Read-access (restricted-collection-aware) ────────────────────────────────
 //
-// The READ model differs from the WRITE model that `assertResourceAccess`
-// implements:
-//   - WRITE: owner OR explicit ACL OR system-admin (a `null` ACL = deny).
-//   - READ:  open to the whole team UNLESS the parent collection is restricted,
-//            in which case owner OR explicit (doc- or collection-level) ACL is
-//            required. This mirrors `listCollections`' "unrestricted OR has
-//            permission" filter.
+// Since the OC-1 fix (design doc audit/2026-08-13-open-collection-access-
+// design.md) there is ONE permission model for read and write, encoded in
+// `getEffectiveDocumentPermission` / `getEffectiveCollectionPermission`:
+// explicit ACL first, then the open-collection / no-collection team default
+// (`TEAM_DEFAULT_PERMISSION`, team-scoped, fail-closed), else `null`.
+// `assertResourceAccess(..., 'read')` therefore agrees with the helpers below —
+// the historical "reads MUST NOT use assertResourceAccess" rule is obsolete;
+// the collab socket relying on it was exactly the OC-1 bug.
 //
-// Therefore reads MUST NOT use `assertResourceAccess(..., 'read')` — that helper
-// fail-closes on a `null` ACL and would hide every document in an *unrestricted*
-// collection from non-owners. The helpers below encode the correct read model
-// and are the single source of truth for single-document and list-document read
-// gating (H-1 / H-2).
+// The helpers below remain as the cheap read-path entry points (owner fast-path
+// without capability gating, `DocumentReadTarget` avoids a re-fetch) and as the
+// single source of truth for read gating in loaders/lists (H-1 / H-2).
 
 /**
  * Minimal request-scoped identity for read filtering. `ServiceActor` is
@@ -471,15 +470,15 @@ export interface DocumentReadTarget {
  * Returns true iff the actor may read `doc`:
  *   - system admin                                   → true
  *   - document owner                                 → true
- *   - document not in any collection                 → true (team default)
- *   - parent collection is not restricted            → true (team default)
- *   - parent collection IS restricted                → true iff an effective
- *     doc-level or collection-level permission exists
+ *   - otherwise                                      → true iff
+ *     `getEffectiveDocumentPermission` resolves non-null (explicit ACL, or the
+ *     open-collection / no-collection team default)
  *
- * The caller is responsible for having already scoped `doc` to the actor's team
- * (e.g. via `findDocument(db, id, teamId)`); a `collectionId` that points at a
- * foreign/absent collection is treated as "no restriction" since the document
- * itself is already team-owned.
+ * The former inline `isRestricted` shortcut is gone (A2): it answered the same
+ * question a second time and had drifted from `assertResourceAccess` (OC-1).
+ * Behaviour change vs. the shortcut, by design: a `collectionId` pointing at a
+ * foreign/absent collection now fails CLOSED (OC-5) — the old code treated it
+ * as "no restriction" and returned true.
  */
 export async function canReadDocument(
 	db: DbOrTx,
@@ -488,15 +487,6 @@ export async function canReadDocument(
 ): Promise<boolean> {
 	if (access.isSystemAdmin) return true;
 	if (doc.createdById !== null && doc.createdById === access.userId) return true;
-	if (doc.collectionId === null) return true;
-
-	const [col] = await db
-		.select({ isRestricted: collections.isRestricted })
-		.from(collections)
-		.where(and(eq(collections.id, doc.collectionId), eq(collections.teamId, access.teamId)))
-		.limit(1);
-
-	if (!col || !col.isRestricted) return true;
 
 	const permission = await getEffectiveDocumentPermission(
 		db,
@@ -605,6 +595,9 @@ export async function canAccessCollection(
 	access: ReadAccessContext,
 	collectionId: string
 ): Promise<boolean> {
+	// Kept as an inlined fast path, but its semantics MUST stay equivalent to
+	// `getEffectiveCollectionPermission` (pinned by tests): missing row →
+	// fail-closed, open collection → team default, restricted → explicit ACL.
 	if (access.isSystemAdmin) return true;
 
 	const [col] = await db
