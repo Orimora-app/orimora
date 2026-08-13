@@ -1402,6 +1402,7 @@
 	"ui_dismiss_notification": "Benachrichtigung ausblenden",
 	"ui_reconnecting": "Verbindung wird wiederhergestellt…",
 	"ui_offline": "Offline – Änderungen werden lokal gespeichert",
+	"ui_collab_access_denied": "Keine Berechtigung für Live-Zusammenarbeit an diesem Dokument – Änderungen können nicht gespeichert werden",
 	"ui_xp_title": "{xp} XP · Level {level}",
 	"ui_xp_level_aria": "Level {level}",
 	"ui_xp_level_badge": "Lv {level}",

@@ -18,9 +18,23 @@ interface Awareness {
 interface CollabProvider {
 	status: string;
 	awareness?: Awareness | null;
-	on: (event: string, fn: (data: { status: string }) => void) => void;
-	off: (event: string, fn: (data: { status: string }) => void) => void;
+	on: (event: string, fn: (data?: unknown) => void) => void;
+	off: (event: string, fn: (data?: unknown) => void) => void;
+	/** Stops the websocket AND the automatic retry loop (`shouldConnect = false`). */
+	disconnect: () => void;
 	destroy: () => void;
+}
+
+/**
+ * The server rejected the collab connection in `onAuthenticate` (no read
+ * access on the document). Terminal for this connection — `whenSynced`
+ * rejects with this error after the retry loop has been stopped.
+ */
+export class CollabAccessDeniedError extends Error {
+	constructor(reason: string) {
+		super(reason || 'Collaboration access denied');
+		this.name = 'CollabAccessDeniedError';
+	}
 }
 
 interface YDoc {
@@ -33,6 +47,16 @@ export interface CollaborationConnection {
 	ydoc: YDoc;
 	indexedDb: null;
 	plugins: Plugin[];
+	/**
+	 * Resolves after the FIRST successful sync with the server — only then is
+	 * the Y.Doc the authoritative document state. Callers MUST NOT register
+	 * `plugins` before this resolves: `ySyncPlugin` replaces the visible editor
+	 * content with the Y.Doc, and before sync that Y.Doc is EMPTY (OC-3, the
+	 * "text flashes then disappears" bug). Rejects with
+	 * `CollabAccessDeniedError` when the server refuses the connection — the
+	 * retry loop is already stopped at that point (OC-4).
+	 */
+	whenSynced: Promise<void>;
 	destroy: () => void;
 }
 
@@ -149,6 +173,32 @@ export async function createCollaborationConnection(
 		token: 'cookie-auth',
 	});
 
+	// OC-3/OC-4: expose the initial-sync barrier and make an auth rejection
+	// terminal. Listeners are attached synchronously after construction, before
+	// the websocket can have produced either event — no race.
+	const whenSynced = new Promise<void>((resolve, reject) => {
+		const cleanup = () => {
+			provider.off('synced', onSynced);
+			provider.off('authenticationFailed', onAuthFailed);
+		};
+		function onSynced() {
+			cleanup();
+			resolve();
+		}
+		function onAuthFailed(data: { reason?: string }) {
+			cleanup();
+			// Without this the provider retries every second, hammering the
+			// server with doomed auth attempts (observed live as a warn-log storm).
+			provider.disconnect();
+			reject(new CollabAccessDeniedError(data?.reason ?? ''));
+		}
+		provider.on('synced', onSynced);
+		provider.on('authenticationFailed', onAuthFailed);
+	});
+	// The caller may destroy the editor before ever awaiting — never surface an
+	// unhandled rejection for the terminal-denial case.
+	whenSynced.catch(() => {});
+
 	provider.awareness?.setLocalStateField('user', {
 		name: user.name,
 		color: user.color,
@@ -168,6 +218,7 @@ export async function createCollaborationConnection(
 		ydoc: ydoc as unknown as YDoc,
 		indexedDb: null,
 		plugins,
+		whenSynced,
 		destroy() {
 			provider.destroy();
 			ydoc.destroy();

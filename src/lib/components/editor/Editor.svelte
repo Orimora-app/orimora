@@ -122,6 +122,10 @@
 	} | null>(null);
 
 	let tick = $state(0);
+	// True when the collab server refused the connection (no read access on the
+	// document). Terminal for this mount: overrides `editable` — nothing typed
+	// into a denied editor could ever be persisted.
+	let collabDenied = $state(false);
 	let docWords = $state(0);
 	let docChars = $state(0);
 	let saveStatus: 'idle' | 'saving' | 'saved' = $state('idle');
@@ -343,10 +347,29 @@
 					}
 					connection = conn;
 					collabConnection = conn;
-					for (const plugin of conn.plugins) {
-						editor?.registerPlugin(plugin);
-					}
-					contentLoaded = true;
+					// OC-3 sync-guard: register the Yjs plugins only AFTER the first
+					// successful sync. ySyncPlugin replaces the visible document with
+					// the Y.Doc — before sync that Y.Doc is empty, which erased the
+					// server-rendered content ("text flashes then disappears").
+					conn.whenSynced
+						.then(() => {
+							if (destroyed) return;
+							for (const plugin of conn.plugins) {
+								editor?.registerPlugin(plugin);
+							}
+							contentLoaded = true;
+						})
+						.catch((err: unknown) => {
+							if (destroyed) return;
+							// Server refused the connection (no read access). The retry
+							// loop is already stopped (OC-4). Keep the server-rendered
+							// content visible and freeze editing — nothing typed here
+							// could be saved. ConnectionStatus shows the denied banner.
+							collabDenied = true;
+							logger.warn('Collaboration access denied, editor set read-only', {
+								err,
+							});
+						});
 				})
 				.catch((err: unknown) => {
 					if (err instanceof DOMException && err.name === 'AbortError') {
@@ -379,7 +402,7 @@
 
 	$effect(() => {
 		if (!editor) return;
-		editor.setEditable(editable);
+		editor.setEditable(editable && !collabDenied);
 		/*
 		 * `setEditable()` updates `view.props.editable` but ProseMirror only
 		 * rewrites the `contenteditable` DOM attribute when the view next
@@ -410,7 +433,7 @@
 </script>
 
 <div class="editor-wrapper" class:editor-wrapper--no-block-focus={!blockFocusHighlight}>
-	{#if editable}
+	{#if editable && !collabDenied}
 		<div
 			class="toolbar-area"
 			class:toolbar-area--centered={!fullWidth}

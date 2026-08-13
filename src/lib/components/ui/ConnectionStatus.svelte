@@ -2,13 +2,13 @@
 	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages.js';
 
-	type ConnectionState = 'connected' | 'connecting' | 'disconnected';
+	type ConnectionState = 'connected' | 'connecting' | 'disconnected' | 'denied';
 
 	interface Props {
 		/** HocuspocusProvider instance (typed loosely to avoid SSR import issues). */
 		provider: {
-			on: (event: string, fn: (data: { status: string }) => void) => void;
-			off: (event: string, fn: (data: { status: string }) => void) => void;
+			on: (event: string, fn: (data?: unknown) => void) => void;
+			off: (event: string, fn: (data?: unknown) => void) => void;
 		} | null;
 	}
 
@@ -19,7 +19,12 @@
 	onMount(() => {
 		if (!provider) return;
 
-		function onStatus({ status: s }: { status: string }) {
+		function onStatus(data?: unknown) {
+			// `denied` is terminal: the provider fires a final `status:
+			// disconnected` when the auth-rejected socket is torn down — that
+			// must not repaint the banner into a generic "offline".
+			if (status === 'denied') return;
+			const s = (data as { status?: string } | undefined)?.status;
 			if (s === 'connected') {
 				status = 'connected';
 				visible = true;
@@ -35,9 +40,16 @@
 			}
 		}
 
+		function onAuthFailed() {
+			status = 'denied';
+			visible = true;
+		}
+
 		provider.on('status', onStatus);
+		provider.on('authenticationFailed', onAuthFailed);
 		return () => {
 			provider.off('status', onStatus);
+			provider.off('authenticationFailed', onAuthFailed);
 		};
 	});
 </script>
@@ -47,6 +59,7 @@
 		class="connection-status"
 		class:connection-status--connecting={status === 'connecting'}
 		class:connection-status--disconnected={status === 'disconnected'}
+		class:connection-status--denied={status === 'denied'}
 		role="status"
 		aria-live="polite"
 	>
@@ -54,6 +67,8 @@
 			{m.ui_reconnecting()}
 		{:else if status === 'disconnected'}
 			{m.ui_offline()}
+		{:else if status === 'denied'}
+			{m.ui_collab_access_denied()}
 		{/if}
 	</div>
 {/if}
@@ -74,6 +89,10 @@
 	}
 
 	.connection-status--disconnected {
+		background: var(--color-danger, #ef4444);
+	}
+
+	.connection-status--denied {
 		background: var(--color-danger, #ef4444);
 	}
 </style>

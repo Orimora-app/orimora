@@ -1402,6 +1402,7 @@
 	"ui_dismiss_notification": "Dismiss notification",
 	"ui_reconnecting": "Reconnecting…",
 	"ui_offline": "Offline – changes are saved locally",
+	"ui_collab_access_denied": "No permission for live collaboration on this document – changes cannot be saved",
 	"ui_xp_title": "{xp} XP · Level {level}",
 	"ui_xp_level_aria": "Level {level}",
 	"ui_xp_level_badge": "Lv {level}",
