@@ -1,25 +1,31 @@
 /**
  * Tiptap bridge that exposes the Yjs undo manager as the standard
- * `editor.commands.undo()` / `editor.commands.redo()` commands.
+ * `editor.commands.undo()` / `editor.commands.redo()` commands AND binds the
+ * undo/redo keyboard shortcuts in collab mode.
  *
  * Why this exists:
  *   We register `y-prosemirror`'s `yUndoPlugin` directly in
  *   `collaboration-provider.ts` (low-level, custom cursor/selection
- *   builders). That gives us keyboard shortcuts (Mod-Z / Mod-Y) but it
- *   does NOT register Tiptap commands — meaning toolbar buttons wired
- *   to `editor.chain().undo().run()` would be no-ops in collab mode.
+ *   builders). Contrary to what this header used to claim, `yUndoPlugin`
+ *   ships NO keymap at all (verified in the package: `key`/`state`/`view`
+ *   only) — and StarterKit's history is disabled in collab mode
+ *   (`undoRedo: isCollab ? false : undefined`). So without the shortcuts
+ *   below, Cmd+Z was bound to NOTHING in collaborative documents (beta
+ *   feedback 2026-08-13); only the toolbar buttons worked.
  *
- * This extension closes that gap by:
- *   - Forwarding `undo` / `redo` commands to the y-prosemirror helpers
- *     (which dispatch a transaction against the Yjs undo manager).
- *   - Reporting `canUndo` / `canRedo` so the buttons can disable
- *     themselves correctly (Tiptap's `editor.can().undo()` calls the
- *     command with a no-op `dispatch`; our implementation respects
- *     that contract and only inspects the manager state in that case).
+ * This extension therefore provides:
+ *   - `undo` / `redo` commands forwarded to the y-prosemirror helpers
+ *     (which dispatch against the Yjs undo manager).
+ *   - `canUndo` / `canRedo` semantics for `editor.can()` probing (Tiptap
+ *     calls the command with a no-op `dispatch`; we only inspect manager
+ *     state in that case) so toolbar buttons disable correctly.
+ *   - The same key bindings TipTap's own UndoRedo extension registers
+ *     (Mod-z / Shift-Mod-z / Mod-y, plus the Cyrillic-layout `я` variants).
  *
  * Loaded only when `collaboration: true` is passed to
  * `buildEditorExtensions`. In solo mode StarterKit's built-in history
- * extension already provides these commands.
+ * extension provides commands and shortcuts; this extension's handlers
+ * return false while the registry is empty, so nothing double-fires.
  */
 import { Extension } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
@@ -71,6 +77,19 @@ export const YjsHistory = Extension.create({
 					if (dispatch) reg.redo(state);
 					return true;
 				},
+		};
+	},
+
+	addKeyboardShortcuts() {
+		// Mirror TipTap's UndoRedo bindings exactly (incl. Cyrillic layout).
+		// Handlers return false when the Yjs registry is empty (solo mode /
+		// pre-connect), letting other keymaps take over instead of swallowing.
+		return {
+			'Mod-z': () => this.editor.commands.undo(),
+			'Shift-Mod-z': () => this.editor.commands.redo(),
+			'Mod-y': () => this.editor.commands.redo(),
+			'Mod-я': () => this.editor.commands.undo(),
+			'Shift-Mod-я': () => this.editor.commands.redo(),
 		};
 	},
 });
