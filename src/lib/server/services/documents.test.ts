@@ -131,6 +131,76 @@ describe('Documents Service (Integration)', () => {
 
 			expect(doc2.sortOrder).toBeGreaterThan(doc1.sortOrder);
 		});
+
+		// OC-6 (A7): the target collection is a write-gated resource — previously
+		// any collection UUID was accepted (restricted and cross-team included).
+		it('rejects creating into a RESTRICTED collection the creator cannot write (OC-6)', async () => {
+			const db = getDb();
+			const restrictedCol = await createCollection(db, {
+				name: `create-authz-${Date.now()}`,
+				teamId,
+				createdById: userId,
+			});
+			await db
+				.update(collections)
+				.set({ isRestricted: true })
+				.where(eq(collections.id, restrictedCol.id));
+			const [member] = await db
+				.insert(users)
+				.values({
+					email: `create-authz-${Date.now()}@example.com`,
+					name: 'Create Stranger',
+					teamId,
+					role: 'member',
+				})
+				.returning();
+			await expect(
+				createDocument(db, {
+					title: 'Should Fail',
+					teamId,
+					createdById: member!.id,
+					collectionId: restrictedCol.id,
+				})
+			).rejects.toMatchObject({ name: 'AccessDeniedError', code: 'NO_PERMISSION' });
+		});
+
+		it('rejects creating into a foreign-team collection (OC-5 creation vector)', async () => {
+			const db = getDb();
+			const foreign = await seedTestTeam('create-foreign-' + Date.now(), db);
+			const foreignCol = await createCollection(db, {
+				name: 'Foreign Col',
+				teamId: foreign.team.id,
+				createdById: foreign.user.id,
+			});
+			await expect(
+				createDocument(db, {
+					title: 'Cross-Team',
+					teamId,
+					createdById: userId,
+					collectionId: foreignCol.id,
+				})
+			).rejects.toMatchObject({ name: 'AccessDeniedError', code: 'NOT_FOUND' });
+		});
+
+		it('allows creating into an OPEN collection via the team default (OC-1)', async () => {
+			const db = getDb();
+			const [member] = await db
+				.insert(users)
+				.values({
+					email: `create-open-${Date.now()}@example.com`,
+					name: 'Create Member',
+					teamId,
+					role: 'member',
+				})
+				.returning();
+			const doc = await createDocument(db, {
+				title: 'Open Create',
+				teamId,
+				createdById: member!.id,
+				collectionId,
+			});
+			expect(doc.collectionId).toBe(collectionId);
+		});
 	});
 
 	describe('findDocument', () => {

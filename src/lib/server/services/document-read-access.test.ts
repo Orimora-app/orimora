@@ -11,7 +11,7 @@
  * (`buildDocumentReadAccessPredicate`, H-2).
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 import {
 	canReadDocument,
@@ -26,7 +26,7 @@ import { listDocuments, countDocuments } from './document-queries';
 import { moveDocument } from './document-tree';
 import { trackDocumentView, getRecentDocuments } from './views';
 import { setPermission } from './permissions';
-import { collections, users } from '$lib/server/db/schema';
+import { collections, collectionPermissions, users } from '$lib/server/db/schema';
 
 describe('Document read access — restricted collections (H-1/H-2)', () => {
 	const { getDb } = useTestTransaction();
@@ -112,6 +112,15 @@ describe('Document read access — restricted collections (H-1/H-2)', () => {
 			})
 		).id;
 
+		// OC-6 (A7): creating INTO a restricted collection now requires a write
+		// grant on it. Grant temporarily, create the member-owned fixture, then
+		// revoke — the tests below rely on the member having NO grant.
+		await setPermission(db, teamId, {
+			resourceType: 'collection',
+			resourceId: restrictedCollectionId,
+			userId: memberId,
+			permission: 'read_write',
+		});
 		memberOwnedRestrictedDoc = (
 			await createDocument(db, {
 				title: 'Member-owned secret',
@@ -120,6 +129,14 @@ describe('Document read access — restricted collections (H-1/H-2)', () => {
 				createdById: memberId,
 			})
 		).id;
+		await db
+			.delete(collectionPermissions)
+			.where(
+				and(
+					eq(collectionPermissions.collectionId, restrictedCollectionId),
+					eq(collectionPermissions.userId, memberId)
+				)
+			);
 	});
 
 	describe('canReadDocument (single-document gate, H-1)', () => {

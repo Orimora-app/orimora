@@ -9,8 +9,9 @@ import {
 } from './access-control';
 import { getTemplateForTeam, TEMPLATE_NOT_FOUND } from './templates';
 import { updateDocumentLinks } from './backlinks';
-// Tree primitives live in document-tree.ts (analysis §6); the cascade-delete here
-// reuses listActiveDescendantIds — the only bridge from this module to the tree ops.
+import { assertCollectionWritableFor } from './collection-write-guard';
+// Tree primitives live in document-tree.ts (analysis §6); the cascade-delete
+// here reuses listActiveDescendantIds — the only bridge to the tree ops.
 import { listActiveDescendantIds } from './document-tree';
 
 export interface CreateDocumentInput {
@@ -99,6 +100,18 @@ export async function createDocument(db: Db, input: CreateDocumentInput) {
 
 	const effectiveCollectionId = collectionId === undefined ? null : collectionId;
 	const effectiveParentId = input.parentDocumentId === undefined ? null : input.parentDocumentId;
+
+	// OC-6 (A7): the caller-chosen target collection must be writable by the
+	// creator — previously ANY collection UUID was accepted (incl. restricted
+	// and cross-team ones). Fail-closed; see collection-write-guard.ts.
+	if (effectiveCollectionId) {
+		await assertCollectionWritableFor(
+			db,
+			input.createdById,
+			input.teamId,
+			effectiveCollectionId
+		);
+	}
 
 	const maxSortResult = await db
 		.select({ sortOrder: documents.sortOrder })
@@ -355,20 +368,12 @@ export async function saveDocumentContent(
 /**
  * Updates only the document title.
  *
- * ADR 0003 — Strang 1 Phase 2 (Pilot): performs a defense-in-depth
- * `assertResourceAccess` pre-check before mutating. The route layer's
- * capability check is preserved as fast-fail UX, but this guard is the
- * binding gate: it enforces team isolation, owner bypass and the per-resource
- * ACL. Throws `AccessDeniedError` (NO_PERMISSION / NOT_FOUND) — callers must
- * map via `mapAccessDeniedError` from `api-helpers`.
- *
- * Returns `null` if the document exists but is soft-deleted (trashed). The
- * pre-check still passes for trashed docs because owners/admins must be able
- * to inspect their state — but mutating a trashed doc is a no-op (not an
- * authorisation problem). Callers should treat `null` as 404.
- *
- * Closes (with full Phase 2 rollout): F-03-001 (cookie-route bypass),
- * F-04-003 (v1-API bypass).
+ * ADR 0003 Strang 1 Phase 2: defense-in-depth `assertResourceAccess` pre-check
+ * before mutating (team isolation, owner bypass, per-resource ACL — the
+ * binding gate; the route's capability check remains fast-fail UX). Throws
+ * `AccessDeniedError`; callers map via `mapAccessDeniedError`. Returns `null`
+ * for a trashed doc (mutation is a no-op, not an authz problem — treat as
+ * 404). Closes F-03-001 (cookie-route bypass), F-04-003 (v1-API bypass).
  */
 /**
  * Renames a document. ADR 0003 / Strang 1 Phase 2 — `assertResourceAccess` is
@@ -400,21 +405,13 @@ export async function renameDocument(db: Db, actor: ServiceActor, id: string, ti
 }
 
 /**
- * Soft-deletes a document and *all of its active descendants* in a single
- * transaction.
- *
- * Why cascade?  Without it, child documents become orphaned — their
- * `parentDocumentId` still points at a row in the trash, so they vanish
- * from every listDocuments() query (those filter `deleted_at IS NULL` on
- * the children, but the broken parent reference still leaves them in a
- * weird "stranded under a tombstone" state). The user reported children
- * silently surviving when the parent was trashed.
- *
- * Returns the trashed root row plus the count of additional descendants
- * trashed alongside it, so the API/UI can show "Document + N children
- * moved to trash".
- *
- * If the root document is already trashed (or doesn't exist), returns null.
+ * Soft-deletes a document and *all of its active descendants* in one
+ * transaction. Why cascade: without it children end up stranded under a
+ * tombstone parent — `parentDocumentId` points at a trashed row, so they
+ * vanish from every listDocuments() query (users saw children silently
+ * surviving a trashed parent). Returns the trashed root plus the count of
+ * descendants ("Document + N children moved to trash"); `null` if the root
+ * is already trashed or missing.
  */
 /**
  * Soft-deletes a document and all of its active descendants. ADR 0003 § 7 —
