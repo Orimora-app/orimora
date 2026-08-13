@@ -4,13 +4,10 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { showGamificationToasts } from '$lib/utils/api';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
+	import WelcomeOverlay from '$lib/components/ui/WelcomeOverlay.svelte';
 	import type { PageData } from './$types';
 
-	interface Props {
-		data: PageData;
-	}
-
-	let { data }: Props = $props();
+	let { data }: { data: PageData } = $props();
 	let importInput = $state<HTMLInputElement | null>(null);
 	let importing = $state(false);
 
@@ -72,6 +69,8 @@
 <svelte:head>
 	<title>{m.home_title()}</title>
 </svelte:head>
+
+<WelcomeOverlay show={data.showWelcome} teamName={data.teamName} />
 
 <div class="home-page">
 	<header class="page-header">

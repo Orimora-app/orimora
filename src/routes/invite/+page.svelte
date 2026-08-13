@@ -74,6 +74,7 @@
 					{submitting ? m.invite_accepting() : m.invite_accept()}
 				</button>
 			</form>
+			<p class="fine-print">{m.invite_passwordless_hint()}</p>
 			<p class="fine-print">{m.invite_fine_print()}</p>
 		{/if}
 	</div>

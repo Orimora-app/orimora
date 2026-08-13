@@ -38,7 +38,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	} | null = null;
 
 	const [teamRow] = await locals.db
-		.select({ gamificationEnabled: teams.gamificationEnabled })
+		.select({ gamificationEnabled: teams.gamificationEnabled, teamName: teams.name })
 		.from(teams)
 		.where(eq(teams.id, teamId));
 	const [userRow] = await locals.db
@@ -66,5 +66,17 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		};
 	}
 
-	return { user, recentDocuments, recentlyViewed, gamification, requiredDocs };
+	// One-time welcome for freshly invited members (flag set by the invite
+	// accept flow, cleared client-side on dismiss via /api/users.preferences).
+	const showWelcome = user.preferences?.showWelcome === true;
+
+	return {
+		user,
+		recentDocuments,
+		recentlyViewed,
+		gamification,
+		requiredDocs,
+		showWelcome,
+		teamName: teamRow?.teamName ?? '',
+	};
 };

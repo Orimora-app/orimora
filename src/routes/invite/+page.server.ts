@@ -10,7 +10,7 @@ import {
 } from '$lib/server/services/invitations';
 import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
 import { notify, notifyMany } from '$lib/server/services/notify';
-import { listTeamUserIdsExcluding } from '$lib/server/services/users';
+import { listTeamUserIdsExcluding, mergeUserPreferences } from '$lib/server/services/users';
 import { eq } from 'drizzle-orm';
 import { users } from '$lib/server/db/schema';
 import { isProd } from '$lib/server/config';
@@ -149,6 +149,14 @@ export const actions: Actions = {
 
 		if (!userId) {
 			return fail(400, { acceptError: 'Could not accept this invitation.' });
+		}
+
+		// One-time welcome overlay on /home explaining the passwordless login.
+		// Best effort: a failed preference write must never fail the accept.
+		try {
+			await mergeUserPreferences(locals.db, userId, details.teamId, { showWelcome: true });
+		} catch (err) {
+			logger.warn('Could not flag welcome overlay after invite accept', { err });
 		}
 
 		const needsNewSession = !locals.user || locals.user.id !== userId;

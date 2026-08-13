@@ -62,11 +62,8 @@ function getTransporter(): nodemailer.Transporter {
 }
 
 /**
- * Closes the shared SMTP transporter. Used by graceful-shutdown handlers
- * to drain the connection pool before process exit (F-20-008 follow-up).
- *
- * Idempotent — safe to call multiple times. Re-creates the transporter on
- * the next `sendEmail` call if needed.
+ * Closes the shared SMTP transporter (graceful shutdown drains the pool,
+ * F-20-008 follow-up). Idempotent; the next `sendEmail` re-creates it.
  */
 export function closeTransporter(): void {
 	if (_transporter) {
@@ -188,10 +185,11 @@ export function renderInviteEmail(
 		<h1 style="font-size:22px;font-weight:600;margin:0 0 8px;color:#1a202c;" class="email-text">${emailT(locale, 'invite_heading')}</h1>
 		<p style="color:#4a5568;margin:0 0 28px;line-height:1.6;" class="email-text-secondary">${emailT(locale, 'invite_body', p)}</p>
 		${emailButton(inviteUrl, emailT(locale, 'invite_cta'), brandColor)}
+		<p style="color:#4a5568;font-size:14px;margin:24px 0 0;line-height:1.6;" class="email-text-secondary">${emailT(locale, 'invite_no_password')}</p>
 		<p style="color:#9ca3af;font-size:13px;margin:28px 0 0;line-height:1.5;" class="email-text-muted">${emailT(locale, 'invite_footer')}</p>
 	`;
 	const html = wrapEmailLayout(body, { locale, brandColor, logoUrl, hidePreferences: true });
-	const text = `${emailT(locale, 'invite_heading')}\n\n${emailT(locale, 'invite_body', p, 'text')}\n\n${inviteUrl}\n\n${emailT(locale, 'invite_footer')}`;
+	const text = `${emailT(locale, 'invite_heading')}\n\n${emailT(locale, 'invite_body', p, 'text')}\n\n${inviteUrl}\n\n${emailT(locale, 'invite_no_password', undefined, 'text')}\n\n${emailT(locale, 'invite_footer')}`;
 	return { subject, html, text };
 }
 
@@ -211,10 +209,11 @@ export function renderInviteReminderEmail(
 		<h1 style="font-size:22px;font-weight:600;margin:0 0 8px;color:#1a202c;" class="email-text">${emailT(locale, 'invite_reminder_heading')}</h1>
 		<p style="color:#4a5568;margin:0 0 28px;line-height:1.6;" class="email-text-secondary">${emailT(locale, 'invite_reminder_body', p)}</p>
 		${emailButton(inviteUrl, emailT(locale, 'invite_reminder_cta'), brandColor)}
+		<p style="color:#4a5568;font-size:14px;margin:24px 0 0;line-height:1.6;" class="email-text-secondary">${emailT(locale, 'invite_no_password')}</p>
 		<p style="color:#9ca3af;font-size:13px;margin:28px 0 0;line-height:1.5;" class="email-text-muted">${emailT(locale, 'invite_reminder_footer')}</p>
 	`;
 	const html = wrapEmailLayout(body, { locale, brandColor, logoUrl, hidePreferences: true });
-	const text = `${emailT(locale, 'invite_reminder_heading')}\n\n${emailT(locale, 'invite_reminder_body', p, 'text')}\n\n${inviteUrl}\n\n${emailT(locale, 'invite_reminder_footer')}`;
+	const text = `${emailT(locale, 'invite_reminder_heading')}\n\n${emailT(locale, 'invite_reminder_body', p, 'text')}\n\n${inviteUrl}\n\n${emailT(locale, 'invite_no_password', undefined, 'text')}\n\n${emailT(locale, 'invite_reminder_footer')}`;
 	return { subject, html, text };
 }
 

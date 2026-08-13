@@ -23,6 +23,8 @@ const en = {
 	invite_body:
 		'<strong>{inviterName}</strong> has invited you to join <strong>{teamName}</strong> on Orimora.',
 	invite_cta: 'Accept invitation',
+	invite_no_password:
+		'No password needed: the link signs you in directly. Later you sign in with just your email address.',
 	invite_footer:
 		"This invitation expires in 7 days. If you didn't expect this email, you can safely ignore it.",
 
@@ -154,6 +156,8 @@ const de: Record<keyof typeof en, string> = {
 	invite_body:
 		'<strong>{inviterName}</strong> hat dich eingeladen, <strong>{teamName}</strong> auf Orimora beizutreten.',
 	invite_cta: 'Einladung annehmen',
+	invite_no_password:
+		'Kein Passwort nötig: Der Link meldet dich direkt an. Später meldest du dich einfach mit deiner E-Mail-Adresse an.',
 	invite_footer:
 		'Diese Einladung läuft in 7 Tagen ab. Falls du diese E-Mail nicht erwartet hast, kannst du sie ignorieren.',
 

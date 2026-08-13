@@ -319,6 +319,11 @@ export const preferencesPatchSchema = z
 		/** "Senden an": suppress the per-send confirmation modal once opted out. */
 		sendToSkipConfirm: z.boolean().optional(),
 		/**
+		 * One-time welcome overlay on /home for freshly invited members. Set to
+		 * `true` by the invite-accept flow, cleared by the client on dismiss.
+		 */
+		showWelcome: z.boolean().optional(),
+		/**
 		 * Document side-panel: which tab is open on load (null = closed). Only
 		 * honoured on desktop; narrow viewports open the panel as a transient drawer.
 		 */
