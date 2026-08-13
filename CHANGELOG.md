@@ -13,6 +13,24 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.27](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.26...v0.1.0-beta.27) (2026-08-13)
+
+
+### Added
+
+* **invite:** explain the passwordless login and welcome new members ([e2f33c1](https://github.com/Orimora-app/orimora/commit/e2f33c19f2f6dc4e0a2c7baff6427ff8ab3641ec))
+
+
+### Fixed
+
+* **auth:** gate the target collection on document create (OC-6) ([5a4860b](https://github.com/Orimora-app/orimora/commit/5a4860b8a7bec1b59ed1060436aa811da2de95ff))
+* **auth:** open collections grant the team default permission (OC-1, OC-5) ([826a912](https://github.com/Orimora-app/orimora/commit/826a912e1203c386dc11f0f8cde4abce16d2270e))
+* **collab:** never replace visible content with an unsynced Y.Doc (OC-3, OC-4) ([7f07024](https://github.com/Orimora-app/orimora/commit/7f07024457e387d5136586146382d56e6d1e2103))
+* **collab:** render the editor honestly read-only without write access (OC-2) ([beb3cc3](https://github.com/Orimora-app/orimora/commit/beb3cc35ab50b838140de32474bdf07b6570e0ee))
+* **docker:** build the client bundle with NODE_ENV=production ([6dbbd42](https://github.com/Orimora-app/orimora/commit/6dbbd42ca76bc159fcbb194fae53a08e6b1bdeed))
+* **editor:** bind undo/redo keyboard shortcuts in collab mode ([2f7c0d2](https://github.com/Orimora-app/orimora/commit/2f7c0d2e74451fdffbfe3253e18b98e14128898b))
+* **theme:** accept "orimora" palette in preferences schema ([0cf17fd](https://github.com/Orimora-app/orimora/commit/0cf17fdf33eeca7836267857de7e431a08523f43))
+
 ## [0.1.0-beta.26] — 2026-06-29
 
 ### Fixed
