@@ -1,6 +1,6 @@
 # Design-Doc: Zugriff auf offene Sammlungen (Collab-Auth-Divergenz)
 
-**Datum:** 2026-08-13 · **Status:** Sign-off erteilt 2026-08-13, in Umsetzung · **Severity:** HIGH
+**Datum:** 2026-08-13 · **Status:** Umgesetzt 2026-08-13 (Commits 7f07024, 826a912, beb3cc3, 5a4860b) · **Severity:** HIGH
 **Auslöser:** Beta-Tester-Feedback — Mitglieder sehen den Dokumenttext kurz und dann nicht mehr;
 Log zeigt im Sekundentakt `Collab auth failed: read also denied, NO_PERMISSION`.
 
