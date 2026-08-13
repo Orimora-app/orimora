@@ -1,9 +1,11 @@
+# Host ports are overridable via .env (e.g. POSTGRES_HOST_PORT=5544) so a
+# port already taken on the host doesn't abort `docker compose up`.
 services:
     postgres:
         image: postgres:16-alpine
         restart: unless-stopped
         ports:
-            - '5433:5432'
+            - '${POSTGRES_HOST_PORT:-5433}:5432'
         environment:
             POSTGRES_DB: knowledgebase
             POSTGRES_USER: kb
@@ -20,7 +22,7 @@ services:
         image: redis:7-alpine
         restart: unless-stopped
         ports:
-            - '6379:6379'
+            - '${REDIS_HOST_PORT:-6379}:6379'
         volumes:
             - redis_data:/data
         command: redis-server --appendonly yes
@@ -30,13 +32,13 @@ services:
             timeout: 3s
             retries: 10
 
-    # Local SMTP catcher – alle gesendeten E-Mails erscheinen unter http://localhost:8025
+    # Local SMTP catcher – alle gesendeten E-Mails erscheinen unter http://localhost:9025
     mailpit:
         image: axllent/mailpit:latest
         restart: unless-stopped
         ports:
-            - '1026:1025' # SMTP
-            - '9025:8025' # Web UI
+            - '${MAILPIT_SMTP_PORT:-1026}:1025' # SMTP
+            - '${MAILPIT_UI_PORT:-9025}:8025' # Web UI
         healthcheck:
             test: ['CMD', 'wget', '-qO-', 'http://localhost:8025/readyz']
             interval: 5s
@@ -48,7 +50,7 @@ services:
         image: rediscommander/redis-commander:latest
         restart: unless-stopped
         ports:
-            - '8081:8081'
+            - '${REDIS_COMMANDER_PORT:-8081}:8081'
         environment:
             REDIS_HOSTS: local:redis:6379
         depends_on:

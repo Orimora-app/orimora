@@ -64,37 +64,24 @@ Du kannst eine KI auch bei einem **Produktions**-Deployment helfen lassen, aber 
     docker compose version
     ```
 
-2. **Repository klonen und Node-Abhängigkeiten installieren:**
+2. **Repository klonen und Node-Abhängigkeiten installieren.** Das Repo nutzt **Yarn 1 (Classic)** — eine frische Node-Installation bringt es nicht mit. Aktiviere es über corepack (bei Node 22/24 dabei); das `packageManager`-Feld des Repos pinnt automatisch die richtige Version:
 
     ```bash
     git clone https://github.com/orimora-app/orimora.git orimora
     cd orimora
+    corepack enable
     yarn install
     ```
 
-3. **Infrastruktur starten** (PostgreSQL, Redis, Mailpit):
+    Installiere Yarn **nicht** über `npm i -g yarn` — das installiert Yarn 4, das das Yarn-Classic-Lockfile dieses Repos nicht lesen kann.
 
-    ```bash
-    docker compose up -d
-    ```
-
-    Liest `docker-compose.yml` im Repo-Root. Dienste:
-
-    | Dienst     | Zweck                                     | Host-Port                      |
-    | ---------- | ----------------------------------------- | ------------------------------ |
-    | `postgres` | Datenbank                                 | **5433** → Container 5432      |
-    | `redis`    | Sessions, Queues, Rate Limits             | **6379**                       |
-    | `mailpit`  | Fängt ausgehende E-Mails ab (Magic Links) | SMTP **1026**, Web-UI **9025** |
-
-    Optionale Redis-GUI (Profil `tools`): `docker compose --profile tools up -d` → http://localhost:8081
-
-4. **`.env`-Datei anlegen:**
+3. **`.env`-Datei anlegen** (vor dem Docker-Start — sie sagt Compose auch, welche Datei gilt, und vermeidet so eine „multiple config files"-Warnung):
 
     ```bash
     cp .env.example .env
     ```
 
-    Füge diese **minimale, funktionierende Dev-Konfiguration** ein (die Geheimnisse sind Beispiele — erzeuge für alles Geteilte eigene Werte):
+    Die Vorlage passt bereits zum Docker-Dev-Stack (Datenbank-URL, Mailpit-Ports, Registrierung aktiv) — du musst nur die **vier Geheimnisse eintragen**. Zur Referenz die minimale, funktionierende Dev-Konfiguration:
 
     ```bash
     # ── Required ─────────────────────────────────────────────
@@ -121,6 +108,24 @@ Du kannst eine KI auch bei einem **Produktions**-Deployment helfen lassen, aber 
     ```bash
     node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
     ```
+
+4. **Infrastruktur starten** (PostgreSQL, Redis, Mailpit):
+
+    ```bash
+    docker compose up -d
+    ```
+
+    Liest `docker-compose.yml` im Repo-Root. Dienste:
+
+    | Dienst     | Zweck                                     | Host-Port                      |
+    | ---------- | ----------------------------------------- | ------------------------------ |
+    | `postgres` | Datenbank                                 | **5433** → Container 5432      |
+    | `redis`    | Sessions, Queues, Rate Limits             | **6379**                       |
+    | `mailpit`  | Fängt ausgehende E-Mails ab (Magic Links) | SMTP **1026**, Web-UI **9025** |
+
+    **Port schon belegt?** Jeder Host-Port ist per `.env` überschreibbar — z. B. `POSTGRES_HOST_PORT=5544` (dann den Port in `DATABASE_URL` mit anpassen), `REDIS_HOST_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT`.
+
+    Optionale Redis-GUI (Profil `tools`): `docker compose --profile tools up -d` → http://localhost:8081
 
 5. **Datenbank-Migrationen ausführen:**
 
@@ -156,12 +161,12 @@ Du kannst eine KI auch bei einem **Produktions**-Deployment helfen lassen, aber 
 
 1. **Voraussetzungen installieren:**
 
-    | Werkzeug                       | Version                          |
-    | ------------------------------ | -------------------------------- |
-    | [Node.js](https://nodejs.org/) | 22 LTS oder 24                   |
-    | [Yarn](https://yarnpkg.com/)   | wie in den Repo-Skripten genutzt |
-    | PostgreSQL                     | 16+                              |
-    | Redis                          | 7+                               |
+    | Werkzeug                       | Version                                                       |
+    | ------------------------------ | ------------------------------------------------------------- |
+    | [Node.js](https://nodejs.org/) | 22 LTS oder 24                                                |
+    | [Yarn](https://yarnpkg.com/)   | **1.22 (Classic)** — `corepack enable`, nicht `npm i -g yarn` |
+    | PostgreSQL                     | 16+                                                           |
+    | Redis                          | 7+                                                            |
 
 2. **Klonen und installieren** (wie Weg A, Schritt 2).
 
