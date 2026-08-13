@@ -884,7 +884,7 @@
 					{#key `${data.document.id}-${editorMountKey}`}
 						<Editor
 							content={data.document.content as object | null}
-							editable={!viewMode}
+							editable={!viewMode && data.canEdit}
 							documentId={data.document.id}
 							blockFocusHighlight={data.editorBlockFocusHighlight}
 							fullWidth={isFullWidth}

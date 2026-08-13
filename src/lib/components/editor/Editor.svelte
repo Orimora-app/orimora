@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Editor, findParentNode, type JSONContent } from '@tiptap/core';
+	import { Editor, type JSONContent } from '@tiptap/core';
 	import { ensureKatexCss } from './katex-css';
 	import * as m from '$lib/paraglide/messages.js';
 	import BubbleMenu from '@tiptap/extension-bubble-menu';
@@ -13,10 +13,8 @@
 	import type { FootnoteClickEvent } from './footnote-extension';
 	import MathPopover from './MathPopover.svelte';
 	import type { MathClickEvent } from './extensions';
-	import {
-		createCollaborationConnection,
-		type CollaborationConnection,
-	} from './collaboration-provider';
+	import { startCollaboration, type CollaborationConnection } from './collaboration-provider';
+	import { TableBubbleMenu, bubbleMenuOptions, tableBubbleMenuOptions } from './editor-menus';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { logger } from '$lib/logger';
@@ -32,9 +30,6 @@
 		if (!browser) return false;
 		return localStorage.getItem(TOOLBAR_STORAGE_KEY) === '1';
 	}
-
-	const TableBubbleMenu = BubbleMenu.extend({ name: 'tableBubbleMenuExtension' });
-	const findTableParent = findParentNode((node) => node.type.name === 'table');
 
 	interface Props {
 		content?: object | null;
@@ -210,59 +205,10 @@
 						};
 					},
 				}),
-				BubbleMenu.configure({
-					element: bubbleMenuEl!,
-					shouldShow: ({ from, to }) => from !== to,
-					/*
-					 * `strategy: 'fixed'` keeps the menu's `position` consistent with
-					 * the parked-off-screen default in EditorBubbleMenu's CSS. Without
-					 * this, Tippy uses its `absolute` default — meaning the FIRST
-					 * show() doesn't override our `position: fixed`, but every later
-					 * updatePosition() sets `position: absolute` inline. Mixing the
-					 * two can cause subtle layout shifts on a re-show after document
-					 * switch, plus it changes the meaning of any stale inline
-					 * top/left value left over from the previous lifecycle.
-					 */
-					options: { strategy: 'fixed' },
-				}),
-				TableBubbleMenu.configure({
-					pluginKey: 'tableBubbleMenu',
-					element: tableFloatingMenuEl!,
-					/*
-					 * IMPORTANT: do NOT set `appendTo: () => document.body` here.
-					 *
-					 * Tippy/Floating-UI in `appendTo` mode physically MOVES the
-					 * bound element out of its Svelte parent and into <body>. When
-					 * the editor remounts (e.g. via the +page.svelte
-					 * `{#key id-editorMountKey}` block — fires after revision restore,
-					 * navigation between docs, hot-module reload), Svelte cleanup
-					 * cannot find the moved element to remove. The new editor mounts
-					 * a *fresh* element and tippy moves THAT one to body too — leaving
-					 * the previous one behind as an orphan in the top layer.
-					 *
-					 * User-visible symptom: the table bubble appears two (or more!)
-					 * times stacked, and the duplicates are unclickable because their
-					 * editor instance was destroyed.
-					 *
-					 * Without `appendTo`, the element stays inside the Svelte
-					 * <EditorTableMenu>, gets unmounted with the wrapper, and tippy
-					 * still positions it correctly via `position: fixed` from
-					 * `options.strategy`.
-					 */
-					shouldShow: ({ editor: ed, state }) => {
-						if (!ed.isEditable) return false;
-						// Double-check with TipTap's own isActive — findTableParent can
-						// return a stale result at selection boundary edge cases.
-						if (!ed.isActive('table')) return false;
-						return findTableParent(state.selection) !== undefined;
-					},
-					options: {
-						strategy: 'fixed',
-						placement: 'top',
-						offset: 8,
-						flip: true,
-					},
-				}),
+				// Positioning caveats (fixed-strategy, no appendTo) documented in
+				// editor-menus.ts next to the option factories.
+				BubbleMenu.configure(bubbleMenuOptions(bubbleMenuEl!)),
+				TableBubbleMenu.configure(tableBubbleMenuOptions(tableFloatingMenuEl!)),
 			],
 			content: content ?? undefined,
 			editable,
@@ -331,59 +277,49 @@
 		const collabAbort = new AbortController();
 
 		if (isCollab) {
-			createCollaborationConnection({
-				documentId: documentId!,
-				collabUrl: collabUrl!,
-				user: collabUser!,
-				signal: collabAbort.signal,
-			})
-				.then((conn) => {
-					if (destroyed) {
-						// Signal was already aborted — we should not reach here normally,
-						// but guard defensively in case the provider connected between the
-						// signal check and this handler.
-						conn.destroy();
-						return;
-					}
-					connection = conn;
-					collabConnection = conn;
-					// OC-3 sync-guard: register the Yjs plugins only AFTER the first
-					// successful sync. ySyncPlugin replaces the visible document with
-					// the Y.Doc — before sync that Y.Doc is empty, which erased the
-					// server-rendered content ("text flashes then disappears").
-					conn.whenSynced
-						.then(() => {
-							if (destroyed) return;
-							for (const plugin of conn.plugins) {
-								editor?.registerPlugin(plugin);
-							}
-							contentLoaded = true;
-						})
-						.catch((err: unknown) => {
-							if (destroyed) return;
-							// Server refused the connection (no read access). The retry
-							// loop is already stopped (OC-4). Keep the server-rendered
-							// content visible and freeze editing — nothing typed here
-							// could be saved. ConnectionStatus shows the denied banner.
-							collabDenied = true;
-							logger.warn('Collaboration access denied, editor set read-only', {
-								err,
-							});
-						});
-				})
-				.catch((err: unknown) => {
-					if (err instanceof DOMException && err.name === 'AbortError') {
-						// Expected: editor was destroyed before WS could open — no log needed.
-						return;
-					}
-					logger.error(
-						'Failed to initialize collaboration, falling back to local editing',
-						{
-							err,
+			// OC-3/OC-4 lifecycle (sync-guard, terminal denial) lives in
+			// startCollaboration — see collaboration-provider.ts.
+			startCollaboration(
+				{
+					documentId: documentId!,
+					collabUrl: collabUrl!,
+					user: collabUser!,
+					signal: collabAbort.signal,
+				},
+				{
+					onConnection: (conn) => {
+						if (destroyed) {
+							// Guard: the provider may have connected between the abort
+							// signal check and this callback.
+							conn.destroy();
+							return;
 						}
-					);
-					contentLoaded = true;
-				});
+						connection = conn;
+						collabConnection = conn;
+					},
+					onSynced: (conn) => {
+						if (destroyed) return;
+						for (const plugin of conn.plugins) {
+							editor?.registerPlugin(plugin);
+						}
+						contentLoaded = true;
+					},
+					onDenied: (err) => {
+						if (destroyed) return;
+						// Keep the server-rendered content visible and freeze editing —
+						// nothing typed here could be saved.
+						collabDenied = true;
+						logger.warn('Collaboration access denied, editor set read-only', { err });
+					},
+					onError: (err) => {
+						logger.error(
+							'Failed to initialize collaboration, falling back to local editing',
+							{ err }
+						);
+						contentLoaded = true;
+					},
+				}
+			);
 		}
 
 		return () => {

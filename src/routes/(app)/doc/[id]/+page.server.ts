@@ -11,7 +11,11 @@ import { can } from '$lib/server/policies';
 import { deleteDocument } from '$lib/server/services/documents';
 import { getDocumentBreadcrumb } from '$lib/server/services/document-breadcrumb';
 import { findDocument, listChildDocuments } from '$lib/server/services/document-queries';
-import { canReadDocument } from '$lib/server/services/access-control';
+import {
+	canReadDocument,
+	assertResourceAccess,
+	AccessDeniedError,
+} from '$lib/server/services/access-control';
 import { listDocumentTags } from '$lib/server/services/tags';
 import { isStarred } from '$lib/server/services/stars';
 import { trackDocumentView } from '$lib/server/services/views';
@@ -49,6 +53,30 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 
 	if (doc.deletedAt) {
 		error(410, 'This document is in the trash');
+	}
+
+	// A5 (OC-2): compute the effective WRITE permission with the exact same gate
+	// the collab socket applies in `onAuthenticate` (write + `document.create`),
+	// so the editor renders honestly read-only instead of silently swallowing
+	// keystrokes the server would reject. The socket stays the enforcement
+	// point — this is presentation truth, re-evaluated on each load.
+	let canEdit = false;
+	try {
+		await assertResourceAccess(
+			locals.db,
+			{
+				userId,
+				teamId,
+				isSystemAdmin: user.isSystemAdmin ?? false,
+				capabilities: locals.capabilities ?? new Set(),
+			},
+			{ kind: 'document', id: params.id },
+			'write',
+			{ capability: 'document.create' }
+		);
+		canEdit = true;
+	} catch (err) {
+		if (!(err instanceof AccessDeniedError)) throw err;
 	}
 
 	// Only users who can manage required reading get the admin-facing assignment
@@ -91,6 +119,7 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 
 	return {
 		document: doc,
+		canEdit,
 		documentTags,
 		starred,
 		breadcrumb,

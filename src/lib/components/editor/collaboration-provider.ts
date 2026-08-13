@@ -126,6 +126,45 @@ function orimoraCursorBuilder(user: { name?: string; color?: string }): HTMLElem
 }
 
 /**
+ * Drives the editor-facing collaboration lifecycle around
+ * {@link createCollaborationConnection}:
+ *
+ *   - `onConnection` — provider object exists (wire the status banner NOW so
+ *     it can show connecting/denied states).
+ *   - `onSynced` — first successful server sync. Only at this point may the
+ *     caller register the Yjs plugins: earlier, ySyncPlugin would replace the
+ *     visible content with a still-empty Y.Doc (OC-3).
+ *   - `onDenied` — terminal auth rejection; the retry loop is already stopped
+ *     (OC-4). Caller should freeze editing.
+ *   - `onError` — setup failure (dynamic import, WS bootstrap): fall back to
+ *     local editing. AbortError is swallowed (editor destroyed during startup).
+ */
+export function startCollaboration(
+	opts: ConnectOptions,
+	hooks: {
+		onConnection: (conn: CollaborationConnection) => void;
+		onSynced: (conn: CollaborationConnection) => void;
+		onDenied: (err: CollabAccessDeniedError) => void;
+		onError: (err: unknown) => void;
+	}
+): void {
+	createCollaborationConnection(opts)
+		.then((conn) => {
+			hooks.onConnection(conn);
+			conn.whenSynced
+				.then(() => hooks.onSynced(conn))
+				.catch((err: unknown) => {
+					// whenSynced rejects exclusively with CollabAccessDeniedError.
+					if (err instanceof CollabAccessDeniedError) hooks.onDenied(err);
+				});
+		})
+		.catch((err: unknown) => {
+			if (err instanceof DOMException && err.name === 'AbortError') return;
+			hooks.onError(err);
+		});
+}
+
+/**
  * Creates a full collaboration stack: Yjs doc, Hocuspocus provider,
  * optional IndexedDB persistence, and ProseMirror plugins.
  *
