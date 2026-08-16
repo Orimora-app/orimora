@@ -13,6 +13,15 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.28](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.27...v0.1.0-beta.28) (2026-08-16)
+
+
+### Fixed
+
+* **auth:** carry the next deep link through the magic-link flow ([3f6d624](https://github.com/Orimora-app/orimora/commit/3f6d62426ee28ec53d33cf2b72ca5ac47a0e6823))
+* **oauth:** exempt the token/revocation endpoints from Kit's CSRF origin check ([b914dad](https://github.com/Orimora-app/orimora/commit/b914dadafe972b9b534514ec0c47ae15c9dabbd5))
+* **oauth:** route consent redirects through a same-origin interstitial ([a183483](https://github.com/Orimora-app/orimora/commit/a18348338c1858cf4e5b274aefe8f6817798f3f2))
+
 ## [0.1.0-beta.27](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.26...v0.1.0-beta.27) (2026-08-13)
 
 
