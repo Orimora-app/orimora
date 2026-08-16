@@ -21,14 +21,6 @@ declare global {
 			 * System admins get a special '*' sentinel so canClient() can detect the bypass.
 			 */
 			capabilities: Set<Capability>;
-			/**
-			 * Origin (scheme+host) of the VALIDATED OAuth redirect_uri, set by the
-			 * /oauth/authorize consent page so `securityHandle` can widen the CSP
-			 * `form-action` to permit the post-consent redirect to that exact origin
-			 * (e.g. https://claude.ai). Bounded to validated input — never the raw
-			 * query param.
-			 */
-			oauthFormActionOrigin?: string;
 		}
 		interface Error {
 			code?: string;

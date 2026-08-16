@@ -203,6 +203,22 @@ export function buildSuccessRedirect(
 	return u.toString();
 }
 
+/**
+ * Validates a (clientId, redirectUri) pair for the `/oauth/redirecting`
+ * interstitial: the client exists and the URI EXACTLY matches a registered one
+ * (same open-redirect guard as `validateAuthorizeRequest`). Returns the client
+ * name for the UI, or `null` — fail-closed.
+ */
+export async function resolveTrustedRedirect(
+	db: DbOrTx,
+	clientId: string,
+	redirectUri: string
+): Promise<{ clientName: string } | null> {
+	const client = await getClientById(db, clientId);
+	if (!client || !client.redirectUris.includes(redirectUri)) return null;
+	return { clientName: client.clientName };
+}
+
 /** Build a redirect URL appending an OAuth `error`+`state` to the redirect_uri. */
 export function buildErrorRedirect(
 	redirectUri: string,

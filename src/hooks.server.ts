@@ -463,27 +463,6 @@ function isMcpOAuthCorsPath(pathname: string): boolean {
 	return pathname === '/api/mcp' || pathname.startsWith('/oauth/');
 }
 
-/**
- * Append an origin to the `form-action` directive of a CSP header string,
- * preserving every other directive. If the directive is absent it is added
- * (defaulting to `'self'` + origin). Idempotent — re-adding a present origin
- * is a no-op.
- */
-function addFormActionOrigin(csp: string, origin: string): string {
-	const directives = csp
-		.split(';')
-		.map((d) => d.trim())
-		.filter(Boolean);
-	let found = false;
-	const next = directives.map((d) => {
-		if (d !== 'form-action' && !d.startsWith('form-action ')) return d;
-		found = true;
-		return d.split(/\s+/).includes(origin) ? d : `${d} ${origin}`;
-	});
-	if (!found) next.push(`form-action 'self' ${origin}`);
-	return next.join('; ');
-}
-
 const securityHandle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
 	const { pathname } = event.url;
@@ -506,21 +485,11 @@ const securityHandle: Handle = async ({ event, resolve }) => {
 		response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
 	}
 
-	// OAuth consent must redirect the browser to the external redirect_uri after
-	// approve/deny. The app-wide `form-action 'self'` (svelte.config.js) blocks
-	// that redirect of the form-submission chain. Widen form-action — ONLY on the
-	// consent page, ONLY to the origin of the *validated* redirect_uri that the
-	// load function stashed on locals. SSR pages deliver CSP as a response header
-	// (not a <meta> tag), so augmenting it here is authoritative.
-	if (pathname === '/oauth/authorize' && event.locals.oauthFormActionOrigin) {
-		const csp = response.headers.get('content-security-policy');
-		if (csp) {
-			response.headers.set(
-				'content-security-policy',
-				addFormActionOrigin(csp, event.locals.oauthFormActionOrigin)
-			);
-		}
-	}
+	// NOTE: the former route-local `form-action` widening for /oauth/authorize
+	// is gone. Widening cannot keep up with the client's redirect CHAIN (every
+	// hop is checked; claude.ai's callback itself 307s onward, 2026-08-16) —
+	// the consent actions now hop through the same-origin /oauth/redirecting
+	// interstitial instead, which performs the final navigation client-side.
 
 	// CORS: only allow cross-origin access on /api/v1/* routes (public API with key auth).
 	// All other routes are same-origin only (no CORS headers = browser blocks cross-origin).

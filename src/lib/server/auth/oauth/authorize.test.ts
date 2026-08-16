@@ -7,6 +7,7 @@ import {
 	recordConsent,
 	buildSuccessRedirect,
 	buildErrorRedirect,
+	resolveTrustedRedirect,
 	InvalidClientError,
 	type AuthorizeRequest,
 } from './authorize';
@@ -152,6 +153,35 @@ describe('oauth/authorize (Integration)', () => {
 			expect(u.searchParams.get('error')).toBe('access_denied');
 			expect(u.searchParams.get('error_description')).toBe('nope');
 			expect(u.searchParams.get('state')).toBe('st');
+		});
+	});
+
+	// Open-redirect guard of the /oauth/redirecting interstitial (CSP fix
+	// 2026-08-16): only EXACTLY registered redirect_uris resolve.
+	describe('resolveTrustedRedirect', () => {
+		it('resolves a registered (clientId, redirectUri) pair to the client name', async () => {
+			const db = getDb();
+			const reg = await client('trusted');
+			const res = await resolveTrustedRedirect(db, reg.clientId, 'https://app.example/cb');
+			expect(res).toEqual({ clientName: 'Authz trusted' });
+		});
+
+		it('fails closed for an unregistered redirect_uri (no prefix match)', async () => {
+			const db = getDb();
+			const reg = await client('prefix');
+			expect(
+				await resolveTrustedRedirect(db, reg.clientId, 'https://app.example/cb/extra')
+			).toBeNull();
+			expect(
+				await resolveTrustedRedirect(db, reg.clientId, 'https://evil.example/cb')
+			).toBeNull();
+		});
+
+		it('fails closed for an unknown client', async () => {
+			const db = getDb();
+			expect(
+				await resolveTrustedRedirect(db, 'no-such-client', 'https://app.example/cb')
+			).toBeNull();
 		});
 	});
 });

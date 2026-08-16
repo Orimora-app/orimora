@@ -9,7 +9,6 @@ import {
 	recordConsent,
 	issueAuthorizationCode,
 	buildSuccessRedirect,
-	buildErrorRedirect,
 	AuthorizeError,
 	InvalidClientError,
 	type AuthorizeRequest,
@@ -38,9 +37,31 @@ function readParams(url: URL): AuthorizeRequest {
 	};
 }
 
-/** Map an AuthorizeError to a redirect back to the (already-trusted) redirect_uri. */
+/**
+ * 303 to the same-origin `/oauth/redirecting` interstitial, which validates
+ * the pair again and performs the final cross-origin hop client-side.
+ * Form-submission redirect chains are checked against `form-action` at EVERY
+ * hop — including hops the client adds behind its callback (claude.ai answers
+ * 307 → another URL, observed 2026-08-16), which we can neither predict nor
+ * whitelist. A same-origin hop is always allowed by `form-action 'self'`.
+ */
+function interstitialRedirect(params: Record<string, string | null>): never {
+	const q = new URLSearchParams();
+	for (const [k, v] of Object.entries(params)) {
+		if (v !== null) q.set(k, v);
+	}
+	redirect(303, `/oauth/redirecting?${q.toString()}`);
+}
+
+/** Map an AuthorizeError to the interstitial carrying the OAuth error params. */
 function denyRedirect(req: AuthorizeRequest, err: AuthorizeError): never {
-	redirect(302, buildErrorRedirect(req.redirectUri!, err.code, err.message, req.state));
+	interstitialRedirect({
+		client_id: req.clientId,
+		redirect_uri: req.redirectUri,
+		error: err.code,
+		error_description: err.message,
+		state: req.state,
+	});
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -101,19 +122,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				clientId: validated.client.clientId,
 			},
 		});
+		// Direct redirect is fine HERE: this is a GET navigation (skipped
+		// consent), not a form submission — `form-action` does not apply.
 		redirect(302, buildSuccessRedirect(validated.redirectUri, code, validated.state));
 	}
-
-	// The consent form POSTs to `?/approve`, which 302-redirects the browser to
-	// the (now validated) redirect_uri. The app-wide CSP `form-action 'self'`
-	// blocks that redirect, so widen it — for THIS page only — to the exact
-	// validated target. securityHandle reads this off locals after resolve().
-	// http(s) clients (claude.ai, loopback) → scheme+host+port origin; native
-	// clients with a custom-scheme redirect_uri have an opaque ("null") origin,
-	// so fall back to the scheme-source (e.g. `cursorapp:`).
-	const redirectUrl = new URL(validated.redirectUri);
-	locals.oauthFormActionOrigin =
-		redirectUrl.origin === 'null' ? redirectUrl.protocol : redirectUrl.origin;
 
 	const team = await getTeam(locals.db, teamId);
 	await logAuditEvent(locals.db, {
@@ -192,7 +204,12 @@ export const actions: Actions = {
 			resourceId: validated.client.id,
 			metadata: { scope: validated.scope, clientId: validated.client.clientId },
 		});
-		redirect(302, buildSuccessRedirect(validated.redirectUri, code, validated.state));
+		interstitialRedirect({
+			client_id: validated.client.clientId,
+			redirect_uri: validated.redirectUri,
+			code,
+			state: validated.state,
+		});
 	},
 
 	deny: async ({ request, locals }) => {
@@ -239,9 +256,12 @@ export const actions: Actions = {
 				metadata: { clientId },
 			});
 		}
-		redirect(
-			302,
-			buildErrorRedirect(redirectUri, 'access_denied', 'user denied the request', state)
-		);
+		interstitialRedirect({
+			client_id: clientId,
+			redirect_uri: redirectUri,
+			error: 'access_denied',
+			error_description: 'user denied the request',
+			state,
+		});
 	},
 };
