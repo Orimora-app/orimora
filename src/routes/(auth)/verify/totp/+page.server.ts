@@ -5,6 +5,7 @@ import { users } from '$lib/server/db/schema';
 import { verifyForLogin } from '$lib/server/services/mfa';
 import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
 import { MFA_PENDING_COOKIE, verifyMfaPending } from '$lib/server/auth/mfa-pending';
+import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { logAuditEvent } from '$lib/server/services/audit';
 import { recordAuthAttempt } from '$lib/server/observability/metrics';
@@ -80,6 +81,10 @@ export const actions: Actions = {
 		if (user.locale) cookies.set(LOCALE_COOKIE_NAME, user.locale, LOCALE_COOKIE_OPTIONS);
 		logger.info('User completed TOTP second factor', { userId, method });
 
-		redirect(303, '/home');
+		// The TOTP form posts to the page's own URL, so a `?next=` carried from
+		// /verify survives into this action. Re-validated — URL is user input.
+		const rawNext = event.url.searchParams.get('next');
+		const next = rawNext && isSafeOAuthRedirectPath(rawNext) ? rawNext : null;
+		redirect(303, next ?? '/home');
 	},
 };

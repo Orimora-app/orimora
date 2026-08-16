@@ -185,6 +185,10 @@
 			</div>
 		{:else}
 			<form method="POST" action="?/magicLink" onsubmit={() => (isSubmitting = true)}>
+				{#if data.oauthNext}
+					<!-- action="?/magicLink" drops the page query — carry `next` explicitly. -->
+					<input type="hidden" name="next" value={data.oauthNext} />
+				{/if}
 				<div class="field">
 					<label for="email">{m.login_email_label()}</label>
 					<input

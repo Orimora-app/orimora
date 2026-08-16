@@ -168,7 +168,12 @@ export const actions: Actions = {
 
 		const locale = cookies.get(LOCALE_COOKIE_NAME) ?? 'en';
 		try {
-			await sendMagicLink({ db: locals.db }, { email, locale });
+			// Carry a safe internal deep link through the email round-trip (hidden
+			// form field — `action="?/magicLink"` drops the page query string).
+			// Re-validated here AND at /verify: defense in depth against tampering.
+			const rawNext = String(data.next ?? '');
+			const next = rawNext && isSafeOAuthRedirectPath(rawNext) ? rawNext : null;
+			await sendMagicLink({ db: locals.db }, { email, locale, next });
 			recordAuthAttempt('magic_link', 'success');
 		} catch (err) {
 			recordAuthAttempt('magic_link', 'failure');

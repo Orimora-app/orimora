@@ -153,6 +153,13 @@ export async function findOrCreateUser(
 	return { id: created.id, locale: created.locale };
 }
 
-export function buildMagicLinkUrl(token: string): string {
-	return `${config.appUrl}/verify?token=${token}`;
+/**
+ * `next` (optional, already validated by the caller via
+ * `isSafeOAuthRedirectPath`) survives the email round-trip so the post-login
+ * redirect can resume a deep link — e.g. the OAuth consent screen after a
+ * session expired mid-flow. Verify re-validates it before redirecting.
+ */
+export function buildMagicLinkUrl(token: string, next: string | null = null): string {
+	const base = `${config.appUrl}/verify?token=${token}`;
+	return next ? `${base}&next=${encodeURIComponent(next)}` : base;
 }

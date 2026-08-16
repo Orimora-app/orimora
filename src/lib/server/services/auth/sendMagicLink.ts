@@ -14,6 +14,8 @@ export interface SendMagicLinkInput {
 	email: string;
 	locale: string;
 	brandColor?: string | null;
+	/** Safe internal path to resume after sign-in (validated by the caller). */
+	next?: string | null;
 }
 
 /**
@@ -42,7 +44,7 @@ export async function sendMagicLink(
 	// Rendering is pure/i18n — a failure here is a code/template bug, not infra,
 	// so it is intentionally NOT wrapped and propagates as a non-infra error.
 	const { subject, html, text } = renderMagicLinkEmail(
-		buildMagicLinkUrl(token),
+		buildMagicLinkUrl(token, input.next ?? null),
 		input.locale,
 		input.brandColor
 	);

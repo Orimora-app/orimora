@@ -5,6 +5,7 @@ import {
 	RegistrationDisabledError,
 } from '$lib/server/auth/magic-link';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
+import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
 import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
 import { isMfaEnabled } from '$lib/server/services/mfa';
 import {
@@ -109,5 +110,13 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 		error(500, { message: 'Sign-in failed. Please try again.', code: 'SESSION_ERROR' });
 	}
 
-	redirect(303, mfaRequired ? '/verify/totp' : '/home');
+	// Resume the deep link the user was headed to before signing in (e.g. the
+	// OAuth consent screen). Re-validated here — the email URL is attacker-
+	// visible input. MFA keeps carrying it through the TOTP step.
+	const rawNext = url.searchParams.get('next');
+	const next = rawNext && isSafeOAuthRedirectPath(rawNext) ? rawNext : null;
+	if (mfaRequired) {
+		redirect(303, next ? `/verify/totp?next=${encodeURIComponent(next)}` : '/verify/totp');
+	}
+	redirect(303, next ?? '/home');
 };
