@@ -20,7 +20,37 @@ import { handler } from './build/handler.js';
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const HOST = process.env.HOST ?? '0.0.0.0';
 
-const httpServer = createServer(handler);
+/**
+ * OAuth token/revocation endpoints vs. SvelteKit's global CSRF origin check.
+ *
+ * Kit's `respond()` rejects cross-site form-encoded POSTs with a 403 BEFORE
+ * any hook or route runs (respond.js: `Cross-site POST form submissions are
+ * forbidden`). RFC 6749/7009 mandate `application/x-www-form-urlencoded` for
+ * these endpoints, and MCP clients (claude.ai et al.) call them
+ * server-to-server WITHOUT an Origin header — `csrf.trustedOrigins` cannot
+ * help, it only matches PRESENT origins. Kit offers no per-route opt-out.
+ *
+ * These two endpoints are NOT cookie-authenticated (PKCE / token secrets do
+ * the authentication), so the CSRF origin check protects nothing here.
+ * Aligning the Origin header for exactly these paths lets Kit's check pass
+ * while it keeps protecting every cookie-based form action in the app.
+ *
+ * NB: this "worked" before v0.1.0-beta.27 only by accident — the image was
+ * built with NODE_ENV=development, which disabled Kit's CSRF check entirely.
+ */
+const CSRF_EXEMPT_PATHS = new Set(['/oauth/token', '/oauth/revoke']);
+const csrfExemptHandler = (req, res) => {
+	if (req.method === 'POST') {
+		const path = (req.url ?? '').split('?')[0];
+		if (CSRF_EXEMPT_PATHS.has(path)) {
+			const proto = req.headers['x-forwarded-proto'] ?? 'http';
+			req.headers.origin = process.env.ORIGIN ?? `${proto}://${req.headers.host}`;
+		}
+	}
+	return handler(req, res);
+};
+
+const httpServer = createServer(csrfExemptHandler);
 
 /** @param {string} level @param {string} message @param {Record<string,unknown>} [ctx] */
 function log(level, message, ctx) {
