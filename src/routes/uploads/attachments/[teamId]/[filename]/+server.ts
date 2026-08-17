@@ -19,7 +19,20 @@ const MIME_TYPES: Record<string, string> = {
 	'.gif': 'image/gif',
 	'.webp': 'image/webp',
 	'.avif': 'image/avif',
+	'.svg': 'image/svg+xml',
 };
+
+/**
+ * Defense-in-depth for SVG responses: the bytes were sanitised at upload
+ * (`sanitizeSvg`), but if a direct navigation ever renders the file as a
+ * document, this CSP blocks script/external loads anyway. `<img>` embeds are
+ * unaffected. (On the S3 backend the presigned redirect serves from the bucket
+ * origin instead — a script there could not touch the app origin.)
+ */
+const SVG_RESPONSE_HEADERS = {
+	'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+	'X-Content-Type-Options': 'nosniff',
+} as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -105,6 +118,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			headers: {
 				'Content-Type': contentType,
 				'Cache-Control': 'private, max-age=86400',
+				...(contentType === 'image/svg+xml' ? SVG_RESPONSE_HEADERS : {}),
 			},
 		});
 	} catch {

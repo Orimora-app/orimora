@@ -6,6 +6,7 @@ import { attachments } from '$lib/server/db/schema';
 import { logger } from '$lib/server/logger';
 import { getStorage } from '$lib/server/services/storage';
 import { verifyImageMagicBytes } from '$lib/server/utils/image-magic-bytes';
+import { sanitizeSvg } from '$lib/server/utils/svg-sanitize';
 import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
 import { assertCanUpload, recordUpload, forgetUpload } from '$lib/server/services/storage-quota';
 
@@ -77,6 +78,10 @@ export const ALLOWED_IMAGE_MIME = new Set([
 	'image/gif',
 	'image/webp',
 	'image/avif',
+	// SVG is accepted ONLY because every byte passes `sanitizeSvg` (DOMPurify)
+	// in `storeImageAttachment` before it is persisted — same model as team
+	// logos (F-03-010). Avatars deliberately stay SVG-free.
+	'image/svg+xml',
 ]);
 
 const EXT_TO_MIME: Record<string, string> = {
@@ -86,6 +91,7 @@ const EXT_TO_MIME: Record<string, string> = {
 	'.gif': 'image/gif',
 	'.webp': 'image/webp',
 	'.avif': 'image/avif',
+	'.svg': 'image/svg+xml',
 };
 
 /**
@@ -95,7 +101,7 @@ const EXT_TO_MIME: Record<string, string> = {
  * from `QuotaExceededError`, which callers handle separately.
  */
 export class AttachmentValidationError extends ValidationError {
-	readonly code: 'empty' | 'too_large' | 'unsupported_type' | 'magic_mismatch';
+	readonly code: 'empty' | 'too_large' | 'unsupported_type' | 'magic_mismatch' | 'svg_empty';
 	readonly httpStatus: number;
 	constructor(code: AttachmentValidationError['code'], message: string, httpStatus: number) {
 		super(message);
@@ -234,15 +240,38 @@ export async function storeImageAttachment(
 		);
 	}
 
-	const ext = extname(originalName) || `.${mimeType.split('/')[1]}`;
+	// F-03-010: SVGs are text and can carry scripts — strip active/external
+	// content BEFORE persisting (same DOMPurify pipeline as team logos). The
+	// serve route's CSP headers are defense in depth on top of this.
+	let buffer = bytes;
+	if (mimeType === 'image/svg+xml') {
+		buffer = sanitizeSvg(buffer);
+		if (buffer.length === 0) {
+			throw new AttachmentValidationError(
+				'svg_empty',
+				'SVG appears to contain only disallowed content',
+				400
+			);
+		}
+	}
+
+	// Force `.svg` for SVGs (the fallback would yield ".svg+xml", and a spoofed
+	// foreign extension would dodge the serve route's SVG hardening headers).
+	const ext =
+		mimeType === 'image/svg+xml'
+			? '.svg'
+			: extname(originalName) || `.${mimeType.split('/')[1]}`;
 	const id = randomBytes(16).toString('hex');
 	const filename = `${id}${ext}`;
 
 	const storage = getStorage();
 	const key = `attachments/${teamId}/${filename}`;
-	await storage.put(key, bytes, { contentType: mimeType });
+	await storage.put(key, buffer, { contentType: mimeType });
 	const urlPath = storage.publicUrl(key);
 
+	// Size fields use the PERSISTED byte count (SVG sanitisation can strip
+	// bytes) so `storage_objects.size_bytes` matches what lands in storage.
+	// The quota was asserted with the larger pre-sanitise size — conservative.
 	const attachment = firstRowOrThrow(
 		await db
 			.insert(attachments)
@@ -253,7 +282,7 @@ export async function storeImageAttachment(
 				name: originalName,
 				url: urlPath,
 				contentType: mimeType,
-				size: bytes.length,
+				size: buffer.length,
 			})
 			.returning(),
 		'attachments.upload'
@@ -266,7 +295,7 @@ export async function storeImageAttachment(
 		ownerUserId: userId,
 		kind: 'attachment',
 		urlPath,
-		sizeBytes: bytes.length,
+		sizeBytes: buffer.length,
 	});
 
 	return {
@@ -274,7 +303,7 @@ export async function storeImageAttachment(
 		url: attachment.url,
 		name: attachment.name,
 		contentType: mimeType,
-		size: bytes.length,
+		size: buffer.length,
 		quotaNoticeIssued: noticeIssued,
 	};
 }

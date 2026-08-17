@@ -302,6 +302,79 @@ describe('storeImageAttachment — full path (real DB + disk)', () => {
 			stat(join(process.cwd(), 'uploads', 'attachments', team.id))
 		).rejects.toBeDefined();
 	});
+
+	it('sanitises an uploaded SVG (scripts stripped) and forces the .svg extension', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam(`att-svg-${Date.now()}`, db);
+
+		const maliciousSvg = Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)">' +
+				'<script>alert(2)</script><rect width="2" height="2" fill="red"/></svg>'
+		);
+
+		let url: string | undefined;
+		try {
+			// Foreign extension on purpose: the stored file must still end in .svg
+			// so the serve route's SVG hardening headers always apply.
+			const result = await storeImageAttachment({
+				db,
+				teamId: team.id,
+				userId: user.id,
+				documentId: null,
+				bytes: maliciousSvg,
+				declaredMime: 'image/svg+xml',
+				originalName: 'diagram.png',
+			});
+			url = result.url;
+
+			expect(result.contentType).toBe('image/svg+xml');
+			expect(result.url).toMatch(
+				new RegExp(`^/uploads/attachments/${team.id}/[0-9a-f]{32}\\.svg$`)
+			);
+
+			// Persisted bytes are the SANITISED output, not the original.
+			const stored = (await readFile(diskPathFor(result.url))).toString('utf-8');
+			expect(stored).not.toContain('<script');
+			expect(stored).not.toContain('onload');
+			expect(stored).toContain('<rect');
+			expect(result.size).toBe(Buffer.byteLength(stored));
+
+			// Quota row matches the persisted (post-sanitise) size.
+			const [obj] = await db
+				.select()
+				.from(storageObjects)
+				.where(eq(storageObjects.urlPath, result.url));
+			expect(obj?.sizeBytes).toBe(Buffer.byteLength(stored));
+		} finally {
+			if (url) {
+				await unlink(diskPathFor(url)).catch(() => {});
+				await rm(join(process.cwd(), 'uploads', 'attachments', team.id), {
+					recursive: true,
+					force: true,
+				}).catch(() => {});
+			}
+		}
+	});
+
+	it('rejects bytes that are not XML/SVG when declared as image/svg+xml', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam(`att-svgbad-${Date.now()}`, db);
+
+		await expect(
+			storeImageAttachment({
+				db,
+				teamId: team.id,
+				userId: user.id,
+				documentId: null,
+				bytes: Buffer.from('<?php system($_GET["c"]); ?>'),
+				declaredMime: 'image/svg+xml',
+				originalName: 'shell.svg',
+			})
+		).rejects.toMatchObject({ code: 'magic_mismatch' });
+
+		const rows = await db.select().from(attachments).where(eq(attachments.teamId, team.id));
+		expect(rows).toHaveLength(0);
+	});
 });
 
 describe('createAttachmentRecord (route-layer write moved into the service)', () => {

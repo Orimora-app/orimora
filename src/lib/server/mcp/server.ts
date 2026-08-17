@@ -765,7 +765,7 @@ export async function createMcpServer(
 		{
 			title: 'Upload Image',
 			description:
-				"Uploads an image into the team's attachment storage and returns its URL plus a ready-to-insert Markdown snippet. Provide EITHER dataBase64 (raw image bytes) OR sourceUrl (an HTTPS URL the server fetches, SSRF-protected). The image is bound to documentId. Max 10 MB; allowed types: PNG, JPEG, GIF, WebP, AVIF — verified by file content, not just the extension.",
+				"Uploads an image into the team's attachment storage and returns its URL plus a ready-to-insert Markdown snippet. Provide EITHER dataBase64 (raw image bytes) OR sourceUrl (an HTTPS URL the server fetches, SSRF-protected). The image is bound to documentId. Max 10 MB; allowed types: PNG, JPEG, GIF, WebP, AVIF, SVG — verified by file content, not just the extension; SVGs are sanitized server-side (scripts/event handlers/external references are stripped).",
 			inputSchema: z.object({
 				filename: z
 					.string()

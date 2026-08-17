@@ -419,7 +419,7 @@
 		-->
 		<input
 			type="file"
-			accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
+			accept="image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml"
 			multiple
 			class="sr-only editor-image-input"
 			aria-hidden="true"

@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
-import DOMPurify from 'isomorphic-dompurify';
+import { sanitizeSvg } from '$lib/server/utils/svg-sanitize';
 import type { DbOrTx as Db } from '$lib/server/db';
 import { teams } from '$lib/server/db/schema';
 import { teamRepository } from '$lib/server/repositories/teamRepository';
@@ -25,56 +25,6 @@ const LOGO_EXT_TO_MIME: Record<string, string> = {
 	'.gif': 'image/gif',
 	'.svg': 'image/svg+xml',
 };
-
-/**
- * Strips active/external content from an uploaded SVG before it is stored and
- * served as a team logo. This is the authoritative XSS filter for SVG logos
- * (F-03-010): scripts, event handlers, and the `href`/`xlink:href`/`formaction`
- * external-resource loopholes are all removed.
- */
-function sanitizeSvg(raw: Buffer): Buffer {
-	const clean = DOMPurify.sanitize(raw.toString('utf-8'), {
-		USE_PROFILES: { svg: true, svgFilters: true },
-		ADD_TAGS: [
-			'svg',
-			'use',
-			'defs',
-			'clipPath',
-			'mask',
-			'pattern',
-			'linearGradient',
-			'radialGradient',
-			'stop',
-		],
-		FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input'],
-		FORBID_ATTR: [
-			'onload',
-			'onerror',
-			'onclick',
-			'onmouseover',
-			'onfocus',
-			'onblur',
-			// External-resource loophole on `<use>` and `<image>`. Block BOTH
-			// spellings: SVG 1.1 uses `xlink:href`, SVG 2 dropped the xlink
-			// namespace and uses bare `href`. DOMPurify's default SVG profile
-			// only catches the legacy spelling — F-03-010.
-			//
-			// Trade-off: this also blocks legitimate intra-document
-			// `<use href="#id">` fragments. Acceptable because (a) blocking is
-			// irreversible at this layer without a fragment-only allow-pass,
-			// (b) corp-logo SVGs are a tiny minority and authors can pre-flatten,
-			// (c) a logo that fetches `https://evil/logo.svg` at render time is an
-			// active CSRF/phishing/data-exfil vector.
-			'href',
-			'xlink:href',
-			// `formaction` on form children would override the form action at
-			// submit time — same external-action class as `<use href>`.
-			'formaction',
-		],
-		ALLOW_DATA_ATTR: false,
-	});
-	return Buffer.from(clean, 'utf-8');
-}
 
 export interface SetTeamLogoInput {
 	db: Db;

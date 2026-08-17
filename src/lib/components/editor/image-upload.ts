@@ -23,9 +23,11 @@ const ALLOWED_IMAGE_TYPES = new Set([
 	'image/gif',
 	'image/webp',
 	'image/avif',
+	// Server sanitises SVGs (DOMPurify) before persisting — see attachments.ts.
+	'image/svg+xml',
 ]);
 
-const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif']);
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg']);
 
 function isImageFile(file: File): boolean {
 	if (ALLOWED_IMAGE_TYPES.has(file.type)) return true;
