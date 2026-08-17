@@ -2,7 +2,7 @@
 	"name": "Orimora",
 	"short_name": "Orimora",
 	"description": "Team knowledge base — collaborative editor with AI, comments, search and structured publishing.",
-	"start_url": "/",
+	"start_url": "/home",
 	"scope": "/",
 	"display": "standalone",
 	"orientation": "any",
@@ -29,13 +29,13 @@
 			"name": "New document",
 			"short_name": "New",
 			"description": "Create a new document in your default collection",
-			"url": "/?new=1"
+			"url": "/home?new=1"
 		},
 		{
 			"name": "Search",
 			"short_name": "Search",
 			"description": "Open the command palette",
-			"url": "/?search=1"
+			"url": "/home?search=1"
 		}
 	],
 	"categories": ["productivity", "business"],
