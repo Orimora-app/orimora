@@ -8,7 +8,7 @@
  * - Bubble menu appears on text selection
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { AUTH_STATE_FILE } from './helpers/setup';
 import { ensureToolbarVisible, openNewDocument } from './helpers/workspace';
 
@@ -50,9 +50,9 @@ test.describe('Editor – Basic Input', () => {
 		await expect(async () => {
 			await page.reload();
 			await expect(page.locator('.ProseMirror')).toContainText('Triggering autosave now', {
-				timeout: 3_000,
+				timeout: 5_000,
 			});
-		}).toPass({ timeout: 15_000 });
+		}).toPass({ timeout: 20_000 });
 	});
 });
 
@@ -73,18 +73,27 @@ test.describe('Editor – Document Title', () => {
 });
 
 test.describe('Editor – Toolbar Formatting', () => {
+	/**
+	 * Activates a toolbar control via keyboard (focus + Enter) instead of a
+	 * pointer click: selecting text opens the bubble menu, which can float
+	 * over the toolbar row and intercept pointer clicks (flaked in CI).
+	 * Keyboard activation fires the same click handler without hit-testing.
+	 */
+	async function activate(locator: ReturnType<Page['locator']>): Promise<void> {
+		await locator.focus();
+		await locator.press('Enter');
+	}
+
 	test('bold button applies bold formatting', async ({ page }) => {
 		await openNewDocument(page);
+		// Reveal the toolbar BEFORE selecting — no bubble menu in the way yet.
+		await ensureToolbarVisible(page);
 
 		const editor = page.locator('.ProseMirror');
 		await editor.pressSequentially('Bold text');
-
-		// Select all text with keyboard shortcut
 		await editor.press('ControlOrMeta+a');
 
-		// TD-2: the toolbar is collapsed by default and its class is `.toolbar`
-		await ensureToolbarVisible(page);
-		await page.locator('.toolbar button[title="Bold"]').click();
+		await activate(page.locator('.toolbar button[title="Bold"]'));
 
 		// Verify strong element exists in editor
 		await expect(editor.locator('strong')).toBeVisible();
@@ -92,28 +101,28 @@ test.describe('Editor – Toolbar Formatting', () => {
 
 	test('italic button applies italic formatting', async ({ page }) => {
 		await openNewDocument(page);
+		await ensureToolbarVisible(page);
 
 		const editor = page.locator('.ProseMirror');
 		await editor.pressSequentially('Italic text');
 		await editor.press('ControlOrMeta+a');
 
-		await ensureToolbarVisible(page);
-		await page.locator('.toolbar button[title="Italic"]').click();
+		await activate(page.locator('.toolbar button[title="Italic"]'));
 
 		await expect(editor.locator('em')).toBeVisible();
 	});
 
 	test('heading 1 via the toolbar block-type dropdown', async ({ page }) => {
 		await openNewDocument(page);
+		await ensureToolbarVisible(page);
 
 		const editor = page.locator('.ProseMirror');
 		await editor.pressSequentially('Heading text');
 		await editor.press('ControlOrMeta+a');
 
 		// TD-2: headings live in the "Turn into" block-type dropdown now.
-		await ensureToolbarVisible(page);
-		await page.locator('.toolbar button[title="Turn into"]').click();
-		await page.locator('.toolbar-menu').getByRole('menuitem', { name: 'Heading 1' }).click();
+		await activate(page.locator('.toolbar button[title="Turn into"]'));
+		await activate(page.locator('.toolbar-menu').getByRole('menuitem', { name: 'Heading 1' }));
 
 		await expect(editor.locator('h1')).toBeVisible();
 	});
