@@ -4,7 +4,7 @@ import { readFile, stat, unlink, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DbOrTx } from '$lib/server/db';
 import { useTestTransaction, seedTestTeam } from '../../../tests/helpers/db';
-import { attachments, storageObjects } from '$lib/server/db/schema';
+import { attachments, storageObjects, documentHistoryImageRefs } from '$lib/server/db/schema';
 
 // The image-by-URL path delegates to the SSRF-protected fetch; mock it so we can
 // drive `fetchImageBytes` with crafted responses without real network access.
@@ -22,8 +22,8 @@ import {
 	AttachmentValidationError,
 	MAX_IMAGE_SIZE_BYTES,
 } from './attachments';
-import { sweepDereferencedAttachments } from './attachment-gc';
-import { createDocument } from './documents';
+import { sweepDereferencedAttachments, recordHistoryImageRefs } from './attachment-gc';
+import { createDocument, persistContent } from './documents';
 import { createCollection } from './collections';
 import { documents } from '$lib/server/db/schema';
 import * as storageModule from './storage';
@@ -620,5 +620,81 @@ describe('sweepDereferencedAttachments (mark-and-sweep GC)', () => {
 		} finally {
 			storage.restore();
 		}
+	});
+
+	// ── TD-3: captured-refs index protects history-only images ────────────────
+
+	it('keeps an image that left the live content but is in the history-refs index', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-history');
+		const src = `/uploads/attachments/${teamId}/history-only.png`;
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'H',
+		});
+		const id = await insertAttachment(db, teamId, userId, doc.id, src);
+
+		// Content WITH the image (captures the ref), then WITHOUT (the classic
+		// "added then removed" case TD-3 is about).
+		await persistContent(db, doc.id, docWithImage('v1', src), 'v1');
+		await persistContent(
+			db,
+			doc.id,
+			{
+				type: 'doc',
+				content: [{ type: 'paragraph', content: [{ type: 'text', text: 'v2' }] }],
+			},
+			'v2'
+		);
+
+		const T0 = 1_800_000_000_000;
+		const storage = spyStorage();
+		try {
+			const r1 = await sweepDereferencedAttachments(db, { teamId, now: T0 });
+			expect(r1.marked).toBe(0);
+			const r2 = await sweepDereferencedAttachments(db, { teamId, now: T0 + 49 * HOUR });
+			expect(r2.deleted).toBe(0);
+			expect(await attachmentExists(db, id)).toBe(true);
+		} finally {
+			storage.restore();
+		}
+	});
+
+	it('recordHistoryImageRefs is idempotent and resolves the team from the document', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-refs-unit');
+		const src = `/uploads/attachments/${teamId}/idem.png`;
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'I',
+		});
+		await recordHistoryImageRefs(db, doc.id, docWithImage('x', src));
+		await recordHistoryImageRefs(db, doc.id, docWithImage('x', src));
+		const rows = await db
+			.select({ teamId: documentHistoryImageRefs.teamId })
+			.from(documentHistoryImageRefs)
+			.where(eq(documentHistoryImageRefs.documentId, doc.id));
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.teamId).toBe(teamId);
+	});
+
+	it('history refs die with their document (cascade) so the image becomes sweepable', async () => {
+		const { db, teamId, userId, collectionId } = await setup('gc-cascade');
+		const src = `/uploads/attachments/${teamId}/cascade.png`;
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'C',
+		});
+		await recordHistoryImageRefs(db, doc.id, docWithImage('x', src));
+		await db.delete(documents).where(eq(documents.id, doc.id));
+		const rows = await db
+			.select({ id: documentHistoryImageRefs.id })
+			.from(documentHistoryImageRefs)
+			.where(eq(documentHistoryImageRefs.documentId, doc.id));
+		expect(rows).toHaveLength(0);
 	});
 });

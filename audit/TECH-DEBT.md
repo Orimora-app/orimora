@@ -8,7 +8,7 @@ Severity reflects user/operational impact, not effort.
 | ---- | -------------------------------------------------------- | -------- | --------------- |
 | TD-1 | Container image is amd64-only (no arm64)                 | Low      | Open (deferred) |
 | TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Open            |
-| TD-3 | Attachment GC does not protect history-only image refs   | Low      | Open            |
+| TD-3 | Attachment GC does not protect history-only image refs   | Low      | Fixed (08-17)   |
 | TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Fixed (06-29)   |
 | TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Fixed (06-29)   |
 | TD-6 | dev:main back-merge commits break release-please         | Medium   | Fixed (06-29)   |
@@ -130,7 +130,15 @@ collaborative-history feature, which reworks the editor save path).
 
 ## TD-3 — Attachment GC does not protect images referenced only by document history
 
-**Opened:** 2026-06-28 · **Status:** Open · **Severity:** Low
+**Opened:** 2026-06-28 · **Status:** Fixed (2026-08-17) · **Severity:** Low
+
+> **Resolution (2026-08-17):** captured-refs index (option 1). `persistContent` — the
+> single content writer for all three write paths — records every local image src into
+> `document_history_image_refs` (migration 0100, unique per (document, url), cascade on
+> document delete); the GC unions that table into its reference set. Deliberate
+> over-protection: refs live as long as the document, even past history pruning.
+> Residual gap: history states written before 0100 have no refs (binary Yjs log is not
+> retroactively scannable) — live content was always protected.
 
 ### What
 

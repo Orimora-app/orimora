@@ -9,9 +9,9 @@ import {
 } from './access-control';
 import { getTemplateForTeam, TEMPLATE_NOT_FOUND } from './templates';
 import { updateDocumentLinks } from './backlinks';
+import { recordHistoryImageRefs } from './attachment-gc';
 import { assertCollectionWritableFor } from './collection-write-guard';
-// Tree primitives live in document-tree.ts (analysis §6); the cascade-delete
-// here reuses listActiveDescendantIds — the only bridge to the tree ops.
+// Tree primitives live in document-tree.ts; only bridge: listActiveDescendantIds.
 import { listActiveDescendantIds } from './document-tree';
 
 export interface CreateDocumentInput {
@@ -242,11 +242,10 @@ function stableStringify(value: unknown): string {
 
 /**
  * Writes the projected body into `documents.content`/`text` — and nothing else
- * (no revision/snapshot/backlinks). The SINGLE writer of those columns: the
- * collab store mirror, the Body-Command Port and `saveDocumentContent` all route
- * here, so `documents.content` is a pure read-model projection that never
- * diverges through a second code path. Primitive params on purpose — keeps this
- * documents-domain writer free of any collaboration-layer type dependency.
+ * (no revision/snapshot/backlinks). The SINGLE writer of those columns (collab
+ * store mirror, Body-Command Port, `saveDocumentContent` all route here), so
+ * the projection never diverges through a second code path. Primitive params
+ * keep this writer free of collaboration-layer type dependencies.
  */
 export async function persistContent(
 	db: Db,
@@ -258,6 +257,10 @@ export async function persistContent(
 		.update(documents)
 		.set({ content, text, updatedAt: new Date() })
 		.where(and(eq(documents.id, id), isNull(documents.deletedAt)));
+	// TD-3: capture image srcs into the history-refs index (the GC keeps them
+	// alive for point-in-time restores). Here, at the single content writer, the
+	// index stays complete across all three write paths; runs on the caller's tx.
+	await recordHistoryImageRefs(db, id, content);
 }
 
 /** The document metadata a content update bumps. */

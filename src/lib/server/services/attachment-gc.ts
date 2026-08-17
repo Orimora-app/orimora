@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, inArray } from 'drizzle-orm';
-import { attachments, documents } from '$lib/server/db/schema';
+import { attachments, documents, documentHistoryImageRefs } from '$lib/server/db/schema';
 import { logger } from '$lib/server/logger';
 import { getStorage, storageKeyFromUrl } from '$lib/server/services/storage';
 import { forgetUpload } from '$lib/server/services/storage-quota';
@@ -8,6 +8,34 @@ import type { DbOrTx as Db } from '$lib/server/db';
 
 /** Default grace before a stably-unreferenced attachment is swept: 48h. */
 const DEREFERENCE_GRACE_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * TD-3 capture side: records every local image src in `content` into
+ * `document_history_image_refs` (idempotent — ON CONFLICT DO NOTHING on the
+ * (document, url) unique). Called from `persistContent`, the single content
+ * writer, so any state the collaborative history can restore has its images
+ * registered here BEFORE the src can vanish from the live content. team_id is
+ * resolved from the document row; an unknown documentId writes nothing
+ * (fail-safe), and content without local images costs zero queries.
+ */
+export async function recordHistoryImageRefs(
+	db: Db,
+	documentId: string,
+	content: unknown
+): Promise<void> {
+	const srcs = collectLocalImageSrcs(content);
+	if (srcs.length === 0) return;
+	const [doc] = await db
+		.select({ teamId: documents.teamId })
+		.from(documents)
+		.where(eq(documents.id, documentId))
+		.limit(1);
+	if (!doc) return;
+	await db
+		.insert(documentHistoryImageRefs)
+		.values(srcs.map((urlPath) => ({ teamId: doc.teamId, documentId, urlPath })))
+		.onConflictDoNothing();
+}
 
 export interface SweepDereferencedReport {
 	teamsScanned: number;
@@ -74,16 +102,15 @@ export async function sweepDereferencedAttachments(
 		report.teamsScanned++;
 
 		// Reference set: every local image src referenced by any document (incl.
-		// trash + archived) in this team.
+		// trash + archived) in this team, UNIONed with the captured-refs index
+		// (TD-3, fixed): srcs that only live in a PAST collaborative-history state
+		// are registered in `document_history_image_refs` at persistContent time,
+		// so restoring a point-in-time cannot yield a broken image.
 		//
-		// KNOWN LIMITATION (TECH-DEBT TD-3): images referenced ONLY by a past
-		// state in the collaborative history (document_updates/document_snapshots)
-		// — added then removed from the live doc — are NOT in this set and will be
-		// swept after the grace period, so restoring such a point-in-time yields a
-		// broken image ref. The history stores binary Yjs state, not scannable
-		// content; protecting it needs a reconstruct-and-scan or a captured-refs
-		// index. The retired revision system kept these alive within its retention
-		// window. Accepted for the beta hard-cut.
+		// Residual gap, accepted: history states written BEFORE the index existed
+		// (pre-0100 deploys) have no captured refs — the binary Yjs log cannot be
+		// scanned retroactively. The live content of every document is protected
+		// either way.
 		const refSet = new Set<string>();
 		const docRows = await db
 			.select({ content: documents.content })
@@ -91,6 +118,11 @@ export async function sweepDereferencedAttachments(
 			.where(eq(documents.teamId, teamId));
 		for (const r of docRows)
 			for (const src of collectLocalImageSrcs(r.content)) refSet.add(src);
+		const historyRefs = await db
+			.select({ urlPath: documentHistoryImageRefs.urlPath })
+			.from(documentHistoryImageRefs)
+			.where(eq(documentHistoryImageRefs.teamId, teamId));
+		for (const r of historyRefs) refSet.add(r.urlPath);
 
 		const candidates = await db
 			.select({
