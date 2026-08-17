@@ -46,9 +46,11 @@ e2e/.auth/
 # Generated license attribution (rebuilt in CI/build)
 THIRD_PARTY_NOTICES.json
 
-# User uploads (runtime files, not part of source)
-static/uploads/
-uploads/
+# User uploads (runtime files, not part of source). Anchored to the repo root —
+# an unanchored "uploads/" also matches the TRACKED serve route under
+# src/routes/uploads/, which makes lint-staged fail to re-stage its files.
+/static/uploads/
+/uploads/
 
 # lean-ctx local tool state
 .lean-ctx/
