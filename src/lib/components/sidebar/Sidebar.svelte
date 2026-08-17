@@ -25,7 +25,7 @@
 	} from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item';
 	import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 	import { isDocDragData, dndTreeState, collectionDropTarget } from './dnd-tree.svelte';
-	import { applyOptimisticDrop, cloneCollections } from './sidebar-tree';
+	import { applyOptimisticDrop, cloneCollections, insertRelativeTo } from './sidebar-tree';
 	import {
 		archiveDocument,
 		trashDocument,
@@ -242,14 +242,11 @@
 	let localOrder = $state<string[]>([]);
 
 	/**
-	 * Local mirror of the `collections` prop. Optimistic DnD updates write to
-	 * this directly so the sidebar re-renders instantly on drop, without
-	 * waiting for the POST + invalidate roundtrip (~150–300 ms).
-	 *
-	 * `pendingMutations` gates the resync: while a mutation is in flight we
-	 * must NOT overwrite our optimistic state with the still-stale prop value.
-	 * Once the server response triggers `invalidate('app:collections')`, the
-	 * prop updates and the resync effect copies it back over the local mirror.
+	 * Local mirror of the `collections` prop — optimistic DnD writes here so
+	 * the sidebar re-renders instantly, without the POST + invalidate
+	 * roundtrip. `pendingMutations` gates the resync: while a mutation is in
+	 * flight the still-stale prop must not overwrite the optimistic state;
+	 * after `invalidate('app:collections')` the resync effect copies it back.
 	 */
 	let localCollections = $state<CollectionItem[]>([]);
 	let pendingMutations = $state(0);
@@ -281,30 +278,42 @@
 
 	let draggingId = $state<string | null>(null);
 	let dragOverId = $state<string | null>(null);
+	let dragOverEdge = $state<'top' | 'bottom'>('bottom');
+
+	const COLLECTION_DRAG_MIME = 'application/x-orimora-collection';
 
 	/*
-	 * Collection-to-collection reorder uses native HTML5 DnD. This is fine
-	 * because Pragmatic DnD writes its payload to a custom MIME type, never
-	 * to `text/plain`, so the two systems do not collide. The previous
-	 * JSON-payload-discriminator hack (needed against `@thisux/sveltednd`)
-	 * has been removed — collections only need to identify themselves to
-	 * other collections, and our handlers only run when `draggingId` is set.
+	 * Collection reorder = native HTML5 DnD next to Pragmatic-DnD doc drags.
+	 * Guards MUST NOT rely on `dndTreeState.isDragging`: a doc dragstart
+	 * bubbles up to this <li>, and Pragmatic resets its state in the window
+	 * CAPTURE phase — before our bubble-phase drop handler runs. Instead:
+	 * onDragStart ignores drags not starting on the <li> itself (doc drags
+	 * target the doc row), and onDragOver/onDrop require the MIME marker
+	 * (also keeps desktop file-drags from painting the reorder indicator).
 	 */
 	function onDragStart(e: DragEvent, id: string): void {
+		if (e.target !== e.currentTarget) return;
 		draggingId = id;
-		// Marker for the native channel — no other consumer reads this.
-		e.dataTransfer?.setData('application/x-orimora-collection', id);
+		e.dataTransfer?.setData(COLLECTION_DRAG_MIME, id);
 		if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
 	}
 
+	function isCollectionDrag(e: DragEvent): boolean {
+		return e.dataTransfer?.types.includes(COLLECTION_DRAG_MIME) ?? false;
+	}
+
 	function onDragOver(e: DragEvent, id: string): void {
-		// Ignore: a doc-drag from Pragmatic DnD must not surface a collection
-		// reorder indicator. The Pragmatic-DnD doc drop target on the same
-		// row already paints the right indicator.
-		if (dndTreeState.isDragging) return;
+		if (!isCollectionDrag(e)) return;
 		e.preventDefault();
 		if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-		if (id !== draggingId) dragOverId = id;
+		if (id !== draggingId) {
+			dragOverId = id;
+			// Upper half of the ROW (not the <li> — that grows when expanded)
+			// → insert above; lower half (or over the doc list) → below.
+			const row = (e.currentTarget as HTMLElement).querySelector('.collection-row');
+			const rect = (row ?? (e.currentTarget as HTMLElement)).getBoundingClientRect();
+			dragOverEdge = e.clientY < rect.top + rect.height / 2 ? 'top' : 'bottom';
+		}
 	}
 
 	function onDragLeave(): void {
@@ -312,22 +321,14 @@
 	}
 
 	function onDrop(e: DragEvent, targetId: string): void {
-		// See onDragOver — ignore if a doc is being dragged.
-		if (dndTreeState.isDragging) return;
+		if (!isCollectionDrag(e)) return;
 		e.preventDefault();
-		if (!draggingId || draggingId === targetId) {
-			draggingId = null;
-			dragOverId = null;
-			return;
-		}
-		const fromIdx = localOrder.indexOf(draggingId);
-		const toIdx = localOrder.indexOf(targetId);
-		const next = [...localOrder];
-		next.splice(fromIdx, 1);
-		next.splice(toIdx, 0, draggingId);
-		localOrder = next;
+		const dragged = draggingId;
 		draggingId = null;
 		dragOverId = null;
+		if (!dragged || dragged === targetId) return;
+		const next = insertRelativeTo(localOrder, dragged, targetId, dragOverEdge);
+		localOrder = next;
 		void persistOrder(next);
 	}
 
@@ -352,11 +353,9 @@
 	$effect(() => dndTreeState.subscribe());
 
 	/**
-	 * Cross-collection drop targets are bound per-row via a Svelte action
-	 * (`use:collectionDropTarget` in the template) so the action's destroy
-	 * lifecycle handles add/remove of collections automatically — no DOM
-	 * queries, no manual re-binding. The two callbacks below own the visual
-	 * hover state read by `data-doc-drop-target`.
+	 * Cross-collection drop targets bind per-row via `use:collectionDropTarget`
+	 * — the action's destroy lifecycle handles collection add/remove. The two
+	 * callbacks below own the hover state read by `data-doc-drop-target`.
 	 */
 	function onDocDragEnterCollection(collectionId: string): void {
 		docDropOverCollectionId = collectionId;
@@ -367,13 +366,9 @@
 	}
 
 	/**
-	 * Inner <nav> ref — bound below. We register the AUTO-SCROLLER on this
-	 * element, not on the <aside>:
-	 *   - `<aside>` has `overflow: hidden`, so it has zero scroll range and
-	 *     pragmatic-dnd's auto-scroll attaches but logs the warning
-	 *     "Auto scrolling has been attached to an element that appears not to be scrollable".
-	 *   - `<nav>` has `overflow-y: auto` and IS the scroll container the user
-	 *     actually wants the page to follow during a doc-drag near the edge.
+	 * Inner <nav> ref — the auto-scroller binds here, NOT on the <aside>: the
+	 * aside has `overflow: hidden` (zero scroll range, pragmatic-dnd warns),
+	 * while the nav has `overflow-y: auto` and is the real scroll container.
 	 */
 	let scrollEl = $state<HTMLElement | undefined>(undefined);
 
@@ -386,15 +381,10 @@
 	});
 
 	/**
-	 * Single global drop monitor — the heart of the new architecture.
-	 *
-	 * For every successful doc drop (Pragmatic DnD only), it walks the
-	 * dropTarget chain inside-out and routes the operation:
-	 *   - innermost is a `doc-target`     → reorder API (before / after / into)
-	 *   - innermost is a `collection-target` → move-to-collection root API
-	 *
-	 * Cycle prevention: drop targets already declined via canDrop, so by the
-	 * time we get here only legal drops remain.
+	 * Single global drop monitor: for every doc drop (Pragmatic DnD only) it
+	 * takes the innermost dropTarget — `doc-target` → reorder API (before /
+	 * after / into), `collection-target` → move-to-collection root API.
+	 * Cycle prevention already happened via canDrop; only legal drops remain.
 	 */
 	$effect(() => {
 		return monitorForElements({
@@ -867,7 +857,9 @@
 				<li
 					class="collection-item"
 					class:collection-item--dragging={isDragging}
-					class:collection-item--drag-over={isDragOver}
+					class:collection-item--drag-over-top={isDragOver && dragOverEdge === 'top'}
+					class:collection-item--drag-over-bottom={isDragOver &&
+						dragOverEdge === 'bottom'}
 					draggable="true"
 					ondragstart={(e) => onDragStart(e, collection.id)}
 					ondragover={(e) => onDragOver(e, collection.id)}
@@ -1390,7 +1382,12 @@
 		opacity: 0.4;
 	}
 
-	.collection-item--drag-over > .collection-row {
+	/* Insertion line on the edge the drop will actually use (see onDragOver). */
+	.collection-item--drag-over-top > .collection-row {
+		border-top: 2px solid var(--color-accent);
+	}
+
+	.collection-item--drag-over-bottom > .collection-row {
 		border-bottom: 2px solid var(--color-accent);
 	}
 

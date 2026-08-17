@@ -9,6 +9,7 @@ import {
 	applyOptimisticDrop,
 	cloneCollections,
 	findDocLocation,
+	insertRelativeTo,
 	type CollectionWithDocs,
 } from './sidebar-tree';
 import type { DocumentItem } from './sidebar-types';
@@ -249,5 +250,32 @@ describe('applyOptimisticDrop — does not mutate the input', () => {
 		applyOptimisticDrop(t, 'B', { type: 'reorder', targetId: 'A', position: 'into' });
 		applyOptimisticDrop(t, 'Y', { type: 'collection', collectionId: 'c1' });
 		expect(JSON.parse(JSON.stringify(t))).toEqual(snapshot);
+	});
+});
+
+describe('insertRelativeTo (collection reorder, indicator-true insertion)', () => {
+	const order = ['A', 'B', 'C', 'D'];
+
+	it('dragging DOWN with edge=bottom lands directly below the target', () => {
+		expect(insertRelativeTo(order, 'A', 'C', 'bottom')).toEqual(['B', 'C', 'A', 'D']);
+	});
+
+	it('dragging UP with edge=bottom lands directly below the target (old code put it above)', () => {
+		expect(insertRelativeTo(order, 'D', 'B', 'bottom')).toEqual(['A', 'B', 'D', 'C']);
+	});
+
+	it('dragging UP with edge=top lands directly above the target', () => {
+		expect(insertRelativeTo(order, 'D', 'B', 'top')).toEqual(['A', 'D', 'B', 'C']);
+	});
+
+	it('edge=top on the first row makes position 1 reachable', () => {
+		expect(insertRelativeTo(order, 'C', 'A', 'top')).toEqual(['C', 'A', 'B', 'D']);
+	});
+
+	it('no-ops (fresh copy) for self-drop and unknown ids', () => {
+		expect(insertRelativeTo(order, 'B', 'B', 'top')).toEqual(order);
+		expect(insertRelativeTo(order, 'X', 'B', 'top')).toEqual(order);
+		expect(insertRelativeTo(order, 'B', 'X', 'bottom')).toEqual(order);
+		expect(insertRelativeTo(order, 'B', 'C', 'top')).not.toBe(order);
 	});
 });

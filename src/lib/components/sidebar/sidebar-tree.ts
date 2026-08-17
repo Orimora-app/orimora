@@ -145,3 +145,26 @@ function containsId(nodes: DocumentItem[], id: string): boolean {
 	}
 	return false;
 }
+
+/**
+ * Collection-reorder insertion: places `draggedId` immediately above
+ * (`edge: 'top'`) or below (`edge: 'bottom'`) `targetId` — exactly where the
+ * drop-indicator line was drawn. The naive splice-at-old-index approach landed
+ * one position off when dragging upward (target index computed before the
+ * dragged id was removed). Returns a fresh array; unchanged content when
+ * either id is missing or dragged === target.
+ */
+export function insertRelativeTo(
+	order: readonly string[],
+	draggedId: string,
+	targetId: string,
+	edge: 'top' | 'bottom'
+): string[] {
+	if (draggedId === targetId || !order.includes(draggedId) || !order.includes(targetId)) {
+		return [...order];
+	}
+	const next = order.filter((id) => id !== draggedId);
+	const at = next.indexOf(targetId) + (edge === 'bottom' ? 1 : 0);
+	next.splice(at, 0, draggedId);
+	return next;
+}
