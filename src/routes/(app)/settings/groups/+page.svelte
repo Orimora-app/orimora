@@ -546,7 +546,7 @@
 						placeholder="#6366f1"
 						maxlength="7"
 						bind:value={formColor}
-						pattern="#[0-9a-fA-F]{6}"
+						pattern={'#[0-9a-fA-F]{6}'}
 						aria-label="Custom hex color"
 					/>
 				</div>
