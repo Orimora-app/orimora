@@ -8,6 +8,7 @@
 
 import { chromium, type FullConfig } from '@playwright/test';
 import { loginViamagicLink, TEST_EMAIL } from './helpers/auth';
+import { seedWorkspace } from './helpers/seed';
 import { AUTH_STATE_FILE } from './helpers/setup';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -27,6 +28,9 @@ export default async function globalSetup(_config: FullConfig) {
 	await page.goto(baseURL);
 
 	await loginViamagicLink(page, TEST_EMAIL);
+
+	// TD-2: give the interaction specs a collection + document to act on.
+	await seedWorkspace(page);
 
 	// Save authenticated state for reuse across test files
 	mkdirSync(dirname(AUTH_STATE_FILE), { recursive: true });

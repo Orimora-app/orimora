@@ -8,23 +8,11 @@
  * - Bubble menu appears on text selection
  */
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { AUTH_STATE_FILE } from './helpers/setup';
+import { ensureToolbarVisible, openNewDocument } from './helpers/workspace';
 
 test.use({ storageState: AUTH_STATE_FILE });
-
-// Helper: create a new document and wait for the editor to be ready
-async function openNewDocument(page: Page): Promise<void> {
-	await page.goto('/home');
-	// Click the first "New document" action button in the sidebar
-	const newDocBtn = page.locator('.action-btn').first();
-	await newDocBtn.click();
-	await expect(page).toHaveURL(/\/doc\//);
-	// Wait for ProseMirror editor to be ready
-	await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 8_000 });
-	// Click into the editor to ensure focus
-	await page.locator('.ProseMirror').click();
-}
 
 test.describe('Editor – Basic Input', () => {
 	test('editor loads and accepts text input', async ({ page }) => {
@@ -48,17 +36,23 @@ test.describe('Editor – Basic Input', () => {
 		await expect(editor).toContainText('Line two');
 	});
 
-	test('autosave indicator appears after typing', async ({ page }) => {
+	test('typed content is autosaved and survives a reload', async ({ page }) => {
 		await openNewDocument(page);
 
 		const editor = page.locator('.ProseMirror');
-		await editor.pressSequentially('Triggering autosave...');
+		// No "..." here — smart typography rewrites it to "…" and breaks the match.
+		await editor.pressSequentially('Triggering autosave now');
 
-		// Look for saving/saved indicator (implementation-specific text)
-		const savedIndicator = page.locator(
-			'text=/saving|saved/i, .save-indicator, [data-testid="save-status"]'
-		);
-		await expect(savedIndicator.first()).toBeVisible({ timeout: 6_000 });
+		// TD-2: with live collaboration active the doc page has no `.save-indicator`
+		// (that element only renders in the non-collab fallback), so assert the
+		// actual guarantee instead: the Yjs state is mirrored to the document and
+		// the text is still there after a full reload.
+		await expect(async () => {
+			await page.reload();
+			await expect(page.locator('.ProseMirror')).toContainText('Triggering autosave now', {
+				timeout: 3_000,
+			});
+		}).toPass({ timeout: 15_000 });
 	});
 });
 
@@ -66,9 +60,8 @@ test.describe('Editor – Document Title', () => {
 	test('title input is visible and editable', async ({ page }) => {
 		await openNewDocument(page);
 
-		const titleInput = page
-			.locator('input.doc-title-input, input[placeholder*="title" i]')
-			.first();
+		// TD-2: the title field is a textarea (auto-growing), not an input.
+		const titleInput = page.locator('.doc-title-input');
 		await expect(titleInput).toBeVisible();
 
 		await titleInput.fill('My E2E Document Title');
@@ -87,15 +80,11 @@ test.describe('Editor – Toolbar Formatting', () => {
 		await editor.pressSequentially('Bold text');
 
 		// Select all text with keyboard shortcut
-		await editor.press('Control+a');
+		await editor.press('ControlOrMeta+a');
 
-		// Click bold button in toolbar
-		const boldBtn = page
-			.locator(
-				'.editor-toolbar button[title*="Bold" i], .editor-toolbar button[aria-label*="Bold" i]'
-			)
-			.first();
-		await boldBtn.click();
+		// TD-2: the toolbar is collapsed by default and its class is `.toolbar`
+		await ensureToolbarVisible(page);
+		await page.locator('.toolbar button[title="Bold"]').click();
 
 		// Verify strong element exists in editor
 		await expect(editor.locator('strong')).toBeVisible();
@@ -106,32 +95,25 @@ test.describe('Editor – Toolbar Formatting', () => {
 
 		const editor = page.locator('.ProseMirror');
 		await editor.pressSequentially('Italic text');
-		await editor.press('Control+a');
+		await editor.press('ControlOrMeta+a');
 
-		const italicBtn = page
-			.locator(
-				'.editor-toolbar button[title*="Italic" i], .editor-toolbar button[aria-label*="Italic" i]'
-			)
-			.first();
-		await italicBtn.click();
+		await ensureToolbarVisible(page);
+		await page.locator('.toolbar button[title="Italic"]').click();
 
 		await expect(editor.locator('em')).toBeVisible();
 	});
 
-	test('heading 1 button applies h1 formatting', async ({ page }) => {
+	test('heading 1 via the toolbar block-type dropdown', async ({ page }) => {
 		await openNewDocument(page);
 
 		const editor = page.locator('.ProseMirror');
 		await editor.pressSequentially('Heading text');
-		await editor.press('Control+a');
+		await editor.press('ControlOrMeta+a');
 
-		// Heading 1 button (may be in a dropdown or directly in toolbar)
-		const h1Btn = page
-			.locator(
-				'.editor-toolbar button[title*="H1" i], .editor-toolbar button[aria-label*="Heading 1" i]'
-			)
-			.first();
-		await h1Btn.click();
+		// TD-2: headings live in the "Turn into" block-type dropdown now.
+		await ensureToolbarVisible(page);
+		await page.locator('.toolbar button[title="Turn into"]').click();
+		await page.locator('.toolbar-menu').getByRole('menuitem', { name: 'Heading 1' }).click();
 
 		await expect(editor.locator('h1')).toBeVisible();
 	});
@@ -145,7 +127,7 @@ test.describe('Editor – Bubble Menu', () => {
 		await editor.pressSequentially('Select this text to show bubble menu');
 
 		// Select all text in the editor
-		await editor.press('Control+a');
+		await editor.press('ControlOrMeta+a');
 
 		// Bubble menu should appear
 		const bubbleMenu = page.locator('.bubble-menu, [data-testid="bubble-menu"]');
@@ -159,12 +141,12 @@ test.describe('Editor – Bubble Menu', () => {
 		await editor.pressSequentially('Selectable text');
 
 		// Select text
-		await editor.press('Control+a');
+		await editor.press('ControlOrMeta+a');
 		const bubbleMenu = page.locator('.bubble-menu, [data-testid="bubble-menu"]');
 		await expect(bubbleMenu).toBeVisible({ timeout: 3_000 });
 
-		// Clear selection by pressing Escape or clicking elsewhere
-		await editor.press('Escape');
+		// Collapse the selection (Escape does not clear a ProseMirror selection)
+		await editor.press('ArrowRight');
 		await expect(bubbleMenu).toBeHidden({ timeout: 3_000 });
 	});
 });
@@ -175,7 +157,7 @@ test.describe('Editor – Bubble Turn-into', () => {
 
 		const editor = page.locator('.ProseMirror');
 		await editor.pressSequentially('Make me a heading');
-		await editor.press('Control+a');
+		await editor.press('ControlOrMeta+a');
 
 		const bubble = page.locator('.bubble-menu');
 		await expect(bubble).toBeVisible({ timeout: 3_000 });
@@ -244,9 +226,9 @@ test.describe('Editor – Keyboard Shortcuts', () => {
 
 		const editor = page.locator('.ProseMirror');
 		await editor.click();
-		await editor.press('Control+b');
+		await editor.press('ControlOrMeta+b');
 		await editor.pressSequentially('Bold via shortcut');
-		await editor.press('Control+b'); // turn off
+		await editor.press('ControlOrMeta+b'); // turn off
 
 		await expect(editor.locator('strong')).toContainText('Bold via shortcut');
 	});
@@ -256,9 +238,9 @@ test.describe('Editor – Keyboard Shortcuts', () => {
 
 		const editor = page.locator('.ProseMirror');
 		await editor.click();
-		await editor.press('Control+i');
+		await editor.press('ControlOrMeta+i');
 		await editor.pressSequentially('Italic via shortcut');
-		await editor.press('Control+i');
+		await editor.press('ControlOrMeta+i');
 
 		await expect(editor.locator('em')).toContainText('Italic via shortcut');
 	});

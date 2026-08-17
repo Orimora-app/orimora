@@ -7,7 +7,7 @@ Severity reflects user/operational impact, not effort.
 | ID   | Item                                                     | Severity | Status          |
 | ---- | -------------------------------------------------------- | -------- | --------------- |
 | TD-1 | Container image is amd64-only (no arm64)                 | Low      | Open (deferred) |
-| TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Open            |
+| TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Fixed (08-17)   |
 | TD-3 | Attachment GC does not protect history-only image refs   | Low      | Fixed (08-17)   |
 | TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Fixed (06-29)   |
 | TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Fixed (06-29)   |
@@ -66,7 +66,20 @@ deployment needs arm64. Revisit if/when ARM self-hosting is a real beta ask.
 
 ## TD-2 — Full Playwright E2E suite drifted from the current UI and is not CI-gated
 
-**Opened:** 2026-06-28 · **Status:** Open · **Severity:** Medium
+**Opened:** 2026-06-28 · **Status:** Fixed (2026-08-17) · **Severity:** Medium
+
+> **Resolution (2026-08-17):** three parts. (1) **Seed:** `global-setup.ts` now calls
+> `helpers/seed.ts`, which idempotently creates one collection + document through the
+> app's own JSON API, so the interaction specs always have something to act on.
+> (2) **Spec repair:** editor/documents/collections/sidebar-menu specs rewritten for the
+> current UI (textarea title, collapsed-by-default `.toolbar`, hover-revealed row
+> actions, sidebar tree instead of the retired collection page, `ControlOrMeta+…` for
+> macOS/Linux parity; Shift+F10 tests are `fixme` on darwin where Chromium fires no
+> keyboard contextmenu). Along the way the suite caught a REAL production bug: Svelte
+> interpolated `{6}` inside the group-modal's hex-color `pattern` attribute, so HTML5
+> validation silently blocked every group creation via the UI (fixed in the same
+> change-set). (3) **CI gate:** PRs keep the fast `@smoke` subset; pushes to `main`
+> run the FULL suite in the existing E2E job, so the specs cannot silently drift again.
 
 ### What
 

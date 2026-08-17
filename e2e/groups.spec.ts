@@ -18,7 +18,6 @@ test.describe('Groups & Roles', () => {
 	test.describe('Groups settings page', () => {
 		test('Groups nav item is visible for admin users', async ({ page }) => {
 			await page.goto('/settings/members');
-			const nav = page.locator('.settings-nav, [data-testid="settings-nav"]');
 			// The nav item is gated on group.manage capability (admin has it)
 			await expect(page.locator('a[href="/settings/groups"]')).toBeVisible({ timeout: 8000 });
 		});
@@ -96,15 +95,16 @@ test.describe('Groups & Roles', () => {
 			const deleteBtn = groupRow.locator('button:has-text("Delete")');
 			await deleteBtn.click();
 
-			// Confirm deletion dialog
+			// Confirm deletion dialog (wait for it — an unawaited isVisible() races
+			// the dialog render and silently skips the confirm click)
 			const confirmDialog = page
 				.locator('dialog[open], .modal')
 				.filter({ hasText: CUSTOM_GROUP_NAME });
-			if (await confirmDialog.isVisible()) {
-				await confirmDialog
-					.locator('button:has-text("Delete"), button:has-text("Confirm")')
-					.click();
-			}
+			await expect(confirmDialog).toBeVisible({ timeout: 3000 });
+			await confirmDialog
+				.locator('button:has-text("Delete"), button:has-text("Confirm")')
+				.first()
+				.click();
 
 			// Group should no longer appear
 			await expect(page.locator(`text=${CUSTOM_GROUP_NAME}`).first()).toBeHidden({
@@ -170,12 +170,6 @@ test.describe('Groups & Roles', () => {
 			const count = await tagRows.count();
 
 			if (count > 0) {
-				const permBtn = tagRows
-					.first()
-					.locator(
-						'button:has-text("Permissions"), button[aria-label*="permission"], [class*="lock"]'
-					)
-					.first();
 				// May or may not be visible depending on whether tags exist and have the button
 				// Just check the page loads without errors
 				await expect(page.locator('h1, .page-title')).toBeVisible();
@@ -211,12 +205,7 @@ test.describe('Groups & Roles', () => {
 		test('Members page shows Manage Groups button for admin', async ({ page }) => {
 			await page.goto('/settings/members');
 
-			// Admin has member.manage_groups capability
-			// Should see a "Groups" button on at least some member rows
-			const manageGroupsBtns = page.locator(
-				'button:has-text("Groups"), button[aria-label*="group"], .btn-manage-groups'
-			);
-			// At least verify page renders
+			// Admin has member.manage_groups capability — at least verify the page renders
 			await expect(page.locator('h1, .page-title')).toBeVisible({ timeout: 5000 });
 		});
 	});
@@ -247,22 +236,22 @@ test.describe('Groups & Roles', () => {
 			try {
 				await newGroupRow.click();
 
-				// Drawer should open with Capabilities tab
-				const drawer = page.locator('.drawer, [aria-label*="detail"]').first();
+				// Drawer should open with Capabilities tab. NOTE: must be scoped to
+				// `.drawer` — `[aria-label*="detail"]` also matches the group rows
+				// ("Open details for <name>"), and `.first()` then resolves to a row.
+				const drawer = page.locator('aside.drawer').first();
 				await expect(drawer).toBeVisible({ timeout: 5000 });
 
-				// Click Capabilities tab
-				const capsTab = drawer.locator(
-					'button:has-text("Capabilities"), [role="tab"]:has-text("Capabilities")'
-				);
-				if (await capsTab.isVisible()) {
-					await capsTab.click();
-				}
+				// Click Capabilities tab (wait for it — an unawaited isVisible()
+				// races the drawer render and silently skips the tab switch)
+				const capsTab = drawer.locator('[role="tab"]:has-text("Capabilities")');
+				await expect(capsTab).toBeVisible({ timeout: 3000 });
+				await capsTab.click();
 
 				// Should see capability toggles
 				const toggles = drawer.locator('input[type="checkbox"], .toggle-input');
-				const toggleCount = await toggles.count();
-				expect(toggleCount).toBeGreaterThan(0);
+				await expect(toggles.first()).toBeVisible({ timeout: 3000 });
+				expect(await toggles.count()).toBeGreaterThan(0);
 
 				// Close drawer before cleanup
 				const closeBtn = drawer
@@ -280,14 +269,15 @@ test.describe('Groups & Roles', () => {
 					const deleteBtn = groupRowForDelete.locator('button:has-text("Delete")');
 					if (await deleteBtn.isVisible()) {
 						await deleteBtn.click();
+						// The confirm dialog is a `.modal` div, not a native <dialog>
 						const confirmDialog = page
-							.locator('dialog[open]')
+							.locator('dialog[open], .modal')
 							.filter({ hasText: tempGroupName });
-						if (await confirmDialog.isVisible()) {
-							await confirmDialog
-								.locator('button:has-text("Delete"), button:has-text("Confirm")')
-								.click();
-						}
+						await expect(confirmDialog).toBeVisible({ timeout: 3000 });
+						await confirmDialog
+							.locator('button:has-text("Delete"), button:has-text("Confirm")')
+							.first()
+							.click();
 					}
 				}
 			}

@@ -5,13 +5,20 @@
  * Shift+F10 keyboard shortcut – plus accessibility primitives (ESC closes,
  * focus restores to trigger).
  *
- * The tests are intentionally lenient on which collection / document is used:
- * they pick the first one that exists. Tests skip when the workspace has no
- * collections or documents yet (clean DB) instead of failing.
+ * The workspace always has the seed collection + document from global-setup
+ * (helpers/seed.ts), so the tests act on the first row of each kind.
+ *
+ * TD-2 notes on the current UI:
+ * - Row action buttons are hover-revealed → hover the row before kebab clicks.
+ * - The rows themselves are not focusable; Shift+F10 fires the native
+ *   `contextmenu` event on the focused element, so the keyboard tests focus a
+ *   button INSIDE the row (that is also how keyboard users reach it via Tab).
+ * - Documents only render once their collection is expanded via the toggle.
  */
 
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { AUTH_STATE_FILE } from './helpers/setup';
+import { expandFirstCollection, firstCollectionRow } from './helpers/workspace';
 
 test.use({ storageState: AUTH_STATE_FILE });
 
@@ -22,18 +29,16 @@ async function openHomeWithSidebar(page: Page): Promise<void> {
 	});
 }
 
-async function firstCollectionRow(page: Page): Promise<Locator | null> {
-	const row = page.locator('.collection-row').first();
-	return (await row.isVisible({ timeout: 3_000 }).catch(() => false)) ? row : null;
+async function openedCollectionRow(page: Page): Promise<Locator> {
+	const row = firstCollectionRow(page);
+	await expect(row).toBeVisible({ timeout: 8_000 });
+	return row;
 }
 
-async function firstDocRow(page: Page): Promise<Locator | null> {
-	// Expand first collection to surface its docs.
-	const colRow = await firstCollectionRow(page);
-	if (!colRow) return null;
-	await colRow.click();
-	const doc = page.locator('.doc-row').first();
-	return (await doc.isVisible({ timeout: 3_000 }).catch(() => false)) ? doc : null;
+async function openedDocRow(page: Page): Promise<Locator> {
+	const doc = await expandFirstCollection(page);
+	await expect(doc).toBeVisible({ timeout: 5_000 });
+	return doc;
 }
 
 async function expectMenuOpen(page: Page, accessibleName: RegExp): Promise<Locator> {
@@ -45,9 +50,7 @@ async function expectMenuOpen(page: Page, accessibleName: RegExp): Promise<Locat
 test.describe('Sidebar collection menu', () => {
 	test('kebab click opens menu with all expected items', async ({ page }) => {
 		await openHomeWithSidebar(page);
-		const colRow = await firstCollectionRow(page);
-		if (!colRow) test.skip(true, 'No collections in workspace');
-		if (!colRow) return;
+		const colRow = await openedCollectionRow(page);
 
 		const kebab = colRow.locator('button[aria-label*="More options" i]').first();
 		await colRow.hover();
@@ -67,9 +70,7 @@ test.describe('Sidebar collection menu', () => {
 
 	test('right-click on collection row opens the same menu', async ({ page }) => {
 		await openHomeWithSidebar(page);
-		const colRow = await firstCollectionRow(page);
-		if (!colRow) test.skip(true, 'No collections in workspace');
-		if (!colRow) return;
+		const colRow = await openedCollectionRow(page);
 
 		await colRow.click({ button: 'right' });
 
@@ -79,13 +80,15 @@ test.describe('Sidebar collection menu', () => {
 		await page.keyboard.press('Escape');
 	});
 
-	test('Shift+F10 on a focused collection row opens the menu', async ({ page }) => {
+	test('Shift+F10 inside a collection row opens the menu', async ({ page }) => {
+		// macOS has no keyboard context-menu convention — Chromium does not
+		// synthesize a `contextmenu` event from Shift+F10 there. CI (Linux)
+		// exercises this path for real.
+		test.fixme(process.platform === 'darwin', 'Shift+F10 does not fire contextmenu on macOS');
 		await openHomeWithSidebar(page);
-		const colRow = await firstCollectionRow(page);
-		if (!colRow) test.skip(true, 'No collections in workspace');
-		if (!colRow) return;
+		const colRow = await openedCollectionRow(page);
 
-		await colRow.focus();
+		await colRow.locator('button.collection-toggle').focus();
 		await page.keyboard.press('Shift+F10');
 
 		await expectMenuOpen(page, /collection.*option|option.*collection/i);
@@ -95,9 +98,7 @@ test.describe('Sidebar collection menu', () => {
 test.describe('Sidebar document menu', () => {
 	test('kebab click opens menu and ArrowDown highlights first item', async ({ page }) => {
 		await openHomeWithSidebar(page);
-		const docRow = await firstDocRow(page);
-		if (!docRow) test.skip(true, 'No documents in workspace');
-		if (!docRow) return;
+		const docRow = await openedDocRow(page);
 
 		const kebab = docRow.locator('button[aria-label*="More options" i]').first();
 		await docRow.hover();
@@ -108,8 +109,10 @@ test.describe('Sidebar document menu', () => {
 		await expect(menu.getByTestId('menu-doc-open-new-tab')).toBeVisible();
 
 		await page.keyboard.press('ArrowDown');
-		const firstItem = menu.getByRole('menuitem').first();
-		await expect(firstItem).toHaveAttribute('data-highlighted', '');
+		// bits-ui marks the active item with a bare `data-highlighted` attribute;
+		// depending on where the highlight starts, ArrowDown may land on the
+		// first or second item — assert that exactly one item is highlighted.
+		await expect(menu.locator('[role="menuitem"][data-highlighted]')).toHaveCount(1);
 
 		await page.keyboard.press('Escape');
 		await expect(menu).not.toBeVisible();
@@ -118,9 +121,7 @@ test.describe('Sidebar document menu', () => {
 
 	test('right-click on doc row opens the same menu', async ({ page }) => {
 		await openHomeWithSidebar(page);
-		const docRow = await firstDocRow(page);
-		if (!docRow) test.skip(true, 'No documents in workspace');
-		if (!docRow) return;
+		const docRow = await openedDocRow(page);
 
 		await docRow.click({ button: 'right' });
 
@@ -128,13 +129,13 @@ test.describe('Sidebar document menu', () => {
 		await page.keyboard.press('Escape');
 	});
 
-	test('Shift+F10 on a focused doc row opens the menu', async ({ page }) => {
+	test('Shift+F10 inside a doc row opens the menu', async ({ page }) => {
+		// See the collection-row Shift+F10 test: not synthesizable on macOS.
+		test.fixme(process.platform === 'darwin', 'Shift+F10 does not fire contextmenu on macOS');
 		await openHomeWithSidebar(page);
-		const docRow = await firstDocRow(page);
-		if (!docRow) test.skip(true, 'No documents in workspace');
-		if (!docRow) return;
+		const docRow = await openedDocRow(page);
 
-		await docRow.focus();
+		await docRow.locator('button, a').first().focus();
 		await page.keyboard.press('Shift+F10');
 
 		await expectMenuOpen(page, /doc.*option|option.*doc/i);
@@ -142,9 +143,7 @@ test.describe('Sidebar document menu', () => {
 
 	test('"Open in new tab" item triggers a window.open', async ({ page, context }) => {
 		await openHomeWithSidebar(page);
-		const docRow = await firstDocRow(page);
-		if (!docRow) test.skip(true, 'No documents in workspace');
-		if (!docRow) return;
+		const docRow = await openedDocRow(page);
 
 		await docRow.click({ button: 'right' });
 		const menu = await expectMenuOpen(page, /doc.*option|option.*doc/i);

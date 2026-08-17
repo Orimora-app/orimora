@@ -38,7 +38,9 @@ env:
 # can mean weeks. Adding them costs ~6 billed minutes per dev push,
 # which is well below the GitHub free-tier ceiling (2000 min/month).
 # E2E remains main-only because it costs ~5 min build + browser install
-# per push and has lower regression frequency than unit tests.
+# per push and has lower regression frequency than unit tests. Within the
+# E2E job, PRs run the @smoke subset and main pushes run the full suite
+# (TD-2: the full suite gates the deploy branch so it cannot drift again).
 
 jobs:
     lint:
@@ -268,8 +270,15 @@ jobs:
                   echo "::error::Server did not become ready within 30s"
                   cat server.log
                   exit 1
-            - name: Run Playwright smoke tests (@smoke)
+            # TD-2: PRs keep the fast @smoke subset; pushes to main (the deploy
+            # branch) run the FULL suite so the interaction specs can never
+            # silently drift from the UI again.
+            - name: Run Playwright smoke tests (@smoke, PRs)
+              if: github.event_name == 'pull_request'
               run: yarn test:e2e:smoke
+            - name: Run full Playwright suite (main)
+              if: github.event_name != 'pull_request'
+              run: yarn test:e2e
             - name: Stop server
               if: always()
               run: kill "$(cat server.pid)" 2>/dev/null || true
