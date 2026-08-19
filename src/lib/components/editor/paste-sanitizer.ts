@@ -22,14 +22,21 @@ const INVISIBLE_CHARS = /[\u200B-\u200F\u2060-\u2064\u202A-\u202E\uFEFF]/gu;
  * DIRECTLY from the event (the ProseMirror `transformPastedText` prop below
  * only applies to the default paste path) and must normalise identically.
  */
-export function sanitizePastedText(text: string): string {
+export function normalizePastedText(text: string): string {
 	let s = text;
 	s = s.replace(/\u2029/g, '\n\n');
 	s = s.replace(/\u2028/g, '\n');
 	s = s.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 	s = s.replace(INVISIBLE_CHARS, '');
-	s = s.replace(/^(#{1,6}\s+.+)\n(?!\n)/gm, '$1\n\n');
 	return s;
+}
+
+export function sanitizePastedText(text: string): string {
+	// The heading-blank-line repair exists for tiptap-markdown's inline parser
+	// on the DEFAULT paste path. The MarkdownPaste block parser (markdown-it,
+	// CommonMark) does not need it \u2014 and applied globally it would inject blank
+	// lines INSIDE pasted code fences, so that path uses normalizePastedText.
+	return normalizePastedText(text).replace(/^(#{1,6}\s+.+)\n(?!\n)/gm, '$1\n\n');
 }
 
 /**

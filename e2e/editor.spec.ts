@@ -130,12 +130,19 @@ test.describe('Editor – Toolbar Formatting', () => {
 
 test.describe('Editor – Markdown Paste & Drop (UX-B/C)', () => {
 	const MD_DOC = [
+		// Leading HTML block: guards critic F-1 — the markdown below must still
+		// be parsed (LLM looksLikeHtml passthrough is disabled for pastes/drops).
+		'<div align="center">Logo</div>',
+		'',
 		'# Pasted Title',
 		'',
 		'Intro paragraph.',
 		'',
 		'- alpha',
 		'- beta',
+		'',
+		'- [x] shipped task',
+		'- [ ] open task',
 		'',
 		'| col1 | col2 |',
 		'| ---- | ---- |',
@@ -172,6 +179,10 @@ test.describe('Editor – Markdown Paste & Drop (UX-B/C)', () => {
 		});
 		await expect(editor.locator('ul li', { hasText: 'alpha' })).toBeVisible();
 		await expect(editor.locator('table')).toBeVisible();
+		// Task-list fidelity (critic F-2): checkbox items, not literal "[x]".
+		await expect(
+			editor.locator('ul[data-type="taskList"] li', { hasText: 'shipped task' })
+		).toBeVisible();
 		// ```mermaid becomes a live MermaidBlock node, ```ts stays a code block.
 		await expect(editor.locator('[data-mermaid-block]')).toHaveCount(1);
 		await expect(editor.locator('pre code', { hasText: 'const keep' })).toBeVisible();

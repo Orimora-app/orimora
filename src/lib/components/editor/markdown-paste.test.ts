@@ -24,10 +24,14 @@ describe('looksLikeMarkdownBlock (paste-conversion gate)', () => {
 			expect(looksLikeMarkdownBlock('## Notes\n\n1. first\n2. second')).toBe(true);
 		});
 
-		it('blockquote + link', () => {
-			expect(
-				looksLikeMarkdownBlock('> quoted line\n\nSee [docs](https://example.com/x).')
-			).toBe(true);
+		it('heading + URL-style link', () => {
+			expect(looksLikeMarkdownBlock('# Readme\n\nSee [docs](https://example.com/x).')).toBe(
+				true
+			);
+		});
+
+		it('task list under a heading', () => {
+			expect(looksLikeMarkdownBlock('## Todo\n\n- [x] done\n- [ ] open')).toBe(true);
 		});
 	});
 
@@ -74,6 +78,48 @@ describe('looksLikeMarkdownBlock (paste-conversion gate)', () => {
 		it('empty and whitespace-only', () => {
 			expect(looksLikeMarkdownBlock('')).toBe(false);
 			expect(looksLikeMarkdownBlock('  \n  ')).toBe(false);
+		});
+	});
+
+	// Critic-pass false-positive cases (audit doc §3, AP-B/C review F-4)
+	describe('critic cases stay raw (false)', () => {
+		it('a lone ~~~ divider line must not open a runaway code block', () => {
+			expect(looksLikeMarkdownBlock('above the fold\n~~~~~~~~\nbelow the fold')).toBe(false);
+			expect(looksLikeMarkdownBlock('part one\n```\npart two')).toBe(false);
+		});
+
+		it('curl -v style traces (asterisk bullets + > lines)', () => {
+			expect(
+				looksLikeMarkdownBlock(
+					'* Connected to example.com\n* TLSv1.3 handshake\n> GET / HTTP/1.1\n> Host: example.com'
+				)
+			).toBe(false);
+		});
+
+		it('YAML/workflow config with # comments and - list items', () => {
+			expect(
+				looksLikeMarkdownBlock(
+					'# deploy workflow\non: push\njobs:\n  build:\n    steps:\n      - uses: actions/checkout@v4\n      - run: yarn test'
+				)
+			).toBe(false);
+		});
+
+		it('python code with a # comment and an index-call expression', () => {
+			expect(
+				looksLikeMarkdownBlock('# dispatch\nhandlers[event.type](event)\nreturn result')
+			).toBe(false);
+		});
+
+		it('email reply mixing a dash list with quoted lines', () => {
+			expect(
+				looksLikeMarkdownBlock('- Dienstag passt\n> Wann treffen wir uns?\n> Gruß')
+			).toBe(false);
+		});
+
+		it('meeting notes mixing dashes with a numbered line', () => {
+			expect(
+				looksLikeMarkdownBlock('- Budget klären\n- Roadmap\n1. wichtigster Punkt zuerst')
+			).toBe(false);
 		});
 	});
 });

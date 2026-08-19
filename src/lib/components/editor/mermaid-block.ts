@@ -205,6 +205,9 @@ export const MermaidBlock = Node.create({
 					editor.off('update', onEditorUpdate);
 					offThemeChange();
 					if (debounceTimer) clearTimeout(debounceTimer);
+					// Invalidate in-flight renders so they stop writing into the
+					// detached preview element (critic NIEDRIG-3).
+					renderGeneration += 1;
 				},
 				ignoreMutation: () => true,
 				stopEvent: (event) => {

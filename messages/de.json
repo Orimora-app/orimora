@@ -2058,5 +2058,6 @@
 	"editor_ctx_copy": "Kopieren",
 	"editor_ctx_paste": "Einfügen",
 	"editor_ctx_paste_hint": "Zwischenablage-Zugriff ist hier nicht verfügbar. Bitte Strg+V / ⌘V verwenden.",
-	"editor_ctx_clipboard_error": "Konnte nicht in die Zwischenablage kopieren."
+	"editor_ctx_clipboard_error": "Konnte nicht in die Zwischenablage kopieren.",
+	"editor_ctx_clipboard_empty": "Die Zwischenablage ist leer."
 }

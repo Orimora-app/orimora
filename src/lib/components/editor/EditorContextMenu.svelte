@@ -28,10 +28,11 @@
 		copyRichToClipboard,
 		readClipboardContent,
 	} from '$lib/browser/clipboard';
-	import { DOMSerializer } from '@tiptap/pm/model';
+	import { formatShortcut } from '$lib/utils/platform';
 	import DOMPurify from 'dompurify';
 	import { htmlToContentNode, markdownToContentNode } from './ai-insert';
 	import { looksLikeMarkdownBlock } from './markdown-paste';
+	import { normalizePastedText } from './paste-sanitizer';
 	import { toast } from '$lib/stores/toast.svelte';
 
 	interface TriggerArgs {
@@ -72,7 +73,14 @@
 		if (!view) return;
 		const dom = view.dom;
 		const onContextMenu = (e: MouseEvent) => {
-			if (!editor?.isEditable) return; // read mode → native menu
+			if (!editor?.isEditable) {
+				// Read mode → native menu (copy/spellcheck). Must stop propagation:
+				// otherwise the event reaches the always-mounted bits-ui Trigger,
+				// which suppresses the native menu — and after an editable→readonly
+				// toggle stale targetPos would even show the full menu (critic H-1).
+				e.stopImmediatePropagation();
+				return;
+			}
 			const coords = view.posAtCoords({ left: e.clientX, top: e.clientY });
 			const info = coords ? topLevelBlockAt(editor.state, coords.pos) : null;
 			if (!info || info.node.type.name === 'table') {
@@ -96,20 +104,29 @@
 	 */
 	async function copySelection(cut: boolean): Promise<void> {
 		if (!editor || editor.state.selection.empty) return;
-		const { state } = editor;
-		const slice = state.selection.content();
+		// Snapshot BEFORE the async clipboard write: a slow write or a remote
+		// collab transaction could move the selection, and cut is destructive
+		// (critic M-2).
+		const saved = editor.state.selection;
+		// ProseMirror's own clipboard serializer: keeps open-slice context
+		// (data-pm-slice) and leaf text, exactly like native ⌘C (critic M-1).
+		const { dom, text } = editor.view.serializeForClipboard(saved.content());
 		const container = document.createElement('div');
-		container.appendChild(
-			DOMSerializer.fromSchema(state.schema).serializeFragment(slice.content)
-		);
-		const text = state.doc.textBetween(state.selection.from, state.selection.to, '\n\n');
+		container.appendChild(dom);
 		const ok = await copyRichToClipboard(container.innerHTML, text);
 		if (!ok) {
 			toast.error(m.editor_ctx_clipboard_error());
 			return;
 		}
-		if (cut) editor.chain().focus().deleteSelection().run();
-		else editor.chain().focus().run();
+		if (cut) {
+			// Only delete if the selection is still the one we copied — a silent
+			// no-op beats deleting a range the user no longer has selected.
+			if (editor.state.selection.eq(saved)) {
+				editor.chain().focus().deleteSelection().run();
+			}
+		} else {
+			editor.chain().focus().run();
+		}
 	}
 
 	/**
@@ -122,8 +139,14 @@
 	async function pasteFromClipboard(): Promise<void> {
 		if (!editor) return;
 		const content = await readClipboardContent();
-		if (!content) {
+		if (content === null) {
+			// API unavailable or permission denied — point to the native shortcut.
 			toast.info(m.editor_ctx_paste_hint());
+			return;
+		}
+		if (!content.html && !content.text) {
+			// Access worked, there is just nothing to paste (critic N-1).
+			toast.info(m.editor_ctx_clipboard_empty());
 			return;
 		}
 		// Strings would be routed through tiptap-markdown's insertContent patch
@@ -133,10 +156,11 @@
 			const clean = DOMPurify.sanitize(content.html, { USE_PROFILES: { html: true } });
 			node = htmlToContentNode(clean, editor);
 		} else if (content.text) {
-			if (looksLikeMarkdownBlock(content.text)) {
-				node = markdownToContentNode(content.text, editor);
+			const text = normalizePastedText(content.text);
+			if (looksLikeMarkdownBlock(text)) {
+				node = markdownToContentNode(text, editor, { llmHeuristics: false });
 			} else {
-				const escaped = content.text
+				const escaped = text
 					.replace(/&/g, '&amp;')
 					.replace(/</g, '&lt;')
 					.replace(/>/g, '&gt;');
@@ -148,7 +172,7 @@
 			}
 		}
 		if (!node) {
-			toast.info(m.editor_ctx_paste_hint());
+			toast.info(m.editor_ctx_clipboard_empty());
 			return;
 		}
 		editor.chain().focus().insertContent(node).run();
@@ -209,7 +233,8 @@
 				>
 					<MenuIcon name="cut" />
 					{m.editor_ctx_cut()}
-					<span class="ctx-shortcut">⌘X</span>
+					<span class="ctx-shortcut" aria-hidden="true">{formatShortcut('mod', 'x')}</span
+					>
 				</ContextMenu.Item>
 				<ContextMenu.Item
 					class="ctx-menu__item"
@@ -218,12 +243,14 @@
 				>
 					<MenuIcon name="duplicate" />
 					{m.editor_ctx_copy()}
-					<span class="ctx-shortcut">⌘C</span>
+					<span class="ctx-shortcut" aria-hidden="true">{formatShortcut('mod', 'c')}</span
+					>
 				</ContextMenu.Item>
 				<ContextMenu.Item class="ctx-menu__item" onSelect={() => void pasteFromClipboard()}>
 					<MenuIcon name="paste" />
 					{m.editor_ctx_paste()}
-					<span class="ctx-shortcut">⌘V</span>
+					<span class="ctx-shortcut" aria-hidden="true">{formatShortcut('mod', 'v')}</span
+					>
 				</ContextMenu.Item>
 
 				<ContextMenu.Separator class="ctx-menu__separator" />

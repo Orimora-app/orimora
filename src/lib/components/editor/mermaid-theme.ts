@@ -25,11 +25,12 @@ const FALLBACK_LIGHT: MermaidThemeTokens = {
 };
 
 const FALLBACK_DARK: MermaidThemeTokens = {
-	accent: '#3b82f6',
-	accentSubtle: '#1e2b45',
+	// Mirrors tokens.css [data-theme='dark'] exactly.
+	accent: '#4d9bf7',
+	accentSubtle: '#1a2d44',
 	surface: '#1e2026',
-	text: '#e5e7eb',
-	textSecondary: '#9ca3af',
+	text: '#e4e6ea',
+	textSecondary: '#9aa0ab',
 	border: '#2e3138',
 };
 
@@ -99,30 +100,86 @@ export function isDarkTheme(): boolean {
 	);
 }
 
-/** Reads the current app theme into Mermaid variables (browser only). */
-export function currentMermaidThemeVariables(): Record<string, unknown> {
+/**
+ * Resolves a raw CSS color value to a computed rgb() via a probe element.
+ * Custom-palette tokens are `color-mix(...)` expressions — unregistered custom
+ * properties come back UNevaluated from getPropertyValue, and Mermaid's
+ * khroma color math throws on such strings, breaking every diagram (critic
+ * HOCH-1). Assigning to `style.color` and reading the computed style forces
+ * full evaluation; syntax-invalid values leave the inline style empty and
+ * fall back.
+ */
+let probeEl: HTMLElement | null = null;
+
+function resolveCssColor(raw: string): string {
+	const value = raw.trim();
+	if (value.length === 0) return '';
+	if (!probeEl) {
+		probeEl = document.createElement('span');
+		probeEl.setAttribute('aria-hidden', 'true');
+		probeEl.style.position = 'absolute';
+		probeEl.style.visibility = 'hidden';
+		probeEl.style.pointerEvents = 'none';
+		document.documentElement.appendChild(probeEl);
+	}
+	probeEl.style.color = '';
+	probeEl.style.color = value;
+	if (probeEl.style.color === '') return '';
+	return getComputedStyle(probeEl).color || '';
+}
+
+/** Reads + fully resolves the current app theme tokens (browser only). */
+function resolveCurrentTokens(): { tokens: MermaidThemeTokens; darkMode: boolean } {
 	const darkMode = isDarkTheme();
 	const style = getComputedStyle(document.documentElement);
-	const tokens = withTokenFallbacks((name) => style.getPropertyValue(name), darkMode);
+	const tokens = withTokenFallbacks(
+		(name) => resolveCssColor(style.getPropertyValue(name)),
+		darkMode
+	);
+	return { tokens, darkMode };
+}
+
+/** Reads the current app theme into Mermaid variables (browser only). */
+export function currentMermaidThemeVariables(): Record<string, unknown> {
+	const { tokens, darkMode } = resolveCurrentTokens();
 	return buildMermaidThemeVariables(tokens, darkMode);
 }
 
 /**
- * Cache key for the current theme state: re-initializing Mermaid is only
- * needed when brightness or palette actually changed.
+ * Cache key for the current EFFECTIVE theme: brightness/palette attributes
+ * plus the resolved token colors, so custom-palette anchor changes (inline
+ * CSS variables, critic MITTEL-1) are detected too.
  */
 export function currentThemeKey(): string {
 	if (typeof document === 'undefined') return 'ssr';
 	const el = document.documentElement;
-	return `${el.getAttribute('data-theme') ?? ''}|${el.getAttribute('data-palette') ?? ''}|${isDarkTheme() ? 'dark' : 'light'}`;
+	const { tokens, darkMode } = resolveCurrentTokens();
+	return [
+		el.getAttribute('data-theme') ?? '',
+		el.getAttribute('data-palette') ?? '',
+		darkMode ? 'dark' : 'light',
+		tokens.accent,
+		tokens.accentSubtle,
+		tokens.surface,
+		tokens.text,
+		tokens.textSecondary,
+		tokens.border,
+	].join('|');
 }
 
 type ThemeChangeCallback = () => void;
 const callbacks = new Set<ThemeChangeCallback>();
 let observer: MutationObserver | null = null;
 let mediaQuery: MediaQueryList | null = null;
+let lastNotifiedKey: string | null = null;
 
 function notify(): void {
+	// Same-value attribute writes and OS-scheme flips under an explicit theme
+	// must not blank-flash every diagram (critic NIEDRIG-2): only fan out when
+	// the effective theme actually changed.
+	const key = currentThemeKey();
+	if (key === lastNotifiedKey) return;
+	lastNotifiedKey = key;
 	for (const cb of callbacks) cb();
 }
 
@@ -134,10 +191,13 @@ function notify(): void {
 export function onThemeChange(cb: ThemeChangeCallback): () => void {
 	callbacks.add(cb);
 	if (!observer && typeof MutationObserver !== 'undefined') {
+		lastNotifiedKey = currentThemeKey();
 		observer = new MutationObserver(notify);
+		// 'style' included: the custom palette writes its anchor colors as
+		// inline CSS variables on <html> (critic MITTEL-1).
 		observer.observe(document.documentElement, {
 			attributes: true,
-			attributeFilter: ['data-theme', 'data-palette'],
+			attributeFilter: ['data-theme', 'data-palette', 'style'],
 		});
 	}
 	if (!mediaQuery && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {

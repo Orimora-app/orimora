@@ -12,6 +12,8 @@
  */
 
 import MarkdownIt from 'markdown-it';
+// @ts-expect-error – markdown-it-task-lists ships no TypeScript declarations
+import taskLists from 'markdown-it-task-lists';
 import DOMPurify from 'dompurify';
 import { createNodeFromContent } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
@@ -22,7 +24,38 @@ const mdRenderer = new MarkdownIt({
 	linkify: true,
 	typographer: false,
 	breaks: false,
-});
+}).use(taskLists);
+
+/**
+ * Rewrites markdown-it-task-lists output (`li.task-list-item` + checkbox
+ * input) to the DOM shape @tiptap/extension-task-list expects
+ * (`ul[data-type=taskList] > li[data-type=taskItem][data-checked]`) — the
+ * browser-side counterpart of `normalizeTaskListsInDom` in utils/markdown.ts.
+ * Without it, `- [x] done` degrades to a bullet with literal "[x]" text.
+ */
+function normalizeTaskListHtml(html: string): string {
+	if (!html.includes('task-list-item')) return html;
+	const doc = new window.DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+	const items = Array.from(doc.querySelectorAll('li.task-list-item'));
+	const parents = new Set<Element>();
+	for (const li of items) {
+		const input = li.querySelector('input[type="checkbox"]');
+		const checked = input?.hasAttribute('checked') ?? false;
+		li.setAttribute('data-type', 'taskItem');
+		li.setAttribute('data-checked', String(checked));
+		li.classList.remove('task-list-item');
+		li.querySelectorAll('input[type="checkbox"]').forEach((el) => el.remove());
+		li.querySelectorAll('label').forEach((el) => {
+			while (el.firstChild) el.parentNode?.insertBefore(el.firstChild, el);
+			el.remove();
+		});
+		if (li.parentElement) parents.add(li.parentElement);
+	}
+	for (const parent of parents) {
+		if (parent.tagName.toLowerCase() === 'ul') parent.setAttribute('data-type', 'taskList');
+	}
+	return doc.body.innerHTML;
+}
 
 const PROSE_WRAPPER_LANGS = new Set(['', 'html', 'htm', 'xml', 'markdown', 'md']);
 
@@ -53,15 +86,28 @@ export function looksLikeHtml(text: string): boolean {
 	);
 }
 
+export interface MarkdownToHtmlOptions {
+	/**
+	 * LLM-response repair heuristics (`stripWrappingCodeBlock`, `looksLikeHtml`
+	 * HTML passthrough). Default true for the AI paths. MUST be false for user
+	 * pastes and .md file drops: a README starting with `<div align="center">`
+	 * would otherwise skip markdown-it entirely and lose every heading/list/
+	 * fence below, and a pasted bare ``` fence would lose its fence markers.
+	 */
+	llmHeuristics?: boolean;
+}
+
 /**
  * Converts a Markdown (or HTML) string from an LLM response to sanitized HTML.
  * Safe to call in the browser only (uses DOMPurify).
  */
-export function markdownToSafeHtml(rawMd: string): string {
+export function markdownToSafeHtml(rawMd: string, opts: MarkdownToHtmlOptions = {}): string {
 	if (!rawMd) return '';
+	const llmHeuristics = opts.llmHeuristics ?? true;
 	try {
-		const md = stripWrappingCodeBlock(rawMd);
-		const html = looksLikeHtml(md) ? md : mdRenderer.render(md);
+		const md = llmHeuristics ? stripWrappingCodeBlock(rawMd) : rawMd;
+		const html =
+			llmHeuristics && looksLikeHtml(md) ? md : normalizeTaskListHtml(mdRenderer.render(md));
 		return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
 	} catch {
 		const escaped = rawMd.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -121,9 +167,10 @@ export function htmlToContentNode(html: string, editor: Editor): ProseMirrorNode
  */
 export function markdownToContentNode(
 	markdown: string,
-	editor: Editor
+	editor: Editor,
+	opts: MarkdownToHtmlOptions = {}
 ): ProseMirrorNode | Fragment | null {
-	const html = rewriteMermaidFences(markdownToSafeHtml(markdown));
+	const html = rewriteMermaidFences(markdownToSafeHtml(markdown, opts));
 	return htmlToContentNode(html, editor);
 }
 

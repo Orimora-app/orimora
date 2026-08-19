@@ -2058,5 +2058,6 @@
 	"editor_ctx_copy": "Copy",
 	"editor_ctx_paste": "Paste",
 	"editor_ctx_paste_hint": "Clipboard access is not available here. Please use Ctrl+V / ⌘V.",
-	"editor_ctx_clipboard_error": "Could not copy to the clipboard."
+	"editor_ctx_clipboard_error": "Could not copy to the clipboard.",
+	"editor_ctx_clipboard_empty": "The clipboard is empty."
 }

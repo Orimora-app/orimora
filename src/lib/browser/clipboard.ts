@@ -1,3 +1,5 @@
+import { logger } from '$lib/logger';
+
 /**
  * Copies text to the system clipboard.
  * Uses the Clipboard API when available; falls back to execCommand for non-secure contexts.
@@ -60,8 +62,10 @@ export async function copyRichToClipboard(html: string, text: string): Promise<b
 /**
  * Reads the clipboard (HTML preferred, plain text fallback) via the async
  * Clipboard API. Returns null when the API is unavailable or permission is
- * denied — callers show a "use Ctrl+V" hint then. Must only be called from a
- * user gesture (menu click); never in the background.
+ * denied (callers show a "use Ctrl+V" hint), and {} when access worked but
+ * the clipboard holds nothing usable (distinct message). Must only be called
+ * from a user gesture (menu click); never in the background. The catch logs
+ * only the DOMException name — never clipboard content.
  */
 export async function readClipboardContent(): Promise<{ html?: string; text?: string } | null> {
 	if (typeof navigator === 'undefined' || !navigator.clipboard) return null;
@@ -71,23 +75,28 @@ export async function readClipboardContent(): Promise<{ html?: string; text?: st
 			for (const item of items) {
 				if (item.types.includes('text/html')) {
 					const html = await (await item.getType('text/html')).text();
-					return { html };
+					if (html) return { html };
 				}
 			}
 			for (const item of items) {
 				if (item.types.includes('text/plain')) {
 					const text = await (await item.getType('text/plain')).text();
-					return { text };
+					if (text) return { text };
 				}
 			}
-			return null;
+			return {};
 		}
 		if (navigator.clipboard.readText) {
 			const text = await navigator.clipboard.readText();
-			return text ? { text } : null;
+			return text ? { text } : {};
 		}
-	} catch {
-		// permission denied / unsupported
+	} catch (err) {
+		// Permission denied / unsupported. Chromium reports an empty clipboard
+		// as a DataError DOMException — that is "empty", not "unavailable".
+		if (err instanceof DOMException && err.name === 'DataError') return {};
+		logger.debug('[clipboard] read unavailable', {
+			name: err instanceof DOMException ? err.name : 'unknown',
+		});
 	}
 	return null;
 }

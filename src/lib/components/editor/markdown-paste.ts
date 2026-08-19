@@ -18,30 +18,44 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { markdownToContentNode } from './ai-insert';
-import { sanitizePastedText } from './paste-sanitizer';
-
-/** One regex per block signal — a match means the TYPE is present (not a count). */
-const BLOCK_SIGNALS: RegExp[] = [
-	/^#{1,6}\s+\S/m, // ATX heading
-	/^[ \t]*[-*+]\s+\S/m, // bullet / task list marker
-	/^[ \t]*\d{1,3}[.)]\s+\S/m, // ordered list marker
-	/^\|[^\n]+\|[ \t]*$/m, // table row
-	/^>\s?\S/m, // blockquote
-	/!?\[[^\]]+\]\([^)\s]+[^)]*\)/, // link or image syntax
-];
-
-const FENCE = /^(?:```|~~~)[^\n]*$/m;
+import { normalizePastedText } from './paste-sanitizer';
 
 /**
- * Heuristic gate for the paste conversion. Deliberately conservative: a fence
- * alone converts (unambiguous), otherwise at least TWO distinct block-signal
- * types must be present. A lone "# line" or a plain-text list of dashes stays
- * raw — false positives on prose would be far more annoying than having to
- * re-paste. `Shift+Mod+V` bypasses the conversion entirely (see handlePaste).
+ * One regex per block signal — a match means the TYPE is present (not a
+ * count). Bullet and ordered markers are deliberately ONE signal type: plain
+ * text mixing dash bullets with a numbered line (meeting notes) must not
+ * convert. Blockquote `>` is NOT a signal (email quotes, curl traces). The
+ * link/image regex requires a URL-ish target so code like
+ * `handlers[event.type](event)` does not count.
+ */
+const BLOCK_SIGNALS: RegExp[] = [
+	/^#{1,6}\s+\S/m, // ATX heading
+	/^[ \t]*(?:[-*+]|\d{1,3}[.)])\s+\S/m, // list marker (bullet, task, or ordered)
+	/^\|[^\n]+\|[ \t]*$/m, // table row
+	/!?\[[^\]]+\]\((?:https?:\/\/|\.{0,2}\/|#|mailto:)[^)]*\)/, // link/image with URL-ish target
+];
+
+const FENCE_LINE = /^(?:```|~~~)/;
+/** ≥3 `key: value` lines — YAML/config, where `#` comments look like headings. */
+const YAML_KEY_LINE = /^\s*[\w.-]+:(?:\s|$)/;
+
+/**
+ * Heuristic gate for the paste conversion. Deliberately conservative: a
+ * PAIRED fence converts (unambiguous — a single `~~~~~` divider line in plain
+ * text must not open a runaway code block), otherwise at least TWO distinct
+ * block-signal types are required and YAML/config-shaped text is excluded. A
+ * lone "# line" or a plain-text dash list stays raw — false positives on
+ * prose/code would be far more annoying than having to re-paste.
+ * `Shift+Mod+V` bypasses the conversion entirely (see handlePaste).
  */
 export function looksLikeMarkdownBlock(text: string): boolean {
 	if (!text || !text.includes('\n')) return false;
-	if (FENCE.test(text)) return true;
+	const lines = text.split('\n');
+	const fenceLines = lines.filter((l) => FENCE_LINE.test(l)).length;
+	if (fenceLines >= 2) return true;
+	if (fenceLines === 1) return false; // unpaired fence → divider, not markdown
+	// YAML/compose/workflow shape: `# comment` + `- item` would fake 2 signals.
+	if (lines.filter((l) => YAML_KEY_LINE.test(l)).length >= 3) return false;
 	let types = 0;
 	for (const re of BLOCK_SIGNALS) {
 		if (re.test(text)) types += 1;
@@ -68,17 +82,21 @@ export const MarkdownPaste = Extension.create({
 						const input = (view as unknown as { input?: { shiftKey?: boolean } }).input;
 						if (input?.shiftKey === true) return false;
 
-						// Same normalisation the default paste path gets via the
-						// PasteSanitizer's transformPastedText (raw clipboard read here).
+						// Unicode/CRLF normalisation only (raw clipboard read here) —
+						// the heading-blank-line repair of the default path would
+						// inject blank lines into pasted code fences.
 						const raw = event.clipboardData?.getData('text/plain');
-						const text = raw ? sanitizePastedText(raw) : '';
+						const text = raw ? normalizePastedText(raw) : '';
 						if (!text || !looksLikeMarkdownBlock(text)) return false;
 
 						// Inside a code block a paste must stay raw (no double parsing).
 						const { $from } = view.state.selection;
 						if ($from.parent.type.spec.code) return false;
 
-						const node = markdownToContentNode(text, editor);
+						// No LLM repair heuristics on user pastes (F-1/F-3 of the
+						// critic pass): they would eat HTML-leading documents and
+						// bare-fence pastes.
+						const node = markdownToContentNode(text, editor, { llmHeuristics: false });
 						if (!node) return false;
 
 						event.preventDefault();

@@ -1,6 +1,6 @@
 # Anforderungsdokument: Editor- & Sidebar-UX-Verbesserungen (5 Arbeitspakete)
 
-**Datum:** 2026-08-19 · **Status:** Entwurf, Sign-off ausstehend · **Severity:** UX (kein Security-Impact außer AP-E-Randnotiz)
+**Datum:** 2026-08-19 · **Status:** Umgesetzt 2026-08-19 inkl. Critic-Pässen (Commits e0b20a0 B/C, a16061a A, f99374b E, a4db540 D + Critic-Fix-Commit) · **Severity:** UX (kein Security-Impact außer AP-E-Randnotiz)
 **Auslöser:** Nutzerfeedback Sebastian (2026-08-19) — fünf Beobachtungen aus dem täglichen
 Arbeiten mit Sidebar und Editor.
 
@@ -212,6 +212,43 @@ Responsive 375px für Menüs, Touch-Targets ≥ 44px) + File-Size-Ratchet (Edito
 Sidebar.svelte 1604 — Anbauten gehören in eigene Module).
 
 ---
+
+## 3a. Critic-Ergebnis (2026-08-19, vier unabhängige Reviews mit frischem Kontext)
+
+**Gefixt (alle im Critic-Fix-Commit):**
+
+- **B/C·F-1 HOCH:** LLM-Repair-Heuristiken (`looksLikeHtml`, `stripWrappingCodeBlock`)
+  fraßen HTML-beginnende READMEs bzw. Fence-Marker → `llmHeuristics: false` für Paste,
+  Drop und Menü-Paste; AI-Pfade unverändert. **F-2:** Task-Listen degradiert →
+  markdown-it-task-lists + DOM-Normalisierung (Muster aus utils/markdown.ts). **F-4:**
+  Heuristik verschärft (Fence nur paarig; Bullet/Ordered = ein Signaltyp; Blockquote kein
+  Signal; Link nur mit URL-artigem Ziel; YAML-Wache) + 6 Critic-Fälle als Unit-Tests.
+  **F-5/F-6:** `normalizePastedText` (ohne Heading-Blankline-Regel) für die neuen Pfade;
+  Drop normalisiert jetzt ebenfalls.
+- **E·H-1 HOCH:** Read-only zeigte das Custom-Menü (nach Editable-Toggle sogar mit
+  Cut/Paste) → `stopImmediatePropagation` im Read-only-Zweig, natives Menü zurück.
+  **M-1:** `view.serializeForClipboard` statt DOMSerializer (Slice-Kontext, leafText).
+  **M-2:** Selektions-Snapshot vor dem async Write, Cut nur bei unveränderter Selektion.
+  **M-3:** `formatShortcut('mod', …)` statt hardcodierter ⌘-Glyphen + `aria-hidden`.
+  **N-1:** leeres Clipboard bekommt eigene Meldung statt „Zugriff nicht verfügbar".
+- **D·HOCH-1:** Custom-Palette (`color-mix(...)`-Tokens unaufgelöst) hätte jedes Diagramm
+  in den Fehlerzustand gekippt → Token-Auflösung per Probe-Element zu computed `rgb()`.
+  **MITTEL-1/NIEDRIG-2:** effektiver Theme-Key enthält die aufgelösten Farben, Observer
+  beobachtet auch `style` (Custom-Anker), `notify` dedupliziert per Key.
+  **NIEDRIG-1:** Dark-Fallbacks exakt auf tokens.css. **NIEDRIG-3:** destroy invalidiert
+  In-flight-Renders.
+
+**Akzeptiert / notiert (kein Fix):** B/C·F-7 (html:true rendert eingebettetes HTML
+sanitisiert — GitHub-README-Verhalten; `data-mermaid-block` im Paste erzeugt direkt einen
+Diagramm-Node, gleiches Vertrauensniveau wie ein getippter Fence), F-8 (Client/Server-
+Parser-Drift: Footnotes/mark/sub/sup nur serverseitig — Bestand), E·N-2 (Copy eines
+reinen Bild-Nodes im Nicht-ClipboardItem-Fallback nicht möglich — fail-closed).
+
+**Follow-ups (Vorbestand, nicht Teil dieses Pakets):** `canWrite = true` als
+Sidebar-Prop-Default ist fail-open; `createDocument` validiert nicht, dass
+`parentDocumentId` zur `collectionId`/zum Team gehört (Server-Hardening); Shift+F10 im
+Editor hängt an `posAtCoords` mit Maus-Koordinaten (Tastatur-contextmenu degradiert zum
+nativen Menü). AP-A-Critic sonst ohne Findings.
 
 ## 4. Testplan
 

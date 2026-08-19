@@ -4,6 +4,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { logger } from '$lib/logger';
 import { markdownToContentNode } from './ai-insert';
+import { normalizePastedText } from './paste-sanitizer';
 
 const ALLOWED_IMAGE_TYPES = new Set([
 	'image/jpeg',
@@ -57,8 +58,11 @@ export async function insertMarkdownFromFile(
 	event: DragEvent,
 	file: File
 ): Promise<void> {
-	const text = await file.text();
-	const node = markdownToContentNode(text, editor);
+	// Same Unicode/CRLF normalisation as the paste path; no LLM repair
+	// heuristics — a README starting with an HTML block must still have its
+	// markdown parsed (critic F-1/F-6).
+	const text = normalizePastedText(await file.text());
+	const node = markdownToContentNode(text, editor, { llmHeuristics: false });
 	if (!node) {
 		logger.error('[image-upload] Dropped .md file could not be parsed');
 		return;

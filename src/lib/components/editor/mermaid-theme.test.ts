@@ -23,10 +23,11 @@ describe('withTokenFallbacks (CSS token resolver)', () => {
 		expect(tokens.border.length).toBeGreaterThan(0);
 	});
 
-	it('uses dark fallbacks in dark mode', () => {
+	it('uses dark fallbacks in dark mode (mirroring tokens.css)', () => {
 		const tokens = withTokenFallbacks(() => '', true);
 		expect(tokens.surface).toBe('#1e2026');
-		expect(tokens.text).toBe('#e5e7eb');
+		expect(tokens.text).toBe('#e4e6ea');
+		expect(tokens.accent).toBe('#4d9bf7');
 	});
 });
 
