@@ -128,6 +128,92 @@ test.describe('Editor – Toolbar Formatting', () => {
 	});
 });
 
+test.describe('Editor – Markdown Paste & Drop (UX-B/C)', () => {
+	const MD_DOC = [
+		'# Pasted Title',
+		'',
+		'Intro paragraph.',
+		'',
+		'- alpha',
+		'- beta',
+		'',
+		'| col1 | col2 |',
+		'| ---- | ---- |',
+		'| a    | b    |',
+		'',
+		'```mermaid',
+		'flowchart LR',
+		'  A-->B',
+		'```',
+		'',
+		'```ts',
+		'const keep = "code";',
+		'```',
+	].join('\n');
+
+	function pasteText(pageEditorSelector: string, text: string) {
+		return `
+			const dt = new DataTransfer();
+			dt.setData('text/plain', ${JSON.stringify(text)});
+			const el = document.querySelector(${JSON.stringify(pageEditorSelector)});
+			el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+		`;
+	}
+
+	test('pasting a markdown document renders real blocks incl. a live mermaid node', async ({
+		page,
+	}) => {
+		await openNewDocument(page);
+		await page.evaluate(pasteText('.ProseMirror', MD_DOC));
+
+		const editor = page.locator('.ProseMirror');
+		await expect(editor.locator('h1', { hasText: 'Pasted Title' })).toBeVisible({
+			timeout: 5_000,
+		});
+		await expect(editor.locator('ul li', { hasText: 'alpha' })).toBeVisible();
+		await expect(editor.locator('table')).toBeVisible();
+		// ```mermaid becomes a live MermaidBlock node, ```ts stays a code block.
+		await expect(editor.locator('[data-mermaid-block]')).toHaveCount(1);
+		await expect(editor.locator('pre code', { hasText: 'const keep' })).toBeVisible();
+	});
+
+	test('plain prose paste stays untouched', async ({ page }) => {
+		await openNewDocument(page);
+		const prose = 'Hello team,\nhere is the summary from the meeting.';
+		await page.evaluate(pasteText('.ProseMirror', prose));
+
+		const editor = page.locator('.ProseMirror');
+		await expect(editor).toContainText('Hello team,');
+		await expect(editor.locator('h1')).toHaveCount(0);
+		await expect(editor.locator('ul')).toHaveCount(0);
+	});
+
+	test('dropping a .md file converts mermaid fences into live diagrams', async ({ page }) => {
+		await openNewDocument(page);
+		await page.evaluate((md) => {
+			const file = new File([md], 'diagram.md', { type: 'text/markdown' });
+			const dt = new DataTransfer();
+			dt.items.add(file);
+			const el = document.querySelector('.ProseMirror')!;
+			const rect = el.getBoundingClientRect();
+			el.dispatchEvent(
+				new DragEvent('drop', {
+					dataTransfer: dt,
+					bubbles: true,
+					cancelable: true,
+					clientX: rect.left + 20,
+					clientY: rect.top + 20,
+				})
+			);
+		}, MD_DOC);
+
+		const editor = page.locator('.ProseMirror');
+		await expect(editor.locator('[data-mermaid-block]')).toHaveCount(1, { timeout: 5_000 });
+		await expect(editor.locator('h1', { hasText: 'Pasted Title' })).toBeVisible();
+		await expect(editor.locator('pre code', { hasText: 'const keep' })).toBeVisible();
+	});
+});
+
 test.describe('Editor – Bubble Menu', () => {
 	test('bubble menu appears when text is selected', async ({ page }) => {
 		await openNewDocument(page);

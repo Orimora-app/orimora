@@ -16,6 +16,7 @@ import Image from '@tiptap/extension-image';
 import { Callout } from './callout';
 import { BlockEmbed } from './block-embed';
 import { MermaidBlock } from './mermaid-block';
+import { MarkdownPaste } from './markdown-paste';
 import { SlashCommands } from './slash-commands';
 import { createImageUploadExtension } from './image-upload';
 import { Mathematics } from '@tiptap/extension-mathematics';
@@ -68,6 +69,9 @@ export function buildEditorExtensions(
 
 	return [
 		PasteSanitizer,
+		// UX-B: block-level Markdown pastes become real blocks (runs after the
+		// sanitizer normalised the text; see markdown-paste.ts for the gate).
+		MarkdownPaste,
 		BlockMove,
 		BlockActions,
 		BlockDragHandle,

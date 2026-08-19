@@ -1,21 +1,9 @@
-import { Extension, generateJSON } from '@tiptap/core';
-import type { Editor, Extensions } from '@tiptap/core';
+import { Extension } from '@tiptap/core';
+import type { Editor } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { logger } from '$lib/logger';
-
-type MarkdownEditorStorage = {
-	markdown?: {
-		parser: {
-			parse: (content: string, options?: { inline?: boolean }) => string;
-		};
-	};
-};
-
-function resolvedEditorExtensions(editor: Editor): Extensions {
-	return (editor as unknown as { extensionManager: { extensions: Extensions } }).extensionManager
-		.extensions;
-}
+import { markdownToContentNode } from './ai-insert';
 
 const ALLOWED_IMAGE_TYPES = new Set([
 	'image/jpeg',
@@ -55,17 +43,13 @@ function isMarkdownFilename(name: string): boolean {
 	return n.endsWith('.md') || n.endsWith('.markdown') || n.endsWith('.mdown');
 }
 
-/** Unwrap `generateJSON` doc wrapper so `insertContent` receives valid fragment JSON. */
-function contentJsonForInsert(parsed: object): object | object[] {
-	const root = parsed as { type?: string; content?: object[] };
-	if (root?.type === 'doc' && Array.isArray(root.content)) {
-		return root.content;
-	}
-	return parsed;
-}
-
 /**
- * Insert Markdown from a dropped file as TipTap JSON at the drop coordinates.
+ * Insert Markdown from a dropped file at the drop coordinates.
+ *
+ * UX-C: shares the AI-panel pipeline (`markdownToContentNode`: markdown-it →
+ * DOMPurify → ```mermaid fences become live MermaidBlock nodes) with the
+ * Markdown paste path, so a dropped .md file renders diagrams instead of dead
+ * `language-mermaid` code blocks.
  */
 export async function insertMarkdownFromFile(
 	editor: Editor,
@@ -74,24 +58,20 @@ export async function insertMarkdownFromFile(
 	file: File
 ): Promise<void> {
 	const text = await file.text();
-	const mdStorage = (editor.storage as MarkdownEditorStorage).markdown;
-	if (!mdStorage?.parser) {
-		logger.error('[image-upload] Markdown extension missing; cannot parse .md file drop');
+	const node = markdownToContentNode(text, editor);
+	if (!node) {
+		logger.error('[image-upload] Dropped .md file could not be parsed');
 		return;
 	}
-	// Same pipeline as paste: markdown-it (extension) → HTML → ProseMirror JSON for *this* schema.
-	const html = mdStorage.parser.parse(text);
-	const docJson = generateJSON(html, resolvedEditorExtensions(editor)) as object;
-	const payload = contentJsonForInsert(docJson);
 
 	const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
 	const pos = coords?.pos;
 
 	const chain = editor.chain().focus();
 	if (pos != null && pos >= 0 && pos <= editor.state.doc.content.size) {
-		chain.insertContentAt(pos, payload).run();
+		chain.insertContentAt(pos, node).run();
 	} else {
-		chain.insertContent(payload).run();
+		chain.insertContent(node).run();
 	}
 }
 
