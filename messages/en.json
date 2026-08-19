@@ -2053,5 +2053,10 @@
 	"settings_theme_palette_orimora": "Orimora",
 	"settings_theme_palette_orimora_desc": "The brand colours — Pergament & Terracotta (light), Espresso (dark).",
 	"sidebar_menu_new_doc": "New document",
-	"sidebar_menu_new_subdoc": "New sub-document"
+	"sidebar_menu_new_subdoc": "New sub-document",
+	"editor_ctx_cut": "Cut",
+	"editor_ctx_copy": "Copy",
+	"editor_ctx_paste": "Paste",
+	"editor_ctx_paste_hint": "Clipboard access is not available here. Please use Ctrl+V / ⌘V.",
+	"editor_ctx_clipboard_error": "Could not copy to the clipboard."
 }

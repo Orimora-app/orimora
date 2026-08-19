@@ -357,6 +357,73 @@ test.describe('Editor – Keyboard Shortcuts', () => {
 	});
 });
 
+test.describe('Editor – Context-menu clipboard (UX-E)', () => {
+	// Chromium: grant the async Clipboard API so the menu paste path runs
+	// without the permission prompt.
+	test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+	test('copy → paste round-trip keeps formatting; cut removes the selection', async ({
+		page,
+	}) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.press('ControlOrMeta+b');
+		await editor.pressSequentially('Rich content');
+		await editor.press('ControlOrMeta+b');
+		await editor.press('ControlOrMeta+a');
+
+		// Copy via context menu
+		await editor.locator('p', { hasText: 'Rich content' }).click({ button: 'right' });
+		const menu = page.locator('.ctx-menu');
+		await expect(menu).toBeVisible({ timeout: 3_000 });
+		await menu.getByRole('menuitem', { name: 'Copy' }).click();
+
+		// Collapse the selection to its end, then paste via context menu
+		await editor.press('ArrowRight');
+		await editor.locator('p', { hasText: 'Rich content' }).click({ button: 'right' });
+		await expect(menu).toBeVisible({ timeout: 3_000 });
+		await menu.getByRole('menuitem', { name: 'Paste' }).click();
+
+		// Formatting survived: the bold run now exists twice.
+		await expect(editor.locator('strong', { hasText: 'Rich content' })).toHaveCount(2, {
+			timeout: 5_000,
+		});
+
+		// Cut removes the selection
+		await editor.press('ControlOrMeta+a');
+		await editor.locator('p').first().click({ button: 'right' });
+		await expect(menu).toBeVisible({ timeout: 3_000 });
+		await menu.getByRole('menuitem', { name: 'Cut' }).click();
+		await expect(editor.locator('strong')).toHaveCount(0, { timeout: 5_000 });
+	});
+
+	test('cut and copy are disabled without a selection', async ({ page }) => {
+		await openNewDocument(page);
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('No selection here');
+		// Caret only (typing leaves a collapsed selection at the end).
+		await editor.locator('p', { hasText: 'No selection' }).click({ button: 'right' });
+
+		const menu = page.locator('.ctx-menu');
+		await expect(menu).toBeVisible({ timeout: 3_000 });
+		await expect(menu.getByRole('menuitem', { name: 'Cut' })).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		await expect(menu.getByRole('menuitem', { name: 'Copy' })).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		// Paste stays enabled
+		await expect(menu.getByRole('menuitem', { name: 'Paste' })).not.toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	});
+});
+
 test.describe('Editor – View Mode', () => {
 	test('published document shows read-only editor with edit button', async ({ page }) => {
 		// Create a document first

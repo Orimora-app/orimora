@@ -2053,5 +2053,10 @@
 	"settings_theme_palette_orimora": "Orimora",
 	"settings_theme_palette_orimora_desc": "Die Markenfarben — Pergament & Terrakotta (hell), Espresso (dunkel).",
 	"sidebar_menu_new_doc": "Neues Dokument",
-	"sidebar_menu_new_subdoc": "Neues Unterdokument"
+	"sidebar_menu_new_subdoc": "Neues Unterdokument",
+	"editor_ctx_cut": "Ausschneiden",
+	"editor_ctx_copy": "Kopieren",
+	"editor_ctx_paste": "Einfügen",
+	"editor_ctx_paste_hint": "Zwischenablage-Zugriff ist hier nicht verfügbar. Bitte Strg+V / ⌘V verwenden.",
+	"editor_ctx_clipboard_error": "Konnte nicht in die Zwischenablage kopieren."
 }

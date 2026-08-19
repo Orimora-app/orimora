@@ -10,6 +10,8 @@
 /** Stable identifier mapped to an SVG glyph by `MenuIcon.svelte`. */
 export type IconName =
 	| 'new-doc'
+	| 'cut'
+	| 'paste'
 	| 'duplicate'
 	| 'edit'
 	| 'archive'

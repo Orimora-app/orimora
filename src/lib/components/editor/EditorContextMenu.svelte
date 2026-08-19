@@ -23,7 +23,15 @@
 		collectHeadingIds,
 		ensureUniqueId,
 	} from './block-actions';
-	import { copyTextToClipboard } from '$lib/browser/clipboard';
+	import {
+		copyTextToClipboard,
+		copyRichToClipboard,
+		readClipboardContent,
+	} from '$lib/browser/clipboard';
+	import { DOMSerializer } from '@tiptap/pm/model';
+	import DOMPurify from 'dompurify';
+	import { htmlToContentNode, markdownToContentNode } from './ai-insert';
+	import { looksLikeMarkdownBlock } from './markdown-paste';
 	import { toast } from '$lib/stores/toast.svelte';
 
 	interface TriggerArgs {
@@ -39,6 +47,10 @@
 	// Document position of the block under the last right-click. Set by the
 	// capture-phase listener BEFORE the event reaches the bits-ui Trigger.
 	let targetPos = $state<number | null>(null);
+
+	// Whether a non-empty text selection existed when the menu opened — gates
+	// Cut/Copy (captured alongside targetPos; editor state is not a rune).
+	let hasSelection = $state(false);
 
 	const block = $derived.by(() => {
 		if (!editor || targetPos === null) return null;
@@ -68,12 +80,79 @@
 				return;
 			}
 			targetPos = coords!.pos;
+			hasSelection = !editor.state.selection.empty;
 			// fall through: event bubbles to the bits-ui Trigger, which opens the
 			// menu anchored at the pointer.
 		};
 		dom.addEventListener('contextmenu', onContextMenu, true);
 		return () => dom.removeEventListener('contextmenu', onContextMenu, true);
 	});
+
+	/**
+	 * UX-E: clipboard actions. Copy/Cut serialize the ProseMirror selection to
+	 * text/html + text/plain so formatting survives a round-trip; the menu
+	 * click stole focus, so every action re-focuses the editor first (the PM
+	 * selection itself is untouched by the menu).
+	 */
+	async function copySelection(cut: boolean): Promise<void> {
+		if (!editor || editor.state.selection.empty) return;
+		const { state } = editor;
+		const slice = state.selection.content();
+		const container = document.createElement('div');
+		container.appendChild(
+			DOMSerializer.fromSchema(state.schema).serializeFragment(slice.content)
+		);
+		const text = state.doc.textBetween(state.selection.from, state.selection.to, '\n\n');
+		const ok = await copyRichToClipboard(container.innerHTML, text);
+		if (!ok) {
+			toast.error(m.editor_ctx_clipboard_error());
+			return;
+		}
+		if (cut) editor.chain().focus().deleteSelection().run();
+		else editor.chain().focus().run();
+	}
+
+	/**
+	 * Paste via the async Clipboard API (the only way to paste programmatically:
+	 * Chromium prompts once, Safari accepts the menu click as the required user
+	 * gesture, older Firefox has no read()). Unavailable/denied → hint toast
+	 * instead of silently doing nothing. HTML is sanitized before insertion;
+	 * plain text goes through the Markdown-paste gate from UX-B.
+	 */
+	async function pasteFromClipboard(): Promise<void> {
+		if (!editor) return;
+		const content = await readClipboardContent();
+		if (!content) {
+			toast.info(m.editor_ctx_paste_hint());
+			return;
+		}
+		// Strings would be routed through tiptap-markdown's insertContent patch
+		// (escapes HTML) — always insert pre-parsed nodes instead (see ai-insert).
+		let node = null;
+		if (content.html) {
+			const clean = DOMPurify.sanitize(content.html, { USE_PROFILES: { html: true } });
+			node = htmlToContentNode(clean, editor);
+		} else if (content.text) {
+			if (looksLikeMarkdownBlock(content.text)) {
+				node = markdownToContentNode(content.text, editor);
+			} else {
+				const escaped = content.text
+					.replace(/&/g, '&amp;')
+					.replace(/</g, '&lt;')
+					.replace(/>/g, '&gt;');
+				const html = escaped
+					.split(/\n{2,}/)
+					.map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
+					.join('');
+				node = htmlToContentNode(html, editor);
+			}
+		}
+		if (!node) {
+			toast.info(m.editor_ctx_paste_hint());
+			return;
+		}
+		editor.chain().focus().insertContent(node).run();
+	}
 
 	function turnIntoParagraph() {
 		if (block) editor?.chain().focus().setTextSelection(block.pos).setParagraph().run();
@@ -123,6 +202,31 @@
 	<ContextMenu.Portal>
 		<ContextMenu.Content class="ctx-menu" aria-label={m.editor_ctx_aria()}>
 			{#if block}
+				<ContextMenu.Item
+					class="ctx-menu__item"
+					disabled={!hasSelection}
+					onSelect={() => void copySelection(true)}
+				>
+					<MenuIcon name="cut" />
+					{m.editor_ctx_cut()}
+					<span class="ctx-shortcut">⌘X</span>
+				</ContextMenu.Item>
+				<ContextMenu.Item
+					class="ctx-menu__item"
+					disabled={!hasSelection}
+					onSelect={() => void copySelection(false)}
+				>
+					<MenuIcon name="duplicate" />
+					{m.editor_ctx_copy()}
+					<span class="ctx-shortcut">⌘C</span>
+				</ContextMenu.Item>
+				<ContextMenu.Item class="ctx-menu__item" onSelect={() => void pasteFromClipboard()}>
+					<MenuIcon name="paste" />
+					{m.editor_ctx_paste()}
+					<span class="ctx-shortcut">⌘V</span>
+				</ContextMenu.Item>
+
+				<ContextMenu.Separator class="ctx-menu__separator" />
 				<ContextMenu.Item class="ctx-menu__item" onSelect={duplicate}>
 					<MenuIcon name="duplicate" />
 					{m.editor_ctx_duplicate()}
@@ -238,5 +342,10 @@
 	:global(.ctx-check) {
 		margin-left: auto;
 		color: var(--accent, #3b82f6);
+	}
+	:global(.ctx-shortcut) {
+		margin-left: auto;
+		font-size: 11px;
+		opacity: 0.45;
 	}
 </style>
