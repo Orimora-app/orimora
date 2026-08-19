@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import DOMPurify from 'dompurify';
+import { currentMermaidThemeVariables, currentThemeKey, onThemeChange } from './mermaid-theme';
 
 declare module '@tiptap/core' {
 	interface Commands<ReturnType> {
@@ -15,20 +16,28 @@ export const DEFAULT_MERMAID_SOURCE = `flowchart LR
 
 let mermaidApi: typeof import('mermaid').default | null = null;
 let mermaidRenderSeq = 0;
+let initializedThemeKey: string | null = null;
 
 async function getMermaid() {
 	if (!mermaidApi) {
 		const mod = await import('mermaid');
-		mod.default.initialize({
+		mermaidApi = mod.default;
+	}
+	// UX-D: (re)initialize whenever brightness/palette changed — variables are
+	// read from the CSS tokens so diagrams follow the app theme.
+	const themeKey = currentThemeKey();
+	if (initializedThemeKey !== themeKey) {
+		mermaidApi.initialize({
 			startOnLoad: false,
 			// 'strict' uses an iframe-sandbox in Mermaid v11 which breaks rendering
 			// in CSP-restricted contexts. 'antiscript' strips onclick/href-js handlers
 			// while keeping the same DOM-based approach as v10. DOMPurify on the output
 			// provides additional XSS protection making 'strict' redundant.
 			securityLevel: 'antiscript',
-			theme: 'neutral',
+			theme: 'base',
+			themeVariables: currentMermaidThemeVariables(),
 		});
-		mermaidApi = mod.default;
+		initializedThemeKey = themeKey;
 	}
 	return mermaidApi;
 }
@@ -173,6 +182,10 @@ export const MermaidBlock = Node.create({
 			};
 			editor.on('update', onEditorUpdate);
 
+			// UX-D: re-render on theme/palette switches so existing diagrams
+			// recolor without a reload (getMermaid re-inits per theme key).
+			const offThemeChange = onThemeChange(() => void runRender(sourceEl.value));
+
 			sourceEl.addEventListener('input', () => {
 				const v = sourceEl.value;
 				pushAttrs(v);
@@ -190,6 +203,7 @@ export const MermaidBlock = Node.create({
 				},
 				destroy: () => {
 					editor.off('update', onEditorUpdate);
+					offThemeChange();
 					if (debounceTimer) clearTimeout(debounceTimer);
 				},
 				ignoreMutation: () => true,

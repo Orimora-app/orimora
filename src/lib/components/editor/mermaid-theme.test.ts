@@ -1,0 +1,49 @@
+import { describe, it, expect } from 'vitest';
+import { buildMermaidThemeVariables, withTokenFallbacks } from './mermaid-theme';
+
+describe('withTokenFallbacks (CSS token resolver)', () => {
+	it('uses the CSS value when present (trimmed)', () => {
+		const tokens = withTokenFallbacks(
+			(name) => (name === '--color-accent' ? '  #ff6600  ' : '#111111'),
+			false
+		);
+		expect(tokens.accent).toBe('#ff6600');
+		expect(tokens.text).toBe('#111111');
+	});
+
+	it('falls back per-key when a variable is missing or empty', () => {
+		const tokens = withTokenFallbacks(
+			(name) => (name === '--color-accent' ? '#ff6600' : ''),
+			false
+		);
+		expect(tokens.accent).toBe('#ff6600');
+		// Every other key resolves to the light fallback, never empty.
+		expect(tokens.surface).toBe('#ffffff');
+		expect(tokens.text.length).toBeGreaterThan(0);
+		expect(tokens.border.length).toBeGreaterThan(0);
+	});
+
+	it('uses dark fallbacks in dark mode', () => {
+		const tokens = withTokenFallbacks(() => '', true);
+		expect(tokens.surface).toBe('#1e2026');
+		expect(tokens.text).toBe('#e5e7eb');
+	});
+});
+
+describe('buildMermaidThemeVariables', () => {
+	const tokens = withTokenFallbacks(() => '', false);
+
+	it('keeps the background transparent and maps accent to borders, not fills', () => {
+		const vars = buildMermaidThemeVariables(tokens, false);
+		expect(vars.background).toBe('transparent');
+		expect(vars.primaryBorderColor).toBe(tokens.accent);
+		// Node fill stays on the subtle tone for label contrast (design doc §7.3)
+		expect(vars.primaryColor).toBe(tokens.accentSubtle);
+		expect(vars.primaryTextColor).toBe(tokens.text);
+	});
+
+	it('carries the darkMode flag through', () => {
+		expect(buildMermaidThemeVariables(tokens, true).darkMode).toBe(true);
+		expect(buildMermaidThemeVariables(tokens, false).darkMode).toBe(false);
+	});
+});

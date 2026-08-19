@@ -357,6 +357,53 @@ test.describe('Editor – Keyboard Shortcuts', () => {
 	});
 });
 
+test.describe('Editor – Mermaid theming (UX-D)', () => {
+	test('diagrams re-render with new colors when the theme switches', async ({ page }) => {
+		await openNewDocument(page);
+
+		// Insert a mermaid block via markdown paste (UX-B pipeline).
+		await page.evaluate(() => {
+			const dt = new DataTransfer();
+			dt.setData('text/plain', '```mermaid\nflowchart LR\n  A-->B\n```');
+			document.querySelector('.ProseMirror')!.dispatchEvent(
+				new ClipboardEvent('paste', {
+					clipboardData: dt,
+					bubbles: true,
+					cancelable: true,
+				})
+			);
+		});
+
+		const svg = page.locator('[data-mermaid-block] svg').first();
+		await expect(svg).toBeVisible({ timeout: 10_000 });
+		const before = await svg.innerHTML();
+
+		// Flip brightness on <html> — the MutationObserver must trigger a re-render
+		// with different theme variables (SVG markup changes).
+		await page.evaluate(() => {
+			const el = document.documentElement;
+			el.setAttribute(
+				'data-theme',
+				el.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'
+			);
+		});
+
+		await expect
+			.poll(
+				async () => {
+					const current = await page
+						.locator('[data-mermaid-block] svg')
+						.first()
+						.innerHTML()
+						.catch(() => '');
+					return current !== '' && current !== before;
+				},
+				{ timeout: 10_000 }
+			)
+			.toBe(true);
+	});
+});
+
 test.describe('Editor – Context-menu clipboard (UX-E)', () => {
 	// Chromium: grant the async Clipboard API so the menu paste path runs
 	// without the permission prompt.
