@@ -52,10 +52,7 @@
 		onSaveAsTemplate?: (id: string) => void | Promise<void>;
 		/** Optional: opens the "Senden an" (send-to) picker (gated on document.send). */
 		onSendTo?: (id: string, title: string | null) => void;
-		/**
-		 * Callback for keyboard-accessible "move up" (null = already first, undefined = not available
-		 * at this level — e.g. top-level docs rendered directly from Sidebar).
-		 */
+		/** Keyboard "move up" (null = already first, undefined = unavailable at this level). */
 		onMoveUp?: (() => Promise<void>) | null;
 		/**
 		 * Callback for keyboard-accessible "move down" (null = already last, undefined = not available

@@ -157,10 +157,7 @@
 	/** Tracks which doc nodes are expanded in the tree — shared with DocTreeNode instances. */
 	const expandedDocs = new SvelteSet<string>();
 
-	/**
-	 * Walks a document tree depth-first, returning the IDs of all ancestors of `targetId`.
-	 * Returns null when `targetId` is not found in the subtree.
-	 */
+	/** Depth-first ancestor IDs of `targetId`; null when not found in the subtree. */
 	function findAncestors(
 		nodes: DocumentItem[],
 		targetId: string,
