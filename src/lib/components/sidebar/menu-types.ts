@@ -9,6 +9,7 @@
 
 /** Stable identifier mapped to an SVG glyph by `MenuIcon.svelte`. */
 export type IconName =
+	| 'new-doc'
 	| 'duplicate'
 	| 'edit'
 	| 'archive'

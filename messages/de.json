@@ -2051,5 +2051,7 @@
 	"settings_history_versions_hint": "Die letzten {min}–{max} Versionen behalten. Älterer feingranularer Verlauf wird zum Sparen von Speicher zusammengefasst; benannte Checkpoints bleiben immer erhalten.",
 	"settings_history_saved": "Verlaufs-Einstellungen gespeichert.",
 	"settings_theme_palette_orimora": "Orimora",
-	"settings_theme_palette_orimora_desc": "Die Markenfarben — Pergament & Terrakotta (hell), Espresso (dunkel)."
+	"settings_theme_palette_orimora_desc": "Die Markenfarben — Pergament & Terrakotta (hell), Espresso (dunkel).",
+	"sidebar_menu_new_doc": "Neues Dokument",
+	"sidebar_menu_new_subdoc": "Neues Unterdokument"
 }

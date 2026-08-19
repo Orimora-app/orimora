@@ -35,6 +35,7 @@
 		onRename,
 		onManageAccess,
 		onShareFolder,
+		onNewDocument,
 		trigger,
 	}: Props = $props();
 
@@ -50,6 +51,7 @@
 				onRename,
 				onManageAccess,
 				onShareFolder,
+				onNewDocument,
 			}
 		)
 	);

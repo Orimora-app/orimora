@@ -878,6 +878,7 @@
 						onRename={canWrite ? doRenameCollection : undefined}
 						onManageAccess={canWrite ? doManageAccess : undefined}
 						onShareFolder={canShareFolder ? doShareFolder : undefined}
+						onNewDocument={canWrite ? (id) => submitNewDocument(id) : undefined}
 					>
 						{#snippet trigger({ props })}
 							<div
@@ -1054,6 +1055,9 @@
 											onManageAccess={canWrite ? doManageAccess : undefined}
 											onShareFolder={canShareFolder
 												? doShareFolder
+												: undefined}
+											onNewDocument={canWrite
+												? (id) => submitNewDocument(id)
 												: undefined}
 										>
 											{#snippet trigger({ props })}

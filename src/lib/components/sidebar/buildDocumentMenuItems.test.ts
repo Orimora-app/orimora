@@ -132,3 +132,27 @@ describe('buildDocumentMenuItems', () => {
 		expect(onSendTo).toHaveBeenCalledWith('doc-1', 'Hello');
 	});
 });
+
+describe('buildDocumentMenuItems — new sub-document (UX-A)', () => {
+	it('puts "new sub-document" first when canWrite and handler provided', () => {
+		const onAddSubdoc = vi.fn();
+		const items = buildDocumentMenuItems(doc, actions({ canWrite: true, onAddSubdoc }));
+		expect(items[0]).toMatchObject({ id: 'new-subdoc', testid: 'menu-doc-new-subdoc' });
+		expect(items[1]).toMatchObject({ type: 'separator' });
+		(items[0] as { onSelect: () => void }).onSelect();
+		expect(onAddSubdoc).toHaveBeenCalledWith(doc.id);
+	});
+
+	it('omits the item without canWrite even when the handler exists', () => {
+		const items = buildDocumentMenuItems(
+			doc,
+			actions({ canWrite: false, onAddSubdoc: vi.fn() })
+		);
+		expect(items.some((i) => i.type === 'item' && i.id === 'new-subdoc')).toBe(false);
+	});
+
+	it('omits the item when no handler is provided', () => {
+		const items = buildDocumentMenuItems(doc, actions({ canWrite: true }));
+		expect(items.some((i) => i.type === 'item' && i.id === 'new-subdoc')).toBe(false);
+	});
+});

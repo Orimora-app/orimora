@@ -80,6 +80,20 @@ test.describe('Sidebar collection menu', () => {
 		await page.keyboard.press('Escape');
 	});
 
+	test('"New document" in the collection menu creates a doc in that collection (UX-A)', async ({
+		page,
+	}) => {
+		await openHomeWithSidebar(page);
+		const colRow = await openedCollectionRow(page);
+
+		await colRow.click({ button: 'right' });
+		const menu = await expectMenuOpen(page, /collection.*option|option.*collection/i);
+		await menu.getByTestId('menu-collection-new-doc').click();
+
+		await expect(page).toHaveURL(/\/doc\//, { timeout: 8_000 });
+		await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 8_000 });
+	});
+
 	test('Shift+F10 inside a collection row opens the menu', async ({ page }) => {
 		// macOS has no keyboard context-menu convention — Chromium does not
 		// synthesize a `contextmenu` event from Shift+F10 there. CI (Linux)
@@ -127,6 +141,18 @@ test.describe('Sidebar document menu', () => {
 
 		await expectMenuOpen(page, /doc.*option|option.*doc/i);
 		await page.keyboard.press('Escape');
+	});
+
+	test('"New sub-document" in the doc menu creates a child doc (UX-A)', async ({ page }) => {
+		await openHomeWithSidebar(page);
+		const docRow = await openedDocRow(page);
+
+		await docRow.click({ button: 'right' });
+		const menu = await expectMenuOpen(page, /doc.*option|option.*doc/i);
+		await menu.getByTestId('menu-doc-new-subdoc').click();
+
+		await expect(page).toHaveURL(/\/doc\//, { timeout: 8_000 });
+		await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 8_000 });
 	});
 
 	test('Shift+F10 inside a doc row opens the menu', async ({ page }) => {

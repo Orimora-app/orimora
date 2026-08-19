@@ -19,6 +19,11 @@ export interface CollectionMenuActions {
 	 * the `collection.share` capability by the caller.
 	 */
 	onShareFolder?: (id: string, name: string) => void;
+	/**
+	 * UX-A: creates a blank document in this collection. First item when
+	 * provided and canWrite; template picking stays with the sidebar + button.
+	 */
+	onNewDocument?: (id: string) => void | Promise<void>;
 }
 
 export interface CollectionLike {
@@ -47,6 +52,20 @@ export function buildCollectionMenuItems(
 ): MenuEntry[] {
 	const items: MenuEntry[] = [];
 	const exportFn = actions.onExport ?? defaultExport;
+
+	if (actions.canWrite && actions.onNewDocument) {
+		items.push(
+			{
+				type: 'item',
+				id: 'new-document',
+				label: m.sidebar_menu_new_doc(),
+				icon: 'new-doc',
+				testid: 'menu-collection-new-doc',
+				onSelect: () => actions.onNewDocument!(collection.id),
+			},
+			{ type: 'separator', id: 'sep-new' }
+		);
+	}
 
 	items.push(
 		{

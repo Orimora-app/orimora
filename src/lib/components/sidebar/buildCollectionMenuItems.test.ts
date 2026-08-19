@@ -146,3 +146,30 @@ describe('buildCollectionMenuItems', () => {
 		expect(readonly.some((i) => i.id === 'share-folder')).toBe(false);
 	});
 });
+
+describe('buildCollectionMenuItems — new document (UX-A)', () => {
+	it('puts "new document" first when canWrite and handler provided', () => {
+		const onNewDocument = vi.fn();
+		const items = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: true, onNewDocument })
+		);
+		expect(items[0]).toMatchObject({ id: 'new-document', testid: 'menu-collection-new-doc' });
+		expect(items[1]).toMatchObject({ type: 'separator' });
+		(items[0] as { onSelect: () => void }).onSelect();
+		expect(onNewDocument).toHaveBeenCalledWith(collection.id);
+	});
+
+	it('omits the item without canWrite even when the handler exists', () => {
+		const items = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: false, onNewDocument: vi.fn() })
+		);
+		expect(items.some((i) => i.type === 'item' && i.id === 'new-document')).toBe(false);
+	});
+
+	it('omits the item when no handler is provided', () => {
+		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		expect(items.some((i) => i.type === 'item' && i.id === 'new-document')).toBe(false);
+	});
+});

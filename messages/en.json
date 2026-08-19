@@ -2051,5 +2051,7 @@
 	"settings_history_versions_hint": "Keep the last {min}–{max} versions. Older fine-grained history is compacted away to save space; named checkpoints are always kept.",
 	"settings_history_saved": "History settings saved.",
 	"settings_theme_palette_orimora": "Orimora",
-	"settings_theme_palette_orimora_desc": "The brand colours — Pergament & Terracotta (light), Espresso (dark)."
+	"settings_theme_palette_orimora_desc": "The brand colours — Pergament & Terracotta (light), Espresso (dark).",
+	"sidebar_menu_new_doc": "New document",
+	"sidebar_menu_new_subdoc": "New sub-document"
 }

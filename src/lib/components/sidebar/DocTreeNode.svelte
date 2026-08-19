@@ -393,6 +393,7 @@
 		docId={doc.id}
 		docTitle={doc.title}
 		{canWrite}
+		onAddSubdoc={canWrite ? (id) => onAddSubdoc(collectionId, id) : undefined}
 		{onDuplicate}
 		{onArchive}
 		{onTrash}
@@ -512,6 +513,7 @@
 						docId={doc.id}
 						docTitle={doc.title}
 						{canWrite}
+						onAddSubdoc={canWrite ? (id) => onAddSubdoc(collectionId, id) : undefined}
 						{onDuplicate}
 						{onArchive}
 						{onTrash}

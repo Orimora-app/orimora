@@ -26,6 +26,12 @@ export interface DocumentMenuActions {
 	 */
 	onMoveUp?: (() => void | Promise<void>) | null;
 	onMoveDown?: (() => void | Promise<void>) | null;
+	/**
+	 * UX-A: creates a blank sub-document under this document. First item when
+	 * provided and canWrite — makes sub-document creation keyboard-reachable
+	 * (the hover + button was mouse-only).
+	 */
+	onAddSubdoc?: (id: string) => void | Promise<void>;
 }
 
 export interface DocumentLike {
@@ -43,6 +49,20 @@ export function buildDocumentMenuItems(
 	actions: DocumentMenuActions
 ): MenuEntry[] {
 	const items: MenuEntry[] = [];
+
+	if (actions.canWrite && actions.onAddSubdoc) {
+		items.push(
+			{
+				type: 'item',
+				id: 'new-subdoc',
+				label: m.sidebar_menu_new_subdoc(),
+				icon: 'new-doc',
+				testid: 'menu-doc-new-subdoc',
+				onSelect: () => actions.onAddSubdoc!(doc.id),
+			},
+			{ type: 'separator', id: 'sep-new' }
+		);
+	}
 
 	if (actions.canWrite && (actions.onMoveUp !== undefined || actions.onMoveDown !== undefined)) {
 		items.push(

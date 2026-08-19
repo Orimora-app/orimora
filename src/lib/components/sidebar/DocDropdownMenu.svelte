@@ -35,6 +35,7 @@
 		onSendTo,
 		onMoveUp,
 		onMoveDown,
+		onAddSubdoc,
 		trigger,
 	}: Props = $props();
 
@@ -43,6 +44,7 @@
 			{ id: docId, title: docTitle },
 			{
 				canWrite,
+				onAddSubdoc,
 				onDuplicate,
 				onArchive,
 				onTrash,
