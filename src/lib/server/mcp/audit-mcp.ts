@@ -37,6 +37,7 @@ import { logger } from '../logger';
 export type McpToolName =
 	| 'create_document'
 	| 'update_document'
+	| 'patch_document'
 	| 'delete_document'
 	| 'append_to_document'
 	| 'prepend_to_document'

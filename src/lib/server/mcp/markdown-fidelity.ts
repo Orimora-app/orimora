@@ -31,6 +31,7 @@ const LOSSY_MARK_SET: ReadonlySet<string> = new Set(MARKDOWN_LOSSY_MARKS);
 
 interface JsonNode {
 	type?: unknown;
+	text?: unknown;
 	marks?: unknown;
 	content?: unknown;
 }

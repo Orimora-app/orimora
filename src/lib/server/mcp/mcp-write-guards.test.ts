@@ -126,10 +126,11 @@ describe('MCP write guards (real tool path)', () => {
 	it('MCP-C: a stale expectedBodyVersion is refused without writing', async () => {
 		const { db, doc, client } = await setup('lock', { type: 'doc', content: [para('alt')] });
 
-		const [{ bodyVersion: current }] = await db
+		const [before] = await db
 			.select({ bodyVersion: documents.bodyVersion })
 			.from(documents)
 			.where(eq(documents.id, doc.id));
+		const current = before?.bodyVersion ?? 0;
 
 		const res = parseResult(
 			await client.callTool({
@@ -154,10 +155,11 @@ describe('MCP write guards (real tool path)', () => {
 
 	it('MCP-C: the current expectedBodyVersion is accepted', async () => {
 		const { db, doc, client } = await setup('lock-ok', { type: 'doc', content: [para('alt')] });
-		const [{ bodyVersion: current }] = await db
+		const [before] = await db
 			.select({ bodyVersion: documents.bodyVersion })
 			.from(documents)
 			.where(eq(documents.id, doc.id));
+		const current = before?.bodyVersion ?? 0;
 
 		const res = parseResult(
 			await client.callTool({
