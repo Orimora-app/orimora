@@ -130,7 +130,7 @@
 		"@tiptap/starter-kit": "^3.23.4",
 		"@tiptap/suggestion": "^3.23.4",
 		"arctic": "^3.5.0",
-		"bits-ui": "^2.18.1",
+		"bits-ui": "^2.19.0",
 		"bullmq": "^5.76.8",
 		"diff": "^8.0.4",
 		"dompurify": "^3.4.7",
