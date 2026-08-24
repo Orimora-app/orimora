@@ -158,6 +158,7 @@ Die Prüfer haben nicht nur gelesen, sondern eigene Proben gegen die Implementie
 gefahren. Vier HOCH-Findings — alle gefixt und mit Regressionstests gepinnt:
 
 **Aus AP-B (`patch_document`):**
+
 - **HOCH-1 (Datenverlust):** Der Cross-Block-Fall spliced Top-Level-Knoten, prüfte die
   Deckung aber nur auf Textblock-Ebene. Ein Anker über zwei Listenpunkte löschte die
   ganze Liste, über zwei Tabellenzellen die ganze Tabelle, über einen Callout-Absatz den
@@ -175,6 +176,7 @@ gefahren. Vier HOCH-Findings — alle gefixt und mit Regressionstests gepinnt:
   Content-Expressions gar nicht validiert).
 
 **Aus AP-A (Verlustschutz):**
+
 - **HOCH-1 (Datenverlust):** Der Guard prüfte nur, ob bestimmte Node-TYPEN vorkommen.
   Eine Tabelle mit verbundener Kopfzelle verlor beim Roundtrip eine ganze Zelle —
   Guard sagte „lossless". **Fix:** `analyzeMarkdownFidelity` misst den echten Schaden
@@ -199,6 +201,7 @@ Konflikt-Envelope konsolidiert, ein whitespace-only Body meldet keinen stillen E
 mehr, und die Parameter-Beschreibung sagt jetzt, dass der Lock nur für Body-Writes gilt.
 
 **Bewusst akzeptiert (dokumentiert statt gefixt):**
+
 - **TOCTOU bei `expectedBodyVersion`** (~25 ms Fenster, vom Prüfer reproduziert): Zwei
   exakt gleichzeitige Writes können beide den Check passieren. Für das Zielproblem
   (Minuten bis Tage alter Kontext) irrelevant; im In-Process-Pfad merged der CRDT
