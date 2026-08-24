@@ -1,6 +1,6 @@
 # Anforderungsdokument: Verlustfreier Markdown-Roundtrip (MD-1 … MD-9)
 
-**Datum:** 2026-08-24 · **Status:** Sign-off erteilt, in Umsetzung · **Severity:** HIGH (stiller Inhalts- und Strukturverlust)
+**Datum:** 2026-08-24 · **Status:** Umgesetzt inkl. Tester-/Kritiker-Pass (Commit f3c4a23 + Fix-Commit) · **Severity:** HIGH (stiller Inhalts- und Strukturverlust)
 **Auslöser:** Nutzerfrage nach dem v1-Verlustschutz: „Als User hätte ich die Erwartungshaltung,
 dass Callouts oder Formeln so oder so kein Problem darstellen." Berechtigt — der Guard ist ein
 Notausgang, kein Zielzustand. Vorbedingung war eine vollständige Bestandsaufnahme statt
@@ -85,6 +85,88 @@ Textknoten rekonstruiert, nicht als HTML durchgereicht. Kein neuer HTML-Passthro
   Unterstreichung anschließend **lossless** — der Guard schlägt nur noch bei den Resten aus §2 an.
 
 ---
+
+## 4a. Nachträge aus dem Tester-/Kritiker-Pass
+
+**Gefixt:**
+
+- **HOCH:** Die Callout-Normalisierung setzte `textContent` und zerstörte damit den kompletten
+  Kindbaum des ersten Callout-Absatzes — Fettung, Links, Code, Bilder und Inline-Formeln in der
+  ersten Zeile verschwanden. Betraf auch den Eigen-Roundtrip, weil der Serializer genau diese
+  Form erzeugt. Jetzt wird nur der Marker-Textknoten gekürzt.
+- **HOCH:** Ein Obsidian-Callout-Titel (`> [!info] Titel`) wurde mit der ersten Body-Zeile
+  verklebt. Er wird jetzt als eigener, fett gesetzter erster Absatz erhalten.
+- **MITTEL:** Ein leeres `<u></u>` im Fließtext löschte umliegende Zeichen.
+- **MITTEL:** Die Callout-Typen waren im Normalisierer dupliziert — ein sechster Typ wäre still
+  als Blockquote gelandet. Jetzt eine gemeinsame Konstante aus der Extension.
+- **NIEDRIG:** `MEANINGFUL_STRUCTURE` im Fidelity-Guard kannte die neuen Typen nicht.
+
+**Bewusst akzeptiert (dokumentiert, vom Guard erkannt):**
+
+- **Formelblock in einem Listenpunkt oder einer Tabellenzelle** wird zu Prosa. Ursache ist die
+  Lazy-Continuation von markdown-it; die Konstruktion ist selten und der Guard schlägt an.
+- **`$` innerhalb eines LaTeX-Terms** (`a$b^2`) bricht die Inline-Formel — kein Escaping.
+- **Mehrzeiliges LaTeX mit Leerzeile** wird zerlegt.
+- **Prosa, die wie Blocksyntax aussieht** (`# Text`, `- Text`, `> Zitat`, `---`, vier Leerzeichen
+  Einzug), wird beim Zurückparsen zu Struktur. Das ist **Bestandsverhalten** des Serializers
+  (er escaped nicht) und war im Akzeptanzkriterium §4 zu optimistisch formuliert — korrigiert:
+  Nur die `$`-Fälle sind garantiert, der Rest ist unverändert wie vor MD-1…MD-9. Der
+  Fidelity-Guard erkennt alle diese Fälle über den Textvergleich.
+
+**Betriebshinweis:** Der git-Mirror und die Ordner-Pushes erzeugen für Dokumente mit Callouts,
+Formeln, Erwähnungen oder Unterstreichungen ab jetzt anderes (korrektes) Markdown. Beim ersten
+Lauf nach dem Deploy ist deshalb ein einmaliger großer Diff zu erwarten.
+
+## 4b. Zweiter Kritiker-Pass (Sicherheit + Bestandsdaten)
+
+**Gefixt:**
+
+- **HIGH: Embed-Allowlist wurde über Markdown komplett umgangen.** `[T](https://evil.example/x
+"orimora:embed")` erzeugte einen `blockEmbed` mit beliebiger `src` — also einen `<iframe>` —
+  während der UI-Weg über `resolveEmbedUrl` (HTTPS + Provider-Allowlist) läuft. Betroffen waren
+  alle Importpfade (MCP, v1-PATCH, ZIP-Import, Obsidian-Push). Der Normalisierer validiert jetzt
+  über dieselbe Funktion; ein abgelehnter Link bleibt ein Link.
+- **HIGH: LaTeX-Escapes wurden still zerstört und der Guard meldete `lossless`.**
+  `\begin{matrix} a \\ b` kam als `a \ b` zurück. Ursache: die Formel-Erkennung lief als
+  DOM-Pass **nach** markdown-it, das die Inline-Escapes da längst aufgelöst hatte. Formeln
+  werden jetzt von einer eigenen Tokenizer-Regel (`markdown-math-plugin.ts`) aus der
+  **Rohquelle** gelesen. Das behebt zugleich mehrzeiliges LaTeX mit Leerzeile (vorher zerlegt)
+  und `\$` im Term.
+- **HIGH-Folge: Der Guard war attributblind.** `analyzeMarkdownFidelity` verglich nur Typ-Zahlen
+  und Text — `latex`, `src`, `source`, `alt`, `title`, `language` lebten in `attrs` und wurden nie
+  geprüft. Jetzt werden inhaltstragende Attribute verglichen.
+- **MEDIUM: Markdown-Injection über Attributtexte.** Ein Mention-Label oder Embed-Titel wie
+  `x](https://evil.example) [y` schrieb einen vom Angreifer gewählten Link in die exportierte
+  `.md` (ZIP-Export, Obsidian-Pull, git-Mirror), der dort als „@Name" gerendert wird. Link-Text
+  und Link-Ziel werden jetzt escaped.
+- **MEDIUM: Codeblock mit eigenem ```-Fence** zerlegte das Dokument in drei Blöcke. Fence-Länge
+  richtet sich jetzt nach dem längsten Backtick-Lauf im Inhalt (Code und Mermaid).
+- **MEDIUM: Link-`title` ging verloren** und wurde als `lossless` gemeldet — wird jetzt
+  serialisiert.
+- **LOW:** Obsidian-Falt-Marker (`> [!info]+ Titel`) landeten im Titel; `missingTypes` nannte
+  Rausch-Typen (`text`, `paragraph`); die Testmatrix hatte `align`, `id`, `language`, `start`,
+  `title` in der Noise-Liste und verdeckte damit genau die Attribute, um deren Erhalt es geht
+  (jetzt nur noch `footnote.id`, dessen Default eine frische UUID ist).
+
+**Weiter bewusst akzeptiert:**
+
+- Ein Blockquote, dessen Text mit `[!info]` beginnt, wird zum Callout. Das **ist** die
+  Obsidian-Syntax; auf den bewachten Pfaden meldet der Guard es, auf den Importpfaden ist es
+  gewolltes Verhalten.
+- Eckige Klammern im `alt` eines Bildes gehen verloren: markdown-it verwirft Escapes im
+  Alt-Text. Kein Injektionsrisiko (kein Link entsteht), und der Guard meldet es, seit `alt`
+  ein Inhaltsattribut ist.
+- `inlineMath` ohne LaTeX-typisches Zeichen (`$n$`) wird beim Zurücklesen zu Text. Die
+  Heuristik ist bewusst streng, damit „5$ und 10$" Prosa bleibt. Guard meldet es.
+- `hardBreak` in einer Überschrift ist ein **Knotenverlust**, kein erhaltener Umbruch — der
+  Text bleibt, der Umbruch wird zum Leerzeichen. Die Commit-Message von `f3c4a23`
+  („line breaks in headings" unter „losslessly") ist an dieser Stelle zu stark formuliert;
+  maßgeblich ist die Zielmatrix in §3.
+- Ein `$` mitten im LaTeX-Term (`a$b`) bricht die Inline-Formel — kein Escaping.
+
+**Offen, außerhalb dieses Pakets:** `svelte.config.js:22` setzt `frame-src: ['none']`. Damit
+kann ein Block-Embed in der App gar nicht rendern — unabhängig von der Allowlist. Das ist ein
+eigenständiger Bestandsfehler und braucht eine eigene Entscheidung.
 
 ## 5. Testplan
 

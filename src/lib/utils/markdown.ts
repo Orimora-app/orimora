@@ -11,6 +11,7 @@ import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import { JSDOM } from 'jsdom';
 import { normalizeParsedMarkdownDom, MENTION_SCHEME, EMBED_MARKER } from './markdown-normalizers';
 import markdownit from 'markdown-it';
+import { orimoraMathPlugin } from './markdown-math-plugin';
 // @ts-expect-error – markdown-it-task-lists ships no TypeScript declarations
 import taskLists from 'markdown-it-task-lists';
 // @ts-expect-error – markdown-it-footnote ships no TypeScript declarations
@@ -113,7 +114,10 @@ const serverMarkdownIt = markdownit({ html: false, linkify: true, breaks: false 
 	.use(emojiPlugin)
 	// Tier 2: `{#id}` → heading `id` attribute. Locked to `id` only — no class/style/
 	// arbitrary attributes — and only the heading node keeps it (see HeadingId).
-	.use(attrsPlugin, { allowedAttributes: ['id'] });
+	.use(attrsPlugin, { allowedAttributes: ['id'] })
+	// MD-2/MD-3: `$$…$$` and `$…$`. A tokenizer rule (not a DOM pass) so LaTeX
+	// backslash escapes survive — see markdown-math-plugin.ts.
+	.use(orimoraMathPlugin);
 
 /**
  * Renders Markdown to an HTML fragment (no outer `<html>`), aligned with `Markdown.configure` above.
@@ -141,6 +145,31 @@ function parseHtmlFragmentToDocJson(html: string, extensions: Extensions): objec
  * Converts a Markdown string to a TipTap-compatible ProseMirror JSON object.
  * Safe to call on the server (uses JSDOM) and in the browser.
  */
+/**
+ * Escapes text that goes into the `[…]` slot of a link or image. A mention
+ * label is a display name and an embed title is user-set: unescaped, a `](url)`
+ * inside either turns the exported Markdown into an attacker-chosen link that
+ * still renders as the original label in Obsidian or on GitHub.
+ */
+function escapeLinkText(text: string): string {
+	return text.replace(/([\\[\]])/g, '\\$1');
+}
+
+/**
+ * Picks a fence long enough to contain the code. Without this, a snippet that
+ * itself contains ``` splits the document into three blocks and loses text.
+ */
+function fenceFor(code: string): string {
+	let longest = 0;
+	for (const run of code.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
+	return '`'.repeat(Math.max(3, longest + 1));
+}
+
+/** Escapes a URL for the `(…)` slot so spaces/parens cannot break out of it. */
+function escapeLinkDestination(url: string): string {
+	return /[\s()<>]/.test(url) ? `<${url.replace(/([<>\\])/g, '\\$1')}>` : url;
+}
+
 export function markdownToTiptapJson(markdown: string): object {
 	const html = markdownToHtmlFragment(markdown);
 	return parseHtmlFragmentToDocJson(html, serverExtensions);
@@ -323,7 +352,7 @@ function makeMarkdownSerializer(
 			case 'codeBlock': {
 				const lang = (node.attrs?.language as string) ?? '';
 				const code = children.map((c) => serializeNode(c, depth)).join('');
-				return `\`\`\`${lang}\n${code}\n\`\`\``;
+				return `${fenceFor(code)}${lang}\n${code}\n${fenceFor(code)}`;
 			}
 
 			case 'blockquote':
@@ -348,7 +377,11 @@ function makeMarkdownSerializer(
 					: opts.baseUrl && rawSrc.startsWith('/')
 						? `${opts.baseUrl}${rawSrc}`
 						: rawSrc;
-				return title ? `![${alt}](${src} "${title}")` : `![${alt}](${src})`;
+				const safeAlt = escapeLinkText(alt);
+				const dest = escapeLinkDestination(src);
+				return title
+					? `![${safeAlt}](${dest} "${title.replace(/"/g, '\\"')}")`
+					: `![${safeAlt}](${dest})`;
 			}
 
 			case 'table': {
@@ -398,7 +431,9 @@ function makeMarkdownSerializer(
 				// instead of degrading to a plain link.
 				const src = (node.attrs?.src as string) ?? '';
 				const title = (node.attrs?.title as string) ?? 'Embed';
-				return src ? `[${title}](${src} "${EMBED_MARKER}")` : `[${title}]`;
+				return src
+					? `[${escapeLinkText(title)}](${escapeLinkDestination(src)} "${EMBED_MARKER}")`
+					: `[${escapeLinkText(title)}]`;
 			}
 
 			case 'callout': {
@@ -432,12 +467,15 @@ function makeMarkdownSerializer(
 				const label = (node.attrs?.label as string) ?? '';
 				const id = (node.attrs?.id as string) ?? '';
 				if (!label) return '';
-				return id ? `[@${label}](${MENTION_SCHEME}${id})` : `@${label}`;
+				return id
+					? `[@${escapeLinkText(label)}](${MENTION_SCHEME}${encodeURIComponent(id)})`
+					: `@${escapeLinkText(label)}`;
 			}
 
 			case 'mermaidBlock': {
-				const src = (node.attrs?.source as string) ?? '';
-				return '```mermaid\n' + src.trim() + '\n```';
+				const src = ((node.attrs?.source as string) ?? '').trim();
+				const fence = fenceFor(src);
+				return `${fence}mermaid\n${src}\n${fence}`;
 			}
 
 			case 'hardBreak':
@@ -483,7 +521,11 @@ function makeMarkdownSerializer(
 							break;
 						case 'link': {
 							const href = (mark.attrs?.href as string) ?? '#';
-							t = `[${t}](${href})`;
+							const linkTitle = mark.attrs?.title as string | undefined;
+							const dest = escapeLinkDestination(href);
+							t = linkTitle
+								? `[${t}](${dest} "${linkTitle.replace(/"/g, '\\"')}")`
+								: `[${t}](${dest})`;
 							break;
 						}
 					}

@@ -11,10 +11,22 @@
  * pinned by `markdown-roundtrip.test.ts`.
  */
 
+import { CALLOUT_TYPE_NAMES } from '$lib/components/editor/callout';
+import { resolveEmbedUrl } from './embed-url';
+
 /** Link target prefix that identifies a serialised mention (MD-5). */
 export const MENTION_SCHEME = 'orimora:mention/';
 /** Link title that identifies a serialised block embed (MD-6). */
 export const EMBED_MARKER = 'orimora:embed';
+
+/** The serializer percent-encodes the mention id; markdown-it may re-encode it. */
+function decodeMentionId(raw: string): string {
+	try {
+		return decodeURIComponent(raw);
+	} catch {
+		return raw;
+	}
+}
 
 /**
  * Normalizes `markdown-it-task-lists` output to the DOM shape expected by
@@ -110,7 +122,7 @@ function normalizeFootnotesInDom(root: Element): void {
  * blockquote) back into the editor's callout node. markdown-it renders it as a
  * plain `<blockquote>` whose first paragraph starts with the marker.
  */
-const CALLOUT_TYPES = new Set(['info', 'warning', 'danger', 'success', 'note']);
+const CALLOUT_TYPES: ReadonlySet<string> = new Set(CALLOUT_TYPE_NAMES);
 
 function normalizeCalloutsInDom(root: Element): void {
 	const ownerDoc = root.ownerDocument;
@@ -118,60 +130,55 @@ function normalizeCalloutsInDom(root: Element): void {
 	for (const quote of Array.from(root.querySelectorAll('blockquote'))) {
 		const first = quote.firstElementChild;
 		if (!first || first.tagName.toLowerCase() !== 'p') continue;
-		const match = /^\s*\[!([a-zA-Z]+)\]\s*\n?/.exec(first.textContent ?? '');
+
+		// The marker sits in the FIRST TEXT NODE. Never touch `textContent` of the
+		// paragraph: markdown-it merges the marker line and the following line into
+		// one paragraph (lazy continuation), so rewriting textContent would flatten
+		// every mark and inline node in the callout's first line (bold, links,
+		// code, images, mentions). Only the marker text itself may be cut.
+		const marker = ownerDoc
+			.createTreeWalker(first, 4 /* SHOW_TEXT */)
+			.nextNode() as Text | null;
+		if (!marker) continue;
+		const match = /^\s*\[!([a-zA-Z]+)\][+-]?[ \t]*([^\n]*)\n?/.exec(marker.nodeValue ?? '');
 		if (!match) continue;
 		const type = (match[1] ?? '').toLowerCase();
 		if (!CALLOUT_TYPES.has(type)) continue;
 
-		// Drop the marker from the first paragraph; remove it when nothing is left.
-		const remainder = (first.textContent ?? '').slice(match[0].length);
-		if (remainder.trim().length === 0) first.remove();
-		else first.textContent = remainder;
+		const title = (match[2] ?? '').trim();
+		marker.nodeValue = (marker.nodeValue ?? '').slice(match[0].length);
 
 		const div = ownerDoc.createElement('div');
-		div.setAttribute('data-callout', '');
 		div.setAttribute('data-callout-type', type);
+
+		// Obsidian allows a title on the marker line. We have no title attribute,
+		// so keep it as its own leading paragraph instead of merging it into the
+		// body (which would silently glue "Titel" and the first body word).
+		if (title.length > 0) {
+			const titlePara = ownerDoc.createElement('p');
+			const strong = ownerDoc.createElement('strong');
+			strong.textContent = title;
+			titlePara.appendChild(strong);
+			div.appendChild(titlePara);
+		}
+		// Drop the marker paragraph only when nothing survived in it.
+		if ((first.textContent ?? '').trim().length === 0 && first.children.length === 0) {
+			first.remove();
+		}
 		while (quote.firstChild) div.appendChild(quote.firstChild);
 		quote.replaceWith(div);
 	}
 }
 
 /**
- * MD-2: a paragraph consisting solely of `$$ … $$` becomes a block math node.
- * (markdown-it has no math plugin here — no new dependency for one node type.)
+ * MD-4: rebuilds underline (`<u>…</u>`), which the `html: false` parser escapes
+ * to plain text. Inline math is NOT handled here — it comes from the tokenizer
+ * (markdown-math-plugin.ts), because a DOM pass runs after markdown-it has
+ * already resolved the LaTeX backslash escapes.
  */
-function normalizeBlockMathInDom(root: Element): void {
-	const ownerDoc = root.ownerDocument;
-	if (!ownerDoc) return;
-	for (const para of Array.from(root.querySelectorAll('p'))) {
-		const text = (para.textContent ?? '').trim();
-		const match = /^\$\$([\s\S]+?)\$\$$/.exec(text);
-		if (!match) continue;
-		const latex = (match[1] ?? '').trim();
-		if (!latex) continue;
-		const div = ownerDoc.createElement('div');
-		div.setAttribute('data-type', 'block-math');
-		div.setAttribute('data-latex', latex);
-		para.replaceWith(div);
-	}
-}
-
-/**
- * MD-3 + MD-4: rebuilds inline math (`$…$`) and underline (`<u>…</u>`, escaped
- * to text by the `html: false` parser) from plain text nodes.
- *
- * Inline math is deliberately hard to trigger: no whitespace directly inside
- * the delimiters AND at least one LaTeX-ish character. That keeps "5$ und 10$"
- * and "Preis 5$-10$" prose — the round-trip matrix pins both.
- */
-const INLINE_MATH = /\$([^\s$][^$]*?[^\s$]|[^\s$])\$/g;
 const UNDERLINE_TEXT = /<u>([\s\S]*?)<\/u>/g;
 
-function isLikelyInlineMath(latex: string): boolean {
-	return /[\\^_{}]/.test(latex);
-}
-
-function normalizeInlineSyntaxInDom(root: Element): void {
+function normalizeUnderlineInDom(root: Element): void {
 	const ownerDoc = root.ownerDocument;
 	if (!ownerDoc) return;
 	// Text nodes only — never touch attributes or existing elements.
@@ -185,31 +192,25 @@ function normalizeInlineSyntaxInDom(root: Element): void {
 
 	for (const textNode of targets) {
 		const value = textNode.nodeValue ?? '';
-		if (!value.includes('$') && !value.includes('<u>')) continue;
+		if (!value.includes('<u>')) continue;
 		// Never reinterpret code content.
 		if (textNode.parentElement?.closest('code, pre')) continue;
 
 		const frag = ownerDoc.createDocumentFragment();
 		let last = 0;
-		const pattern = new RegExp(`${UNDERLINE_TEXT.source}|${INLINE_MATH.source}`, 'g');
+		const pattern = new RegExp(UNDERLINE_TEXT.source, 'g');
 		let m: RegExpExecArray | null;
 		while ((m = pattern.exec(value)) !== null) {
-			const [whole, underlined, latex] = m;
-			const isMath = underlined === undefined;
-			if (isMath && !isLikelyInlineMath(latex ?? '')) continue;
+			const [whole, underlined] = m;
+			// An empty `<u></u>` would otherwise be replaced by an element the
+			// schema drops, silently deleting the surrounding text run.
+			if ((underlined ?? '').length === 0) continue;
 
 			if (m.index > last)
 				frag.appendChild(ownerDoc.createTextNode(value.slice(last, m.index)));
-			if (isMath) {
-				const span = ownerDoc.createElement('span');
-				span.setAttribute('data-type', 'inline-math');
-				span.setAttribute('data-latex', (latex ?? '').trim());
-				frag.appendChild(span);
-			} else {
-				const u = ownerDoc.createElement('u');
-				u.textContent = underlined ?? '';
-				frag.appendChild(u);
-			}
+			const u = ownerDoc.createElement('u');
+			u.textContent = underlined ?? '';
+			frag.appendChild(u);
 			last = m.index + whole.length;
 		}
 		if (last === 0) continue;
@@ -218,44 +219,6 @@ function normalizeInlineSyntaxInDom(root: Element): void {
 	}
 }
 
-/**
- * markdown-it terminates every fenced block with a newline, so a code block
- * grew by one "\n" on EVERY round-trip — an Obsidian sync loop would keep
- * appending blank lines. Strip the single trailing newline the fence added.
- */
-function normalizeCodeBlocksInDom(root: Element): void {
-	for (const code of Array.from(root.querySelectorAll('pre > code'))) {
-		const value = code.textContent ?? '';
-		if (value.endsWith('\n')) code.textContent = value.slice(0, -1);
-	}
-}
-
-/**
- * MD-8: unwraps a paragraph whose only child is an image. `image` is a BLOCK
- * node here, so `<p><img></p>` is invalid — ProseMirror hoists the image out
- * and leaves a stray empty paragraph behind.
- *
- * (An image INSIDE a list item is a different story: `listItem` requires a
- * paragraph as its first child, so the schema cannot hold one there at all —
- * the editor cannot produce it either. Nothing to repair.)
- */
-function normalizeStandaloneImagesInDom(root: Element): void {
-	for (const para of Array.from(root.querySelectorAll('p'))) {
-		const children = Array.from(para.childNodes).filter(
-			(n) => n.nodeType !== 3 || (n.nodeValue ?? '').trim().length > 0
-		);
-		if (children.length !== 1) continue;
-		const only = children[0];
-		if (!only || only.nodeType !== 1) continue;
-		if ((only as Element).tagName.toLowerCase() !== 'img') continue;
-		para.replaceWith(only);
-	}
-}
-
-/**
- * MD-5 + MD-6: rebuilds mentions and block embeds from their marker links
- * (`[@Label](orimora:mention/ID)` / `[Title](url "orimora:embed")`).
- */
 function normalizeMarkerLinksInDom(root: Element): void {
 	const ownerDoc = root.ownerDocument;
 	if (!ownerDoc) return;
@@ -266,14 +229,20 @@ function normalizeMarkerLinksInDom(root: Element): void {
 		if (href.startsWith(MENTION_SCHEME)) {
 			const span = ownerDoc.createElement('span');
 			span.setAttribute('data-type', 'mention');
-			span.setAttribute('data-id', href.slice(MENTION_SCHEME.length));
+			span.setAttribute('data-id', decodeMentionId(href.slice(MENTION_SCHEME.length)));
 			span.setAttribute('data-label', (link.textContent ?? '').replace(/^@/, ''));
 			link.replaceWith(span);
 			continue;
 		}
 		if (title === EMBED_MARKER) {
+			// The UI path validates through `resolveEmbedUrl` (HTTPS + provider
+			// allowlist). Markdown import must not be a hole around it: an
+			// unvalidated href here would become an <iframe src> straight from an
+			// imported file. A rejected link simply stays a link.
+			const resolved = resolveEmbedUrl(href);
+			if (!resolved.ok) continue;
 			const div = ownerDoc.createElement('div');
-			div.setAttribute('data-embed-src', href);
+			div.setAttribute('data-embed-src', resolved.src);
 			div.setAttribute('data-embed-title', link.textContent ?? '');
 			// The embed is a block node — replace the whole wrapping paragraph
 			// when the link is its only content.
@@ -319,6 +288,40 @@ function normalizeMermaidBlocksInDom(root: Element): void {
 }
 
 /**
+ * MD-8: unwraps a paragraph whose only child is an image. `image` is a BLOCK
+ * node here, so `<p><img></p>` is invalid — ProseMirror hoists the image out
+ * and leaves a stray empty paragraph behind.
+ *
+ * (An image INSIDE a list item is a different story: `listItem` requires a
+ * paragraph as its first child, so the schema cannot hold one there at all —
+ * the editor cannot produce it either. Nothing to repair.)
+ */
+function normalizeStandaloneImagesInDom(root: Element): void {
+	for (const para of Array.from(root.querySelectorAll('p'))) {
+		const children = Array.from(para.childNodes).filter(
+			(n) => n.nodeType !== 3 || (n.nodeValue ?? '').trim().length > 0
+		);
+		if (children.length !== 1) continue;
+		const only = children[0];
+		if (!only || only.nodeType !== 1) continue;
+		if ((only as Element).tagName.toLowerCase() !== 'img') continue;
+		para.replaceWith(only);
+	}
+}
+
+/**
+ * markdown-it terminates every fenced block with a newline, so a code block
+ * grew by one "\n" on EVERY round-trip — an Obsidian sync loop would keep
+ * appending blank lines. Strip the single trailing newline the fence added.
+ */
+function normalizeCodeBlocksInDom(root: Element): void {
+	for (const code of Array.from(root.querySelectorAll('pre > code'))) {
+		const value = code.textContent ?? '';
+		if (value.endsWith('\n')) code.textContent = value.slice(0, -1);
+	}
+}
+
+/**
  * The single normalisation pipeline applied to freshly parsed Markdown HTML —
  * shared by the browser and the JSDOM path so both produce the same document
  * (they used to drift: the browser path only ran three of them).
@@ -328,8 +331,7 @@ export function normalizeParsedMarkdownDom(body: Element): void {
 	normalizeFootnotesInDom(body);
 	normalizeMermaidBlocksInDom(body);
 	normalizeCalloutsInDom(body);
-	normalizeBlockMathInDom(body);
-	normalizeInlineSyntaxInDom(body);
+	normalizeUnderlineInDom(body);
 	normalizeMarkerLinksInDom(body);
 	normalizeStandaloneImagesInDom(body);
 	normalizeCodeBlocksInDom(body);

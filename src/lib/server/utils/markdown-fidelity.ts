@@ -38,6 +38,7 @@ interface JsonNode {
 	text?: unknown;
 	marks?: unknown;
 	content?: unknown;
+	attrs?: unknown;
 }
 
 /** Iterative walk — deeply nested documents must not blow the stack (critic NIEDRIG-1). */
@@ -130,7 +131,61 @@ const MEANINGFUL_STRUCTURE: ReadonlySet<string> = new Set([
 	'horizontalRule',
 	'image',
 	'mermaidBlock',
+	// MD-1…MD-6: these now have a Markdown syntax, so prose can turn INTO them.
+	'callout',
+	'blockMath',
+	'inlineMath',
+	'mention',
+	'blockEmbed',
 ]);
+
+/** Wrapper types whose count naturally shifts; never a finding on their own. */
+const NOISE_TYPES: ReadonlySet<string> = new Set(['text', 'paragraph']);
+
+/**
+ * Attributes whose value IS content. A change here is data loss even when every
+ * node type and all visible text still match.
+ */
+const CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
+	'latex',
+	'src',
+	'source',
+	'href',
+	'id',
+	'label',
+	'language',
+	// Image alt text and link/image titles are content too — markdown-it drops
+	// bracket escapes inside an alt, and that must not read as "lossless".
+	'alt',
+	'title',
+]);
+
+/** Collects `type:attr=value` fingerprints for every content-bearing attribute. */
+function attributeFingerprints(content: unknown): Map<string, number> {
+	const counts = new Map<string, number>();
+	walkNodes(content, (n) => {
+		if (typeof n.type !== 'string') return;
+		const attrs = n.attrs;
+		if (!attrs || typeof attrs !== 'object') return;
+		for (const [key, value] of Object.entries(attrs as Record<string, unknown>)) {
+			if (!CONTENT_ATTRIBUTES.has(key)) continue;
+			if (value === null || value === undefined || value === '') continue;
+			const fp = `${n.type}:${key}=${String(value)}`;
+			counts.set(fp, (counts.get(fp) ?? 0) + 1);
+		}
+	});
+	return counts;
+}
+
+/** Node types that lost or changed a content-bearing attribute value. */
+function changedAttributeTypes(before: unknown, after: unknown): string[] {
+	const afterCounts = attributeFingerprints(after);
+	const changed = new Set<string>();
+	for (const [fp, count] of attributeFingerprints(before)) {
+		if ((afterCounts.get(fp) ?? 0) < count) changed.add(fp.split(':')[0] ?? fp);
+	}
+	return [...changed];
+}
 
 export function analyzeMarkdownFidelity(content: unknown): MarkdownFidelity {
 	const missingTypes = findLossyNodes(content);
@@ -149,6 +204,10 @@ export function analyzeMarkdownFidelity(content: unknown): MarkdownFidelity {
 	for (const [type, count] of before) {
 		if ((after.get(type) ?? 0) < count) missingTypes.push(type);
 	}
+	// Attributes carry content the text comparison cannot see: `latex` on a
+	// formula, `src` on an image or embed, `source` on a diagram. Without this,
+	// a destroyed LaTeX term is reported as lossless (critic HIGH-2).
+	for (const type of changedAttributeTypes(content, roundTripped)) missingTypes.push(type);
 	const textLoss = plainText(content) !== plainText(roundTripped);
 	// Structure GAINED means prose was reinterpreted ("# note" becoming a
 	// heading). Only count types that carry meaning — a `paragraph` appearing is
@@ -157,7 +216,9 @@ export function analyzeMarkdownFidelity(content: unknown): MarkdownFidelity {
 	const structureAdded = [...after].some(
 		([type, count]) => MEANINGFUL_STRUCTURE.has(type) && count > (before.get(type) ?? 0)
 	);
-	const unique = [...new Set(missingTypes)].sort();
+	// `text`/`paragraph` only ever appear here through wrapper merges; naming
+	// them in the LLM-facing error message is pure noise (critic LOW-1).
+	const unique = [...new Set(missingTypes)].filter((t) => !NOISE_TYPES.has(t)).sort();
 	return {
 		lossless: unique.length === 0 && !textLoss && !structureAdded,
 		missingTypes: unique,

@@ -2,6 +2,19 @@ import { Node, mergeAttributes } from '@tiptap/core';
 
 export type CalloutType = 'info' | 'warning' | 'danger' | 'success' | 'note';
 
+/**
+ * The same list as a value — the Markdown normaliser needs it to recognise
+ * `> [!type]` markers. Keeping one source avoids a silently un-parsed callout
+ * when a sixth type is added.
+ */
+export const CALLOUT_TYPE_NAMES: readonly CalloutType[] = [
+	'info',
+	'warning',
+	'danger',
+	'success',
+	'note',
+];
+
 declare module '@tiptap/core' {
 	interface Commands<ReturnType> {
 		callout: {
