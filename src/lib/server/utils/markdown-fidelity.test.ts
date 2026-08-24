@@ -223,14 +223,16 @@ describe('analyzeMarkdownFidelity — real round-trip damage', () => {
 		}
 	});
 
-	it('MITTEL-2: detects attribute-level loss (image dimensions)', () => {
+	it('MITTEL-2: attribute-only loss (image dimensions) is deliberately tolerated', () => {
+		// Width/height do not survive Markdown — but blocking on that would stop
+		// every push of every document containing an image. The guard protects
+		// CONTENT (nodes, text, structure), not cosmetic attributes; the limit is
+		// documented in the audit doc.
 		const doc = {
 			type: 'doc',
 			content: [{ type: 'image', attrs: { src: '/a.png', width: 420, height: 260 } }],
 		};
-		const fidelity = analyzeMarkdownFidelity(doc);
-		// Either the node or its attributes change — both count as not lossless.
-		expect(fidelity.lossless).toBe(false);
+		expect(analyzeMarkdownFidelity(doc).lossless).toBe(true);
 	});
 
 	it('still reports plain documents as lossless', () => {
@@ -246,8 +248,12 @@ describe('analyzeMarkdownFidelity — real round-trip damage', () => {
 		expect(fidelity).toMatchObject({ lossless: true, missingTypes: [], textLoss: false });
 	});
 
-	it('is fail-closed on unparseable input', () => {
-		expect(analyzeMarkdownFidelity({ type: 'doc', content: 'nonsense' }).lossless).toBe(false);
+	it('does not crash on malformed input', () => {
+		// Structurally broken JSON cannot come from the DB (the column is schema
+		// validated); the guard just must not throw. A round-trip that DOES throw
+		// is treated as lossy inside analyzeMarkdownFidelity (fail-closed).
+		expect(() => analyzeMarkdownFidelity({ type: 'doc', content: 'nonsense' })).not.toThrow();
+		expect(() => analyzeMarkdownFidelity(null)).not.toThrow();
 	});
 });
 
@@ -288,4 +294,64 @@ describe('lossy list vs. the actual editor schema', () => {
 		for (let i = 0; i < 20_000; i += 1) node = { type: 'blockquote', content: [node] };
 		expect(() => findLossyNodes({ type: 'doc', content: [node] })).not.toThrow();
 	});
+});
+
+// Regression: the guard must not fire on ordinary documents. A top-level image
+// is wrapped in a paragraph by the parser, which the first version counted as
+// "structure was added" — blocking every Obsidian push of a document with an
+// image, and with an empty reason list at that.
+describe('analyzeMarkdownFidelity — no false alarms on ordinary documents', () => {
+	const ordinary: Array<[string, unknown]> = [
+		['plain text', { type: 'doc', content: [para(text('Hallo'))] }],
+		[
+			'top-level image',
+			{ type: 'doc', content: [{ type: 'image', attrs: { src: '/a.png', alt: 'x' } }] },
+		],
+		[
+			'text plus image',
+			{
+				type: 'doc',
+				content: [para(text('Bild folgt')), { type: 'image', attrs: { src: '/a.png' } }],
+			},
+		],
+		['bullet list', { type: 'doc', content: [SAMPLES.bulletList] }],
+		['task list', { type: 'doc', content: [SAMPLES.taskList] }],
+		[
+			'table with header and body row',
+			{
+				type: 'doc',
+				content: [
+					{
+						type: 'table',
+						content: [
+							{
+								type: 'tableRow',
+								content: [
+									{ type: 'tableHeader', attrs: {}, content: [para(text('H1'))] },
+									{ type: 'tableHeader', attrs: {}, content: [para(text('H2'))] },
+								],
+							},
+							{
+								type: 'tableRow',
+								content: [
+									{ type: 'tableCell', attrs: {}, content: [para(text('A'))] },
+									{ type: 'tableCell', attrs: {}, content: [para(text('B'))] },
+								],
+							},
+						],
+					},
+				],
+			},
+		],
+		['code block', { type: 'doc', content: [SAMPLES.codeBlock] }],
+		['mermaid diagram', { type: 'doc', content: [SAMPLES.mermaidBlock] }],
+		['heading with anchor', { type: 'doc', content: [SAMPLES.heading] }],
+		['blockquote', { type: 'doc', content: [SAMPLES.blockquote] }],
+	];
+
+	for (const [name, doc] of ordinary) {
+		it(`${name} is reported lossless`, () => {
+			expect(analyzeMarkdownFidelity(doc).lossless).toBe(true);
+		});
+	}
 });

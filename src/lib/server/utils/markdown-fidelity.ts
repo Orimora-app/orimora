@@ -110,6 +110,24 @@ export interface MarkdownFidelity {
  *
  * Best effort by design: a broken round-trip counts as lossy, never as safe.
  */
+/**
+ * Types whose appearance signals that plain prose was reinterpreted as
+ * structure. Deliberately excludes `paragraph`/`text`, which the parser adds as
+ * pure wrapping.
+ */
+const MEANINGFUL_STRUCTURE: ReadonlySet<string> = new Set([
+	'heading',
+	'bulletList',
+	'orderedList',
+	'taskList',
+	'blockquote',
+	'codeBlock',
+	'table',
+	'horizontalRule',
+	'image',
+	'mermaidBlock',
+]);
+
 export function analyzeMarkdownFidelity(content: unknown): MarkdownFidelity {
 	const missingTypes = findLossyNodes(content);
 	if (!content || typeof content !== 'object') {
@@ -128,7 +146,13 @@ export function analyzeMarkdownFidelity(content: unknown): MarkdownFidelity {
 		if ((after.get(type) ?? 0) < count) missingTypes.push(type);
 	}
 	const textLoss = plainText(content) !== plainText(roundTripped);
-	const structureAdded = [...after].some(([type, count]) => count > (before.get(type) ?? 0));
+	// Structure GAINED means prose was reinterpreted ("# note" becoming a
+	// heading). Only count types that carry meaning — a `paragraph` appearing is
+	// harmless ProseMirror wrapping (a top-level image is always wrapped), and
+	// counting it blocked every document that merely contains an image.
+	const structureAdded = [...after].some(
+		([type, count]) => MEANINGFUL_STRUCTURE.has(type) && count > (before.get(type) ?? 0)
+	);
 	const unique = [...new Set(missingTypes)].sort();
 	return {
 		lossless: unique.length === 0 && !textLoss && !structureAdded,
