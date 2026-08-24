@@ -58,7 +58,7 @@ import {
 	type AccessMap,
 } from '$lib/server/services/api-key-access';
 import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
-import { analyzeMarkdownFidelity, lossyReplaceMessage } from './markdown-fidelity';
+import { analyzeMarkdownFidelity, lossyReplaceMessage } from '$lib/server/utils/markdown-fidelity';
 import {
 	jsonText,
 	toolError,

@@ -7,7 +7,7 @@ import {
 	analyzeMarkdownFidelity,
 	findLossyNodes,
 	isMarkdownLossless,
-} from './markdown-fidelity';
+} from '$lib/server/utils/markdown-fidelity';
 
 const para = (...content: unknown[]) => ({ type: 'paragraph', content });
 const text = (value: string, marks?: unknown[]) => ({

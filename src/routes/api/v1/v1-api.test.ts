@@ -465,4 +465,93 @@ describe('REST /api/v1 (integration)', () => {
 		});
 		expect((await getDocument(getEv)).status).toBe(200);
 	});
+
+	// The Obsidian push writes Markdown through this route on every sync. Our
+	// Markdown dialect is narrower than the editor schema, so an unguarded
+	// replace silently destroyed callouts/formulas/comments (same damage the
+	// MCP tools were fixed for).
+	describe('PATCH text: Markdown fidelity guard', () => {
+		async function createDocWithCallout(db: ReturnType<typeof getDb>): Promise<string> {
+			const ev = await createApiRequestEventAsync({
+				db,
+				user: userRow,
+				method: 'POST',
+				path: '/api/v1/documents',
+				authBearer: token,
+				body: {
+					title: 'Guarded doc',
+					collectionId,
+					content: {
+						type: 'doc',
+						content: [
+							{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }] },
+							{
+								type: 'callout',
+								attrs: { type: 'info' },
+								content: [
+									{
+										type: 'paragraph',
+										content: [{ type: 'text', text: 'Hinweis' }],
+									},
+								],
+							},
+						],
+					},
+					publish: false,
+				},
+			});
+			const res = await postDocuments(ev);
+			const body = (await res.json()) as { data: { id: string } };
+			return body.data.id;
+		}
+
+		async function patchBody(
+			db: ReturnType<typeof getDb>,
+			id: string,
+			payload: Record<string, unknown>
+		) {
+			const ev = await createApiRequestEventAsync({
+				db,
+				user: userRow,
+				method: 'PATCH',
+				path: `/api/v1/documents/${id}`,
+				params: { id },
+				authBearer: token,
+				body: payload,
+			});
+			return patchDocument(ev);
+		}
+
+		it('refuses a Markdown replace that would destroy content', async () => {
+			const db = getDb();
+			const id = await createDocWithCallout(db);
+
+			const res = await patchBody(db, id, { text: '# Alles neu' });
+			expect(res.status).toBe(409);
+			const body = (await res.json()) as { code: string; unsupportedInMarkdown: string[] };
+			expect(body.code).toBe('LOSSY_MARKDOWN_REPLACE');
+			expect(body.unsupportedInMarkdown).toContain('callout');
+
+			// Document untouched.
+			const getEv = await createApiRequestEventAsync({
+				db,
+				user: userRow,
+				method: 'GET',
+				path: `/api/v1/documents/${id}`,
+				params: { id },
+				authBearer: token,
+			});
+			const after = (await (await getDocument(getEv)).json()) as {
+				data: { content: unknown };
+			};
+			expect(JSON.stringify(after.data.content)).toContain('callout');
+		});
+
+		// NOTE: the "force / content passes" cases cannot run here — an actual body
+		// write goes through the Body-Command Port, which needs a live Hocuspocus
+		// authority this suite does not provide (that is why the lifecycle test
+		// above only patches metadata). The guard CONDITION itself is unit-tested
+		// in utils/markdown-fidelity.test.ts, and the equivalent force path is
+		// covered end-to-end for the MCP tools in mcp/mcp-write-guards.test.ts.
+	});
 });

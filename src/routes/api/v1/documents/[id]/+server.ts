@@ -28,6 +28,7 @@ import {
 	dispatchDocumentPublishedNotifications,
 } from '$lib/server/services/notify';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
+import { analyzeMarkdownFidelity } from '$lib/server/utils/markdown-fidelity';
 import { replaceDocumentBody, type DocJson } from '$lib/server/collaboration/document-body-service';
 import { hasScope } from '$lib/server/services/api-keys';
 import {
@@ -44,6 +45,11 @@ const UpdateSchema = z.object({
 	published: z.boolean().optional(),
 	/** Flat tag names to set on the document (create-or-reuse, unrestricted only). */
 	tags: z.array(z.string()).max(100).optional(),
+	/**
+	 * Accept a lossy Markdown body replace (see the guard below). Only relevant
+	 * together with `text`; `content` (ProseMirror JSON) is never lossy.
+	 */
+	force: z.boolean().optional(),
 });
 
 const restError = (message: string, status = 400) => json({ error: message }, { status });
@@ -100,7 +106,7 @@ export const PATCH: RequestHandler = async (event) => {
 	const parsed = UpdateSchema.safeParse(body);
 	if (!parsed.success) return restError(parsed.error.issues[0]?.message ?? 'Validation error');
 
-	const { title, content, text, published, tags: tagNames } = parsed.data;
+	const { title, content, text, published, tags: tagNames, force } = parsed.data;
 	const id = event.params.id!;
 	const db = event.locals.db;
 
@@ -131,6 +137,27 @@ export const PATCH: RequestHandler = async (event) => {
 			: text !== undefined
 				? (markdownToTiptapJson(text) as DocJson)
 				: undefined;
+	// MCP-A applied to v1: `text` is Markdown, and our Markdown dialect is
+	// narrower than the editor schema — a full replace silently destroys
+	// callouts, formulas, comment anchors, mentions and embeds, and can even
+	// drop table cells. That is exactly what the Obsidian push does on every
+	// sync. Refuse unless the caller explicitly accepts the loss. `content`
+	// (ProseMirror JSON) carries the full structure and is never guarded.
+	if (text !== undefined && content === undefined && force !== true) {
+		const fidelity = analyzeMarkdownFidelity(existing.content);
+		if (!fidelity.lossless) {
+			return json(
+				{
+					error: 'Markdown replace would destroy content this document holds',
+					code: 'LOSSY_MARKDOWN_REPLACE',
+					unsupportedInMarkdown: fidelity.missingTypes,
+					textWouldBeLost: fidelity.textLoss,
+					hint: 'Send `content` (ProseMirror JSON) to keep everything, or set `force: true` to accept the loss.',
+				},
+				{ status: 409 }
+			);
+		}
+	}
 	if (bodyContent !== undefined) {
 		try {
 			const result = await replaceDocumentBody(db, actor, id, bodyContent);
