@@ -175,14 +175,11 @@ export async function createDocument(db: Db, input: CreateDocumentInput) {
 }
 
 /**
- * Updates document settings (fullWidth, publishedAt, …) and increments the
- * revision counter. ADR 0003 § 7 — Service is the single authoritative
- * permission gate (capability + ACL + owner-bypass via `assertResourceAccess`).
- *
- * Use the dedicated `togglePublish` for publish toggles when you want the
- * "if-published-then-unpublish" semantics; `updateDocument` accepts an explicit
- * `publishedAt` and is the right call for the v1 PATCH `published` boolean
- * (which sends `Date | null` directly).
+ * Updates document settings (fullWidth, publishedAt, …) and bumps `revision`.
+ * ADR 0003 § 7 — the service is the authoritative permission gate (capability +
+ * ACL + owner-bypass via `assertResourceAccess`). For publish toggles with
+ * "if-published-then-unpublish" semantics use `togglePublish`; this one takes an
+ * explicit `publishedAt` (what the v1 PATCH `published` boolean sends).
  */
 export async function updateDocument(
 	db: Db,
@@ -224,10 +221,9 @@ export async function updateDocument(
  * Closes F-03-001 (cookie route bypass) and F-04-003 (v1 API bypass).
  */
 /**
- * Deterministic JSON serialisation with recursively sorted object keys — so two
- * structurally-equal ProseMirror documents compare equal regardless of key order
- * (jsonb returns sorted keys; the client object keeps insertion order). Used by
- * the N-3 content-equality gate in {@link saveDocumentContent}.
+ * Deterministic JSON with recursively sorted keys, so structurally-equal docs
+ * compare equal regardless of key order (jsonb sorts, the client does not).
+ * Used by the N-3 content-equality gate in {@link saveDocumentContent}.
  */
 function stableStringify(value: unknown): string {
 	if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -241,11 +237,10 @@ function stableStringify(value: unknown): string {
 }
 
 /**
- * Writes the projected body into `documents.content`/`text` — and nothing else
- * (no revision/snapshot/backlinks). The SINGLE writer of those columns (collab
- * store mirror, Body-Command Port, `saveDocumentContent` all route here), so
- * the projection never diverges through a second code path. Primitive params
- * keep this writer free of collaboration-layer type dependencies.
+ * Writes the projected body into `documents.content`/`text` — nothing else (no
+ * revision/snapshot/backlinks). The SINGLE writer of those columns (collab
+ * mirror, Body-Command Port and `saveDocumentContent` all route here), so the
+ * projection never diverges through a second path.
  */
 export async function persistContent(
 	db: Db,
@@ -253,17 +248,13 @@ export async function persistContent(
 	content: object,
 	text: string
 ): Promise<void> {
+	// MCP-C: `bodyVersion` is the one counter EVERY body write bumps (incl. the
+	// collab mirror, which deliberately leaves `revision` alone) — external
+	// writers use it as an optimistic-locking token.
+	const bodyVersion = sql`${documents.bodyVersion} + 1`;
 	await db
 		.update(documents)
-		.set({
-			content,
-			text,
-			updatedAt: new Date(),
-			// MCP-C: the one counter every body write increments — including the
-			// collab mirror, which deliberately leaves `revision` alone. External
-			// writers use it as an optimistic-locking token.
-			bodyVersion: sql`${documents.bodyVersion} + 1`,
-		})
+		.set({ content, text, updatedAt: new Date(), bodyVersion })
 		.where(and(eq(documents.id, id), isNull(documents.deletedAt)));
 	// TD-3: capture image srcs into the history-refs index (the GC keeps them
 	// alive for point-in-time restores). Here, at the single content writer, the

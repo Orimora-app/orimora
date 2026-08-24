@@ -46,6 +46,7 @@ describe.skipIf(!API_KEY)('MCP Server (Integration)', () => {
 		const names = tools.map((t) => t.name).sort();
 		expect(names).toEqual([
 			'append_to_document',
+			'assign_tags',
 			'copy_document',
 			'create_document',
 			'delete_document',
@@ -57,9 +58,12 @@ describe.skipIf(!API_KEY)('MCP Server (Integration)', () => {
 			'list_documents_updated_since',
 			'list_tags',
 			'move_document',
+			'patch_document',
 			'prepend_to_document',
 			'quick_capture',
 			'recent_activity',
+			'remove_tags',
+			'restore_document',
 			'search_documents',
 			'update_document',
 			'upload_image',

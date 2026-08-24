@@ -21,15 +21,7 @@ import { listDocuments, findDocument, countDocuments } from '$lib/server/service
 import { moveDocument } from '$lib/server/services/document-tree';
 import { copyDocument } from '$lib/server/services/document-copy';
 import { getDocumentBreadcrumb } from '$lib/server/services/document-breadcrumb';
-import {
-	DOCUMENT_IS_COLLABORATIVE,
-	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
-} from '$lib/server/collaboration/collab-state';
-import {
-	createGuardedLegacyBodyService,
-	type McpBodyService,
-	type BodyWriteOutcome,
-} from '$lib/server/mcp/body-service';
+import { createGuardedLegacyBodyService, type McpBodyService } from '$lib/server/mcp/body-service';
 import {
 	emitDocumentCreated,
 	emitDocumentContentUpdated,
@@ -65,12 +57,16 @@ import {
 	canWrite,
 	type AccessMap,
 } from '$lib/server/services/api-key-access';
-import {
-	markdownToTiptapJson,
-	tiptapJsonToMarkdown,
-	tiptapJsonToPlainText,
-} from '$lib/utils/markdown';
+import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
 import { findLossyNodes, lossyReplaceMessage } from './markdown-fidelity';
+import {
+	jsonText,
+	toolError,
+	bodyErrorEnvelope,
+	bodyVersionConflictEnvelope,
+} from './tool-envelopes';
+import { registerPatchDocumentTool } from './tools/patch-document';
+import { resolveDocumentBody } from './tool-inputs';
 import { logMcpMutation } from './audit-mcp';
 import { getCachedAccessMap } from './access-map-store';
 import {
@@ -82,81 +78,6 @@ import {
 } from '$lib/server/services/attachments';
 import { QuotaExceededError } from '$lib/server/services/storage-quota';
 import { SsrfError } from '$lib/server/utils/ssrf';
-
-function jsonText(data: unknown): { type: 'text'; text: string } {
-	return { type: 'text' as const, text: JSON.stringify(data, null, 2) };
-}
-
-/** Standard MCP tool-error envelope. */
-function toolError(text: string) {
-	return { content: [{ type: 'text' as const, text }], isError: true as const };
-}
-
-/**
- * Stage 0 guard envelope (audit/2026-06-27-mcp-collab-write-yjs-design.md):
- * external body write blocked on a collaboratively edited document. Mirrors the
- * machine-readable `{ status, code, message }` shape used by HEADING_NOT_FOUND.
- */
-function collaborativeToolError() {
-	return {
-		content: [
-			jsonText({
-				status: 'error',
-				code: DOCUMENT_IS_COLLABORATIVE,
-				message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
-			}),
-		],
-		isError: true as const,
-	};
-}
-
-/**
- * Maps a non-ok body-write outcome to its MCP error envelope; returns null on
- * success. Pure — callers fire their own update events after a null result.
- */
-function bodyErrorEnvelope(outcome: BodyWriteOutcome) {
-	switch (outcome.status) {
-		case 'ok':
-			return null;
-		case 'collaborative':
-			return collaborativeToolError();
-		case 'not_found':
-			return toolError('Document not found');
-		case 'heading_not_found':
-			return {
-				content: [
-					jsonText({
-						status: 'error',
-						code: 'HEADING_NOT_FOUND',
-						message:
-							'No heading found matching the requested text. Use append_to_document as a fallback, or check get_document for the exact heading text.',
-					}),
-				],
-				isError: true as const,
-			};
-	}
-}
-
-/**
- * Resolves Markdown (preferred) or plain-text input into the two storage columns
- * the editor expects: TipTap JSON `content` and plain `text`. If neither input is
- * given, returns `undefined` for both so the caller can decide the default.
- */
-function resolveDocumentBody(input: { markdown?: string; text?: string }): {
-	content: Record<string, unknown> | undefined;
-	text: string | undefined;
-} {
-	if (typeof input.markdown === 'string' && input.markdown.trim() !== '') {
-		const content = markdownToTiptapJson(input.markdown) as Record<string, unknown>;
-		const plain = tiptapJsonToPlainText(content);
-		return { content, text: plain };
-	}
-	if (typeof input.text === 'string' && input.text !== '') {
-		const content = markdownToTiptapJson(input.text) as Record<string, unknown>;
-		return { content, text: input.text };
-	}
-	return { content: undefined, text: undefined };
-}
 
 export interface McpServerContext {
 	server: McpServer;
@@ -405,8 +326,7 @@ export async function createMcpServer(
 			const markdown = doc.content
 				? tiptapJsonToMarkdown(doc.content as object)
 				: (doc.text ?? '');
-			// MCP-A: disclose what the Markdown above cannot represent, so a client
-			// knows a full-body replace would destroy it.
+			// MCP-A: what the Markdown above cannot represent (a replace would drop it).
 			const lossyNodes = findLossyNodes(doc.content);
 			return {
 				content: [
@@ -419,8 +339,7 @@ export async function createMcpServer(
 							markdownLossless: lossyNodes.length === 0,
 							unsupportedInMarkdown: lossyNodes,
 						},
-						// MCP-C: pass this back as expectedBodyVersion to detect
-						// concurrent body changes before overwriting them.
+						// MCP-C: pass back as expectedBodyVersion to detect concurrent changes.
 						bodyVersion: doc.bodyVersion,
 						collectionId: doc.collectionId,
 						collectionName: collection?.name ?? null,
@@ -1253,35 +1172,17 @@ export async function createMcpServer(
 
 			const body = resolveDocumentBody({ markdown, text });
 			// MCP-C: optimistic lock against the counter every write path bumps.
-			if (
-				expectedBodyVersion !== undefined &&
-				body.content !== undefined &&
-				existing.bodyVersion !== expectedBodyVersion
-			) {
-				return {
-					content: [
-						jsonText({
-							status: 'error',
-							code: 'BODY_VERSION_CONFLICT',
-							message:
-								'The document body changed since you read it. Re-read it with get_document and re-apply your change (patch_document avoids this class of conflict entirely).',
-							expectedBodyVersion,
-							actualBodyVersion: existing.bodyVersion,
-						}),
-					],
-					isError: true,
-				};
-			}
-			// MCP-A: a Markdown full-body replace silently drops every node type the
-			// Markdown dialect cannot express — and the client never saw them, because
-			// get_document serialises through the same dialect. Refuse unless forced.
+			const conflict =
+				body.content !== undefined
+					? bodyVersionConflictEnvelope(expectedBodyVersion, existing.bodyVersion)
+					: null;
+			if (conflict) return conflict;
+			// MCP-A: a Markdown replace drops every node the dialect cannot express —
+			// and the client never saw them (get_document uses the same dialect).
 			const lossyExisting =
 				body.content !== undefined ? findLossyNodes(existing.content) : [];
 			if (lossyExisting.length > 0 && force !== true) {
-				return {
-					content: [{ type: 'text' as const, text: lossyReplaceMessage(lossyExisting) }],
-					isError: true,
-				};
+				return toolError(lossyReplaceMessage(lossyExisting));
 			}
 			if (body.content !== undefined) {
 				const outcome = await bodyService.replace(actor, id, body.content);
@@ -1602,6 +1503,16 @@ export async function createMcpServer(
 			};
 		}
 	);
+
+	// MCP-B: the surgical write path lives in its own module (see tools/).
+	registerPatchDocumentTool(server, {
+		db,
+		auth,
+		actor,
+		bodyService,
+		requireScope,
+		loadWritableDocument,
+	});
 
 	server.registerTool(
 		'insert_after_heading',

@@ -34,6 +34,7 @@ import {
 import { logger } from '$lib/server/logger';
 import type { DocumentUpdateOrigin } from '$lib/server/db/schema';
 import { ValidationError } from '$lib/server/errors';
+import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, persistYState, type ProjectedBody } from './body-projection';
 
@@ -340,6 +341,29 @@ export function insertMarkdownAfterHeading(
 		actor,
 		documentId,
 		(current) => insertAfterHeadingContent(current, heading, chunk),
+		opts
+	);
+}
+
+/**
+ * MCP-B: replaces `oldStr` with `newStr` by anchor. The transform runs against
+ * the LIVE CRDT state, so it sees unsaved editor keystrokes too — a vanished
+ * anchor therefore means a real conflict, and the patch refuses rather than
+ * overwriting. Throws the `PatchAnchor*` errors from document-body-patch.
+ */
+export function patchDocumentBody(
+	db: DbOrTx,
+	actor: ServiceActor,
+	documentId: string,
+	oldStr: string,
+	newStr: string,
+	opts?: BodyCommandOptions & { replaceAll?: boolean }
+): Promise<ProjectedBody | null> {
+	return applyBodyCommand(
+		db,
+		actor,
+		documentId,
+		(current) => patchContent(current, oldStr, newStr, { replaceAll: opts?.replaceAll }),
 		opts
 	);
 }

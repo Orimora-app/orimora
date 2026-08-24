@@ -1,0 +1,123 @@
+/**
+ * Shared MCP tool-response envelopes.
+ *
+ * Extracted from server.ts so the tool bodies there stay readable (and the
+ * file-size ratchet stays honest). Pure functions — no db, no auth.
+ */
+import {
+	DOCUMENT_IS_COLLABORATIVE,
+	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+} from '$lib/server/collaboration/collab-state';
+import type { BodyWriteOutcome } from './body-service';
+
+export function jsonText(data: unknown): { type: 'text'; text: string } {
+	return { type: 'text' as const, text: JSON.stringify(data, null, 2) };
+}
+
+/** Standard MCP tool-error envelope. */
+export function toolError(text: string) {
+	return { content: [{ type: 'text' as const, text }], isError: true as const };
+}
+
+/**
+ * Stage 0 guard envelope (audit/2026-06-27-mcp-collab-write-yjs-design.md):
+ * external body write blocked on a collaboratively edited document. Mirrors the
+ * machine-readable `{ status, code, message }` shape used by HEADING_NOT_FOUND.
+ */
+export function collaborativeToolError() {
+	return {
+		content: [
+			jsonText({
+				status: 'error',
+				code: DOCUMENT_IS_COLLABORATIVE,
+				message: DOCUMENT_IS_COLLABORATIVE_MESSAGE,
+			}),
+		],
+		isError: true as const,
+	};
+}
+
+/**
+ * Maps a non-ok body-write outcome to its MCP error envelope; returns null on
+ * success. Pure — callers fire their own update events after a null result.
+ */
+export function bodyErrorEnvelope(outcome: BodyWriteOutcome) {
+	switch (outcome.status) {
+		case 'ok':
+			return null;
+		case 'collaborative':
+			return collaborativeToolError();
+		case 'not_found':
+			return toolError('Document not found');
+		case 'heading_not_found':
+			return {
+				content: [
+					jsonText({
+						status: 'error',
+						code: 'HEADING_NOT_FOUND',
+						message:
+							'No heading found matching the requested text. Use append_to_document as a fallback, or check get_document for the exact heading text.',
+					}),
+				],
+				isError: true as const,
+			};
+		// MCP-B: anchored-patch outcomes. Each message names the next step so a
+		// client does not fall back to a destructive full replace.
+		case 'anchor_not_found':
+			return {
+				content: [
+					jsonText({
+						status: 'error',
+						code: 'ANCHOR_NOT_FOUND',
+						message:
+							'The text you wanted to replace is no longer in the document — someone changed that passage. Re-read it with get_document and patch against the current wording; do NOT fall back to a full replace.',
+					}),
+				],
+				isError: true as const,
+			};
+		case 'anchor_ambiguous':
+			return {
+				content: [
+					jsonText({
+						status: 'error',
+						code: 'ANCHOR_AMBIGUOUS',
+						matches: outcome.matches,
+						message: `The anchor appears ${outcome.matches} times. Extend oldStr with surrounding context so it is unique, or set replaceAll to change every occurrence.`,
+					}),
+				],
+				isError: true as const,
+			};
+		case 'anchor_unsafe':
+			return {
+				content: [
+					jsonText({
+						status: 'error',
+						code: 'ANCHOR_UNSAFE',
+						message: outcome.reason,
+					}),
+				],
+				isError: true as const,
+			};
+	}
+}
+
+/**
+ * MCP-C: optimistic-lock refusal. Returns null when the caller passed no
+ * expectation or it still matches, so call sites stay a single `if`.
+ */
+export function bodyVersionConflictEnvelope(expected: number | undefined, actual: number) {
+	if (expected === undefined || expected === actual) return null;
+	return {
+		content: [
+			jsonText({
+				status: 'error',
+				code: 'BODY_VERSION_CONFLICT',
+				message:
+					'The document body changed since you read it. Re-read it with get_document and re-apply your change (patch_document avoids this class of conflict entirely).',
+				expectedBodyVersion: expected,
+				actualBodyVersion: actual,
+			}),
+		],
+		isError: true as const,
+	};
+}

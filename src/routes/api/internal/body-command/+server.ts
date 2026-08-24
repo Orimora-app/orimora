@@ -38,11 +38,15 @@ import { documentContentUnknownSchema } from '$lib/server/schemas/documents';
 const jsonError = (status: number, message: string) => json({ error: message }, { status });
 
 const CommandSchema = z.object({
-	op: z.enum(['replace', 'append', 'prepend', 'insert_after_heading']),
+	op: z.enum(['replace', 'append', 'prepend', 'insert_after_heading', 'patch']),
 	documentId: z.string().uuid(),
 	content: documentContentUnknownSchema.optional(),
 	markdown: z.string().max(2_000_000).optional(),
 	heading: z.string().max(2_000).optional(),
+	// MCP-B: anchored patch. Bounded like the other body inputs (M-2).
+	oldStr: z.string().min(1).max(100_000).optional(),
+	newStr: z.string().max(2_000_000).optional(),
+	replaceAll: z.boolean().optional(),
 });
 
 export const POST: RequestHandler = async (event) => {
@@ -66,7 +70,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!parsed.success) {
 		return jsonError(400, parsed.error.issues[0]?.message ?? 'Validation error');
 	}
-	const { op, documentId, content, markdown, heading } = parsed.data;
+	const { op, documentId, content, markdown, heading, oldStr, newStr, replaceAll } = parsed.data;
 
 	// Per-resource accessMap gate (the key's collection restriction).
 	const existing = await findDocument(db, documentId, user.teamId);
@@ -104,6 +108,14 @@ export const POST: RequestHandler = async (event) => {
 					return jsonError(400, 'markdown is required for prepend');
 				outcome = await bodyService.prepend(actor, documentId, markdown);
 				break;
+			case 'patch':
+				if (oldStr === undefined || newStr === undefined) {
+					return jsonError(400, 'oldStr and newStr are required for patch');
+				}
+				outcome = await bodyService.patch(actor, documentId, oldStr, newStr, {
+					replaceAll,
+				});
+				break;
 			case 'insert_after_heading':
 				if (markdown === undefined || heading === undefined) {
 					return jsonError(
@@ -126,7 +138,9 @@ export const POST: RequestHandler = async (event) => {
 			emitDocumentContentUpdated(db, user.teamId, user.id, documentId);
 			await dispatchDocumentUpdatedForActor(db, actor, documentId, true);
 		}
-		return json({ status: outcome.status });
+		// The whole outcome, not just the status: MCP-B's anchor failures carry
+		// `matches` / `reason` that the remote transport surfaces to the caller.
+		return json(outcome);
 	} catch (err) {
 		const denied = mapAppError(err, event);
 		if (denied) return jsonError(denied.status, denied.message);

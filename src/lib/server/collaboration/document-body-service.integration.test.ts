@@ -8,6 +8,7 @@ import {
 } from './document-body-service';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
+import { patchDocumentBody } from './document-body-service';
 import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
 import { tiptapJsonToPlainText } from '$lib/utils/markdown';
 import { documents, yjsDocuments } from '../db/schema';
@@ -194,5 +195,81 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		} finally {
 			await live.disconnect();
 		}
+	});
+
+	// MCP-B: the surgical path must go through the CRDT like every other body
+	// command — and must not disturb anything outside the anchor.
+	it('patches by anchor through the CRDT and leaves other nodes untouched', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Patch target',
+			content: {
+				type: 'doc',
+				content: [
+					p('Der alte Satz.'),
+					{
+						type: 'callout',
+						attrs: { variant: 'info' },
+						content: [p('Hinweis bleibt')],
+					},
+					{ type: 'mermaidBlock', attrs: { source: 'flowchart LR\n A-->B' } },
+				],
+			},
+		});
+
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+		const projected = await patchDocumentBody(
+			db,
+			actor,
+			created.id,
+			'Der alte Satz.',
+			'Der neue Satz.',
+			{ server }
+		);
+		expect(projected).not.toBeNull();
+
+		const row = takeFirst(
+			await db
+				.select({ content: documents.content, bodyVersion: documents.bodyVersion })
+				.from(documents)
+				.where(eq(documents.id, created.id))
+		);
+		const content = row.content as { content: Array<Record<string, unknown>> };
+		// The patched paragraph changed …
+		expect(JSON.stringify(content.content[0])).toContain('Der neue Satz.');
+		// … and the Markdown-lossy neighbours survived the round-trip-free path.
+		expect(content.content[1]?.type).toBe('callout');
+		expect(content.content[2]?.type).toBe('mermaidBlock');
+		expect(JSON.stringify(content.content[2])).toContain('flowchart LR');
+		expect(row.bodyVersion).toBeGreaterThan(0);
+	});
+
+	it('refuses a vanished anchor instead of overwriting (conflict detection)', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Anchor conflict',
+			content: doc(p('Aktueller Text')),
+		});
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+
+		await expect(
+			patchDocumentBody(db, actor, created.id, 'Veralteter Text', 'x', { server })
+		).rejects.toThrow(/anchor text was not found/i);
+
+		const row = takeFirst(
+			await db
+				.select({ content: documents.content })
+				.from(documents)
+				.where(eq(documents.id, created.id))
+		);
+		expect(JSON.stringify(row.content)).toContain('Aktueller Text');
 	});
 });

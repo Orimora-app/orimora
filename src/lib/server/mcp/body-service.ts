@@ -23,9 +23,16 @@ import {
 	appendMarkdownToBody,
 	prependMarkdownToBody,
 	insertMarkdownAfterHeading,
+	patchDocumentBody,
 	HeadingNotFoundError,
 	type DocJson,
 } from '$lib/server/collaboration/document-body-service';
+import {
+	patchContent,
+	PatchAnchorAmbiguousError,
+	PatchAnchorNotFoundError,
+	PatchAnchorUnsafeError,
+} from '$lib/server/collaboration/document-body-patch';
 import {
 	markdownToTiptapJson,
 	tiptapJsonToMarkdown,
@@ -37,7 +44,23 @@ export type BodyWriteOutcome =
 	| { status: 'ok' }
 	| { status: 'not_found' }
 	| { status: 'collaborative' }
-	| { status: 'heading_not_found' };
+	| { status: 'heading_not_found' }
+	/** MCP-B: the anchor is gone — the passage changed since the caller read it. */
+	| { status: 'anchor_not_found' }
+	/** MCP-B: the anchor is not unique; the caller must add context. */
+	| { status: 'anchor_ambiguous'; matches: number }
+	/** MCP-B: applying it would destroy content (spans math/mention or partial blocks). */
+	| { status: 'anchor_unsafe'; reason: string };
+
+/** Maps the patch transform's errors to their transport-neutral outcome. */
+export function patchErrorOutcome(err: unknown): BodyWriteOutcome | null {
+	if (err instanceof PatchAnchorNotFoundError) return { status: 'anchor_not_found' };
+	if (err instanceof PatchAnchorAmbiguousError)
+		return { status: 'anchor_ambiguous', matches: err.matches };
+	if (err instanceof PatchAnchorUnsafeError)
+		return { status: 'anchor_unsafe', reason: err.message };
+	return null;
+}
 
 export interface McpBodyService {
 	replace(actor: ServiceActor, id: string, content: DocJson): Promise<BodyWriteOutcome>;
@@ -48,6 +71,13 @@ export interface McpBodyService {
 		id: string,
 		heading: string,
 		markdown: string
+	): Promise<BodyWriteOutcome>;
+	patch(
+		actor: ServiceActor,
+		id: string,
+		oldStr: string,
+		newStr: string,
+		opts?: { replaceAll?: boolean }
 	): Promise<BodyWriteOutcome>;
 }
 
@@ -91,6 +121,19 @@ export function createInProcessBodyService(db: DbOrTx, opts?: { server?: Server 
 				return r ? OK : NOT_FOUND;
 			} catch (err) {
 				if (err instanceof HeadingNotFoundError) return { status: 'heading_not_found' };
+				throw err;
+			}
+		},
+		async patch(actor, id, oldStr, newStr, opts) {
+			try {
+				const r = await patchDocumentBody(db, actor, id, oldStr, newStr, {
+					...portOpts,
+					replaceAll: opts?.replaceAll,
+				});
+				return r ? OK : NOT_FOUND;
+			} catch (err) {
+				const outcome = patchErrorOutcome(err);
+				if (outcome) return outcome;
 				throw err;
 			}
 		},
@@ -190,6 +233,27 @@ export function createGuardedLegacyBodyService(db: DbOrTx): McpBodyService {
 				insertAfterHeadingMarkdown(current, heading, markdown)
 			);
 		},
+		/**
+		 * MCP-B without the CRDT: patches the stored ProseMirror JSON directly —
+		 * still structural (never a Markdown round-trip of the existing body), and
+		 * still refused for collaboratively edited documents.
+		 */
+		async patch(actor, id, oldStr, newStr, opts) {
+			if (await hasCollabState(db, id)) return COLLABORATIVE;
+			const doc = await findDocument(db, id, actor.teamId);
+			if (!doc) return NOT_FOUND;
+			const current = (doc.content ?? { type: 'doc', content: [] }) as DocJson;
+			try {
+				const next = patchContent(current, oldStr, newStr, {
+					replaceAll: opts?.replaceAll,
+				});
+				return writeFull(actor, id, next);
+			} catch (err) {
+				const outcome = patchErrorOutcome(err);
+				if (outcome) return outcome;
+				throw err;
+			}
+		},
 	};
 }
 
@@ -205,9 +269,16 @@ export function createRemoteBodyService(opts: { apiUrl: string; apiKey: string }
 	const endpoint = `${opts.apiUrl.replace(/\/+$/, '')}/api/internal/body-command`;
 
 	async function call(
-		op: 'replace' | 'append' | 'prepend' | 'insert_after_heading',
+		op: 'replace' | 'append' | 'prepend' | 'insert_after_heading' | 'patch',
 		documentId: string,
-		payload: { content?: DocJson; markdown?: string; heading?: string }
+		payload: {
+			content?: DocJson;
+			markdown?: string;
+			heading?: string;
+			oldStr?: string;
+			newStr?: string;
+			replaceAll?: boolean;
+		}
 	): Promise<BodyWriteOutcome> {
 		const res = await fetch(endpoint, {
 			method: 'POST',
@@ -225,13 +296,22 @@ export function createRemoteBodyService(opts: { apiUrl: string; apiKey: string }
 				`body-command '${op}' rejected (${res.status})${detail ? `: ${detail}` : ''}`
 			);
 		}
-		const data = (await res.json()) as { status?: BodyWriteOutcome['status'] };
+		const data = (await res.json()) as {
+			status?: BodyWriteOutcome['status'];
+			matches?: number;
+			reason?: string;
+		};
 		switch (data.status) {
 			case 'ok':
 			case 'not_found':
 			case 'collaborative':
 			case 'heading_not_found':
+			case 'anchor_not_found':
 				return { status: data.status };
+			case 'anchor_ambiguous':
+				return { status: 'anchor_ambiguous', matches: data.matches ?? 0 };
+			case 'anchor_unsafe':
+				return { status: 'anchor_unsafe', reason: data.reason ?? 'unsafe anchor' };
 			default:
 				throw new Error(
 					`body-command '${op}' returned an unexpected status: ${data.status}`
@@ -245,5 +325,7 @@ export function createRemoteBodyService(opts: { apiUrl: string; apiKey: string }
 		prepend: (_actor, id, markdown) => call('prepend', id, { markdown }),
 		insertAfterHeading: (_actor, id, heading, markdown) =>
 			call('insert_after_heading', id, { heading, markdown }),
+		patch: (_actor, id, oldStr, newStr, opts) =>
+			call('patch', id, { oldStr, newStr, replaceAll: opts?.replaceAll }),
 	};
 }
