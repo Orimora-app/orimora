@@ -70,6 +70,7 @@ import {
 	tiptapJsonToMarkdown,
 	tiptapJsonToPlainText,
 } from '$lib/utils/markdown';
+import { findLossyNodes, lossyReplaceMessage } from './markdown-fidelity';
 import { logMcpMutation } from './audit-mcp';
 import { getCachedAccessMap } from './access-map-store';
 import {
@@ -404,6 +405,9 @@ export async function createMcpServer(
 			const markdown = doc.content
 				? tiptapJsonToMarkdown(doc.content as object)
 				: (doc.text ?? '');
+			// MCP-A: disclose what the Markdown above cannot represent, so a client
+			// knows a full-body replace would destroy it.
+			const lossyNodes = findLossyNodes(doc.content);
 			return {
 				content: [
 					jsonText({
@@ -411,6 +415,10 @@ export async function createMcpServer(
 						title: doc.title,
 						emoji: doc.emoji,
 						markdown,
+						bodyFidelity: {
+							markdownLossless: lossyNodes.length === 0,
+							unsupportedInMarkdown: lossyNodes,
+						},
 						collectionId: doc.collectionId,
 						collectionName: collection?.name ?? null,
 						canWrite: canWrite(access),
@@ -1191,9 +1199,15 @@ export async function createMcpServer(
 					.optional()
 					.describe('Set to true to publish, false to unpublish'),
 				fullWidth: z.boolean().optional().describe('Enable full-width layout'),
+				force: z
+					.boolean()
+					.optional()
+					.describe(
+						'Accept a lossy body replace. Without it the server refuses to overwrite a body holding content Markdown cannot represent (callouts, math, comment anchors, mentions, embeds, underline).'
+					),
 			}),
 		},
-		async ({ id, title, emoji, markdown, text, publish, fullWidth }) => {
+		async ({ id, title, emoji, markdown, text, publish, fullWidth, force }) => {
 			requireScope('write');
 			const am = await getAccessMap();
 
@@ -1217,6 +1231,17 @@ export async function createMcpServer(
 			}
 
 			const body = resolveDocumentBody({ markdown, text });
+			// MCP-A: a Markdown full-body replace silently drops every node type the
+			// Markdown dialect cannot express — and the client never saw them, because
+			// get_document serialises through the same dialect. Refuse unless forced.
+			const lossyExisting =
+				body.content !== undefined ? findLossyNodes(existing.content) : [];
+			if (lossyExisting.length > 0 && force !== true) {
+				return {
+					content: [{ type: 'text' as const, text: lossyReplaceMessage(lossyExisting) }],
+					isError: true,
+				};
+			}
 			if (body.content !== undefined) {
 				const outcome = await bodyService.replace(actor, id, body.content);
 				const err = bodyErrorEnvelope(outcome);
@@ -1273,6 +1298,8 @@ export async function createMcpServer(
 					bodyChanged: body.content !== undefined || body.text !== undefined,
 					metaChanged: hasMetaChanges,
 					publish: publish ?? null,
+					// MCP-A: record when a forced replace knowingly discarded nodes.
+					forcedLossyReplace: lossyExisting.length > 0 ? lossyExisting : null,
 				},
 			});
 
