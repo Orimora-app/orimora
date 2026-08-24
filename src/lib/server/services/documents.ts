@@ -255,7 +255,15 @@ export async function persistContent(
 ): Promise<void> {
 	await db
 		.update(documents)
-		.set({ content, text, updatedAt: new Date() })
+		.set({
+			content,
+			text,
+			updatedAt: new Date(),
+			// MCP-C: the one counter every body write increments — including the
+			// collab mirror, which deliberately leaves `revision` alone. External
+			// writers use it as an optimistic-locking token.
+			bodyVersion: sql`${documents.bodyVersion} + 1`,
+		})
 		.where(and(eq(documents.id, id), isNull(documents.deletedAt)));
 	// TD-3: capture image srcs into the history-refs index (the GC keeps them
 	// alive for point-in-time restores). Here, at the single content writer, the

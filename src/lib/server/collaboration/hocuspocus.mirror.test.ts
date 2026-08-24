@@ -102,4 +102,35 @@ describe('mirrorYStateToDocumentContent (C2)', () => {
 		expect(json).toContain('keep me');
 		expect(json).not.toContain('should not land');
 	});
+
+	// MCP-C: the mirror must bump `body_version` (the counter external writers
+	// use as an optimistic-locking token) while still leaving `revision` alone —
+	// that one stays owned by explicit saves, to avoid backlink/revision churn.
+	it('bumps bodyVersion but not revision', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Body version',
+			content: simpleDoc('start'),
+		});
+
+		const [before] = await db
+			.select({ revision: documents.revision, bodyVersion: documents.bodyVersion })
+			.from(documents)
+			.where(eq(documents.id, doc.id));
+
+		const ydoc = await ydocFrom(simpleDoc('edited in the editor'));
+		await mirrorYStateToDocumentContent(db, doc.id, ydoc);
+		ydoc.destroy();
+
+		const [after] = await db
+			.select({ revision: documents.revision, bodyVersion: documents.bodyVersion })
+			.from(documents)
+			.where(eq(documents.id, doc.id));
+
+		expect(after?.bodyVersion).toBe((before?.bodyVersion ?? 0) + 1);
+		expect(after?.revision).toBe(before?.revision);
+	});
 });

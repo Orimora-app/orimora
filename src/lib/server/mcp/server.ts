@@ -419,6 +419,9 @@ export async function createMcpServer(
 							markdownLossless: lossyNodes.length === 0,
 							unsupportedInMarkdown: lossyNodes,
 						},
+						// MCP-C: pass this back as expectedBodyVersion to detect
+						// concurrent body changes before overwriting them.
+						bodyVersion: doc.bodyVersion,
 						collectionId: doc.collectionId,
 						collectionName: collection?.name ?? null,
 						canWrite: canWrite(access),
@@ -1205,9 +1208,27 @@ export async function createMcpServer(
 					.describe(
 						'Accept a lossy body replace. Without it the server refuses to overwrite a body holding content Markdown cannot represent (callouts, math, comment anchors, mentions, embeds, underline).'
 					),
+				expectedBodyVersion: z
+					.number()
+					.int()
+					.min(0)
+					.optional()
+					.describe(
+						'Optimistic lock: the bodyVersion from your last get_document. The write is rejected if the body changed since. Best effort — editor keystrokes reach the counter after a short debounce (2-10s).'
+					),
 			}),
 		},
-		async ({ id, title, emoji, markdown, text, publish, fullWidth, force }) => {
+		async ({
+			id,
+			title,
+			emoji,
+			markdown,
+			text,
+			publish,
+			fullWidth,
+			force,
+			expectedBodyVersion,
+		}) => {
 			requireScope('write');
 			const am = await getAccessMap();
 
@@ -1231,6 +1252,26 @@ export async function createMcpServer(
 			}
 
 			const body = resolveDocumentBody({ markdown, text });
+			// MCP-C: optimistic lock against the counter every write path bumps.
+			if (
+				expectedBodyVersion !== undefined &&
+				body.content !== undefined &&
+				existing.bodyVersion !== expectedBodyVersion
+			) {
+				return {
+					content: [
+						jsonText({
+							status: 'error',
+							code: 'BODY_VERSION_CONFLICT',
+							message:
+								'The document body changed since you read it. Re-read it with get_document and re-apply your change (patch_document avoids this class of conflict entirely).',
+							expectedBodyVersion,
+							actualBodyVersion: existing.bodyVersion,
+						}),
+					],
+					isError: true,
+				};
+			}
 			// MCP-A: a Markdown full-body replace silently drops every node type the
 			// Markdown dialect cannot express — and the client never saw them, because
 			// get_document serialises through the same dialect. Refuse unless forced.
@@ -1313,6 +1354,7 @@ export async function createMcpServer(
 						publishedAt: updated.publishedAt?.toISOString() ?? null,
 						updatedAt: updated.updatedAt.toISOString(),
 						revision: updated.revision,
+						bodyVersion: updated.bodyVersion,
 					}),
 				],
 			};

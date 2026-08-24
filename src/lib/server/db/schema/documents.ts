@@ -39,6 +39,13 @@ export const documents = pgTable(
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 		revision: integer('revision').notNull().default(0),
+		/**
+		 * MCP-C: counts EVERY body change, including collaborative editor writes
+		 * (bumped in `persistContent`, the single content writer). `revision`
+		 * above deliberately ignores the collab mirror, so it cannot serve as an
+		 * optimistic-locking token for external writers — this can.
+		 */
+		bodyVersion: integer('body_version').notNull().default(0),
 		sortOrder: doublePrecision('sort_order').notNull().default(0),
 		fullWidth: boolean('full_width').notNull().default(false),
 		/** Human-readable collaborative ID, e.g. DOC-42. Unique per team. */

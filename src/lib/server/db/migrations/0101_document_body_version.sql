@@ -1,0 +1,12 @@
+-- MCP-C: a body-change counter that EVERY write path increments.
+--
+-- `documents.revision` is bumped only by `recordContentUpdate` — the collab
+-- mirror deliberately skips it to avoid revision/backlink churn on every store
+-- debounce. Consequence: while a human edits in the editor, `revision` stays
+-- put, so it cannot be used as an optimistic-locking token by external writers.
+--
+-- `body_version` is incremented inside `persistContent`, the single content
+-- writer all three paths funnel through (collab mirror, Body-Command Port,
+-- saveDocumentContent). Additive with a default, so existing rows start at 0
+-- and a code rollback simply leaves the column unused.
+ALTER TABLE "documents" ADD COLUMN IF NOT EXISTS "body_version" integer DEFAULT 0 NOT NULL;

@@ -446,6 +446,7 @@ export async function findDocument(db: Db, id: string, teamId: string) {
 			archivedAt: documents.archivedAt,
 			deletedAt: documents.deletedAt,
 			revision: documents.revision,
+			bodyVersion: documents.bodyVersion,
 			sortOrder: documents.sortOrder,
 			fullWidth: documents.fullWidth,
 			collaborativeId: documents.collaborativeId,
