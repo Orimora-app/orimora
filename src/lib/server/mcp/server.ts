@@ -58,7 +58,7 @@ import {
 	type AccessMap,
 } from '$lib/server/services/api-key-access';
 import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
-import { findLossyNodes, lossyReplaceMessage } from './markdown-fidelity';
+import { analyzeMarkdownFidelity, lossyReplaceMessage } from './markdown-fidelity';
 import {
 	jsonText,
 	toolError,
@@ -326,8 +326,8 @@ export async function createMcpServer(
 			const markdown = doc.content
 				? tiptapJsonToMarkdown(doc.content as object)
 				: (doc.text ?? '');
-			// MCP-A: what the Markdown above cannot represent (a replace would drop it).
-			const lossyNodes = findLossyNodes(doc.content);
+			// MCP-A: measure what a Markdown replace would actually destroy.
+			const fidelity = analyzeMarkdownFidelity(doc.content);
 			return {
 				content: [
 					jsonText({
@@ -336,8 +336,9 @@ export async function createMcpServer(
 						emoji: doc.emoji,
 						markdown,
 						bodyFidelity: {
-							markdownLossless: lossyNodes.length === 0,
-							unsupportedInMarkdown: lossyNodes,
+							markdownLossless: fidelity.lossless,
+							unsupportedInMarkdown: fidelity.missingTypes,
+							textWouldBeLost: fidelity.textLoss,
 						},
 						// MCP-C: pass back as expectedBodyVersion to detect concurrent changes.
 						bodyVersion: doc.bodyVersion,
@@ -641,6 +642,13 @@ export async function createMcpServer(
 			}
 
 			const body = resolveDocumentBody({ markdown, text });
+			// A body parameter that resolves to nothing (whitespace-only) used to
+			// return success without writing OR checking anything (critic L-2).
+			if ((markdown !== undefined || text !== undefined) && body.content === undefined) {
+				return toolError(
+					'The provided body is empty. Pass real Markdown, or omit markdown/text to change metadata only.'
+				);
+			}
 
 			const doc = await createDocument(db, {
 				title,
@@ -1133,7 +1141,7 @@ export async function createMcpServer(
 					.min(0)
 					.optional()
 					.describe(
-						'Optimistic lock: the bodyVersion from your last get_document. The write is rejected if the body changed since. Best effort — editor keystrokes reach the counter after a short debounce (2-10s).'
+						'Optimistic lock for BODY writes only (metadata-only updates ignore it): the bodyVersion from your last get_document. The write is rejected if the body changed since. Best effort — editor keystrokes reach the counter after a short debounce (2-10s).'
 					),
 			}),
 		},
@@ -1171,18 +1179,29 @@ export async function createMcpServer(
 			}
 
 			const body = resolveDocumentBody({ markdown, text });
+			// A body parameter that resolves to nothing (whitespace-only) used to
+			// return success without writing OR checking anything (critic L-2).
+			if ((markdown !== undefined || text !== undefined) && body.content === undefined) {
+				return toolError(
+					'The provided body is empty. Pass real Markdown, or omit markdown/text to change metadata only.'
+				);
+			}
 			// MCP-C: optimistic lock against the counter every write path bumps.
 			const conflict =
 				body.content !== undefined
 					? bodyVersionConflictEnvelope(expectedBodyVersion, existing.bodyVersion)
 					: null;
 			if (conflict) return conflict;
-			// MCP-A: a Markdown replace drops every node the dialect cannot express —
-			// and the client never saw them (get_document uses the same dialect).
-			const lossyExisting =
-				body.content !== undefined ? findLossyNodes(existing.content) : [];
-			if (lossyExisting.length > 0 && force !== true) {
-				return toolError(lossyReplaceMessage(lossyExisting));
+			// MCP-A: a Markdown replace destroys whatever the dialect cannot carry —
+			// invisible to the client, because get_document uses the same dialect.
+			// Measured on the CURRENT body (which the debounced mirror may trail by
+			// a few seconds — the anchored patch_document has no such window).
+			const fidelity =
+				body.content !== undefined
+					? analyzeMarkdownFidelity(existing.content)
+					: { lossless: true, missingTypes: [] as string[], textLoss: false };
+			if (!fidelity.lossless && force !== true) {
+				return toolError(lossyReplaceMessage(fidelity));
 			}
 			if (body.content !== undefined) {
 				const outcome = await bodyService.replace(actor, id, body.content);
@@ -1240,8 +1259,8 @@ export async function createMcpServer(
 					bodyChanged: body.content !== undefined || body.text !== undefined,
 					metaChanged: hasMetaChanges,
 					publish: publish ?? null,
-					// MCP-A: record when a forced replace knowingly discarded nodes.
-					forcedLossyReplace: lossyExisting.length > 0 ? lossyExisting : null,
+					// MCP-A: record when a forced replace knowingly discarded content.
+					forcedLossyReplace: fidelity.lossless ? null : fidelity.missingTypes,
 				},
 			});
 

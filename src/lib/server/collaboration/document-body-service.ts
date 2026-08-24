@@ -147,6 +147,11 @@ export function applyContentToYDoc(
 	let pmNode;
 	try {
 		pmNode = schema.nodeFromJSON(next);
+		// nodeFromJSON builds the node but does NOT verify content expressions
+		// (it uses `create`, not `createChecked`) — an empty doc or a block in the
+		// wrong place would pass and reach the CRDT. `check()` closes that gap so
+		// a bad command stays a no-op (critic MITTEL-3).
+		pmNode.check();
 	} catch (err) {
 		throw new ValidationError('Document content is not valid for the editor schema', {
 			cause: err,

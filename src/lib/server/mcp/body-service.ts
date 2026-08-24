@@ -18,6 +18,7 @@ import type { ServiceActor } from '$lib/server/services/access-control';
 import { saveDocumentContent } from '$lib/server/services/documents';
 import { findDocument } from '$lib/server/services/document-queries';
 import { hasCollabState } from '$lib/server/collaboration/collab-state';
+import { analyzeMarkdownFidelity } from './markdown-fidelity';
 import {
 	replaceDocumentBody,
 	appendMarkdownToBody,
@@ -50,7 +51,9 @@ export type BodyWriteOutcome =
 	/** MCP-B: the anchor is not unique; the caller must add context. */
 	| { status: 'anchor_ambiguous'; matches: number }
 	/** MCP-B: applying it would destroy content (spans math/mention or partial blocks). */
-	| { status: 'anchor_unsafe'; reason: string };
+	| { status: 'anchor_unsafe'; reason: string }
+	/** MCP-A: this transport would have to round-trip the body through Markdown. */
+	| { status: 'lossy_body'; types: string[] };
 
 /** Maps the patch transform's errors to their transport-neutral outcome. */
 export function patchErrorOutcome(err: unknown): BodyWriteOutcome | null {
@@ -206,6 +209,14 @@ export function createGuardedLegacyBodyService(db: DbOrTx): McpBodyService {
 		if (await hasCollabState(db, id)) return COLLABORATIVE;
 		const doc = await findDocument(db, id, actor.teamId);
 		if (!doc) return NOT_FOUND;
+		// MCP-A (critic MITTEL-3): this path round-trips the EXISTING body through
+		// Markdown, so appending to a document with callouts/math/comments would
+		// destroy them. The in-process Port never does this (it only parses the new
+		// chunk) — here we must refuse instead of losing content silently.
+		const fidelity = analyzeMarkdownFidelity(doc.content);
+		if (!fidelity.lossless) {
+			return { status: 'lossy_body', types: fidelity.missingTypes };
+		}
 		const next = transform(existingMarkdown(doc));
 		if (next === null) return { status: 'heading_not_found' };
 		return writeFull(actor, id, markdownToTiptapJson(next) as DocJson);
@@ -300,6 +311,7 @@ export function createRemoteBodyService(opts: { apiUrl: string; apiKey: string }
 			status?: BodyWriteOutcome['status'];
 			matches?: number;
 			reason?: string;
+			types?: string[];
 		};
 		switch (data.status) {
 			case 'ok':
@@ -308,6 +320,8 @@ export function createRemoteBodyService(opts: { apiUrl: string; apiKey: string }
 			case 'heading_not_found':
 			case 'anchor_not_found':
 				return { status: data.status };
+			case 'lossy_body':
+				return { status: 'lossy_body', types: data.types ?? [] };
 			case 'anchor_ambiguous':
 				return { status: 'anchor_ambiguous', matches: data.matches ?? 0 };
 			case 'anchor_unsafe':

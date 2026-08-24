@@ -12,6 +12,8 @@
  * Extend the Markdown serialiser and the test tells you to shrink this list.
  */
 
+import { markdownToTiptapJson, tiptapJsonToMarkdown } from '$lib/utils/markdown';
+
 /** Block/inline nodes that do not survive `tiptapJsonToMarkdown` → `markdownToTiptapJson`. */
 export const MARKDOWN_LOSSY_NODES = [
 	'blockEmbed',
@@ -33,6 +35,20 @@ interface JsonNode {
 	content?: unknown;
 }
 
+/** Iterative walk — deeply nested documents must not blow the stack (critic NIEDRIG-1). */
+function walkNodes(root: unknown, visit: (node: JsonNode) => void): void {
+	const stack: unknown[] = [root];
+	while (stack.length > 0) {
+		const node = stack.pop();
+		if (!node || typeof node !== 'object') continue;
+		const n = node as JsonNode;
+		visit(n);
+		if (Array.isArray(n.content)) {
+			for (let i = n.content.length - 1; i >= 0; i -= 1) stack.push(n.content[i]);
+		}
+	}
+}
+
 /**
  * Returns the sorted, de-duplicated names of Markdown-lossy nodes/marks present
  * in `content` (ProseMirror JSON). Empty ⇒ a Markdown round-trip is lossless.
@@ -41,9 +57,7 @@ interface JsonNode {
  */
 export function findLossyNodes(content: unknown): string[] {
 	const found = new Set<string>();
-	const walk = (node: unknown): void => {
-		if (!node || typeof node !== 'object') return;
-		const n = node as JsonNode;
+	walkNodes(content, (n) => {
 		if (typeof n.type === 'string' && LOSSY_NODE_SET.has(n.type)) found.add(n.type);
 		if (Array.isArray(n.marks)) {
 			for (const mark of n.marks) {
@@ -51,9 +65,7 @@ export function findLossyNodes(content: unknown): string[] {
 				if (typeof type === 'string' && LOSSY_MARK_SET.has(type)) found.add(type);
 			}
 		}
-		if (Array.isArray(n.content)) for (const child of n.content) walk(child);
-	};
-	walk(content);
+	});
 	return [...found].sort();
 }
 
@@ -66,10 +78,85 @@ export function isMarkdownLossless(content: unknown): boolean {
  * The refusal message for a lossy full-body replace. Written for an LLM client:
  * it names what would be destroyed and the two ways forward.
  */
-export function lossyReplaceMessage(lossy: string[]): string {
+export function lossyReplaceMessage(fidelity: MarkdownFidelity): string {
+	const what =
+		fidelity.missingTypes.length > 0
+			? `content Markdown cannot represent (${fidelity.missingTypes.join(', ')})`
+			: 'content that changes shape when parsed back from Markdown';
 	return [
-		`Refusing to replace the body: this document contains ${lossy.length} content type(s) that Markdown cannot represent — ${lossy.join(', ')}.`,
-		'A full Markdown replace would silently delete them (they are not visible in the Markdown you read either).',
+		`Refusing to replace the body: a Markdown round-trip of this document is lossy — it holds ${what}${fidelity.textLoss ? ', and visible text would be dropped' : ''}.`,
+		'You would not see the difference in the Markdown you read, so the loss would be silent.',
 		'Use patch_document for targeted changes, or pass force: true to accept the loss.',
 	].join(' ');
+}
+
+/** What a Markdown round-trip would do to a body. */
+export interface MarkdownFidelity {
+	/** True when the body survives `toMarkdown → fromMarkdown` unchanged. */
+	lossless: boolean;
+	/** Node/mark types that disappear (named for the caller's error message). */
+	missingTypes: string[];
+	/** True when visible TEXT would be lost — e.g. cells dropped by a colspan. */
+	textLoss: boolean;
+}
+
+/**
+ * Measures the real damage instead of trusting a hand-kept type list: runs the
+ * body through the actual round-trip and compares. This is what catches the
+ * cases a type list cannot see (critic HOCH-1) — merged table cells whose text
+ * vanishes, block content flattened inside a cell, attributes silently reset —
+ * as well as prose that would GAIN structure ("# note" becoming a heading).
+ *
+ * Best effort by design: a broken round-trip counts as lossy, never as safe.
+ */
+export function analyzeMarkdownFidelity(content: unknown): MarkdownFidelity {
+	const missingTypes = findLossyNodes(content);
+	if (!content || typeof content !== 'object') {
+		return { lossless: missingTypes.length === 0, missingTypes, textLoss: false };
+	}
+	let roundTripped: unknown;
+	try {
+		roundTripped = markdownToTiptapJson(tiptapJsonToMarkdown(content as object));
+	} catch {
+		// Cannot verify → treat as lossy (fail-closed).
+		return { lossless: false, missingTypes, textLoss: false };
+	}
+	const before = typeCounts(content);
+	const after = typeCounts(roundTripped);
+	for (const [type, count] of before) {
+		if ((after.get(type) ?? 0) < count) missingTypes.push(type);
+	}
+	const textLoss = plainText(content) !== plainText(roundTripped);
+	const structureAdded = [...after].some(([type, count]) => count > (before.get(type) ?? 0));
+	const unique = [...new Set(missingTypes)].sort();
+	return {
+		lossless: unique.length === 0 && !textLoss && !structureAdded,
+		missingTypes: unique,
+		textLoss,
+	};
+}
+
+/** Counts every node and mark type in a document. */
+function typeCounts(content: unknown): Map<string, number> {
+	const counts = new Map<string, number>();
+	const bump = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
+	walkNodes(content, (n) => {
+		if (typeof n.type === 'string') bump(n.type);
+		if (Array.isArray(n.marks)) {
+			for (const mark of n.marks) {
+				const type = (mark as JsonNode | null)?.type;
+				if (typeof type === 'string') bump(type);
+			}
+		}
+	});
+	return counts;
+}
+
+/** All text of a document, whitespace-normalised for comparison. */
+function plainText(content: unknown): string {
+	const parts: string[] = [];
+	walkNodes(content, (n) => {
+		if (typeof n.text === 'string') parts.push(n.text);
+	});
+	return parts.join(' ').replace(/\s+/g, ' ').trim();
 }

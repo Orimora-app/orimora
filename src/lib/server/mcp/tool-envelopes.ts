@@ -70,7 +70,7 @@ export function bodyErrorEnvelope(outcome: BodyWriteOutcome) {
 						status: 'error',
 						code: 'ANCHOR_NOT_FOUND',
 						message:
-							'The text you wanted to replace is no longer in the document — someone changed that passage. Re-read it with get_document and patch against the current wording; do NOT fall back to a full replace.',
+							'The anchor text was not found. Either the passage changed (re-read with get_document and patch against the current wording), or it is not anchorable: strip Markdown block syntax ("## ", "- ", "> ", table pipes), and note that text living only in attributes (mermaid source, formula LaTeX, image alt/URL) can never be anchored. Do NOT fall back to a full body replace.',
 					}),
 				],
 				isError: true as const,
@@ -83,6 +83,19 @@ export function bodyErrorEnvelope(outcome: BodyWriteOutcome) {
 						code: 'ANCHOR_AMBIGUOUS',
 						matches: outcome.matches,
 						message: `The anchor appears ${outcome.matches} times. Extend oldStr with surrounding context so it is unique, or set replaceAll to change every occurrence.`,
+					}),
+				],
+				isError: true as const,
+			};
+		case 'lossy_body':
+			return {
+				content: [
+					jsonText({
+						status: 'error',
+						code: 'LOSSY_BODY',
+						types: outcome.types,
+						message:
+							'This transport would have to rewrite the whole body through Markdown, which would destroy content it cannot represent. Connect the MCP server to the app URL (ORIMORA_API_URL) so writes go through the collaborative path, or edit this document in the app.',
 					}),
 				],
 				isError: true as const,

@@ -1,6 +1,6 @@
 # Anforderungsdokument: Partielle MCP-Bearbeitung + Verlustschutz (MCP-A/B/C)
 
-**Datum:** 2026-08-19 · **Status:** Sign-off erteilt, in Umsetzung · **Severity:** HIGH (stiller Datenverlust) + MEDIUM (Lost Update)
+**Datum:** 2026-08-19 · **Status:** Umgesetzt inkl. Tester-/Kritiker-Pass (Commits 62e54b1 A, abb58d5 C, 4373257 B, + Critic-Fix-Commit) · **Severity:** HIGH (stiller Datenverlust) + MEDIUM (Lost Update)
 **Auslöser:** Nutzer-Feedback über einen MCP-Client (Claude): Ein `update_document`-Vollpush mit
 veraltetem Kontext hat Zwischenstände überschrieben. Der Client schlug `patch_document`
 (old_str/new_str) + `expected_revision` vor. Die Voruntersuchung (2026-08-19) hat den Vorschlag
@@ -151,6 +151,68 @@ kollaborative Dokumente gesperrt.
   Editor sofort sichtbar (kein Überschreiben paralleler Änderungen).
 
 ---
+
+## 3a. Tester-/Kritiker-Ergebnis (drei unabhängige Prüfer, frischer Kontext, mit eigenen Testläufen)
+
+Die Prüfer haben nicht nur gelesen, sondern eigene Proben gegen die Implementierung
+gefahren. Vier HOCH-Findings — alle gefixt und mit Regressionstests gepinnt:
+
+**Aus AP-B (`patch_document`):**
+- **HOCH-1 (Datenverlust):** Der Cross-Block-Fall spliced Top-Level-Knoten, prüfte die
+  Deckung aber nur auf Textblock-Ebene. Ein Anker über zwei Listenpunkte löschte die
+  ganze Liste, über zwei Tabellenzellen die ganze Tabelle, über einen Callout-Absatz den
+  ganzen Callout. **Fix:** Die Deckung wird jetzt über die gesamte Top-Level-Spanne
+  geprüft — jeder betroffene Knoten muss vollständig im Anker liegen.
+- **HOCH-2 (Datenverlust):** Textlose Knoten (Formel, Diagramm, Bild, Trenner) sind in
+  der Textprojektion unsichtbar; zwei Absätze mit einer Formel dazwischen wirkten
+  benachbart, der Splice nahm die Formel mit. Besonders perfide, weil `get_document`
+  Block-Formeln gar nicht anzeigt. **Fix:** Eine Spanne, die einen Knoten ohne Text
+  enthält, wird verweigert.
+- Ebenfalls gefixt: hard breaks zählen jetzt als Zeilenumbruch (vorher unpatchbar +
+  Phantomtreffer), überlappende Vorkommen gelten als mehrdeutig, Anker dürfen keine
+  Emoji-Surrogatpaare zerschneiden, ein geleertes Dokument behält einen leeren Absatz,
+  und `applyContentToYDoc` prüft jetzt mit `check()` (nicht nur `nodeFromJSON`, das
+  Content-Expressions gar nicht validiert).
+
+**Aus AP-A (Verlustschutz):**
+- **HOCH-1 (Datenverlust):** Der Guard prüfte nur, ob bestimmte Node-TYPEN vorkommen.
+  Eine Tabelle mit verbundener Kopfzelle verlor beim Roundtrip eine ganze Zelle —
+  Guard sagte „lossless". **Fix:** `analyzeMarkdownFidelity` misst den echten Schaden
+  (Roundtrip + Typ-, Text- und Struktur-Vergleich) statt einer gepflegten Liste zu
+  vertrauen. Fängt damit auch Attributverluste (Bildmaße, Spaltenbreiten) und Prosa,
+  die beim Zurückparsen Struktur GEWINNT („# Notiz" wird zur Überschrift).
+- **HOCH-2 (angrenzender Prod-Bug, gefixt):** `getEditorSchema()` kannte `highlight`,
+  `subscript`, `superscript`, `headingId` und `footnote` nicht, obwohl der Editor sie
+  erzeugt und `utils/markdown.ts` sie parst. Folge: `nodeFromJSON` warf für solche
+  Dokumente — jeder Port-Write (MCP, REST v1, Checkpoint-Restore) wäre gescheitert und
+  der kollaborative Initial-State nicht baubar gewesen. **Fix:** Extensions ergänzt und
+  eine Schema-Drift-Wache als Test (`editor-schema.test.ts`) eingezogen.
+- **MITTEL (Datenverlust):** Der stdio-Legacy-Transport rundet bei `append`/`prepend`/
+  `insert_after_heading` den BESTEHENDEN Body durch Markdown — dort wären Callouts still
+  gestorben. **Fix:** Derselbe Fidelity-Guard sitzt jetzt davor (`LOSSY_BODY` mit
+  Hinweis auf `ORIMORA_API_URL`).
+- Rekursion in `findLossyNodes` iterativ (tiefe Dokumente warfen `RangeError`).
+
+**Aus AP-C (`bodyVersion`):** keine HOCH. Gefixt: `content`/`text` aus
+`UpdateDocumentInput` entfernt (hätte `persistContent` umgehen können — latentes Loch),
+Konflikt-Envelope konsolidiert, ein whitespace-only Body meldet keinen stillen Erfolg
+mehr, und die Parameter-Beschreibung sagt jetzt, dass der Lock nur für Body-Writes gilt.
+
+**Bewusst akzeptiert (dokumentiert statt gefixt):**
+- **TOCTOU bei `expectedBodyVersion`** (~25 ms Fenster, vom Prüfer reproduziert): Zwei
+  exakt gleichzeitige Writes können beide den Check passieren. Für das Zielproblem
+  (Minuten bis Tage alter Kontext) irrelevant; im In-Process-Pfad merged der CRDT
+  ohnehin statt zu überschreiben. Ein CAS im UPDATE wäre der harte Fix — bei Bedarf
+  nachrüstbar.
+- **Der Guard liest die debounced Projektion** (2–10 s), nicht den Live-CRDT. Ein gerade
+  im Editor entstandener Callout ist für ihn kurz unsichtbar. `patch_document` hat dieses
+  Fenster nicht.
+- Der Zähler zählt Store-Flushes, nicht semantische Änderungen (identischer Inhalt bumpt).
+
+**Offene Follow-ups (nicht in diesem Paket):** Der Obsidian-Push über `/api/v1` ist ein
+Markdown-Vollersatz mit demselben Schadensbild und bleibt ungeschützt (bewusstes
+Nicht-Ziel §2); abgelehnte Writes erzeugen keinen Audit-Eintrag; `bodyVersion` wird von
+v1-REST und der Cookie-Route nicht ausgegeben.
 
 ## 4. Testplan
 

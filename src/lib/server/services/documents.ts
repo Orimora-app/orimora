@@ -31,8 +31,9 @@ export interface UpdateDocumentInput {
 	title?: string;
 	/** `null` clears the stored emoji. */
 	emoji?: string | null;
-	content?: object;
-	text?: string;
+	// MCP-C: no `content`/`text` here — that would bypass `persistContent`
+	// (bodyVersion, image refs, backlinks, CRDT). Body writes go through
+	// saveDocumentContent or the Body-Command Port.
 	fullWidth?: boolean;
 	publishedAt?: Date | null;
 	// `lastModifiedById` is NOT caller-settable (D-2): updateDocument stamps it from

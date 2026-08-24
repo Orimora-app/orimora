@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { tiptapJsonToMarkdown, markdownToTiptapJson } from '$lib/utils/markdown';
+import { getEditorSchema } from '$lib/editor-schema';
 import {
 	MARKDOWN_LOSSY_MARKS,
 	MARKDOWN_LOSSY_NODES,
+	analyzeMarkdownFidelity,
 	findLossyNodes,
 	isMarkdownLossless,
 } from './markdown-fidelity';
@@ -175,5 +177,115 @@ describe('findLossyNodes', () => {
 		expect(findLossyNodes(null)).toEqual([]);
 		expect(findLossyNodes({ content: [null, 'x', { marks: [null] }] })).toEqual([]);
 		expect(findLossyNodes({ type: 'callout', content: 'not-an-array' })).toEqual(['callout']);
+	});
+});
+
+// Critic-pass regressions: a type list alone cannot see these.
+describe('analyzeMarkdownFidelity — real round-trip damage', () => {
+	it('HOCH-1: detects text dropped by a merged (colspan) table cell', () => {
+		const cell = (t: string, attrs: Record<string, unknown> = {}) => ({
+			type: 'tableCell',
+			attrs,
+			content: [para(text(t))],
+		});
+		const doc = {
+			type: 'doc',
+			content: [
+				{
+					type: 'table',
+					content: [
+						{
+							type: 'tableRow',
+							content: [
+								{
+									type: 'tableHeader',
+									attrs: { colspan: 2 },
+									content: [para(text('Quartal'))],
+								},
+							],
+						},
+						{ type: 'tableRow', content: [cell('Umsatz'), cell('1.200.000 EUR')] },
+					],
+				},
+			],
+		};
+		// The old type-only check saw nothing here.
+		expect(findLossyNodes(doc)).toEqual([]);
+		const fidelity = analyzeMarkdownFidelity(doc);
+		expect(fidelity.lossless).toBe(false);
+		expect(fidelity.textLoss).toBe(true);
+	});
+
+	it('MITTEL-1: detects prose that would GAIN structure on the way back', () => {
+		for (const prose of ['# nicht als Überschrift gemeint', '- kein Listenpunkt']) {
+			const doc = { type: 'doc', content: [para(text(prose))] };
+			expect(analyzeMarkdownFidelity(doc).lossless).toBe(false);
+		}
+	});
+
+	it('MITTEL-2: detects attribute-level loss (image dimensions)', () => {
+		const doc = {
+			type: 'doc',
+			content: [{ type: 'image', attrs: { src: '/a.png', width: 420, height: 260 } }],
+		};
+		const fidelity = analyzeMarkdownFidelity(doc);
+		// Either the node or its attributes change — both count as not lossless.
+		expect(fidelity.lossless).toBe(false);
+	});
+
+	it('still reports plain documents as lossless', () => {
+		const doc = {
+			type: 'doc',
+			content: [
+				{ type: 'heading', attrs: { level: 2, id: 'x' }, content: [text('Titel')] },
+				para(text('Ein ganz normaler Absatz.')),
+				{ type: 'bulletList', content: [{ type: 'listItem', content: [para(text('A'))] }] },
+			],
+		};
+		const fidelity = analyzeMarkdownFidelity(doc);
+		expect(fidelity).toMatchObject({ lossless: true, missingTypes: [], textLoss: false });
+	});
+
+	it('is fail-closed on unparseable input', () => {
+		expect(analyzeMarkdownFidelity({ type: 'doc', content: 'nonsense' }).lossless).toBe(false);
+	});
+});
+
+// NIEDRIG-2: the list must be checked against the SCHEMA, not just against itself.
+describe('lossy list vs. the actual editor schema', () => {
+	it('covers every schema node/mark that fails the round-trip', () => {
+		const schema = getEditorSchema();
+		const listed = new Set<string>([...MARKDOWN_LOSSY_NODES, ...MARKDOWN_LOSSY_MARKS]);
+		const untested = [...Object.keys(schema.nodes), ...Object.keys(schema.marks)].filter(
+			(type) => !SAMPLES[type] && !listed.has(type)
+		);
+		// Structural/leaf types without a standalone sample are covered via their
+		// parents (listItem/tableRow/…); everything else must have a sample.
+		const expectedWithoutSample = [
+			'doc',
+			'text',
+			'listItem',
+			'tableRow',
+			'tableCell',
+			'tableHeader',
+			'taskItem',
+			'hardBreak',
+			'paragraph',
+			'orderedList',
+			'footnote',
+			'footnoteReference',
+			'footnotes',
+			'highlight',
+			'subscript',
+			'superscript',
+			'headingId',
+		];
+		expect(untested.filter((t) => !expectedWithoutSample.includes(t))).toEqual([]);
+	});
+
+	it('deep documents do not blow the stack (iterative walk)', () => {
+		let node: Record<string, unknown> = { type: 'paragraph', content: [text('deep')] };
+		for (let i = 0; i < 20_000; i += 1) node = { type: 'blockquote', content: [node] };
+		expect(() => findLossyNodes({ type: 'doc', content: [node] })).not.toThrow();
 	});
 });

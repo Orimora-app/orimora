@@ -55,7 +55,7 @@ const serverLowlight = createLowlight(common);
  * editor-only nodes (Callout, Mention, BlockEmbed, Math, Comment) stay omitted —
  * they have no canonical Markdown form.
  */
-const serverExtensions = [
+export const serverExtensions = [
 	StarterKit.configure({ codeBlock: false, link: false, underline: false }),
 	Underline,
 	TaskList,

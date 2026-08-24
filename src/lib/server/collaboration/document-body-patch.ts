@@ -90,11 +90,19 @@ interface BlockRef {
 	start: number;
 }
 
-/** Text of a block: only real text leaves; other inline nodes are invisible to the anchor. */
+/**
+ * Text of a block. Hard breaks count as the newline they render as, so an
+ * anchor copied from Markdown spans them naturally (critic MITTEL-5); every
+ * other non-text leaf (math, mention) stays invisible and is protected by the
+ * span check in `replaceInBlock`.
+ */
+function leafText(node: PmNode): string {
+	if (typeof node.text === 'string') return node.text;
+	return node.type === 'hardBreak' ? '\n' : '';
+}
+
 function blockText(node: PmNode): string {
-	return nodes(node)
-		.map((c) => (typeof c.text === 'string' ? c.text : ''))
-		.join('');
+	return nodes(node).map(leafText).join('');
 }
 
 /** Collects every text block in document order with its top-level ancestor index. */
@@ -114,15 +122,15 @@ function collectBlocks(doc: DocJson): BlockRef[] {
 	return blocks;
 }
 
-/** All start offsets of `needle` in `haystack` (non-overlapping). */
-function findAll(haystack: string, needle: string): number[] {
+/** Start offsets of `needle`; `step` 1 counts overlapping candidates too. */
+function findAll(haystack: string, needle: string, overlapping = false): number[] {
 	const hits: number[] = [];
 	let from = 0;
 	for (;;) {
 		const at = haystack.indexOf(needle, from);
 		if (at === -1) return hits;
 		hits.push(at);
-		from = at + needle.length;
+		from = overlapping ? at + 1 : at + needle.length;
 	}
 }
 
@@ -150,8 +158,10 @@ function replaceInBlock(block: PmNode, from: number, to: number, newStr: string)
 	};
 
 	for (const child of nodes(block)) {
-		if (typeof child.text !== 'string') {
-			// Zero-width leaf (math, mention, hard break …).
+		const isHardBreak = child.type === 'hardBreak';
+		if (typeof child.text !== 'string' && !isHardBreak) {
+			// Zero-width leaf (math, mention …) — invisible to the anchor, so a
+			// match must never span it.
 			if (cursor > from && cursor < to) {
 				throw new PatchAnchorUnsafeError(
 					`The anchor spans a ${String(child.type ?? 'non-text')} node. Narrow the anchor so it only covers plain text.`
@@ -160,17 +170,24 @@ function replaceInBlock(block: PmNode, from: number, to: number, newStr: string)
 			out.push(child);
 			continue;
 		}
+		const value = isHardBreak ? '\n' : (child.text as string);
 		const start = cursor;
-		const end = cursor + child.text.length;
+		const end = cursor + value.length;
 		cursor = end;
 
 		if (end <= from || start >= to) {
 			out.push(child);
 			continue;
 		}
+		// A hard break inside the match is consumed with it (it IS one character
+		// of the anchor), so no partial coverage is possible.
+		if (isHardBreak) {
+			insertReplacement();
+			continue;
+		}
 		// Leading remainder before the match.
 		if (start < from) {
-			out.push({ ...child, text: child.text.slice(0, from - start) });
+			out.push({ ...child, text: value.slice(0, from - start) });
 		}
 		if (inheritedMarks === undefined && child.marks !== undefined) {
 			inheritedMarks = child.marks;
@@ -178,7 +195,7 @@ function replaceInBlock(block: PmNode, from: number, to: number, newStr: string)
 		insertReplacement();
 		// Trailing remainder after the match.
 		if (end > to) {
-			out.push({ ...child, text: child.text.slice(to - start) });
+			out.push({ ...child, text: value.slice(to - start) });
 		}
 	}
 	insertReplacement();
@@ -207,18 +224,45 @@ export function patchContent(
 	const next = clone(current);
 	const blocks = collectBlocks(next);
 	const projection = blocks.map((b) => b.text).join(BLOCK_SEPARATOR);
-	const hits = findAll(projection, oldStr);
-
-	if (hits.length === 0) throw new PatchAnchorNotFoundError(oldStr);
-	if (hits.length > 1 && opts.replaceAll !== true) {
-		throw new PatchAnchorAmbiguousError(oldStr, hits.length);
+	// Uniqueness is judged on OVERLAPPING candidates ("aa" in "aaa" is
+	// ambiguous, critic NIEDRIG-8); the actual replacement walks
+	// non-overlapping matches so nothing is replaced twice.
+	const candidates = findAll(projection, oldStr, true);
+	if (candidates.length === 0) throw new PatchAnchorNotFoundError(oldStr);
+	if (candidates.length > 1 && opts.replaceAll !== true) {
+		throw new PatchAnchorAmbiguousError(oldStr, candidates.length);
 	}
+	const hits = findAll(projection, oldStr);
+	for (const hit of hits) assertCodepointBoundaries(projection, hit, hit + oldStr.length);
 
 	// Apply back-to-front so earlier offsets stay valid.
 	for (const hit of [...hits].reverse()) {
 		applyOne(next, blocks, hit, hit + oldStr.length, newStr);
 	}
+	// The editor schema requires at least one block — deleting everything must
+	// leave an empty paragraph, not an invalid empty doc (critic MITTEL-3).
+	if (nodes(next as PmNode).length === 0) {
+		(next as PmNode).content = [{ type: 'paragraph' }];
+	}
 	return next;
+}
+
+/**
+ * Refuses an anchor that starts or ends inside a surrogate pair — slicing there
+ * would leave a lone surrogate in the stored text (critic NIEDRIG-9).
+ */
+function assertCodepointBoundaries(projection: string, from: number, to: number): void {
+	const splitsPair = (at: number): boolean => {
+		if (at <= 0 || at >= projection.length) return false;
+		const prev = projection.charCodeAt(at - 1);
+		const cur = projection.charCodeAt(at);
+		return prev >= 0xd800 && prev <= 0xdbff && cur >= 0xdc00 && cur <= 0xdfff;
+	};
+	if (splitsPair(from) || splitsPair(to)) {
+		throw new PatchAnchorUnsafeError(
+			'The anchor starts or ends inside a multi-byte character (emoji). Extend it to whole characters.'
+		);
+	}
 }
 
 function applyOne(
@@ -244,15 +288,33 @@ function applyOne(
 		return;
 	}
 
-	// Cross-block: replace whole top-level blocks, and only if the anchor covers
-	// them completely — a partial cover would silently drop the uncovered rest.
-	if (from !== startBlock.start || to !== endBlock.start + endBlock.text.length) {
-		throw new PatchAnchorUnsafeError(
-			'An anchor spanning multiple blocks must cover them completely — include the full text of the first and last block.'
-		);
-	}
+	// Cross-block: the replacement splices whole TOP-LEVEL nodes, so the anchor
+	// must cover every one of them completely. Two ways that could silently
+	// destroy content, both refused here (critic HOCH-1 / HOCH-2):
+	//   - a container (list, table, callout, quote) whose other text blocks lie
+	//     outside the anchor — splicing it would drop those too;
+	//   - a node WITHOUT text (formula, diagram, image, divider) inside the span:
+	//     it contributes nothing to the projection, so the anchor cannot mention
+	//     it — and get_document does not even render block math.
 	const topFrom = startBlock.topIndex;
 	const topTo = endBlock.topIndex;
+	const withText = new Set<number>();
+	for (const block of blocks) {
+		if (block.topIndex < topFrom || block.topIndex > topTo) continue;
+		withText.add(block.topIndex);
+		if (block.start < from || block.start + block.text.length > to) {
+			throw new PatchAnchorUnsafeError(
+				'The anchor only partially covers a block. When it spans block boundaries it must contain the FULL text of every affected block (including all list items, table cells or quote lines).'
+			);
+		}
+	}
+	for (let i = topFrom; i <= topTo; i += 1) {
+		if (!withText.has(i)) {
+			throw new PatchAnchorUnsafeError(
+				'The anchored range contains a block with no text (formula, diagram, image or divider) that the anchor cannot address. Patch the surrounding paragraphs one at a time.'
+			);
+		}
+	}
 	const replacement =
 		newStr.trim().length > 0 ? nodes(markdownToTiptapJson(newStr) as PmNode) : [];
 	const content = nodes(doc as PmNode);

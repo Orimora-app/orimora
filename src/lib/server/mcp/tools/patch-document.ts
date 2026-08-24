@@ -16,7 +16,12 @@ import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
 import { emitDocumentContentUpdated } from '$lib/server/services/document-events';
 import type { McpBodyService } from '../body-service';
 import { logMcpMutation } from '../audit-mcp';
-import { jsonText, toolError, bodyErrorEnvelope } from '../tool-envelopes';
+import {
+	jsonText,
+	toolError,
+	bodyErrorEnvelope,
+	bodyVersionConflictEnvelope,
+} from '../tool-envelopes';
 
 /** Document shape the caller's `loadWritableDocument` returns on success. */
 interface WritableDocument {
@@ -59,13 +64,13 @@ export function registerPatchDocumentTool(server: McpServer, deps: PatchDocument
 					.min(1)
 					.max(100_000)
 					.describe(
-						'Exact existing text to replace. Plain text, not Markdown syntax: a heading "## Title" is anchored as "Title". Must be unique unless replaceAll is set. To change text across several blocks, include the FULL text of each affected block, separated by blank lines.'
+						'Exact existing text to replace — the PLAIN TEXT as it reads, without any Markdown block syntax: drop "## " from headings, "- " from list items, "> " from quotes, and the pipes from table rows. Must be unique unless replaceAll is set. To change text across several blocks, include the FULL text of every affected block separated by blank lines. Text that only lives in attributes (mermaid source, LaTeX of a formula, image alt/URL) cannot be anchored — use update_document for those.'
 					),
 				newStr: z
 					.string()
 					.max(2_000_000)
 					.describe(
-						'Replacement text. Empty string deletes the anchored passage. Within a single block this is inserted as plain text (inheriting the formatting at the anchor); when the anchor spans whole blocks it is parsed as Markdown.'
+						'Replacement text. Empty (or whitespace-only) deletes the anchored passage. Within a single block it is inserted as plain text and inherits the formatting at the anchor; when the anchor spans whole blocks it is parsed as Markdown.'
 					),
 				replaceAll: z
 					.boolean()
@@ -86,21 +91,8 @@ export function registerPatchDocumentTool(server: McpServer, deps: PatchDocument
 			const { doc, error } = await loadWritableDocument(id);
 			if (error) return { content: [error], isError: true };
 
-			if (expectedBodyVersion !== undefined && doc.bodyVersion !== expectedBodyVersion) {
-				return {
-					content: [
-						jsonText({
-							status: 'error',
-							code: 'BODY_VERSION_CONFLICT',
-							message:
-								'The document body changed since you read it. Re-read it with get_document and patch against the current wording.',
-							expectedBodyVersion,
-							actualBodyVersion: doc.bodyVersion,
-						}),
-					],
-					isError: true,
-				};
-			}
+			const conflict = bodyVersionConflictEnvelope(expectedBodyVersion, doc.bodyVersion);
+			if (conflict) return conflict;
 
 			const outcome = await bodyService.patch(actor, id, oldStr, newStr, { replaceAll });
 			const err = bodyErrorEnvelope(outcome);

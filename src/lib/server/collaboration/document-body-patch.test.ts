@@ -187,3 +187,113 @@ describe('patchContent — cross-block replacement', () => {
 		);
 	});
 });
+
+// Regression suite for the MCP-B critic pass. Every case here destroyed or
+// mis-reported content before the fix — they are the reason the cross-block
+// path now verifies coverage over the whole top-level span.
+describe('patchContent — critic regressions', () => {
+	const li = (...content: unknown[]) => ({ type: 'listItem', content });
+
+	it('HOCH-1: does not wipe the rest of a list when the anchor covers two items', () => {
+		const before = doc({
+			type: 'bulletList',
+			content: [1, 2, 3, 4, 5].map((n) => li(para(text(`Punkt ${n}`)))),
+		});
+		expect(() => patchContent(before, 'Punkt 1\n\nPunkt 2', 'zusammen')).toThrow(
+			PatchAnchorUnsafeError
+		);
+		expect(plain(before)).toContain('Punkt 5');
+	});
+
+	it('HOCH-1: does not wipe a table when the anchor covers two cells', () => {
+		const cell = (t: string) => ({ type: 'tableCell', attrs: {}, content: [para(text(t))] });
+		const before = doc({
+			type: 'table',
+			content: [
+				{ type: 'tableRow', content: [cell('A1'), cell('B1')] },
+				{ type: 'tableRow', content: [cell('A2'), cell('B2')] },
+			],
+		});
+		expect(() => patchContent(before, 'A1\n\nB1', 'X')).toThrow(PatchAnchorUnsafeError);
+	});
+
+	it('HOCH-1: does not swallow the rest of a callout', () => {
+		const before = doc(
+			{
+				type: 'callout',
+				attrs: { variant: 'info' },
+				content: [para(text('erste Zeile')), para(text('WICHTIG behalten'))],
+			},
+			para(text('danach'))
+		);
+		expect(() => patchContent(before, 'WICHTIG behalten\n\ndanach', 'X')).toThrow(
+			PatchAnchorUnsafeError
+		);
+		expect(plain(before)).toContain('erste Zeile');
+	});
+
+	it('HOCH-2: refuses to splice across a block that has no text (formula)', () => {
+		const before = doc(
+			para(text('Die Energie:')),
+			{ type: 'blockMath', attrs: { latex: 'E = mc^2' } },
+			para(text('Damit folgt der Rest.'))
+		);
+		// The projection hides the formula, so this anchor looks contiguous.
+		expect(() => patchContent(before, 'Die Energie:\n\nDamit folgt der Rest.', 'X')).toThrow(
+			PatchAnchorUnsafeError
+		);
+	});
+
+	it('HOCH-2: same protection for diagrams, images and dividers', () => {
+		for (const between of [
+			{ type: 'mermaidBlock', attrs: { source: 'flowchart LR\n A-->B' } },
+			{ type: 'image', attrs: { src: '/uploads/a.png' } },
+			{ type: 'horizontalRule' },
+		]) {
+			const before = doc(para(text('A')), between, para(text('B')));
+			expect(() => patchContent(before, 'A\n\nB', 'X')).toThrow(PatchAnchorUnsafeError);
+		}
+	});
+
+	it('still allows a genuine cross-block replace of fully covered top-level blocks', () => {
+		const before = doc(para(text('eins')), para(text('zwei')), para(text('drei')));
+		const after = patchContent(before, 'eins\n\nzwei', 'neu');
+		expect(plain(after)).toBe('neudrei');
+	});
+
+	it('MITTEL-5: hard breaks are part of the anchor text and can be replaced', () => {
+		const before = doc(para(text('Zeile eins'), { type: 'hardBreak' }, text('Zeile zwei')));
+		const after = patchContent(before, 'Zeile eins\nZeile zwei', 'Eine Zeile');
+		expect(plain(after)).toBe('Eine Zeile');
+		expect((after.content as any[])[0].content).toEqual([{ type: 'text', text: 'Eine Zeile' }]);
+	});
+
+	it('MITTEL-5: no phantom match across a hard break', () => {
+		const before = doc(para(text('Zeile eins'), { type: 'hardBreak' }, text('Zeile zwei')));
+		expect(() => patchContent(before, 'einsZeile', 'X')).toThrow(PatchAnchorNotFoundError);
+	});
+
+	it('MITTEL-3: emptying the document leaves a valid empty paragraph, not an empty doc', () => {
+		const before = doc(para(text('eins')), para(text('zwei')));
+		const after = patchContent(before, 'eins\n\nzwei', '');
+		expect(after.content).toEqual([{ type: 'paragraph' }]);
+	});
+
+	it('NIEDRIG-8: overlapping occurrences count as ambiguous', () => {
+		const before = doc(para(text('aaa')));
+		expect(() => patchContent(before, 'aa', 'b')).toThrow(PatchAnchorAmbiguousError);
+	});
+
+	it('NIEDRIG-9: refuses an anchor that splits a surrogate pair', () => {
+		const before = doc(para(text('x\u{1F468}y')));
+		expect(() => patchContent(before, '\ud83d', 'Z')).toThrow(PatchAnchorUnsafeError);
+		// The whole emoji is fine.
+		expect(plain(patchContent(before, '\u{1F468}', 'Z'))).toBe('xZy');
+	});
+
+	it('NIEDRIG-7: whitespace-only replacement deletes the span', () => {
+		const before = doc(para(text('eins')), para(text('zwei')), para(text('drei')));
+		const after = patchContent(before, 'eins\n\nzwei', '   ');
+		expect(plain(after)).toBe('drei');
+	});
+});
