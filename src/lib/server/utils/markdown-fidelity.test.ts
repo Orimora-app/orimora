@@ -124,22 +124,30 @@ describe('findLossyNodes', () => {
 		expect(isMarkdownLossless(doc)).toBe(true);
 	});
 
-	it('finds nested nodes and marks, sorted and de-duplicated', () => {
+	it('finds nested lossy marks, sorted and de-duplicated', () => {
+		// Since MD-1…MD-9 only comment anchors remain structurally lossy; callouts
+		// and math now round-trip, so they must NOT be reported here any more.
 		const doc = {
 			type: 'doc',
 			content: [
 				{
 					type: 'callout',
-					attrs: { variant: 'info' },
+					attrs: { type: 'info' },
 					content: [
-						para(text('a', [{ type: 'underline' }])),
+						para(text('a', [{ type: 'commentMark', attrs: { commentId: 'c1' } }])),
 						{ type: 'blockMath', attrs: { latex: 'x' } },
 					],
 				},
-				{ type: 'callout', attrs: { variant: 'warn' }, content: [para(text('b'))] },
+				{
+					type: 'callout',
+					attrs: { type: 'warning' },
+					content: [
+						para(text('b', [{ type: 'commentMark', attrs: { commentId: 'c2' } }])),
+					],
+				},
 			],
 		};
-		expect(findLossyNodes(doc)).toEqual(['blockMath', 'callout', 'underline']);
+		expect(findLossyNodes(doc)).toEqual(['commentMark']);
 		expect(isMarkdownLossless(doc)).toBe(false);
 	});
 
@@ -176,7 +184,13 @@ describe('findLossyNodes', () => {
 	it('tolerates malformed input', () => {
 		expect(findLossyNodes(null)).toEqual([]);
 		expect(findLossyNodes({ content: [null, 'x', { marks: [null] }] })).toEqual([]);
-		expect(findLossyNodes({ type: 'callout', content: 'not-an-array' })).toEqual(['callout']);
+		expect(
+			findLossyNodes({
+				type: 'paragraph',
+				marks: [{ type: 'commentMark' }],
+				content: 'not-an-array',
+			})
+		).toEqual(['commentMark']);
 	});
 });
 

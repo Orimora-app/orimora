@@ -17,12 +17,25 @@ import type { ValidatedApiKey } from '../services/api-keys';
 
 const para = (t: string) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
 
-/** Document body holding content Markdown cannot represent. */
+/**
+ * Body holding content Markdown cannot represent. Since MD-1…MD-9 callouts,
+ * math and mentions round-trip fine — a comment anchor is the remaining case
+ * (a position-bound id with no textual form).
+ */
 const bodyWithCallout = {
 	type: 'doc',
 	content: [
 		para('Ein normaler Absatz.'),
-		{ type: 'callout', attrs: { type: 'info' }, content: [para('Hinweisbox')] },
+		{
+			type: 'paragraph',
+			content: [
+				{
+					type: 'text',
+					text: 'kommentierte Stelle',
+					marks: [{ type: 'commentMark', attrs: { commentId: 'c-1' } }],
+				},
+			],
+		},
 	],
 };
 
@@ -82,13 +95,13 @@ describe('MCP write guards (real tool path)', () => {
 			})
 		);
 		expect(res.isError).toBe(true);
-		expect(res.text).toContain('callout');
+		expect(res.text).toContain('commentMark');
 
 		const [row] = await db
 			.select({ content: documents.content })
 			.from(documents)
 			.where(eq(documents.id, doc.id));
-		expect(JSON.stringify(row?.content)).toContain('callout');
+		expect(JSON.stringify(row?.content)).toContain('commentMark');
 	});
 
 	it('MCP-A: force lets the same call through', async () => {
@@ -106,7 +119,7 @@ describe('MCP write guards (real tool path)', () => {
 			.select({ content: documents.content })
 			.from(documents)
 			.where(eq(documents.id, doc.id));
-		expect(JSON.stringify(row?.content)).not.toContain('callout');
+		expect(JSON.stringify(row?.content)).not.toContain('commentMark');
 	});
 
 	it('MCP-A: get_document discloses the fidelity of the body', async () => {
@@ -119,7 +132,7 @@ describe('MCP write guards (real tool path)', () => {
 			bodyVersion: number;
 		};
 		expect(payload.bodyFidelity.markdownLossless).toBe(false);
-		expect(payload.bodyFidelity.unsupportedInMarkdown).toContain('callout');
+		expect(payload.bodyFidelity.unsupportedInMarkdown).toContain('commentMark');
 		expect(typeof payload.bodyVersion).toBe('number');
 	});
 

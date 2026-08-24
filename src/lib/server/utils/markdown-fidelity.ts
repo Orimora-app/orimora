@@ -14,17 +14,21 @@
 
 import { markdownToTiptapJson, tiptapJsonToMarkdown } from '$lib/utils/markdown';
 
-/** Block/inline nodes that do not survive `tiptapJsonToMarkdown` → `markdownToTiptapJson`. */
-export const MARKDOWN_LOSSY_NODES = [
-	'blockEmbed',
-	'blockMath',
-	'callout',
-	'inlineMath',
-	'mention',
-] as const;
+/**
+ * Block/inline nodes that do not survive `tiptapJsonToMarkdown` →
+ * `markdownToTiptapJson`. Emptied by MD-1…MD-9: callouts, math, mentions and
+ * embeds now round-trip through real Markdown syntax, so nothing is listed
+ * here any more. The self-validating test keeps this honest — an entry that
+ * survives the round-trip fails the suite.
+ */
+export const MARKDOWN_LOSSY_NODES = [] as const;
 
-/** Marks with no Markdown equivalent (comment anchors, underline). */
-export const MARKDOWN_LOSSY_MARKS = ['commentMark', 'underline'] as const;
+/**
+ * Marks with no Markdown equivalent. Only comment anchors remain: they are
+ * position-bound IDs with no textual representation (underline now round-trips
+ * as `<u>`).
+ */
+export const MARKDOWN_LOSSY_MARKS = ['commentMark'] as const;
 
 const LOSSY_NODE_SET: ReadonlySet<string> = new Set(MARKDOWN_LOSSY_NODES);
 const LOSSY_MARK_SET: ReadonlySet<string> = new Set(MARKDOWN_LOSSY_MARKS);

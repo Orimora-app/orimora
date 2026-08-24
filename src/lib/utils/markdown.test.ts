@@ -107,7 +107,9 @@ describe('markdownToTiptapJson — code blocks', () => {
 		const doc = markdownToTiptapJson('```\nconst x = 1;\n```') as PMNode;
 		const cb = findNode(doc, 'codeBlock');
 		expect(cb).toBeTruthy();
-		expect((cb?.content ?? [])[0]?.text).toBe('const x = 1;\n');
+		// No trailing newline: markdown-it appends one per fence, which used to
+		// grow the code block on every round-trip (see markdown-roundtrip.test.ts).
+		expect((cb?.content ?? [])[0]?.text).toBe('const x = 1;');
 	});
 
 	it('parses fenced code blocks with a language hint', () => {

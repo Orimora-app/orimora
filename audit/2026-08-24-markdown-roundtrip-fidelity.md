@@ -12,7 +12,7 @@ Baustelle-für-Baustelle.
 
 Im Serializer (`utils/markdown.ts`) existiert für `callout`, `blockMath`, `inlineMath` und
 `mention` **kein einziger `case`** — sie fallen in den Default-Zweig. Der Code sagt es selbst:
-*„Editor-only nodes … get a best-effort representation or are skipped."* Mermaid, Fußnoten und
+_„Editor-only nodes … get a best-effort representation or are skipped."_ Mermaid, Fußnoten und
 Task-Listen standen früher auf derselben Liste und überleben heute, weil jemand Serialisierung
 **und** Rück-Normalisierung gebaut hat (`normalizeMermaidBlocksInDom` & Co.). Das Bauprinzip
 existiert dreifach im Haus.
@@ -37,17 +37,17 @@ jede formatierte Tabelle blockieren.
 
 ## 2. Zielmatrix — was welche Syntax bekommt
 
-| # | Inhalt | Markdown-Syntax | Obsidian | Rückweg |
-| --- | --- | --- | --- | --- |
-| **MD-1** | Callout (`info/warning/danger/success/note`) | `> [!info]` + Zitatzeilen | **nativ** | Blockquote mit `[!typ]`-Präfix → Callout |
-| **MD-2** | Formelblock | `$$\nLaTeX\n$$` | **nativ** | Absatz, der nur aus `$$…$$` besteht |
-| **MD-3** | Inline-Formel | `$LaTeX$` | **nativ** | Textscan, konservativ (s. §3) |
-| **MD-4** | Unterstreichung | `<u>…</u>` (wird bereits geschrieben) | ja | Textscan → `underline`-Mark |
-| **MD-5** | Erwähnung | `[@Label](orimora:mention/ID)` | als Link | Link mit `orimora:mention/`-Ziel |
-| **MD-6** | Einbettung | `[Titel](URL "orimora:embed")` | als Link | Link mit Embed-Titel |
-| **MD-7** | Umbruch in Überschrift | Leerzeichen statt `  \n` | — | entfällt (Überschrift bleibt heil) |
-| **MD-8** | Bild im Listenpunkt | `- ![alt](url)` | ja | (Ursache erst zu klären) |
-| **MD-9** | Tabellen-Ausrichtung | `\|:---\|---:\|` | ja | `style=text-align` → `alignment` |
+| #        | Inhalt                                       | Markdown-Syntax                       | Obsidian  | Rückweg                                  |
+| -------- | -------------------------------------------- | ------------------------------------- | --------- | ---------------------------------------- |
+| **MD-1** | Callout (`info/warning/danger/success/note`) | `> [!info]` + Zitatzeilen             | **nativ** | Blockquote mit `[!typ]`-Präfix → Callout |
+| **MD-2** | Formelblock                                  | `$$\nLaTeX\n$$`                       | **nativ** | Absatz, der nur aus `$$…$$` besteht      |
+| **MD-3** | Inline-Formel                                | `$LaTeX$`                             | **nativ** | Textscan, konservativ (s. §3)            |
+| **MD-4** | Unterstreichung                              | `<u>…</u>` (wird bereits geschrieben) | ja        | Textscan → `underline`-Mark              |
+| **MD-5** | Erwähnung                                    | `[@Label](orimora:mention/ID)`        | als Link  | Link mit `orimora:mention/`-Ziel         |
+| **MD-6** | Einbettung                                   | `[Titel](URL "orimora:embed")`        | als Link  | Link mit Embed-Titel                     |
+| **MD-7** | Umbruch in Überschrift                       | Leerzeichen statt `  \n`              | —         | entfällt (Überschrift bleibt heil)       |
+| **MD-8** | Bild im Listenpunkt                          | `- ![alt](url)`                       | ja        | (Ursache erst zu klären)                 |
+| **MD-9** | Tabellen-Ausrichtung                         | `\|:---\|---:\|`                      | ja        | `style=text-align` → `alignment`         |
 
 **Bewusst verlustbehaftet (GFM kann es nicht):** Kommentar-Anker (IDs ohne Textentsprechung),
 verbundene Zellen (`colspan`/`rowspan`), Spaltenbreiten, Blockinhalt in Tabellenzellen,

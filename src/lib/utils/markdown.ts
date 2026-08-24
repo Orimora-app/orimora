@@ -9,6 +9,7 @@ import { getSchema } from '@tiptap/core';
 import type { Extensions } from '@tiptap/core';
 import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import { JSDOM } from 'jsdom';
+import { normalizeParsedMarkdownDom, MENTION_SCHEME, EMBED_MARKER } from './markdown-normalizers';
 import markdownit from 'markdown-it';
 // @ts-expect-error – markdown-it-task-lists ships no TypeScript declarations
 import taskLists from 'markdown-it-task-lists';
@@ -30,6 +31,10 @@ import Superscript from '@tiptap/extension-superscript';
 import { FootnoteExtension } from '$lib/components/editor/footnote-extension';
 import { HeadingId } from '$lib/components/editor/heading-id';
 import { MermaidBlock } from '$lib/components/editor/mermaid-block';
+import { Callout } from '$lib/components/editor/callout';
+import { BlockEmbed } from '$lib/components/editor/block-embed';
+import { Mathematics } from '@tiptap/extension-mathematics';
+import { Mention } from '@tiptap/extension-mention';
 import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
@@ -75,6 +80,13 @@ export const serverExtensions = [
 	// The browser-only node view (mermaid + DOMPurify) is never instantiated here —
 	// `getSchema` reads only the spec, so the server import stays safe.
 	MermaidBlock,
+	// MD-1/2/5/6: the round-trip schema must KNOW these nodes, otherwise the
+	// normalised DOM is parsed and then dropped again. Like MermaidBlock above,
+	// only the node spec is read here — no browser-only node view is created.
+	Callout,
+	Mathematics,
+	Mention,
+	BlockEmbed,
 	// Editor-Node-Parität Tier 1 (marks) — `<mark>`/`<sub>`/`<sup>` map 1:1 to these
 	// extensions' parseHTML, so no DOM normalization is needed (unlike footnotes).
 	Highlight,
@@ -110,126 +122,6 @@ export function markdownToHtmlFragment(markdown: string): string {
 	return serverMarkdownIt.render(markdown);
 }
 
-/**
- * Normalizes `markdown-it-task-lists` output to the DOM shape expected by
- * `@tiptap/extension-task-list` / `@tiptap/extension-task-item`.
- *
- * markdown-it-task-lists renders:
- *   <ul><li class="task-list-item"><input type="checkbox" checked?> text</li></ul>
- *
- * Tiptap TaskList/TaskItem expect:
- *   <ul data-type="taskList">
- *     <li data-type="taskItem" data-checked="true|false"><p>text</p></li>
- *   </ul>
- */
-function normalizeTaskListsInDom(root: Element): void {
-	const taskItems = Array.from(root.querySelectorAll('li.task-list-item'));
-	const parents = new Set<Element>();
-	for (const li of taskItems) {
-		const input = li.querySelector('input[type="checkbox"]');
-		const checked = input?.hasAttribute('checked') ?? false;
-		li.setAttribute('data-type', 'taskItem');
-		li.setAttribute('data-checked', String(checked));
-		li.classList.remove('task-list-item');
-		// Remove any label/checkbox markers — the content should be plain text/paragraph.
-		li.querySelectorAll('input[type="checkbox"]').forEach((el) => el.remove());
-		li.querySelectorAll('label').forEach((el) => {
-			// Unwrap: replace <label> with its children.
-			while (el.firstChild) el.parentNode?.insertBefore(el.firstChild, el);
-			el.remove();
-		});
-		if (li.parentElement) parents.add(li.parentElement);
-	}
-	for (const parent of parents) {
-		if (parent.tagName.toLowerCase() === 'ul') {
-			parent.setAttribute('data-type', 'taskList');
-		}
-	}
-}
-
-/**
- * Reshapes markdown-it-footnote's HTML into the editor's inline footnote node.
- *
- * markdown-it-footnote renders:
- *   …<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>…
- *   <hr class="footnotes-sep">
- *   <section class="footnotes"><ol class="footnotes-list">
- *     <li id="fn1" class="footnote-item"><p>Body. <a class="footnote-backref">↩︎</a></p></li>
- *   </ol></section>
- *
- * The editor stores a footnote as an inline atom carrying its (plain-text) body:
- *   <span data-type="footnote" data-content="Body."></span>
- *
- * So we (1) collect each definition's plain text keyed by its `fnN` id, (2) swap
- * every `<sup class="footnote-ref">` for the editor span with the matching body,
- * and (3) drop the trailing definition `<section>` + separator. Inline formatting
- * inside a footnote body is flattened to text — the editor footnote is plain-text
- * in v1, matching its own serializer.
- */
-function normalizeFootnotesInDom(root: Element): void {
-	const ownerDoc = root.ownerDocument;
-	if (!ownerDoc) return;
-
-	// 1. Definition bodies, keyed by the numeric part of the `fnN` id.
-	const bodies = new Map<string, string>();
-	const section = root.querySelector('section.footnotes');
-	if (section) {
-		for (const li of Array.from(section.querySelectorAll('li.footnote-item'))) {
-			const key = (li.getAttribute('id') ?? '').replace(/^fn/, '');
-			if (!key) continue;
-			// Drop the back-reference anchors before reading the text.
-			li.querySelectorAll('a.footnote-backref').forEach((a) => a.remove());
-			bodies.set(key, (li.textContent ?? '').replace(/\s+/g, ' ').trim());
-		}
-	}
-
-	// 2. Replace each reference with the editor's footnote span.
-	for (const sup of Array.from(root.querySelectorAll('sup.footnote-ref'))) {
-		const href = sup.querySelector('a[href^="#fn"]')?.getAttribute('href') ?? '';
-		const key = href.replace(/^#fn/, '').replace(/:\d+$/, '');
-		const span = ownerDoc.createElement('span');
-		span.setAttribute('data-type', 'footnote');
-		span.setAttribute('data-content', bodies.get(key) ?? '');
-		sup.replaceWith(span);
-	}
-
-	// 3. Remove the rendered definition list + separator — the bodies now live on
-	// the inline nodes, and the editor appends its own definitions on export.
-	section?.remove();
-	root.querySelectorAll('hr.footnotes-sep').forEach((hr) => hr.remove());
-}
-
-/**
- * Reshapes a ```mermaid fenced code block into the editor's MermaidBlock node.
- *
- * markdown-it renders a fenced ```mermaid as:
- *   <pre><code class="language-mermaid">SOURCE\n</code></pre>
- *
- * The editor stores a diagram as an atom div carrying its source:
- *   <div data-mermaid-block data-mermaid-source="SOURCE"></div>
- *
- * This is the server-side counterpart to AiPanel's `rewriteMermaidFences`, so a
- * ```mermaid block written via MCP (or any Markdown import) becomes a live diagram
- * node instead of a plain `language-mermaid` code block. Must run before
- * `PMDOMParser.parse` so CodeBlockLowlight never claims the `<pre>`.
- */
-function normalizeMermaidBlocksInDom(root: Element): void {
-	const ownerDoc = root.ownerDocument;
-	if (!ownerDoc) return;
-	const codes = Array.from(root.querySelectorAll('pre > code')).filter((c) =>
-		c.classList.contains('language-mermaid')
-	);
-	for (const code of codes) {
-		const pre = code.parentElement;
-		if (!pre) continue;
-		const source = (code.textContent ?? '').replace(/\n$/, '');
-		const div = ownerDoc.createElement('div');
-		div.setAttribute('data-mermaid-block', '');
-		div.setAttribute('data-mermaid-source', source);
-		pre.replaceWith(div);
-	}
-}
-
 function parseHtmlFragmentToDocJson(html: string, extensions: Extensions): object {
 	const schema = getSchema(extensions);
 	if (typeof window !== 'undefined' && window.DOMParser) {
@@ -237,15 +129,11 @@ function parseHtmlFragmentToDocJson(html: string, extensions: Extensions): objec
 			`<body>${html}</body>`,
 			'text/html'
 		).body;
-		normalizeTaskListsInDom(body);
-		normalizeFootnotesInDom(body);
-		normalizeMermaidBlocksInDom(body);
+		normalizeParsedMarkdownDom(body);
 		return PMDOMParser.fromSchema(schema).parse(body).toJSON();
 	}
 	const { window: w } = new JSDOM(`<body>${html}</body>`);
-	normalizeTaskListsInDom(w.document.body);
-	normalizeFootnotesInDom(w.document.body);
-	normalizeMermaidBlocksInDom(w.document.body);
+	normalizeParsedMarkdownDom(w.document.body);
 	return PMDOMParser.fromSchema(schema).parse(w.document.body).toJSON();
 }
 
@@ -336,6 +224,10 @@ function makeMarkdownSerializer(
 	// `[^N]: body` definitions at the very end — mirroring the editor's export.
 	let footnoteCounter = 0;
 	const footnoteDefs: string[] = [];
+	// MD-7: a hard break inside a heading must not emit a real line break (that
+	// would terminate the heading); tracked here because the walk is depth-first
+	// and synchronous.
+	let inHeading = false;
 
 	function serialize(node: ProseMirrorNode, depth: number): string {
 		return serializeNode(node, depth);
@@ -361,7 +253,9 @@ function makeMarkdownSerializer(
 
 			case 'heading': {
 				const level = (node.attrs?.level as number) ?? 1;
+				inHeading = true;
 				const text = children.map((c) => serializeNode(c, depth)).join('');
+				inHeading = false;
 				// Tier 2: re-emit the `{#id}` anchor when the heading carries one.
 				const id = node.attrs?.id as string | undefined;
 				return '#'.repeat(level) + ' ' + text + (id ? ` {#${id}}` : '');
@@ -476,7 +370,17 @@ function makeMarkdownSerializer(
 					);
 				};
 				const headerCells = renderRow(firstRow);
-				const separator = headerCells.map(() => '---');
+				// MD-9: carry the column alignment into the GFM separator row
+				// (`:---`, `:---:`, `---:`) — markdown-it turns it back into the
+				// cells' `align` attribute on the way in, so this round-trips.
+				const separator = (firstRow.content ?? []).map((cell) => {
+					const align = cell.attrs?.align as string | undefined;
+					if (align === 'center') return ':---:';
+					if (align === 'right') return '---:';
+					if (align === 'left') return ':---';
+					return '---';
+				});
+				while (separator.length < headerCells.length) separator.push('---');
 				const bodyRows = rows.slice(1).map(renderRow);
 				const lines: string[] = [];
 				lines.push('| ' + headerCells.join(' | ') + ' |');
@@ -490,9 +394,45 @@ function makeMarkdownSerializer(
 			}
 
 			case 'blockEmbed': {
+				// MD-6: the marker title makes this round-trip back into an embed
+				// instead of degrading to a plain link.
 				const src = (node.attrs?.src as string) ?? '';
 				const title = (node.attrs?.title as string) ?? 'Embed';
-				return src ? `[${title}](${src})` : `[${title}]`;
+				return src ? `[${title}](${src} "${EMBED_MARKER}")` : `[${title}]`;
+			}
+
+			case 'callout': {
+				// MD-1: Obsidian/GitHub callout syntax — a blockquote whose first line
+				// carries the type. Renders natively in Obsidian.
+				const type = (node.attrs?.type as string) ?? 'info';
+				const body = children
+					.map((c) => serializeNode(c, depth))
+					.join('\n\n')
+					.split('\n')
+					.map((l) => (l.length > 0 ? `> ${l}` : '>'))
+					.join('\n');
+				return `> [!${type}]\n${body}`;
+			}
+
+			case 'blockMath': {
+				// MD-2: display math. Obsidian and most renderers show this.
+				const latex = ((node.attrs?.latex as string) ?? '').trim();
+				return latex ? `$$\n${latex}\n$$` : '';
+			}
+
+			case 'inlineMath': {
+				// MD-3: inline math. The parser only accepts it back under strict
+				// rules (see isLikelyInlineMath) so prices stay prose.
+				const latex = ((node.attrs?.latex as string) ?? '').trim();
+				return latex ? `$${latex}$` : '';
+			}
+
+			case 'mention': {
+				// MD-5: keep the id — a bare "@label" would lose the reference.
+				const label = (node.attrs?.label as string) ?? '';
+				const id = (node.attrs?.id as string) ?? '';
+				if (!label) return '';
+				return id ? `[@${label}](${MENTION_SCHEME}${id})` : `@${label}`;
 			}
 
 			case 'mermaidBlock': {
@@ -501,7 +441,9 @@ function makeMarkdownSerializer(
 			}
 
 			case 'hardBreak':
-				return '  \n';
+				// MD-7: inside a heading a real line break would END the heading and
+				// split it into two blocks — degrade to a space there.
+				return inHeading ? ' ' : '  \n';
 
 			case 'footnote': {
 				footnoteCounter += 1;

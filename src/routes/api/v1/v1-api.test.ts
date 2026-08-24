@@ -471,7 +471,7 @@ describe('REST /api/v1 (integration)', () => {
 	// replace silently destroyed callouts/formulas/comments (same damage the
 	// MCP tools were fixed for).
 	describe('PATCH text: Markdown fidelity guard', () => {
-		async function createDocWithCallout(db: ReturnType<typeof getDb>): Promise<string> {
+		async function createDocWithLossyContent(db: ReturnType<typeof getDb>): Promise<string> {
 			const ev = await createApiRequestEventAsync({
 				db,
 				user: userRow,
@@ -486,12 +486,14 @@ describe('REST /api/v1 (integration)', () => {
 						content: [
 							{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }] },
 							{
-								type: 'callout',
-								attrs: { type: 'info' },
+								type: 'paragraph',
 								content: [
 									{
-										type: 'paragraph',
-										content: [{ type: 'text', text: 'Hinweis' }],
+										type: 'text',
+										text: 'kommentierte Stelle',
+										marks: [
+											{ type: 'commentMark', attrs: { commentId: 'c-1' } },
+										],
 									},
 								],
 							},
@@ -524,13 +526,13 @@ describe('REST /api/v1 (integration)', () => {
 
 		it('refuses a Markdown replace that would destroy content', async () => {
 			const db = getDb();
-			const id = await createDocWithCallout(db);
+			const id = await createDocWithLossyContent(db);
 
 			const res = await patchBody(db, id, { text: '# Alles neu' });
 			expect(res.status).toBe(409);
 			const body = (await res.json()) as { code: string; unsupportedInMarkdown: string[] };
 			expect(body.code).toBe('LOSSY_MARKDOWN_REPLACE');
-			expect(body.unsupportedInMarkdown).toContain('callout');
+			expect(body.unsupportedInMarkdown).toContain('commentMark');
 
 			// Document untouched.
 			const getEv = await createApiRequestEventAsync({
@@ -544,7 +546,7 @@ describe('REST /api/v1 (integration)', () => {
 			const after = (await (await getDocument(getEv)).json()) as {
 				data: { content: unknown };
 			};
-			expect(JSON.stringify(after.data.content)).toContain('callout');
+			expect(JSON.stringify(after.data.content)).toContain('commentMark');
 		});
 
 		// NOTE: the "force / content passes" cases cannot run here — an actual body
