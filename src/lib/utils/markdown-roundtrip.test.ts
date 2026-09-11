@@ -499,3 +499,63 @@ describe('round-trip: fenced blocks contain their own backticks', () => {
 		);
 	});
 });
+
+describe('round-trip: link cards', () => {
+	it('a card survives as a card, not as a bare link', () => {
+		const source = doc({
+			type: 'linkCard',
+			attrs: { url: 'https://example.com/artikel', title: 'Ein Artikel' },
+		});
+		const back = roundTrip(source) as any;
+		expect(back.content[0].type).toBe('linkCard');
+		expect(back.content[0].attrs.url).toBe('https://example.com/artikel');
+		expect(back.content[0].attrs.title).toBe('Ein Artikel');
+	});
+
+	it('drops the refetchable cache but keeps url and title', () => {
+		const back = roundTrip(
+			doc({
+				type: 'linkCard',
+				attrs: {
+					url: 'https://example.com/x',
+					title: 'T',
+					description: 'Eine Beschreibung',
+					siteName: 'example.com',
+				},
+			})
+		) as any;
+		expect(back.content[0].attrs.url).toBe('https://example.com/x');
+		expect(back.content[0].attrs.title).toBe('T');
+		expect(back.content[0].attrs.description ?? null).toBeNull();
+	});
+
+	it('a hostile card title cannot inject a link', () => {
+		const back = roundTrip(
+			doc({
+				type: 'linkCard',
+				attrs: { url: 'https://example.com/x', title: 'a](https://evil.example) [b' },
+			})
+		) as any;
+		// The title keeps its literal characters, but nothing links to evil.example
+		// and no second node appeared next to the card.
+		expect(back.content).toHaveLength(1);
+		expect(back.content[0].type).toBe('linkCard');
+		expect(back.content[0].attrs.url).toBe('https://example.com/x');
+		expect(JSON.stringify(back)).not.toContain('"link"');
+	});
+
+	it('never builds a card from a non-http target', () => {
+		for (const href of ['data:text/html,x', '/uploads/a.png', 'orimora:mention/u1']) {
+			const back = markdownToTiptapJson(`[T](${href} "orimora:card")`) as any;
+			expect(JSON.stringify(back), href).not.toContain('linkCard');
+		}
+	});
+
+	it('a card with no title falls back to the url and still round-trips', () => {
+		const back = roundTrip(
+			doc({ type: 'linkCard', attrs: { url: 'https://example.com/x' } })
+		) as any;
+		expect(back.content[0].type).toBe('linkCard');
+		expect(back.content[0].attrs.url).toBe('https://example.com/x');
+	});
+});

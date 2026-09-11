@@ -137,6 +137,7 @@ const MEANINGFUL_STRUCTURE: ReadonlySet<string> = new Set([
 	'inlineMath',
 	'mention',
 	'blockEmbed',
+	'linkCard',
 ]);
 
 /** Wrapper types whose count naturally shifts; never a finding on their own. */
@@ -154,6 +155,7 @@ const CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
 	'id',
 	'label',
 	'language',
+	'url',
 	// Image alt text and link/image titles are content too — markdown-it drops
 	// bracket escapes inside an alt, and that must not read as "lossless".
 	'alt',

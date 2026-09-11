@@ -53,24 +53,29 @@ function normalizeHost(hostname: string): string {
 }
 
 /**
+ * Normalizes pasted input to an https URL, adding the scheme when the user left
+ * it off. Returns null for anything that is not valid https — shared by the
+ * embed resolver and the link-card fallback so both accept the same input.
+ */
+export function toHttpsUrl(input: string): URL | null {
+	const trimmed = input.trim();
+	if (!trimmed) return null;
+	const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+	try {
+		const url = new URL(withScheme);
+		return url.protocol === 'https:' ? url : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
  * Parses a line of user input into a canonical embed iframe URL.
  */
 export function resolveEmbedUrl(input: string): ResolvedEmbed {
-	const trimmed = input.trim();
-	if (!trimmed) {
-		return { ok: false, reason: 'Empty URL' };
-	}
-
-	const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-	let url: URL;
-	try {
-		url = new URL(withScheme);
-	} catch {
-		return { ok: false, reason: 'Invalid URL' };
-	}
-
-	if (url.protocol !== 'https:') {
-		return { ok: false, reason: 'HTTPS only' };
+	const url = toHttpsUrl(input);
+	if (!url) {
+		return { ok: false, reason: input.trim() ? 'Enter a valid https:// URL' : 'Empty URL' };
 	}
 
 	const host = normalizeHost(url.hostname);

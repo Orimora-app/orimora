@@ -28,6 +28,9 @@ const SAMPLES: Record<string, unknown> = {
 	commentMark: para(text('flagged', [{ type: 'commentMark', attrs: { commentId: 'c1' } }])),
 	underline: para(text('under', [{ type: 'underline' }])),
 	// control set — must survive
+	// `description`/`siteName` are a refetchable cache, not content, so the card
+	// only carries `url` and `title` through Markdown — and those must survive.
+	linkCard: { type: 'linkCard', attrs: { url: 'https://example.com/a', title: 'A' } },
 	heading: { type: 'heading', attrs: { level: 2, id: 'a-1' }, content: [text('H')] },
 	blockquote: { type: 'blockquote', content: [para(text('quote'))] },
 	bulletList: { type: 'bulletList', content: [{ type: 'listItem', content: [para(text('x'))] }] },

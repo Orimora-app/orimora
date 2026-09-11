@@ -29,6 +29,7 @@ import { FootnoteExtension } from './components/editor/footnote-extension';
 import { common, createLowlight } from 'lowlight';
 import { Callout } from './components/editor/callout';
 import { BlockEmbed } from './components/editor/block-embed';
+import { LinkCard } from './components/editor/link-card';
 import { MermaidBlock } from './components/editor/mermaid-block';
 import { CommentMark } from './components/editor/comment-mark';
 import type { Schema } from '@tiptap/pm/model';
@@ -66,6 +67,7 @@ function buildSchemaExtensions(): Extensions {
 		Mention,
 		Callout,
 		BlockEmbed,
+		LinkCard,
 		MermaidBlock,
 		CommentMark,
 	];

@@ -1067,6 +1067,46 @@
 		color: var(--color-text-tertiary);
 	}
 
+	/* ── Link cards (fallback for anything not frameable) ── */
+	.editor-content :global(.ProseMirror .link-card) {
+		margin: var(--space-4) 0;
+		border: 1px solid var(--color-border, #dee2e6);
+		border-radius: var(--radius-md, 8px);
+		background: var(--color-surface-muted, #f1f3f5);
+		overflow: hidden;
+	}
+
+	.editor-content :global(.ProseMirror .link-card a) {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		/* 44px minimum touch target (WCAG 2.5.5). */
+		min-height: 44px;
+		padding: var(--space-3);
+		text-decoration: none;
+		color: inherit;
+	}
+
+	.editor-content :global(.ProseMirror .link-card__title) {
+		font-weight: 600;
+		color: var(--color-text-primary);
+	}
+
+	.editor-content :global(.ProseMirror .link-card__description) {
+		font-size: var(--text-sm);
+		color: var(--color-text-secondary);
+	}
+
+	.editor-content :global(.ProseMirror .link-card__site) {
+		font-size: var(--text-xs);
+		color: var(--color-text-tertiary);
+	}
+
+	.editor-content :global(.ProseMirror .link-card.ProseMirror-selectednode) {
+		outline: 2px solid var(--accent, #3b82f6);
+		outline-offset: 2px;
+	}
+
 	/* ── Mermaid ── */
 	.editor-content :global(.ProseMirror .mermaid-block) {
 		margin: var(--space-4) 0;

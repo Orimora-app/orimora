@@ -18,6 +18,8 @@ import { resolveEmbedUrl } from './embed-url';
 export const MENTION_SCHEME = 'orimora:mention/';
 /** Link title that identifies a serialised block embed (MD-6). */
 export const EMBED_MARKER = 'orimora:embed';
+/** Link title that identifies a serialised link card. */
+export const CARD_MARKER = 'orimora:card';
 
 /** The serializer percent-encodes the mention id; markdown-it may re-encode it. */
 function decodeMentionId(raw: string): string {
@@ -234,6 +236,20 @@ function normalizeMarkerLinksInDom(root: Element): void {
 			link.replaceWith(span);
 			continue;
 		}
+		if (title === CARD_MARKER) {
+			// A card is not an iframe, so there is no allowlist to check — but the
+			// href still has to be a real http(s) URL, not `data:` or a relative
+			// path that would produce a card pointing at our own origin.
+			if (!/^https?:\/\//i.test(href)) continue;
+			const div = ownerDoc.createElement('div');
+			div.setAttribute('data-link-card-url', href);
+			const label = (link.textContent ?? '').trim();
+			if (label.length > 0 && label !== href) {
+				div.setAttribute('data-link-card-title', label);
+			}
+			replaceBlockLevel(link, div);
+			continue;
+		}
 		if (title === EMBED_MARKER) {
 			// The UI path validates through `resolveEmbedUrl` (HTTPS + provider
 			// allowlist). Markdown import must not be a hole around it: an
@@ -244,14 +260,7 @@ function normalizeMarkerLinksInDom(root: Element): void {
 			const div = ownerDoc.createElement('div');
 			div.setAttribute('data-embed-src', resolved.src);
 			div.setAttribute('data-embed-title', link.textContent ?? '');
-			// The embed is a block node — replace the whole wrapping paragraph
-			// when the link is its only content.
-			const parent = link.parentElement;
-			if (parent && parent.tagName.toLowerCase() === 'p' && parent.childNodes.length === 1) {
-				parent.replaceWith(div);
-			} else {
-				link.replaceWith(div);
-			}
+			replaceBlockLevel(link, div);
 		}
 	}
 }
@@ -270,6 +279,20 @@ function normalizeMarkerLinksInDom(root: Element): void {
  * node instead of a plain `language-mermaid` code block. Must run before
  * `PMDOMParser.parse` so CodeBlockLowlight never claims the `<pre>`.
  */
+/**
+ * Swaps a block node in for an inline link. When the link is the only content
+ * of its paragraph the paragraph goes too, otherwise a stray empty <p> would
+ * survive around the block.
+ */
+function replaceBlockLevel(link: Element, block: Element): void {
+	const parent = link.parentElement;
+	if (parent && parent.tagName.toLowerCase() === 'p' && parent.childNodes.length === 1) {
+		parent.replaceWith(block);
+	} else {
+		link.replaceWith(block);
+	}
+}
+
 function normalizeMermaidBlocksInDom(root: Element): void {
 	const ownerDoc = root.ownerDocument;
 	if (!ownerDoc) return;
