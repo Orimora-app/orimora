@@ -1,6 +1,8 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import DOMPurify from 'dompurify';
+import * as m from '$lib/paraglide/messages.js';
+import { openDiagramFullscreen } from './mermaid-fullscreen';
 import { currentMermaidThemeVariables, currentThemeKey, onThemeChange } from './mermaid-theme';
 
 declare module '@tiptap/core' {
@@ -113,8 +115,28 @@ export const MermaidBlock = Node.create({
 			const preview = document.createElement('div');
 			preview.className = 'mermaid-block__preview';
 
+			// Complex diagrams are unreadable at column width, so every block gets
+			// a way out — including in read-only mode, where it matters most.
+			const expand = document.createElement('button');
+			expand.type = 'button';
+			expand.className = 'mermaid-block__expand';
+			expand.textContent = '⤢';
+			expand.title = m.diagram_fullscreen_open();
+			expand.setAttribute('aria-label', m.diagram_fullscreen_open());
+			// Stays hidden until a diagram actually rendered.
+			expand.hidden = true;
+
+			function openFullscreen() {
+				const svg = preview.querySelector('svg');
+				// Nothing to show while the diagram is broken or still rendering.
+				if (svg) openDiagramFullscreen(svg);
+			}
+			expand.addEventListener('click', openFullscreen);
+			preview.addEventListener('dblclick', openFullscreen);
+
 			wrap.appendChild(sourceEl);
 			wrap.appendChild(preview);
+			wrap.appendChild(expand);
 
 			let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 			let renderGeneration = 0;
@@ -148,6 +170,7 @@ export const MermaidBlock = Node.create({
 						ADD_TAGS: ['foreignObject'],
 					});
 					preview.innerHTML = clean;
+					syncExpandVisibility();
 					// F-07-007: bindFunctions is intentionally omitted. It would run
 					// mermaid-generated callbacks on the DOM after sanitisation,
 					// potentially re-injecting content that bypassed DOMPurify.
@@ -159,6 +182,7 @@ export const MermaidBlock = Node.create({
 					const raw = e instanceof Error ? e.message : 'Invalid diagram';
 					err.textContent = raw.split('\n')[0] ?? 'Invalid diagram';
 					preview.appendChild(err);
+					syncExpandVisibility();
 				}
 			}
 
@@ -166,6 +190,10 @@ export const MermaidBlock = Node.create({
 				const ed = editorContentEditable(editor);
 				sourceEl.style.display = ed ? 'block' : 'none';
 				wrap.classList.toggle('mermaid-block--readonly', !ed);
+			}
+
+			function syncExpandVisibility() {
+				expand.hidden = preview.querySelector('svg') === null;
 			}
 
 			function setSourceFromNode(n: typeof node) {
@@ -215,6 +243,7 @@ export const MermaidBlock = Node.create({
 					if (!t || !(t instanceof globalThis.Node)) return false;
 					if (sourceEl.contains(t)) return true;
 					if (preview.contains(t)) return true;
+					if (expand.contains(t) || t === expand) return true;
 					return false;
 				},
 			};

@@ -1,0 +1,144 @@
+/**
+ * Fullscreen diagram viewer (see `mermaid-fullscreen.ts`).
+ *
+ * Global rather than scoped because the <dialog> is appended to document.body,
+ * outside any Svelte component. The expand button lives inside the ProseMirror
+ * node view, which is built imperatively and has no scope class either.
+ */
+
+@layer components {
+	/* ── Trigger inside the Mermaid block ────────────────────────────────── */
+	.mermaid-block {
+		position: relative;
+	}
+
+	.mermaid-block__expand {
+		position: absolute;
+		inset-block-start: var(--space-2);
+		inset-inline-end: var(--space-2);
+		/* WCAG 2.5.5 touch target. */
+		min-inline-size: 44px;
+		min-block-size: 44px;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-sm, 6px);
+		background: var(--color-surface);
+		color: var(--color-text-secondary);
+		font-size: var(--text-base);
+		cursor: pointer;
+		/* Hidden until the pointer arrives, so it does not sit on the diagram. */
+		opacity: 0;
+		transition: opacity 120ms ease;
+	}
+
+	.mermaid-block:hover .mermaid-block__expand,
+	.mermaid-block__expand:focus-visible {
+		opacity: 1;
+	}
+
+	/* Touch devices have no hover, so the button has to stay visible. */
+	@media (hover: none) {
+		.mermaid-block__expand {
+			opacity: 1;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.mermaid-block__expand {
+			transition: none;
+		}
+	}
+
+	/* ── The viewer ──────────────────────────────────────────────────────── */
+	.diagram-fullscreen {
+		inline-size: min(95vw, 1600px);
+		block-size: 95dvh;
+		max-inline-size: none;
+		max-block-size: none;
+		padding: 0;
+		border: none;
+		border-radius: var(--radius-md, 8px);
+		background: var(--color-surface);
+		color: var(--color-text-primary);
+		overflow: hidden;
+	}
+
+	.diagram-fullscreen::backdrop {
+		background: rgb(0 0 0 / 0.6);
+	}
+
+	.diagram-fullscreen__toolbar {
+		position: absolute;
+		inset-block-start: var(--space-3);
+		inset-inline-end: var(--space-3);
+		z-index: 1;
+		display: flex;
+		gap: var(--space-2);
+	}
+
+	.diagram-fullscreen__button {
+		min-inline-size: 44px;
+		min-block-size: 44px;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-sm, 6px);
+		background: var(--color-surface);
+		color: var(--color-text-primary);
+		font-size: var(--text-base);
+		cursor: pointer;
+	}
+
+	.diagram-fullscreen__button:focus-visible {
+		outline: 2px solid var(--accent, #3b82f6);
+		outline-offset: 2px;
+	}
+
+	.diagram-fullscreen__stage {
+		block-size: 100%;
+		display: grid;
+		place-items: center;
+		overflow: hidden;
+		cursor: grab;
+		/* The viewer handles pinch and pan itself; browser gestures would fight it. */
+		touch-action: none;
+	}
+
+	.diagram-fullscreen__stage.is-grabbing {
+		cursor: grabbing;
+	}
+
+	.diagram-fullscreen__canvas {
+		/* Matches the focal-point maths in diagram-viewport.ts. */
+		transform-origin: center center;
+		display: grid;
+		place-items: center;
+		inline-size: 100%;
+		block-size: 100%;
+	}
+
+	.diagram-fullscreen__hint {
+		position: absolute;
+		inset-block-end: var(--space-3);
+		inset-inline: 0;
+		margin: 0;
+		text-align: center;
+		font-size: var(--text-xs);
+		color: var(--color-text-tertiary);
+		pointer-events: none;
+	}
+
+	/* On a phone the dialog takes the whole screen and the hint is noise. */
+	@media (max-width: 480px) {
+		.diagram-fullscreen {
+			inline-size: 100vw;
+			block-size: 100dvh;
+			border-radius: 0;
+		}
+
+		.diagram-fullscreen__hint {
+			display: none;
+		}
+	}
+}

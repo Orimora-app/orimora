@@ -2059,5 +2059,12 @@
 	"editor_ctx_paste": "Einfügen",
 	"editor_ctx_paste_hint": "Zwischenablage-Zugriff ist hier nicht verfügbar. Bitte Strg+V / ⌘V verwenden.",
 	"editor_ctx_clipboard_error": "Konnte nicht in die Zwischenablage kopieren.",
-	"editor_ctx_clipboard_empty": "Die Zwischenablage ist leer."
+	"editor_ctx_clipboard_empty": "Die Zwischenablage ist leer.",
+	"diagram_fullscreen_open": "Diagramm im Vollbild öffnen",
+	"diagram_fullscreen_title": "Diagramm",
+	"diagram_fullscreen_close": "Schließen",
+	"diagram_fullscreen_zoom_in": "Vergrößern",
+	"diagram_fullscreen_zoom_out": "Verkleinern",
+	"diagram_fullscreen_reset": "Ansicht zurücksetzen",
+	"diagram_fullscreen_hint": "Scrollen zum Zoomen, Ziehen zum Bewegen, Doppelklick zum Zurücksetzen"
 }

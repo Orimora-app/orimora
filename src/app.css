@@ -34,6 +34,7 @@
 @import './lib/styles/typography.css';
 @import './lib/styles/code-theme.css';
 @import './lib/styles/forms.css';
+@import './lib/styles/diagram-fullscreen.css';
 
 @layer base {
 	*,
@@ -836,6 +837,7 @@
 	.callout,
 	.mermaid-block,
 	.block-embed,
+	.link-card,
 	li {
 		break-inside: avoid;
 		page-break-inside: avoid;

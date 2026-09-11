@@ -2059,5 +2059,12 @@
 	"editor_ctx_paste": "Paste",
 	"editor_ctx_paste_hint": "Clipboard access is not available here. Please use Ctrl+V / ⌘V.",
 	"editor_ctx_clipboard_error": "Could not copy to the clipboard.",
-	"editor_ctx_clipboard_empty": "The clipboard is empty."
+	"editor_ctx_clipboard_empty": "The clipboard is empty.",
+	"diagram_fullscreen_open": "Open diagram fullscreen",
+	"diagram_fullscreen_title": "Diagram",
+	"diagram_fullscreen_close": "Close",
+	"diagram_fullscreen_zoom_in": "Zoom in",
+	"diagram_fullscreen_zoom_out": "Zoom out",
+	"diagram_fullscreen_reset": "Reset view",
+	"diagram_fullscreen_hint": "Scroll to zoom, drag to move, double-click to reset"
 }
