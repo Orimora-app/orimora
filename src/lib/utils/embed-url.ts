@@ -3,6 +3,22 @@
  * Only explicit allowlisted providers (no arbitrary iframes).
  */
 
+/**
+ * Every origin `resolveEmbedUrl` can return, and therefore the exact set the CSP
+ * `frame-src` directive must allow. Keep in sync with `svelte.config.js` — the
+ * test in `embed-url.test.ts` fails if the two drift apart.
+ *
+ * Three Figma origins because the provider check strips `www.` before matching
+ * but the resolved src keeps the host the user pasted.
+ */
+export const EMBED_FRAME_ORIGINS: readonly string[] = [
+	'https://www.youtube-nocookie.com',
+	'https://player.vimeo.com',
+	'https://embed.figma.com',
+	'https://www.figma.com',
+	'https://figma.com',
+];
+
 const YOUTUBE_ID = /^[\w-]{11}$/;
 const VIMEO_ID = /^\d+$/;
 

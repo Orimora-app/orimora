@@ -19,7 +19,17 @@ const config = {
 				'font-src': ['self', 'data:'],
 				'connect-src': ['self', 'ws:', 'wss:'],
 				'media-src': ['self', 'blob:'],
-				'frame-src': ['none'],
+				// Block embeds render a real <iframe>, so 'none' made the whole
+				// feature dead on arrival. These are exactly the origins
+				// `resolveEmbedUrl` can produce (EMBED_FRAME_ORIGINS); the
+				// allowlist stays the primary control, this is the second layer.
+				'frame-src': [
+					'https://www.youtube-nocookie.com',
+					'https://player.vimeo.com',
+					'https://embed.figma.com',
+					'https://www.figma.com',
+					'https://figma.com',
+				],
 				'frame-ancestors': ['none'],
 				'base-uri': ['self'],
 				'form-action': ['self'],
