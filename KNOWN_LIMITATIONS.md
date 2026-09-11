@@ -2,7 +2,7 @@
 
 # Known Limitations
 
-Honest, current limitations for the closed beta. None are secret; surfacing them
+Honest, current limitations for the open beta. None are secret; surfacing them
 is part of the trust model. See [ROADMAP.md](ROADMAP.md) for maturity levels and
 [BACKUP.md](BACKUP.md) for data safety.
 

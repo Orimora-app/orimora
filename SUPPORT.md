@@ -22,8 +22,9 @@ Before opening an issue, please:
 - Include your **version/commit**, **deployment type** (self-hosted Docker, etc.),
   and clear reproduction steps. **Never paste secrets, tokens, or `.env` contents.**
 
-Orimora is in **closed beta** and maintained on a best-effort basis — there is no
-commercial SLA for general support. (Security reports do have a response SLA; see
+Orimora is in **open beta** and maintained on a best-effort basis by a very small
+team — there is no commercial SLA for general support. Expect a reply within a few
+days, not hours. (Security reports do have a response SLA; see
 [SECURITY.md](SECURITY.md).)
 
 Questions in German are welcome.

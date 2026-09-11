@@ -35,6 +35,19 @@ Project conventions (code language English, Svelte 5 runes, Drizzle, i18n via
 Paraglide, two-level authorization, hand-written migrations, …) live in the
 nested `CLAUDE.md` files — read the one for the area you touch.
 
+## Before you open a pull request
+
+For a typo, a broken link or a small documentation fix: just send the PR.
+
+For everything else — a feature, a refactor, a dependency, a behaviour change —
+**please open an issue first** and let us agree on the direction. The project is
+maintained by a very small team with a fairly specific idea of where it is going,
+so a PR that arrives unannounced may be declined even when the code is good. An
+issue costs you ten minutes; a rejected pull request costs you a weekend.
+
+Issues labelled `accepted` are agreed and free to pick up. `good first issue` and
+`help wanted` are the best places to start.
+
 ## Contributions & licensing (DCO)
 
 External contributions are welcome. Orimora (the app) is **AGPL-3.0-or-later**;

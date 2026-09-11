@@ -8,7 +8,7 @@ us in return.
 
 ## Supported versions
 
-Orimora is in **closed beta**. Security fixes are provided for the **latest
+Orimora is in **open beta**. Security fixes are provided for the **latest
 release on `main`** (newest tag) only; older tags are not back-ported during
 beta. Run a recent version and watch releases for security updates. Dependency
 advisories are gated in CI (`yarn audit` + the license/allow-list check) and

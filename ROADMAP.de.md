@@ -4,7 +4,7 @@
 
 # Roadmap & Stabilität
 
-Orimora befindet sich in der **Closed Beta**. Diese Seite setzt Erwartungen:
+Orimora befindet sich in der **Open Beta**. Diese Seite setzt Erwartungen:
 welche Funktionen solide sind, welche sich noch bewegen und was als Nächstes
 kommt. Sie ist das öffentlich zugängliche Gegenstück zum internen
 `PROJECT_PLAN.md`.

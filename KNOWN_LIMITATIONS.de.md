@@ -4,7 +4,7 @@
 
 # Bekannte Einschränkungen
 
-Ehrliche, aktuelle Einschränkungen für die Closed Beta. Keine davon ist geheim;
+Ehrliche, aktuelle Einschränkungen für die Open Beta. Keine davon ist geheim;
 sie offenzulegen ist Teil des Vertrauensmodells. Siehe [ROADMAP.md](ROADMAP.md)
 für die Reifegrade und [BACKUP.md](BACKUP.md) für die Datensicherheit.
 

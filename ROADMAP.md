@@ -2,7 +2,7 @@
 
 # Roadmap & Stability
 
-Orimora is in **closed beta**. This page sets expectations: which features are
+Orimora is in **open beta**. This page sets expectations: which features are
 solid, which are still moving, and what's next. It is the public-facing
 complement to the internal `PROJECT_PLAN.md`.
 

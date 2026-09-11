@@ -5,6 +5,11 @@
   - New features need tests; user-facing strings need EN + DE messages.
 -->
 
+> **Is there an issue for this?** For anything beyond a typo or a small doc fix,
+> please open an issue first and let us agree on the direction. A pull request
+> without that may be declined even when the code is good — and we would much
+> rather say so before you spend a weekend on it than after.
+
 ## What & why
 
 <!-- What does this PR change, and why? Link any related issue: "Closes #123". -->

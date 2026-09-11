@@ -24,7 +24,8 @@ Bevor du ein Issue öffnest:
 - Gib **Version/Commit**, **Deployment-Typ** (self-hosted Docker o. Ä.) und klare
   Reproduktionsschritte an. **Nie** Secrets, Tokens oder `.env`-Inhalte einfügen.
 
-Orimora ist in der **Closed Beta** und wird nach bestem Bemühen gepflegt — es gibt
+Orimora ist in der **Open Beta** und wird von einem sehr kleinen Team nach bestem
+Bemühen gepflegt — es gibt
 kein kommerzielles SLA für allgemeinen Support. (Für Security-Meldungen gibt es ein
 Reaktions-SLA; siehe [SECURITY.md](SECURITY.md).)
 

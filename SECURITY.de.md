@@ -10,7 +10,7 @@ was Sie im Gegenzug von uns erwarten können.
 
 ## Unterstützte Versionen
 
-Orimora befindet sich in der **Closed Beta**. Sicherheitsfixes werden nur für das
+Orimora befindet sich in der **Open Beta**. Sicherheitsfixes werden nur für das
 **neueste Release auf `main`** (neuester Tag) bereitgestellt; ältere Tags werden
 während der Beta nicht zurückportiert. Betreiben Sie eine aktuelle Version und
 beobachten Sie die Releases auf Sicherheitsupdates. Dependency-Advisories werden in

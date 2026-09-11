@@ -2,11 +2,11 @@
 
 **Self-hosted team knowledge base** — a collaborative rich-text editor, structured collections and tags, full-text search, and a versioned REST + MCP API. Built with SvelteKit, Svelte 5, TipTap/Yjs and PostgreSQL.
 
-[![Status: closed beta](https://img.shields.io/badge/status-closed%20beta-orange)](#-status-closed-beta)
+[![Status: open beta](https://img.shields.io/badge/status-open%20beta-blue)](#-status-open-beta)
 [![Version](https://img.shields.io/badge/version-0.1.0--beta-blue)](CHANGELOG.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
 
-> **Heads-up:** Orimora is in **closed beta**. The codebase is functional and self-hostable, but APIs, schema and defaults may still change between beta releases. Feedback is exactly what this phase is for — see [Feedback & support](#-feedback--support).
+> **Heads-up:** Orimora is in **open beta**. The codebase is functional and self-hostable, but APIs, schema and defaults may still change between beta releases. Feedback is exactly what this phase is for — see [Feedback & support](#-feedback--support).
 
 <!-- TODO: add screenshots/GIF here before open beta (editor, collections, search). -->
 
@@ -30,9 +30,9 @@
 
 Full feature tour: **[Introduction](https://docs.orimora.com/guides/introduction/)**.
 
-## 🟠 Status: closed beta
+## 🔵 Status: open beta
 
-Current version: **`0.1.0-beta`** (see [`CHANGELOG.md`](CHANGELOG.md)). Closed beta runs in a private repository with invited testers; an open, public beta follows. Expect rough edges and breaking changes between beta releases — pin a version for anything you care about and read the changelog before upgrading.
+Current version: **`0.1.0-beta`** (see [`CHANGELOG.md`](CHANGELOG.md)). The open beta runs in a public repository — anyone can self-host, report issues and contribute. Expect rough edges and breaking changes between beta releases — pin a version for anything you care about and read the changelog before upgrading.
 
 ## 🚀 Quick start (local, Docker)
 
