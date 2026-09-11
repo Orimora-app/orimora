@@ -17,10 +17,33 @@ export const EMBED_FRAME_ORIGINS: readonly string[] = [
 	'https://embed.figma.com',
 	'https://www.figma.com',
 	'https://figma.com',
+	'https://www.loom.com',
+	'https://miro.com',
+	'https://open.spotify.com',
+	'https://codepen.io',
+	'https://docs.google.com',
+	'https://www.canva.com',
+];
+
+/**
+ * Provider names for the slash-command entry — kept here so the command menu
+ * and the resolver cannot disagree about what is actually supported.
+ */
+export const EMBED_PROVIDERS: readonly string[] = [
+	'youtube',
+	'vimeo',
+	'loom',
+	'miro',
+	'spotify',
+	'codepen',
+	'figma',
+	'canva',
+	'google',
 ];
 
 const YOUTUBE_ID = /^[\w-]{11}$/;
 const VIMEO_ID = /^\d+$/;
+const LOOM_ID = /^[0-9a-f]{32}$/i;
 
 export type ResolvedEmbed =
 	{ ok: true; src: string; title: string } | { ok: false; reason: string };
@@ -128,8 +151,96 @@ export function resolveEmbedUrl(input: string): ResolvedEmbed {
 		};
 	}
 
+	// Loom: /share/<id> is what the share button copies, /embed/<id> is the
+	// documented iframe form. Ids are 32 hex characters.
+	if (host === 'loom.com') {
+		const parts = url.pathname.split('/').filter(Boolean);
+		const id = parts[parts.length - 1] ?? '';
+		if (!LOOM_ID.test(id)) {
+			return { ok: false, reason: 'Use a Loom share link (loom.com/share/…)' };
+		}
+		return { ok: true, src: `https://www.loom.com/embed/${id}`, title: 'Loom video' };
+	}
+
+	// Miro: /app/board/<id> → the documented /app/live-embed/<id>. Board ids are
+	// URL-safe base64 and routinely end in '='.
+	if (host === 'miro.com') {
+		const match = /^\/app\/(?:board|live-embed)\/([A-Za-z0-9_=-]+)/.exec(url.pathname);
+		if (!match) {
+			return { ok: false, reason: 'Use a Miro board URL (miro.com/app/board/…)' };
+		}
+		return {
+			ok: true,
+			src: `https://miro.com/app/live-embed/${match[1]}`,
+			title: 'Miro board',
+		};
+	}
+
+	// Spotify: /<type>/<id> → /embed/<type>/<id>. Ids are 22 base62 characters.
+	if (host === 'open.spotify.com') {
+		const match =
+			/^\/(?:embed\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]{22})/.exec(
+				url.pathname
+			);
+		if (!match) {
+			return {
+				ok: false,
+				reason: 'Use a Spotify track, album, playlist, show or episode link',
+			};
+		}
+		return {
+			ok: true,
+			src: `https://open.spotify.com/embed/${match[1]}/${match[2]}`,
+			title: 'Spotify',
+		};
+	}
+
+	// CodePen: the script-free embed is the same URL with /pen/ swapped for
+	// /embed/. The JS embed needs an extra <script>, which we will not inject.
+	if (host === 'codepen.io') {
+		const match = /^\/([A-Za-z0-9_-]+)\/(?:pen|embed|details|full)\/([A-Za-z0-9]+)/.exec(
+			url.pathname
+		);
+		if (!match) {
+			return { ok: false, reason: 'Use a CodePen pen URL (codepen.io/user/pen/…)' };
+		}
+		return {
+			ok: true,
+			src: `https://codepen.io/${match[1]}/embed/${match[2]}`,
+			title: 'CodePen',
+		};
+	}
+
+	// Google Docs/Slides/Sheets/Forms: only the published or preview forms are
+	// frameable at all, so require one of those endings rather than guessing.
+	if (host === 'docs.google.com') {
+		const okPath =
+			/^\/(?:presentation|document|spreadsheets|forms)\/d\//.test(url.pathname) &&
+			/\/(?:embed|preview|pub|pubhtml|viewform)$/.test(url.pathname);
+		if (!okPath) {
+			return {
+				ok: false,
+				reason: 'Use File → Share → Publish to the web and paste the embed URL',
+			};
+		}
+		return { ok: true, src: url.toString(), title: 'Google document' };
+	}
+
+	// Canva: a /view page only renders in a frame with the ?embed parameter.
+	if (host === 'canva.com') {
+		const match = /^\/design\/([A-Za-z0-9_-]+)\//.exec(url.pathname);
+		if (!match) {
+			return { ok: false, reason: 'Use a Canva design share link (canva.com/design/…)' };
+		}
+		return {
+			ok: true,
+			src: `https://www.canva.com/design/${match[1]}/view?embed`,
+			title: 'Canva design',
+		};
+	}
+
 	return {
 		ok: false,
-		reason: 'Unsupported link. Use YouTube, Vimeo, or a Figma embed URL.',
+		reason: 'Unsupported link. Use YouTube, Vimeo, Loom, Miro, Spotify, CodePen, Canva, Google Docs or a Figma embed URL.',
 	};
 }

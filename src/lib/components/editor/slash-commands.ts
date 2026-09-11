@@ -1,7 +1,7 @@
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
 import Suggestion, { type SuggestionOptions } from '@tiptap/suggestion';
-import type { Editor } from '@tiptap/core';
 import { insertEmbedIntoEditor } from './embed-insert';
+import { EMBED_PROVIDERS } from '$lib/utils/embed-url';
 import { openAiInlinePrompt } from './slash-ai';
 import { openImageGenerationPopup } from './slash-image';
 import * as m from '$lib/paraglide/messages.js';
@@ -284,9 +284,9 @@ export function getSlashCommands(): SlashCommand[] {
 		{
 			id: 'embed',
 			title: 'Embed',
-			description: 'YouTube, Vimeo, or Figma (embed URL)',
+			description: 'YouTube, Loom, Miro, Spotify, Figma, Canva, Google Docs…',
 			icon: '▶',
-			keywords: ['embed', 'youtube', 'vimeo', 'figma', 'video', 'iframe'],
+			keywords: ['embed', 'video', 'iframe', 'slides', ...EMBED_PROVIDERS],
 			action: (editor) => insertEmbedIntoEditor(editor),
 		},
 		{

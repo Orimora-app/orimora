@@ -69,6 +69,17 @@ describe('embed allowlist and CSP frame-src stay in sync', () => {
 		'https://www.figma.com/embed?embed_host=share&url=x',
 		'https://figma.com/embed?url=x',
 		'https://embed.figma.com/design/abc/embed',
+		'https://www.loom.com/share/e5b8c04bca094dd8a5507925ab887002',
+		'https://www.loom.com/embed/e5b8c04bca094dd8a5507925ab887002',
+		'https://miro.com/app/board/o9J_kkQxX78=/',
+		'https://miro.com/app/live-embed/o9J_kkQxX78=/',
+		'https://open.spotify.com/track/7makk4oTQel546B0PZlDM5',
+		'https://open.spotify.com/episode/7makk4oTQel546B0PZlDM5?si=abc',
+		'https://codepen.io/chriscoyier/pen/gfdDuabc',
+		'https://docs.google.com/presentation/d/e/2PACX-1vRW5/embed',
+		'https://docs.google.com/document/d/abc123/preview',
+		'https://docs.google.com/spreadsheets/d/e/2PACX-1abc/pubhtml',
+		'https://www.canva.com/design/DACHZTlgWkU/view',
 	];
 
 	it('never resolves to an origin outside EMBED_FRAME_ORIGINS', () => {
@@ -95,5 +106,74 @@ describe('embed allowlist and CSP frame-src stay in sync', () => {
 		// `'none'` here silently kills every embed in the app.
 		expect(frameSrc).not.toContain('none');
 		expect([...(frameSrc ?? [])].sort()).toEqual([...EMBED_FRAME_ORIGINS].sort());
+	});
+});
+
+describe('resolveEmbedUrl — providers added 2026-09-11', () => {
+	const REWRITES: ReadonlyArray<[string, string]> = [
+		[
+			'https://www.loom.com/share/e5b8c04bca094dd8a5507925ab887002',
+			'https://www.loom.com/embed/e5b8c04bca094dd8a5507925ab887002',
+		],
+		[
+			'https://miro.com/app/board/o9J_kkQxX78=/?autoplay=true',
+			'https://miro.com/app/live-embed/o9J_kkQxX78=',
+		],
+		[
+			'https://open.spotify.com/track/7makk4oTQel546B0PZlDM5?si=x',
+			'https://open.spotify.com/embed/track/7makk4oTQel546B0PZlDM5',
+		],
+		[
+			'https://codepen.io/chriscoyier/pen/gfdDuabc',
+			'https://codepen.io/chriscoyier/embed/gfdDuabc',
+		],
+		[
+			'https://www.canva.com/design/DACHZTlgWkU/view',
+			'https://www.canva.com/design/DACHZTlgWkU/view?embed',
+		],
+	];
+
+	it.each(REWRITES)('rewrites %s to the documented embed form', (input, expected) => {
+		const r = resolveEmbedUrl(input);
+		expect(r.ok).toBe(true);
+		if (r.ok) expect(r.src).toBe(expected);
+	});
+
+	it('passes a published Google URL through unchanged', () => {
+		const url = 'https://docs.google.com/presentation/d/e/2PACX-1vRW5/embed';
+		const r = resolveEmbedUrl(url);
+		expect(r.ok).toBe(true);
+		if (r.ok) expect(r.src).toBe(url);
+	});
+
+	const REJECTED = [
+		// Not the published/preview form — Google refuses to frame these.
+		'https://docs.google.com/document/d/abc123/edit',
+		'https://docs.google.com/presentation/d/abc/edit#slide=id.p',
+		// Provider host, but not a resource we know how to frame.
+		'https://miro.com/app/dashboard/',
+		'https://codepen.io/chriscoyier',
+		'https://open.spotify.com/user/someone',
+		'https://www.canva.com/templates/',
+		// Wrong id shapes.
+		'https://www.loom.com/share/not-a-hex-id',
+		'https://open.spotify.com/track/tooshort',
+		// Lookalike hosts must not slip through the allowlist.
+		'https://loom.com.evil.example/share/e5b8c04bca094dd8a5507925ab887002',
+		'https://notcodepen.io/a/pen/b',
+		'https://docs.google.com.evil.example/document/d/x/preview',
+	];
+
+	it.each(REJECTED)('rejects %s', (input) => {
+		expect(resolveEmbedUrl(input).ok).toBe(false);
+	});
+
+	it('still refuses plain http for every provider', () => {
+		for (const u of [
+			'http://www.loom.com/share/e5b8c04bca094dd8a5507925ab887002',
+			'http://open.spotify.com/track/7makk4oTQel546B0PZlDM5',
+		]) {
+			expect(resolveEmbedUrl(u).ok, u).toBe(false);
+		}
 	});
 });
