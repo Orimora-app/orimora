@@ -1,6 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { logger } from '$lib/server/logger';
-import { isStrong32ByteHexKey } from '$lib/server/crypto';
+import { validateEncryptionKeys } from '$lib/server/config-encryption-check';
 
 let building = false;
 try {
@@ -10,6 +10,7 @@ try {
 	// In test environments $app/environment is unavailable
 }
 
+const DEV_DATABASE_URL = 'postgresql://kb:kb_dev_password@localhost:5433/knowledgebase';
 const DEV_SESSION_SECRET = 'dev-session-secret-min-32-chars-long';
 const DEV_MAGIC_LINK_SECRET = 'dev-magic-link-secret-min-32-chars-long';
 const DEV_LLM_KEY = 'dev-llm-key-000000000000000000000000000000';
@@ -28,8 +29,10 @@ function requireInProd(value: string | undefined, name: string, devFallback: str
  * All values come from the .env file at startup – no direct process.env access.
  */
 export const config = {
-	databaseUrl: env.DATABASE_URL ?? 'postgresql://kb:kb_dev_password@localhost:5433/knowledgebase',
-	redisUrl: env.REDIS_URL ?? 'redis://localhost:6379',
+	// Fail closed like the secrets below: starting on the dev fallback would
+	// report "connection refused" instead of the real cause, the missing var.
+	databaseUrl: requireInProd(env.DATABASE_URL, 'DATABASE_URL', DEV_DATABASE_URL),
+	redisUrl: requireInProd(env.REDIS_URL, 'REDIS_URL', 'redis://localhost:6379'),
 	sessionSecret: requireInProd(env.SESSION_SECRET, 'SESSION_SECRET', DEV_SESSION_SECRET),
 	magicLinkSecret: requireInProd(
 		env.MAGIC_LINK_SECRET,
@@ -536,48 +539,20 @@ export const config = {
 export const isDev = config.nodeEnv === 'development';
 export const isProd = config.nodeEnv === 'production';
 
-/**
- * M-1 — surface weak at-rest encryption keys.
- *
- * `crypto.resolveKey` silently zero-pads any non-64-hex secret, producing a
- * low-entropy AES-256 key that protects every tenant's stored LLM/AI provider
- * keys, webhook secrets and Git PATs. `requireInProd` guarantees the keys are
- * *set* in production but never validated their *format*. This check warns
- * loudly at startup when a production key is not a proper 32-byte hex string.
- *
- * It is non-breaking by default (the derivation is unchanged, so existing
- * encrypted data still decrypts). Set `ENCRYPTION_KEY_STRICT=true` to upgrade
- * the warning to a hard boot failure once all encryption keys are confirmed to
- * be 64-char hex — generate one with:
- *   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
- */
-export function validateEncryptionKeys(): void {
-	if (!isProd || building) return;
-	const strict = (env.ENCRYPTION_KEY_STRICT ?? 'false') === 'true';
-	const keys: ReadonlyArray<readonly [string, string]> = [
-		['LLM_ENCRYPTION_KEY', config.llmEncryptionKey],
-		['PUBLISHING_ENCRYPTION_KEY', config.publishingEncryptionKey],
-		['MFA_ENCRYPTION_KEY', config.mfaEncryptionKey],
-		// A3-M-30: the identity key encrypts per-team SSO/cert config (OIDC client
-		// secrets, SAML certs) — a weak one is as dangerous as the others, so it
-		// must be in the weak-key start-up check too.
-		['IDENTITY_ENCRYPTION_KEY', config.identityEncryptionKey],
-	];
-	for (const [name, value] of keys) {
-		if (isStrong32ByteHexKey(value)) continue;
-		const message =
-			`${name} is not a 64-char hex key — at-rest encryption entropy is severely ` +
-			`weakened. Rotate to a 32-byte hex key generated via ` +
-			`\`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"\`.`;
-		if (strict) {
-			throw new Error(`${message} (ENCRYPTION_KEY_STRICT=true — refusing to start)`);
-		}
-		logger.warn('weak_encryption_key', { key: name });
-	}
-}
-
 // Validate once at module load (config is a singleton). No-op outside production.
-validateEncryptionKeys();
+if (isProd && !building) {
+	validateEncryptionKeys(
+		[
+			['LLM_ENCRYPTION_KEY', config.llmEncryptionKey],
+			['PUBLISHING_ENCRYPTION_KEY', config.publishingEncryptionKey],
+			['MFA_ENCRYPTION_KEY', config.mfaEncryptionKey],
+			// A3-M-30: the identity key encrypts per-team SSO/cert config (OIDC client
+			// secrets, SAML certs) — a weak one is as dangerous as the others.
+			['IDENTITY_ENCRYPTION_KEY', config.identityEncryptionKey],
+		],
+		{ strict: (env.ENCRYPTION_KEY_STRICT ?? 'false') === 'true' }
+	);
+}
 
 /** True when Google OAuth env vars are set (enables `/auth/google` routes and login button). */
 export function isGoogleOAuthConfigured(): boolean {

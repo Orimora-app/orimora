@@ -106,7 +106,9 @@ Navigiere zu **Einstellungen → Admin → Backups**, um:
 docker compose stop app
 
 # Datenbank wiederherstellen
-pg_restore --clean --if-exists --dbname=knowledgebase /backups/orimora/orimora-db-ZEITSTEMPEL.dump
+# $DATABASE_URL statt festem Namen: eine Produktionsinstallation über
+# docker-compose.prod.yml nutzt die Datenbank "orimora", nicht die aus der Entwicklung.
+pg_restore --clean --if-exists --dbname="$DATABASE_URL" /backups/orimora/orimora-db-ZEITSTEMPEL.dump
 
 # Uploads wiederherstellen
 rsync -av /backup-quelle/uploads/ /app/uploads/

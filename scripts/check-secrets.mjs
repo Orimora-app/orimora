@@ -29,9 +29,13 @@ const RULES = [
 	{ name: 'Stripe secret key', re: /\bsk_(?:live|test)_[0-9A-Za-z]{16,}\b/ },
 	// Generic: a secret-named identifier assigned a long literal. Ignores env
 	// references and obvious placeholders to keep false positives near zero.
+	// `dev-`/`test-` prefixes are placeholders by convention in this repo
+	// (config.ts's DEV_* fallbacks, which requireInProd refuses in production).
+	// Without them the gate blocked every commit that merely touched config.ts,
+	// since it scans whole staged files rather than just the diff.
 	{
 		name: 'Hardcoded secret assignment',
-		re: /(secret|token|passwd|password|api[_-]?key|private[_-]?key|access[_-]?key)\s*[:=]\s*['"`](?!process\.env|import\.meta|your[_-]|changeme|xxx|placeholder|example|\$\{)[A-Za-z0-9/+=_-]{20,}['"`]/i,
+		re: /(secret|token|passwd|password|api[_-]?key|private[_-]?key|access[_-]?key)\s*[:=]\s*['"`](?!process\.env|import\.meta|your[_-]|changeme|xxx|placeholder|example|dev[_-]|test[_-]|\$\{)[A-Za-z0-9/+=_-]{20,}['"`]/i,
 	},
 ];
 

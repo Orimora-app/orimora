@@ -27,3 +27,31 @@ describe('staged-secret scanner', () => {
 		expect(scanText('password = ' + dq + 'abc' + dq)).toHaveLength(0);
 	});
 });
+
+describe('staged-secret scanner — dev/test placeholder exemption', () => {
+	it('ignores dev- and test- prefixed placeholders', () => {
+		// config.ts carries these as fallbacks that requireInProd refuses in
+		// production. Before the exemption the gate blocked every commit that
+		// merely touched that file, because it scans whole staged files.
+		expect(
+			scanText("const DEV_SESSION_SECRET = 'dev-session-secret-min-32-chars-long';")
+		).toHaveLength(0);
+		expect(scanText("const X = 'test-magic-link-secret-min-32-characters-xx';")).toHaveLength(
+			0
+		);
+	});
+
+	it('still flags a real secret that merely mentions dev somewhere', () => {
+		// The exemption anchors at the start of the literal, so "dev" further in
+		// must not buy an exemption.
+		expect(scanText('apiKey = ' + dq + body + 'dev' + dq).length).toBeGreaterThan(0);
+		expect(scanText('password = ' + dq + 'prod' + body + dq).length).toBeGreaterThan(0);
+	});
+
+	it('keeps flagging provider tokens regardless of any prefix', () => {
+		expect(
+			scanText('const devKey = ' + dq + 'ghp_' + 'B'.repeat(36) + dq).length
+		).toBeGreaterThan(0);
+		expect(scanText('devAws = AKIA' + 'ZZZZ1111YYYY2222').length).toBeGreaterThan(0);
+	});
+});
