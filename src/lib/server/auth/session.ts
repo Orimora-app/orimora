@@ -73,11 +73,9 @@ export type SessionUser = Pick<
 };
 
 // ADR 0004 Phase 1.3 — `users.role` was removed from `SessionUser` here.
-// External API consumers still receive a `role` string via `/api/v1/me`,
-// where it is computed on-the-fly from `capabilities` (see
-// `$lib/server/policies/legacy-role.ts`). The database column is kept
-// (nullable) until Phase 2 to give operators a Sunset window to migrate
-// any external automation that reads it via direct SQL.
+// The public API no longer exposes a role either (`/api/v1/me` dropped the
+// field after its Sunset on 2026-11-15). The database column is kept
+// (nullable) until Phase 2 for operators who read it via direct SQL.
 
 /**
  * How a session was authenticated. Drives the team-enforced-MFA gate: only

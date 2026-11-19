@@ -380,22 +380,12 @@
             "type": "string",
             "format": "uuid"
           },
-          "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "member",
-              "viewer"
-            ],
-            "description": "DEPRECATED — computed from capabilities via computeLegacyRole(). Use `capabilities` instead. Removed in v0.2.0. Mapping: settings.team_edit or system-admin → admin; document.create → member; otherwise viewer.",
-            "deprecated": true
-          },
           "capabilities": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Granted capabilities for this user/team. System admins receive [\"*\"]. Use these to gate integration behaviour instead of `role`."
+            "description": "Granted capabilities for this user/team. System admins receive [\"*\"]. Use these to gate integration behaviour."
           }
         },
         "required": [
@@ -403,7 +393,6 @@
           "name",
           "email",
           "teamId",
-          "role",
           "capabilities"
         ]
       },
@@ -544,7 +533,7 @@
       "get": {
         "operationId": "getMe",
         "summary": "Get authenticated user info",
-        "description": "Returns identity and permission data for the caller. Used by integrations (n8n, MCP clients, custom bots) to validate credentials and discover what the caller is allowed to do.\n\nThe `role` field is **deprecated** (ADR 0004). New integrations MUST gate on `capabilities` instead. The field will be removed in v0.2.0; the endpoint itself remains.\n\nSunset is signalled via response headers:\n- `Sunset: Sun, 15 Nov 2026 00:00:00 GMT` (RFC 8594)\n- `Link: <ADR URL>; rel=\"deprecation\"; type=\"text/html\"` (RFC 8288)",
+        "description": "Returns identity and permission data for the caller. Used by integrations (n8n, MCP clients, custom bots) to validate credentials and discover what the caller is allowed to do. Gate integration behaviour on `capabilities`.",
         "tags": [
           "Auth"
         ],
@@ -556,22 +545,6 @@
         "responses": {
           "200": {
             "description": "Authenticated user info",
-            "headers": {
-              "Sunset": {
-                "description": "RFC 8594 — planned removal date of the `role` field (IMF-fixdate)",
-                "schema": {
-                  "type": "string",
-                  "example": "Sun, 15 Nov 2026 00:00:00 GMT"
-                }
-              },
-              "Link": {
-                "description": "RFC 8288 — link to the ADR describing the capabilities migration",
-                "schema": {
-                  "type": "string",
-                  "example": "<https://docs.orimora.com/guides/api-overview/>; rel=\"deprecation\"; type=\"text/html\""
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {

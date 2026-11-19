@@ -105,12 +105,6 @@ API-Key-Caller dürfen nie mehr können als der ausstellende User. Collection-Sc
 Keys **schränken ein**, erweitern nie (L-4) — der Scope wird _zusätzlich_ zur User-Permission
 geprüft, nicht statt ihr.
 
-## Legacy-Role (`legacy-role.ts`) — deprecated
-
-`computeLegacyRole()` mappt Capabilities verlustbehaftet auf `admin`/`member`/`viewer`, nur
-für das deprecated `role`-Feld in `/api/v1/me` (Sunset bis v0.2.0, ADR 0004). **Nie** für
-neue Autorisierungsentscheidungen verwenden — immer `can()` mit konkreter Capability.
-
 ## Tests
 
 ACL-Pfade sind **Pflicht-Tests** (Audit M-6). Für jeden geschützten Endpunkt mindestens:

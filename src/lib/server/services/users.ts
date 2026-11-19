@@ -108,7 +108,7 @@ const publicListFields = {
  * capability (`settings.team_edit`, `member.*`, `group.manage`,
  * `collection.manage_permissions`, `tag.manage_permissions`). The
  * `/api/users.list` route performs that check; server-side admin
- * loads (settings/members, settings/groups, users.updateRole) are
+ * loads (settings/members, settings/groups) are
  * cap-gated at the load layer and pass `true` directly.
  *
  * The default `false` is the safe default: any forgotten caller
