@@ -1,3 +1,4 @@
+import { AI_NOT_CONFIGURED } from '$lib/shared/ai-errors';
 import type { RequestHandler } from './$types';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
@@ -127,7 +128,10 @@ export const POST: RequestHandler = async (event) => {
 		: await getDefaultLlmConfig(db, user.teamId);
 
 	if (!cfg) {
-		throw error(422, 'No AI provider configured. Add one in Settings → AI.');
+		throw error(422, {
+			message: 'No AI provider configured. Add one in Settings → AI.',
+			code: AI_NOT_CONFIGURED,
+		});
 	}
 
 	const provider = createProvider(cfg);

@@ -9,7 +9,8 @@
  */
 
 import type { Editor } from '@tiptap/core';
-import { streamAiChat, insertMarkdownAtPos } from './ai-insert';
+import { AiNotConfiguredError, insertMarkdownAtPos, streamAiChat } from './ai-insert';
+import { createAiSetupNotice, showAiSetupNotice, teamHasAiProvider } from './ai-setup';
 import { el, createInlinePopup } from './inline-popup-dom';
 import * as m from '$lib/paraglide/messages.js';
 
@@ -83,8 +84,15 @@ export function openAiInlinePrompt(editor: Editor, opts: AiInlinePromptOptions =
 			!(abortController !== null && !abortController.signal.aborted),
 	});
 
-	popup.append(header, textarea, statusRow, footer);
+	const setupNotice = createAiSetupNotice();
+	const showSetup = () => showAiSetupNotice(setupNotice, [textarea, statusRow, footer]);
+
+	popup.append(header, setupNotice, textarea, statusRow, footer);
 	mount();
+
+	void teamHasAiProvider().then((configured) => {
+		if (!configured) showSetup();
+	});
 
 	function setBusy(busy: boolean) {
 		textarea.disabled = busy;
@@ -134,6 +142,9 @@ export function openAiInlinePrompt(editor: Editor, opts: AiInlinePromptOptions =
 			if ((err as Error)?.name === 'AbortError') {
 				setStatus(m.slash_ai_popup_cancelled());
 				setBusy(false);
+			} else if (err instanceof AiNotConfiguredError) {
+				setBusy(false);
+				showSetup();
 			} else {
 				setStatus((err as Error)?.message || m.slash_ai_popup_error_generic(), true);
 				setBusy(false);

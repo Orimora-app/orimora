@@ -5,7 +5,10 @@ import {
 	rewriteMermaidFences,
 	streamAiChat,
 	AiStreamError,
+	AiNotConfiguredError,
+	aiErrorFromResponse,
 } from './ai-insert';
+import { AI_NOT_CONFIGURED } from '$lib/shared/ai-errors';
 
 describe('ai-insert — stripWrappingCodeBlock', () => {
 	it('unwraps a whole-response ```html fence', () => {
@@ -154,5 +157,40 @@ describe('ai-insert — streamAiChat (SSE)', () => {
 	it('throws with the server error message when the request is not ok', async () => {
 		stubFetch({ ok: false, status: 503, json: async () => ({ error: 'unavailable' }) });
 		await expect(streamAiChat({ message: 'hi' })).rejects.toThrow('unavailable');
+	});
+});
+
+describe('ai-insert — aiErrorFromResponse', () => {
+	it('should use the message of a SvelteKit error response', () => {
+		const err = aiErrorFromResponse(429, { message: 'AI rate limit exceeded.' });
+
+		expect(err).not.toBeInstanceOf(AiNotConfiguredError);
+		expect(err.message).toBe('AI rate limit exceeded.');
+	});
+
+	it('should accept the { error } shape as well', () => {
+		expect(aiErrorFromResponse(400, { error: 'Invalid request' }).message).toBe(
+			'Invalid request'
+		);
+	});
+
+	it('should return AiNotConfiguredError for the AI_NOT_CONFIGURED code', () => {
+		const err = aiErrorFromResponse(422, {
+			message: 'No AI provider configured.',
+			code: AI_NOT_CONFIGURED,
+		});
+
+		expect(err).toBeInstanceOf(AiNotConfiguredError);
+		expect(err.message).toBe('No AI provider configured.');
+	});
+
+	it('should fall back to the status when the body explains nothing', () => {
+		expect(aiErrorFromResponse(502, null).message).toBe('AI request failed (HTTP 502)');
+		expect(aiErrorFromResponse(500, { message: '  ' }).message).toBe(
+			'AI request failed (HTTP 500)'
+		);
+		expect(aiErrorFromResponse(500, 'gateway timeout').message).toBe(
+			'AI request failed (HTTP 500)'
+		);
 	});
 });

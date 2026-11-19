@@ -11,7 +11,8 @@
  */
 
 import type { Editor } from '@tiptap/core';
-import { markdownToContentNode, streamAiChat } from './ai-insert';
+import { AiNotConfiguredError, markdownToContentNode, streamAiChat } from './ai-insert';
+import { createAiSetupNotice, showAiSetupNotice, teamHasAiProvider } from './ai-setup';
 import { el, createInlinePopup } from './inline-popup-dom';
 import * as m from '$lib/paraglide/messages.js';
 
@@ -99,8 +100,15 @@ export function openSelectionAiPopup(editor: Editor): void {
 			!(abortController !== null && !abortController.signal.aborted),
 	});
 
-	popup.append(header, chipsRow, inputRow, statusRow);
+	const setupNotice = createAiSetupNotice();
+	const showSetup = () => showAiSetupNotice(setupNotice, [chipsRow, inputRow, statusRow]);
+
+	popup.append(header, setupNotice, chipsRow, inputRow, statusRow);
 	mount();
+
+	void teamHasAiProvider().then((configured) => {
+		if (!configured) showSetup();
+	});
 
 	function setBusy(busy: boolean) {
 		textarea.disabled = busy;
@@ -155,6 +163,9 @@ export function openSelectionAiPopup(editor: Editor): void {
 			if ((err as Error)?.name === 'AbortError') {
 				setStatus(m.selection_ai_cancelled());
 				setBusy(false);
+			} else if (err instanceof AiNotConfiguredError) {
+				setBusy(false);
+				showSetup();
 			} else {
 				setStatus((err as Error)?.message || m.selection_ai_error_generic(), true);
 				setBusy(false);
