@@ -43,6 +43,7 @@
 		"db:studio": "drizzle-kit studio",
 		"mcp": "TSX_TSCONFIG_PATH=tsconfig.mcp.json tsx src/mcp-server/index.ts",
 		"paraglide:compile": "npx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+		"audit:check": "node scripts/check-audit.mjs",
 		"licenses:check": "node scripts/check-licenses.mjs",
 		"licenses:notice": "node scripts/generate-notices.mjs",
 		"prepare": "husky"

@@ -10,7 +10,7 @@ name: Dependency Audit
 # Dependency risk must not be coupled to commit cadence.
 #
 # This job never blocks anything; it reports. The merge-blocking gate stays in
-# ci.yml (`yarn audit --level moderate`).
+# ci.yml (`yarn audit:check`).
 
 on:
     schedule:
@@ -37,23 +37,21 @@ jobs:
                   cache: yarn
             - run: yarn install --frozen-lockfile
 
-            # `yarn audit` exits with a bitmask (1 info, 2 low, 4 moderate,
-            # 8 high, 16 critical), so a non-zero exit is a finding, not a
-            # failure of the step itself — capture it instead of failing.
+            # The gate (scripts/check-audit.mjs) drops advisories triaged in
+            # scripts/audit-exceptions.json, so the weekly issue only reports
+            # what is new, plus exceptions that expired or became obsolete. A
+            # non-zero exit is a finding, not a failure of the step itself.
             - name: Audit dependencies
               id: audit
               run: |
                   set +e
-                  yarn audit --level moderate > audit.txt 2>&1
+                  yarn -s audit:check > audit.txt 2>&1
                   code=$?
                   set -e
                   echo "exit_code=$code" >> "$GITHUB_OUTPUT"
                   tail -3 audit.txt
-                  # Bit 8 = high, bit 16 = critical.
-                  if [ $(( code & 24 )) -ne 0 ]; then
-                      echo "severity=high" >> "$GITHUB_OUTPUT"
-                  elif [ "$code" -ne 0 ]; then
-                      echo "severity=moderate" >> "$GITHUB_OUTPUT"
+                  if [ "$code" -ne 0 ]; then
+                      echo "severity=untriaged" >> "$GITHUB_OUTPUT"
                   else
                       echo "severity=none" >> "$GITHUB_OUTPUT"
                   fi
@@ -82,8 +80,8 @@ jobs:
                   SEVERITY: ${{ steps.audit.outputs.severity }}
               run: |
                   title="Weekly dependency audit: ${SEVERITY} advisories found"
-                  body=$'`yarn audit --level moderate` reported findings on the weekly run.\n\n'
-                  body+=$'Fix path: a plain in-range lockfile refresh (`yarn upgrade`) usually clears these without any major bump. Verify with `yarn audit`, then run check/lint/test/build before pushing.\n\n<details><summary>Audit output (tail)</summary>\n\n```\n'
+                  body=$'`yarn audit:check` reported untriaged advisories (or stale exceptions) on the weekly run.\n\n'
+                  body+=$'Fix path: a plain in-range lockfile refresh (`yarn upgrade`) usually clears these without any major bump. Verify with `yarn audit:check`, then run check/lint/test/build before pushing.\n\n<details><summary>Audit output (tail)</summary>\n\n```\n'
                   body+="$(tail -40 audit.txt)"
                   body+=$'\n```\n\n</details>\n\n'
                   body+="Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

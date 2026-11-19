@@ -327,9 +327,9 @@ jobs:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
             - run: yarn install --frozen-lockfile
-            # Blocks merge on moderate+ vulnerabilities. Triage exceptions in
-            # internal/audit-2026-q2/cve-triage.md (create on first finding).
-            - run: yarn audit --level moderate
+            # Blocks merge on moderate+ vulnerabilities. Triaged exceptions live in
+            # scripts/audit-exceptions.json (reason + expiry, enforced by the script).
+            - run: yarn audit:check
 
     licenses:
         name: License Compliance
