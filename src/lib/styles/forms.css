@@ -99,3 +99,33 @@
 		}
 	}
 }
+
+/*
+ * Dropdown arrow for every single-line <select>.
+ *
+ * The browser's own arrow sits flush against the right border and cannot be
+ * padded. This draws one in the text colour with room around it.
+ *
+ * Deliberately outside any @layer and with raised specificity: component
+ * styles are unlayered and usually set the `background` and `padding`
+ * shorthands, which would otherwise wipe the arrow and its space again.
+ * Opt out with `data-native-arrow`.
+ */
+select:not([multiple]):not([size]):not([data-native-arrow]) {
+	appearance: none;
+	padding-inline-end: calc(var(--space-3) + 18px);
+	background-image:
+		linear-gradient(45deg, transparent 50%, currentColor 50%),
+		linear-gradient(135deg, currentColor 50%, transparent 50%);
+	background-position:
+		right calc(var(--space-3) + 5px) center,
+		right var(--space-3) center;
+	background-size: 5px 5px;
+	background-repeat: no-repeat;
+}
+
+select:not([multiple]):not([size]):not([data-native-arrow]):dir(rtl) {
+	background-position:
+		left var(--space-3) center,
+		left calc(var(--space-3) + 5px) center;
+}
