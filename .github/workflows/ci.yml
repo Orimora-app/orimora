@@ -60,9 +60,12 @@ jobs:
             # docs/package.json. Installing docs deps here is the minimal
             # cross-project bridge that keeps the drift-check honest.
             - run: yarn --cwd docs install --frozen-lockfile
-            - run: yarn --cwd docs build
             - run: yarn paraglide:compile
+            # Must precede the docs build: Astro 7 (Vite 8) reads the repo-root
+            # tsconfig.json while loading docs/astro.config.mjs, and that file
+            # extends .svelte-kit/tsconfig.json, which only exists after a sync.
             - run: yarn svelte-kit sync
+            - run: yarn --cwd docs build
             - run: yarn lint
             # NOTE: `yarn check` (without `run`) invokes Yarn 1.x's built-in
             # dependency integrity check, NOT our svelte-check script — silent
