@@ -396,7 +396,7 @@
 
 		<nav class="topbar-right" aria-label={m.nav_account_menu()}>
 			<!-- Persistent gamification pill (cross-viewport, mobile-visible);
-			     tap → /home#achievements (XP / streak / badges). -->
+			     tap → /leaderboard (XP / streak / ranking). -->
 			{#if data.gamificationActive}
 				<StreakPill xp={data.xp ?? 0} streak={data.streak ?? 0} />
 			{/if}

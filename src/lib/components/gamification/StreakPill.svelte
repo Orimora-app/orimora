@@ -32,7 +32,7 @@
 	});
 </script>
 
-<a class="streak-pill" href="/home#achievements" aria-label={label} title={label}>
+<a class="streak-pill" href="/leaderboard" aria-label={label} title={label}>
 	{#if streak > 0}
 		<span class="flame" aria-hidden="true">🔥 {streak}</span>
 	{/if}
@@ -44,7 +44,7 @@
 	.streak-pill {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-1);
+		gap: var(--space-2);
 		/* WCAG 2.5.5: ≥44px tap target via min-height + padding. */
 		min-height: 44px;
 		padding-inline: var(--space-2);
@@ -71,6 +71,12 @@
 		color: var(--color-text);
 	}
 
+	/* Three figures in a row read as one number without a divider between them. */
+	.streak-pill > span + span {
+		padding-inline-start: var(--space-2);
+		border-inline-start: 1px solid var(--color-border);
+	}
+
 	.lvl {
 		color: var(--color-accent);
 		font-weight: 700;
@@ -84,7 +90,7 @@
 
 	/* Tight viewports (≈375px): drop the level + XP so the topbar never overflows;
 	   keep only the streak flame (full breakdown is one tap away on
-	   /home#achievements). If there is no streak yet, fall back to the level so the
+	   /leaderboard). If there is no streak yet, fall back to the level so the
 	   pill is never empty. */
 	@media (max-width: 480px) {
 		.lvl,
