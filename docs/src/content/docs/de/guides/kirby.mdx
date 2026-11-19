@@ -13,9 +13,9 @@ Orimora ──Pull-API (Bearer kb_…)──▶ Kirby-Plugin ──▶ Kirby-Pag
 ```
 
 <Aside type="note">
-	Neu in **v0.1.0** — eigenes Repository
-	[`orimora-kirby-importer`](https://github.com/Orimora-app/orimora-kirby-importer), Installation
-	aus dem Quellcode (siehe unten). Es baut auf derselben
+	Das Plugin hat ein eigenes Repository
+	[`orimora-kirby-importer`](https://github.com/Orimora-app/orimora-kirby-importer) und wird aus
+	dem Quellcode installiert (siehe unten). Es baut auf derselben
 	[Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) auf wie das Rezept für statische Seiten
 	und braucht **keine PHP-Abhängigkeiten** (Kirby liefert HTTP, Pages und Kirbytext).
 </Aside>
@@ -26,8 +26,13 @@ Orimora ──Pull-API (Bearer kb_…)──▶ Kirby-Plugin ──▶ Kirby-Pag
 
 1. Gib in **Orimora** eine Kollektion frei (Kollektions-Menü → **„Mit einem Dienst verbinden"**,
    Ziel **CMS**), um ein nur-lesendes, nur-veröffentlichtes Token (`kb_…`) zu erzeugen.
-2. Trage in **Kirby** die Verbindung in `site/config/config.php` ein — das Token ist ein Secret und
-   bleibt daher in der Config, nie in Panel-editierbarem Content:
+2. Öffne in **Kirby** im Panel **Orimora**, trage unter **Verbindung** die **URL + das
+   Ordnerfreigabe-Token** ein und klicke **Verbindung speichern**. Das Token wird unter
+   `site/orimora/` gespeichert; es ist nur schreibbar und wird nie wieder angezeigt.
+
+    Für ein gehärtetes Setup trägst du die Verbindung stattdessen in `site/config/config.php` ein.
+    Diese Werte haben Vorrang und halten das Secret aus `site/orimora/` heraus:
+
     ```php
     return [
       'orimora.sync.url'      => 'https://wiki.example.com',
@@ -35,19 +40,26 @@ Orimora ──Pull-API (Bearer kb_…)──▶ Kirby-Plugin ──▶ Kirby-Pag
       'orimora.sync.routeKey' => '…zufall…', // optional: aktiviert die Cron-Route
     ];
     ```
-3. Öffne im Panel **Orimora** im Menü: lade die freigegebenen Kollektionen, mappe jede auf eine
-   Kirby-**Parent-Page + Template + Status** und **speichere das Mapping**. Die Ziel-Parent-Pages
-   und -Templates müssen in deiner Kirby-Site bereits existieren.
-4. Klicke **Jetzt synchronisieren** — oder fahre es headless. Jedes veröffentlichte Dokument wird
-   eine Page unter seiner gemappten Parent-Page; ein Re-Sync überschreibt Titel + Body der Pages,
-   die das Plugin besitzt, und in Orimora entfernte/unveröffentlichte Dokumente werden auf
-   **unlisted** gesetzt (nie gelöscht).
+
+3. Unter **Mapping** bekommt jede freigegebene Kollektion eine Zeile: wähle ihre
+   Kirby-**Elternseite + Template + Status** und klicke **Mapping speichern**. Lass eine
+   Kollektion auf _überspringen_, um sie nicht zu importieren. Die Ziel-Elternseiten und
+   -Templates müssen in deiner Kirby-Site bereits existieren.
+4. Unter **Durchsuchen & importieren** lädst du die Dokumente, wählst die gewünschten aus und
+   klickst **Auswahl importieren**. Jedes wird eine Page unter seiner gemappten Elternseite. Ein Badge
+   kennzeichnet jedes Dokument als _neu_, _importiert_ oder _neuere Version_. Bilder werden in die
+   Page heruntergeladen und auf Kirby-`(image: …)`-Tags umgeschrieben.
+5. **Importierte aktualisieren** holt **Titel + Body** der bereits importierten Pages neu. Es
+   importiert nie neue Dokumente und setzt nichts auf unlisted: ein in Orimora entferntes oder
+   unveröffentlichtes Dokument wird schlicht nicht mehr aktualisiert, seine Page bleibt, wie du
+   sie hinterlassen hast. Das ist Kuration, kein Spiegel.
 
 </Steps>
 
-## Headless-Sync (Cron)
+## Headless-Aktualisierung (Cron)
 
-Entweder der Kirby-CLI-Command:
+Hält bereits importierte Pages aktuell (Titel + Body). Neue Dokumente werden dabei **nicht**
+importiert; das bleibt eine bewusste Auswahl im Panel. Entweder der Kirby-CLI-Command:
 
 ```bash
 kirby orimora:sync
@@ -58,6 +70,13 @@ oder die secret-geschützte Route (nach Setzen von `orimora.sync.routeKey`):
 ```bash
 curl -fsS "https://deine-site.example/orimora/sync?key=<routeKey>"
 ```
+
+## Mermaid-Diagramme (optional)
+
+Importierte Dokumente behalten ihre `mermaid`-Codeblöcke, und das Plugin schreibt sie in das
+Markup um, das die Mermaid-Bibliothek rendert. Das Rendern ist Opt-in: du hostest die Bibliothek
+selbst und bindest ein Snippet in dein Layout ein. Die Schritte stehen in der
+[Plugin-README](https://github.com/Orimora-app/orimora-kirby-importer#mermaid-diagrams-optional).
 
 ## Installation (aus dem Quellcode)
 
@@ -72,9 +91,10 @@ Das gebaute Panel-Asset ist mit-committet, es läuft also direkt — kein Build 
 
 ## Sicherheit
 
-- **Das Token liegt in `config.php`**, nie in einer Panel-editierbaren Content-Datei — es bleibt
-  aus Backups und Versionskontrolle heraus. Die Panel-UI sieht nur, _ob_ eine Verbindung
-  konfiguriert ist.
+- **Das Token** wird entweder im Panel gesetzt (gespeichert unter `site/orimora/`, nur schreibbar,
+  nie wieder angezeigt) oder, für gehärtete Setups, in `config.php`, die Vorrang hat. Nutzt du das
+  Panel, halte `site/orimora/` aus der Versionskontrolle heraus. Die Panel-UI sieht nur, _ob_ eine
+  Verbindung konfiguriert ist, nie das Token selbst.
 - Die Vertrauensgrenze ist **ausgehend**: das Plugin ruft Orimora nur mit dem nur-lesenden,
   nur-veröffentlichten Token. Es kann weder nach Orimora schreiben noch Entwürfe offenlegen.
 - **Separator-Sicherheit.** Inhalte werden über die Kirby Page-API geschrieben, deren Serializer
@@ -87,16 +107,16 @@ Das gebaute Panel-Asset ist mit-committet, es läuft also direkt — kein Build 
 ## Quelle der Wahrheit (vs. WordPress)
 
 Anders als beim [WordPress-Plugin](/de/guides/wordpress/) — wo das CMS Slug/Status/SEO besitzt —
-besitzt hier **Orimora Titel + Body**, und ein Re-Sync überschreibt sie. Behandle importierte
-Kirby-Pages als nur-lesende Spiegel und kommuniziere das deinen Redakteuren.
+besitzt hier **Orimora Titel + Body**, und eine Aktualisierung überschreibt sie. Sag deinen
+Redakteuren, dass Body-Änderungen in Kirby eine Aktualisierung nicht überleben.
 
-## v1-Grenzen (bewusst)
+## Grenzen (bewusst)
 
-- **Flacher Baum** — die Dokumente eines Ordners landen auf einer Ebene unter der Parent-Page
-  (Verschachtelung ist v2).
-- **Bilder** bleiben absolute URLs im Markdown (lokaler Sideload ist v2).
-- **Full-Pull** pro Sync (nicht inkrementell) — das hält die Orphan-Erkennung korrekt.
-- **Eine Ordnerfreigabe**, Verbindung in `config.php` konfiguriert (Panel-editierbare Verbindung ist v2).
+- **Flacher Baum**: die Dokumente eines Ordners landen auf einer Ebene unter der Elternseite
+  (Verschachtelung ist geplant).
+- **Voller Pull bei jeder Aktualisierung**: es wird die gesamte Freigabe neu geholt, nicht nur
+  geänderte Dokumente.
+- **Eine Ordnerfreigabe** pro Site.
 
 ## Siehe auch
 

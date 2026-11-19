@@ -13,11 +13,11 @@ Orimora ──Pull-API (Bearer kb_…)──▶ Kirby plugin ──▶ Kirby pag
 ```
 
 <Aside type="note">
-	New in **v0.1.0** — its own repository
-	[`orimora-kirby-importer`](https://github.com/Orimora-app/orimora-kirby-importer), installed
-	from source (below). It builds on the same [Pull-API folder share](/guides/static-sites-pull/)
-	as the static-site recipe and needs **no PHP dependencies** (Kirby provides HTTP, pages and
-	Kirbytext).
+	The plugin has its own repository
+	[`orimora-kirby-importer`](https://github.com/Orimora-app/orimora-kirby-importer) and is
+	installed from source (below). It builds on the same [Pull-API folder
+	share](/guides/static-sites-pull/) as the static-site recipe and needs **no PHP dependencies**
+	(Kirby provides HTTP, pages and Kirbytext).
 </Aside>
 
 ## How it works
@@ -26,8 +26,13 @@ Orimora ──Pull-API (Bearer kb_…)──▶ Kirby plugin ──▶ Kirby pag
 
 1. In **Orimora**, share a collection (collection menu → **"Connect to a service"**, target
    **CMS**) to mint a read-only, published-only token (`kb_…`).
-2. In **Kirby**, set the connection in `site/config/config.php` — the token is a secret, so it
-   lives in config, never in Panel-editable content:
+2. In **Kirby**, open **Orimora** in the Panel and enter the **URL + folder-share token** under
+   **Connection**, then **Save connection**. The token is stored under `site/orimora/`; it is
+   write-only and never shown again.
+
+    For a hardened setup, set the connection in `site/config/config.php` instead. These values
+    take precedence and keep the secret out of `site/orimora/`:
+
     ```php
     return [
       'orimora.sync.url'      => 'https://wiki.example.com',
@@ -35,18 +40,25 @@ Orimora ──Pull-API (Bearer kb_…)──▶ Kirby plugin ──▶ Kirby pag
       'orimora.sync.routeKey' => '…random…', // optional: enables the cron route
     ];
     ```
-3. In the Panel, open **Orimora** in the menu: load the shared collections, map each to a Kirby
-   **parent page + template + status**, and **Save mapping**. The target parent pages and
-   templates must already exist in your Kirby site.
-4. Hit **Sync now** — or run it headless. Each published document becomes a page under its mapped
-   parent; a re-sync overwrites title + body of the pages it owns, and documents removed or
-   unpublished in Orimora are set to **unlisted** (never deleted).
+
+3. Under **Mapping**, each shared collection gets a row: choose its Kirby **parent page +
+   template + status**, then **Save mapping**. Leave a collection on _skip_ to not import it. The
+   target parent pages and templates must already exist in your Kirby site.
+4. Under **Browse & import**, load the documents, tick the ones you want and **Import selected**.
+   Each becomes a page under its mapped parent. A badge marks each document as _new_, _imported_
+   or _newer version_. Images are downloaded into the page and rewritten to Kirby `(image: …)`
+   tags.
+5. **Refresh imported** re-pulls **title + body** of the pages you already imported. It never
+   imports new documents and never unlists anything: a document removed or unpublished in Orimora
+   simply stops being refreshed, and its page stays as you left it. This is curation, not a
+   mirror.
 
 </Steps>
 
-## Headless sync (cron)
+## Headless refresh (cron)
 
-Either the Kirby CLI command:
+Keeps already-imported pages up to date (title + body). It does **not** import new documents;
+that stays a deliberate browse-and-pick action. Either the Kirby CLI command:
 
 ```bash
 kirby orimora:sync
@@ -57,6 +69,13 @@ or the secret-gated route (after setting `orimora.sync.routeKey`):
 ```bash
 curl -fsS "https://your-site.example/orimora/sync?key=<routeKey>"
 ```
+
+## Mermaid diagrams (optional)
+
+Imported documents keep their `mermaid` code blocks, and the plugin rewrites them into the markup
+the Mermaid library renders. Rendering is opt-in: you self-host the library and include one
+snippet in your layout. The steps are in the
+[plugin README](https://github.com/Orimora-app/orimora-kirby-importer#mermaid-diagrams-optional).
 
 ## Install (from source)
 
@@ -71,8 +90,10 @@ The built Panel asset is committed, so it works as-is — no build or `composer 
 
 ## Security
 
-- **The token lives in `config.php`**, never in a Panel-editable content file — it stays out of
-  backups and version control. The Panel only ever sees _whether_ a connection is configured.
+- **The token** is set either in the Panel (stored under `site/orimora/`, write-only, never shown
+  again) or, for hardened setups, in `config.php`, which takes precedence. If you use the Panel,
+  keep `site/orimora/` out of version control. The Panel only ever sees _whether_ a connection is
+  configured, never the token itself.
 - The trust boundary is **outbound**: the plugin only calls Orimora with the read-only,
   published-only token. It can neither write to Orimora nor expose drafts.
 - **Field-separator safety.** Content is written through Kirby's Page API, whose serializer
@@ -85,15 +106,14 @@ The built Panel asset is committed, so it works as-is — no build or `composer 
 ## Source of truth (vs. WordPress)
 
 Unlike the [WordPress plugin](/guides/wordpress/) — where the CMS owns slug/status/SEO — here
-**Orimora owns title + body** and a re-sync overwrites them. Treat imported Kirby pages as
-read-only mirrors and tell your editors so.
+**Orimora owns title + body** and a refresh overwrites them. Tell your editors that body edits in
+Kirby do not survive a refresh.
 
-## v1 limits (by design)
+## Limits (by design)
 
-- **Flat tree** — a folder's documents land at one level under the parent (nesting is v2).
-- **Images** stay as absolute URLs in the Markdown (local sideload is v2).
-- **Full pull** each sync (not incremental) — this keeps orphan detection correct.
-- **One folder share**, connection configured in `config.php` (Panel-editable connection is v2).
+- **Flat tree**: a folder's documents land at one level under the parent (nesting is planned).
+- **Full pull on refresh**: a refresh re-pulls the whole shared set, not only changed documents.
+- **One folder share** per site.
 
 ## See also
 

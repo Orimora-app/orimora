@@ -13,10 +13,9 @@ Orimora (folder share) ──GET /api/v1/documents?format=markdown (Bearer kb_�
 
 <Aside type="note">
 	The plugin has its own repository
-	[`orimora-wordpress-importer`](https://github.com/Orimora-app/orimora-wordpress-importer)
-	(status **v0.2.0**) and is not yet on the WordPress.org plugin directory — install it from
-	source (below). It builds on the same [Pull-API folder share](/guides/static-sites-pull/) as the
-	static-site recipe.
+	[`orimora-wordpress-importer`](https://github.com/Orimora-app/orimora-wordpress-importer) and is
+	not yet on the WordPress.org plugin directory — install it from source (below). It builds on the
+	same [Pull-API folder share](/guides/static-sites-pull/) as the static-site recipe.
 </Aside>
 
 ## How it works
@@ -26,9 +25,9 @@ Orimora (folder share) ──GET /api/v1/documents?format=markdown (Bearer kb_�
 1. In **Orimora**, open a collection's menu (kebab or right-click) → **"Connect to a service"**,
    target **CMS**. This mints a read-only, **published-only** folder-share token (`kb_…`) scoped
    to that one folder.
-2. In **WordPress → Settings → Orimora Sync**, paste the Orimora **URL** and the **token**, and
-   configure the per-collection mapping (target post type / status / taxonomy).
-3. Go to **Tools → Orimora Import**: browse the shared folder's published documents, select the
+2. In **WordPress → Orimora → Connection**, paste the Orimora **URL** and the **token**. Under
+   **Orimora → Mapping**, set the target post type / status / taxonomy per collection.
+3. Go to **Orimora → Import**: browse the shared folder's published documents, select the
    ones you want, and **import as drafts**. Markdown becomes native Gutenberg blocks; images are
    sideloaded into the media library (no hotlinking); Mermaid diagrams render from a locally
    bundled script (no CDN).
@@ -59,7 +58,7 @@ composer install            # league/commonmark + dev tools (vendor/ is gitignor
 # then symlink or copy this directory into wp-content/plugins/orimora-sync
 ```
 
-Configure the connection in **Settings → Orimora Sync**. The token is stored in an
+Configure the connection in **Orimora → Connection**. The token is stored in an
 `autoload=no` option. Operators who prefer to keep secrets out of the database can pin them in
 `wp-config.php` (these override the stored values):
 
@@ -79,7 +78,6 @@ define( 'ORIMORA_SYNC_TOKEN', 'kb_…' );
 ## v1 limits (by design)
 
 - **One folder share per site** (multiple token sources are planned for v2).
-- **Mapping UI is a JSON textarea** (a richer table is planned).
 - **Import is synchronous** in the admin request (large folders → v2 moves the upsert + image
   sideload to Action Scheduler).
 - **Re-importing an image creates a new media file** in WordPress (the old one is orphaned — a

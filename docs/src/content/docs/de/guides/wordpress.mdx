@@ -13,11 +13,10 @@ Orimora (Ordnerfreigabe) ──GET /api/v1/documents?format=markdown (Bearer kb_
 
 <Aside type="note">
 	Das Plugin hat ein eigenes Repository
-	[`orimora-wordpress-importer`](https://github.com/Orimora-app/orimora-wordpress-importer)
-	(Status **v0.2.0**) und ist noch nicht im WordPress.org-Plugin-Verzeichnis — installiere es aus
-	dem Quellcode (siehe unten). Es baut auf derselben
-	[Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) auf wie das Rezept für statische
-	Seiten.
+	[`orimora-wordpress-importer`](https://github.com/Orimora-app/orimora-wordpress-importer) und
+	ist noch nicht im WordPress.org-Plugin-Verzeichnis — installiere es aus dem Quellcode (siehe
+	unten). Es baut auf derselben [Pull-API-Ordnerfreigabe](/de/guides/static-sites-pull/) auf wie
+	das Rezept für statische Seiten.
 </Aside>
 
 ## So funktioniert es
@@ -27,9 +26,9 @@ Orimora (Ordnerfreigabe) ──GET /api/v1/documents?format=markdown (Bearer kb_
 1. Öffne in **Orimora** das Menü einer Kollektion (Kebab oder Rechtsklick) → **„Mit einem Dienst
    verbinden"**, Ziel **CMS**. Das erzeugt ein nur-lesendes, **nur-veröffentlichtes**
    Ordnerfreigabe-Token (`kb_…`), auf genau diesen Ordner beschränkt.
-2. Trage in **WordPress → Einstellungen → Orimora Sync** die Orimora-**URL** und das **Token** ein
-   und konfiguriere das Mapping pro Kollektion (Ziel-Post-Type / Status / Taxonomie).
-3. Gehe zu **Werkzeuge → Orimora Import**: browse die veröffentlichten Dokumente des freigegebenen
+2. Trage in **WordPress → Orimora → Verbindung** die Orimora-**URL** und das **Token** ein. Unter
+   **Orimora → Mapping** legst du pro Kollektion Ziel-Post-Type / Status / Taxonomie fest.
+3. Gehe zu **Orimora → Import**: browse die veröffentlichten Dokumente des freigegebenen
    Ordners, wähle die gewünschten aus und **importiere sie als Entwürfe**. Markdown wird zu nativen
    Gutenberg-Blöcken; Bilder werden in die Mediathek geladen (kein Hotlinking); Mermaid-Diagramme
    rendern aus einem lokal gebündelten Skript (kein CDN).
@@ -61,7 +60,7 @@ composer install            # league/commonmark + Dev-Tools (vendor/ ist gitigno
 # dann dieses Verzeichnis nach wp-content/plugins/orimora-sync symlinken oder kopieren
 ```
 
-Konfiguriere die Verbindung in **Einstellungen → Orimora Sync**. Das Token wird in einer
+Konfiguriere die Verbindung in **Orimora → Verbindung**. Das Token wird in einer
 `autoload=no`-Option gespeichert. Betreiber, die Secrets aus der Datenbank heraushalten möchten,
 können sie in `wp-config.php` pinnen (diese überschreiben die gespeicherten Werte):
 
@@ -83,7 +82,6 @@ define( 'ORIMORA_SYNC_TOKEN', 'kb_…' );
 ## v1-Grenzen (bewusst)
 
 - **Eine Ordnerfreigabe pro Site** (mehrere Token-Quellen sind für v2 geplant).
-- **Mapping-UI ist eine JSON-Textarea** (eine Tabelle ist geplant).
 - **Import ist synchron** im Admin-Request (große Ordner → v2 verlagert Upsert + Bild-Sideload in
   den Action Scheduler).
 - **Ein Bild-Re-Import erzeugt eine neue Mediendatei** in WordPress (die alte verwaist — eine
