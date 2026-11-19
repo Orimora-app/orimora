@@ -120,8 +120,7 @@ Version in `package.json`, Release-Tag `v1.2.3`.
 ### GitHub Actions – Pull Request (alle Jobs müssen grün sein)
 
 `lint` (oxlint + prettier --check + svelte-check), `typecheck` (tsc --noEmit strict),
-`test-unit` (vitest --coverage), `test-e2e` (playwright), `security` (yarn audit
---level moderate), `build` (vite build).
+`test-unit` (vitest --coverage), `test-e2e` (playwright), `security` (yarn audit:check), `build` (vite build).
 
 ### GitHub Actions – Main
 
@@ -152,7 +151,8 @@ oxlint (keine Errors), Prettier, TypeScript kompiliert (`strict: true`), betroff
   Ziel **≥80 % `$lib/server/` · ≥60 % `$lib/`** klettert. Der Floor darf bei Merge
   nie sinken (jede Datei, die ihn unterschreitet, blockt CI). Die 80/60 sind das
   **Ziel**, nicht der heute erzwungene Wert — siehe `TODO(coverage)` in der Config.
-- `yarn audit` ohne `high`/`critical`
+- `yarn audit:check` grün — keine unbewerteten `moderate`+-Advisories (bewertete Ausnahmen mit
+  Begründung und Ablaufdatum in `scripts/audit-exceptions.json`)
 - **Architektur-Gates grün (`yarn lint`, alle blockierend):**
     - `lint:repo-boundary` (`scripts/check-repo-boundary.mjs`) — DB-Writes auf bewachte
       Tabellen (`users`, `teams`, `notifications`, `apiKeys`) nur im jeweiligen Repository
@@ -245,8 +245,10 @@ Ausgehend HMAC-SHA256 signiert · eingehend timing-safe verifiziert
 
 ### Security-Audits
 
-- **CI (jeder PR):** `yarn audit --level moderate` blockiert bei high/critical.
-- **Wöchentlicher Cron:** voller `yarn audit` + `yarn outdated` → Issue bei Findings.
+- **CI (jeder PR):** `yarn audit:check` (`scripts/check-audit.mjs`) blockiert bei jedem
+  `moderate`+-Advisory ohne Ausnahme. Ausnahmen stehen in `scripts/audit-exceptions.json`, jeweils
+  mit Begründung und Ablaufdatum; abgelaufene oder nicht mehr gemeldete Einträge blocken ebenfalls.
+- **Wöchentlicher Cron:** `yarn audit:check` + `yarn outdated` → Issue bei Findings.
 - **Manuell (pro Phase / 4–6 Wochen):** OWASP Top 10 durchgehen (Injection, Broken Auth,
   Sensitive Data, XXE/Deserialization, Broken Access Control/IDOR, Misconfiguration, XSS,
   Insecure Dependencies, Logging ohne Secrets/PII, SSRF).
