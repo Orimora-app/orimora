@@ -95,7 +95,9 @@ jobs:
 
     test-unit:
         name: Unit Tests
-        runs-on: ubuntu-latest
+        # Pinned: postgresql-client-16 (below) is not packaged for the 26.04 image
+        # that ubuntu-latest now resolves to. Move together with the Postgres major.
+        runs-on: ubuntu-24.04
         services:
             postgres:
                 image: postgres:16-alpine
