@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { config } from '../config';
 import { logger } from '../logger';
 import { pseudonymiseEmailForLogs } from '../auth/log-pii';
@@ -6,7 +6,7 @@ import { emailT, escapeHtml } from './translations';
 import { wrapEmailLayout, emailButton } from './layout';
 import { renderNotifyTemplate, type NotifyTemplate } from '$lib/server/services/notify-templates';
 
-let _transporter: nodemailer.Transporter | null = null;
+let _transporter: Transporter | null = null;
 
 /**
  * SMTP transport configuration (closes F-20-001, F-20-003, F-20-008).
@@ -35,7 +35,7 @@ let _transporter: nodemailer.Transporter | null = null;
  *    `maxMessages` rotates them after 100 sends (against long-lived stale
  *    connections that providers like to drop).
  */
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Transporter {
 	if (!_transporter) {
 		const isLocalSmtp = config.smtp.host === 'localhost' || config.smtp.host === '127.0.0.1';
 		const isImplicitTls = config.smtp.port === 465;
