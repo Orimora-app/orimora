@@ -15,7 +15,7 @@
 import { mkdtemp, rm, writeFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import simpleGit, { type SimpleGit } from 'simple-git';
+import { simpleGit, type SimpleGit } from 'simple-git';
 import { logger } from '$lib/server/logger';
 import { config } from '$lib/server/config';
 import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';

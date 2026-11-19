@@ -10,6 +10,8 @@ src/paraglide/
 src/lib/server/db/migrations/meta/
 project.inlang/.meta.json
 project.inlang/README.md
+project.inlang/.lix/
+project.inlang/cache/
 docs/.astro/
 docs/public/openapi.json
 

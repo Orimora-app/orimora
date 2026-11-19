@@ -30,6 +30,9 @@ const BASE = new Set([
 	'MIT',
 	'MIT-0',
 	'Apache-2.0',
+	// Apache-2.0 plus an exception that only widens the grant (no attribution duty for
+	// compiled output). Reaches the app through paraglide's SDK (@bytecodealliance/*).
+	'Apache-2.0 WITH LLVM-exception',
 	'BSD-2-Clause',
 	'BSD-3-Clause',
 	'ISC',
