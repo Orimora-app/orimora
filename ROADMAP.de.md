@@ -47,9 +47,9 @@ _Initiale Übersicht zur Öffnung des Repos — wird im Verlauf der Beta verfein
 | Git-Mirror-Ordnerverbindungen                               | **beta**         |                                                                    |
 | Gamification, Speicherkontingente, Web Push                 | **beta**         |                                                                    |
 | Obsidian-Plugin (Push + inkrementeller Pull)                | **beta**         | Noch nicht im Obsidian-Community-Registry.                         |
-| WordPress-Plugin (Browse-Import)                            | **beta**         | v0.2.0, Installation aus dem Quellcode.                            |
+| WordPress-Plugin (Browse-Import)                            | **beta**         | Installation aus dem Quellcode.                                    |
 | n8n-Community-Node                                          | **experimental** | Noch nicht im n8n-Registry.                                        |
-| Kirby-Plugin (Browse-Import)                                | **preview**      | v0.1.0; Panel-UI noch nicht zur Laufzeit verifiziert.              |
+| Kirby-Plugin (Browse-Import)                                | **beta**         | Installation aus dem Quellcode.                                    |
 
 ## Kurzfristig (Beta)
 
@@ -61,7 +61,7 @@ _Initiale Übersicht zur Öffnung des Repos — wird im Verlauf der Beta verfein
 ## Später (nach der Beta)
 
 - Inkrementeller (`updatedSince`) Pull für die CMS-Plugins;
-  Origin-Beschränkung für Bild-Sideload; reichhaltigere Mapping-UIs.
+  Origin-Beschränkung für Bild-Sideload.
 - Veröffentlichung in die npm-/Obsidian-/n8n-Registries, sobald jede Integration
   validiert ist.
 

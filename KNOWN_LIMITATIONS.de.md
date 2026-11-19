@@ -41,13 +41,11 @@ für die Reifegrade und [BACKUP.md](BACKUP.md) für die Datensicherheit.
 ## Integrationen / Plugins
 
 - **Obsidian:** beta; nicht im Community-Registry — Installation aus dem Quellcode.
-- **WordPress (v0.2.0):** eine Ordner-Freigabe pro Site; Mapping über eine
-  JSON-Textarea; Import ist synchron; ein erneut importiertes Bild erzeugt eine
-  **neue** Mediendatei (die alte wird verwaist — eine WordPress-Eigenart).
-- **Kirby (v0.1.0, preview):** die Sync-Engine ist unit-getestet, aber die
-  **Panel-UI ist noch nicht gegen eine laufende Kirby-Instanz verifiziert**; flacher
-  Seitenbaum (noch keine Verschachtelung); Bilder bleiben absolute URLs (noch kein
-  lokaler Sideload); voller Pull bei jedem Sync.
+- **WordPress (beta):** eine Ordner-Freigabe pro Site; Import ist synchron; ein
+  erneut importiertes Bild erzeugt eine **neue** Mediendatei (die alte wird
+  verwaist — eine WordPress-Eigenart).
+- **Kirby (beta):** flacher Seitenbaum (noch keine Verschachtelung); ein Refresh
+  holt jedes Mal die gesamte Freigabe neu (noch kein inkrementeller Pull).
 - **n8n-Node (experimental):** noch nicht im n8n-Registry.
 - Integrations-UI-Labels für „experimental/beta" und KI-Offenlegung sind derzeit
   **nur dokumentationsbasiert**; In-App-Badges/Dialoge sind eine geplante UX-Aufgabe.

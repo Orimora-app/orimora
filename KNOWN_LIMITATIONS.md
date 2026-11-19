@@ -35,12 +35,11 @@ is part of the trust model. See [ROADMAP.md](ROADMAP.md) for maturity levels and
 ## Integrations / plugins
 
 - **Obsidian:** beta; not on the community registry — install from source.
-- **WordPress (v0.2.0):** one folder share per site; mapping via a JSON textarea;
-  import is synchronous; a re-imported image creates a **new** media file (the old
-  one is orphaned — a WordPress quirk).
-- **Kirby (v0.1.0, preview):** the sync engine is unit-tested, but the **Panel UI
-  is not yet verified against a live Kirby instance**; flat page tree (no nesting
-  yet); images stay as absolute URLs (no local sideload yet); full pull each sync.
+- **WordPress (beta):** one folder share per site; import is synchronous; a
+  re-imported image creates a **new** media file (the old one is orphaned — a
+  WordPress quirk).
+- **Kirby (beta):** flat page tree (no nesting yet); a refresh re-pulls the full
+  shared set each run (no incremental pull yet).
 - **n8n node (experimental):** not yet on the n8n registry.
 - Integration UI labels for "experimental/beta" and AI disclosure are currently
   **documentation-only**; in-app badges/dialogs are a planned UX task.

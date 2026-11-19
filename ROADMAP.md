@@ -43,9 +43,9 @@ _Initial map for the repo opening — refined as the beta progresses._
 | Git-mirror folder connections                              | **beta**         |                                                             |
 | Gamification, storage quotas, web push                     | **beta**         |                                                             |
 | Obsidian plugin (push + incremental pull)                  | **beta**         | Not yet on the Obsidian community registry.                 |
-| WordPress plugin (browse-import)                           | **beta**         | v0.2.0, install from source.                                |
+| WordPress plugin (browse-import)                           | **beta**         | Install from source.                                        |
 | n8n community node                                         | **experimental** | Not yet on the n8n registry.                                |
-| Kirby plugin (browse-import)                               | **preview**      | v0.1.0; Panel UI not yet runtime-verified.                  |
+| Kirby plugin (browse-import)                               | **beta**         | Install from source.                                        |
 
 ## Near-term (beta)
 
@@ -57,7 +57,7 @@ _Initial map for the repo opening — refined as the beta progresses._
 ## Later (post-beta)
 
 - Incremental (`updatedSince`) pull for the CMS plugins; image sideload origin
-  restriction; richer mapping UIs.
+  restriction.
 - Publishing to the npm / Obsidian / n8n registries once each integration is
   validated.
 
