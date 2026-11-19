@@ -323,6 +323,8 @@ export const preferencesPatchSchema = z
 		 * `true` by the invite-accept flow, cleared by the client on dismiss.
 		 */
 		showWelcome: z.boolean().optional(),
+		/** Home page setup list: `true` once the user hid it. */
+		gettingStartedDismissed: z.boolean().optional(),
 		/**
 		 * Document side-panel: which tab is open on load (null = closed). Only
 		 * honoured on desktop; narrow viewports open the panel as a transient drawer.
