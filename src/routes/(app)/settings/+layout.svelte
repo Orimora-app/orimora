@@ -515,7 +515,9 @@
 	</nav>
 
 	<div class="settings-content">
-		{@render children()}
+		<div class="settings-content__column">
+			{@render children()}
+		</div>
 	</div>
 </div>
 
@@ -689,6 +691,16 @@
 		padding-bottom: max(var(--space-8), env(safe-area-inset-bottom, 0px));
 		overflow-y: auto;
 		min-height: 0;
+	}
+
+	/*
+	 * One centred column for every settings page. Pages keep their own
+	 * max-width and start at the column's left edge, so the heading stays in
+	 * place while switching sections and wide screens are not left half empty.
+	 */
+	.settings-content__column {
+		max-width: 860px;
+		margin-inline: auto;
 	}
 
 	@media (max-width: 767px) {

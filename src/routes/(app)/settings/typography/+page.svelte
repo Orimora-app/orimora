@@ -354,8 +354,6 @@ console.log(greet('World')); // → Hello, World!</code
 <style>
 	.typography-page {
 		max-width: 860px;
-		margin: 0 auto;
-		padding: var(--space-6, 24px) var(--space-4, 16px);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-8, 32px);
