@@ -23,6 +23,7 @@
 <button
 	type="button"
 	class="search-trigger"
+	data-tour="search"
 	{onclick}
 	aria-label={m.cmd_palette_hint_label()}
 	aria-haspopup="dialog"

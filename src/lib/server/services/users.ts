@@ -327,6 +327,8 @@ export const preferencesPatchSchema = z
 		gettingStartedDismissed: z.boolean().optional(),
 		/** `true` once the user picked a starter structure or chose to start empty. */
 		structureChosen: z.boolean().optional(),
+		/** `true` once the user finished or skipped the product tour. */
+		tourSeen: z.boolean().optional(),
 		/**
 		 * Document side-panel: which tab is open on load (null = closed). Only
 		 * honoured on desktop; narrow viewports open the panel as a transient drawer.

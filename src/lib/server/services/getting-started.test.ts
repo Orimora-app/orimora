@@ -18,6 +18,7 @@ const NOTHING_DONE: GettingStartedFacts = {
 	hasConnection: false,
 	hasAppearanceChoice: false,
 	hasTeammates: false,
+	hasSeenTour: false,
 };
 
 const ADMIN: GettingStartedPermissions = {
@@ -46,6 +47,7 @@ describe('getting-started — buildGettingStartedSteps', () => {
 			'connect',
 			'appearance',
 			'invite',
+			'tour',
 		]);
 		expect(steps.every((s) => !s.done)).toBe(true);
 	});
@@ -53,7 +55,7 @@ describe('getting-started — buildGettingStartedSteps', () => {
 	it('should leave out steps the user is not allowed to act on', () => {
 		const steps = buildGettingStartedSteps(NOTHING_DONE, MEMBER);
 
-		expect(steps.map((s) => s.id)).toEqual(['document', 'passkey', 'appearance']);
+		expect(steps.map((s) => s.id)).toEqual(['document', 'passkey', 'appearance', 'tour']);
 	});
 
 	it('should mark a step done from its own fact only', () => {
@@ -147,7 +149,7 @@ describe('getting-started — getGettingStartedSteps (Integration)', () => {
 	it('should not probe or report steps the user may not act on', async () => {
 		const steps = await load(MEMBER);
 
-		expect(steps.map((s) => s.id)).toEqual(['document', 'passkey', 'appearance']);
+		expect(steps.map((s) => s.id)).toEqual(['document', 'passkey', 'appearance', 'tour']);
 		expect(steps.some((s) => s.done)).toBe(false);
 	});
 

@@ -14,6 +14,8 @@
 	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
 	import CommandPalette from '$lib/components/ui/CommandPalette.svelte';
 	import SearchTrigger from '$lib/components/ui/SearchTrigger.svelte';
+	import Tour from '$lib/components/tour/Tour.svelte';
+	import { tour } from '$lib/stores/tour.svelte';
 	import NotificationBell from '$lib/components/ui/NotificationBell.svelte';
 	import { parseTypographyPrefs, typographyPrefsToCSS } from '$lib/types/typography';
 	import { canClient } from '$lib/utils/can';
@@ -448,6 +450,7 @@
 			<div class="user-menu">
 				<button
 					class="avatar-btn"
+					data-tour="account"
 					aria-label={m.nav_account_menu()}
 					aria-expanded={userMenuOpen}
 					aria-haspopup="true"
@@ -524,6 +527,29 @@
 							{m.nav_keyboard_shortcuts()}
 							<kbd class="user-menu__kbd">⌘K</kbd>
 						</button>
+						<button
+							class="user-menu__item"
+							role="menuitem"
+							type="button"
+							onclick={() => {
+								userMenuOpen = false;
+								void tour.start();
+							}}
+						>
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.75"
+								aria-hidden="true"
+								><circle cx="12" cy="12" r="10" /><polygon
+									points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"
+								/></svg
+							>
+							{m.tour_menu_item()}
+						</button>
 						<div class="user-menu__divider"></div>
 						<form method="POST" action="/logout">
 							<button
@@ -555,6 +581,7 @@
 	<!-- Sidebar -->
 	<aside
 		class="sidebar"
+		data-tour="sidebar"
 		class:drawer={isMobile}
 		class:drawer-open={isMobile && drawerOpen}
 		aria-label="Navigation"
@@ -700,6 +727,8 @@
 </div>
 
 <Toasts />
+
+<Tour />
 
 <CommandPalette
 	open={paletteOpen}

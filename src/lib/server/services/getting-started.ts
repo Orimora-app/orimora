@@ -30,6 +30,7 @@ export const GETTING_STARTED_STEP_IDS = [
 	'connect',
 	'appearance',
 	'invite',
+	'tour',
 ] as const;
 
 export type GettingStartedStepId = (typeof GETTING_STARTED_STEP_IDS)[number];
@@ -56,6 +57,7 @@ export interface GettingStartedFacts {
 	hasConnection: boolean;
 	hasAppearanceChoice: boolean;
 	hasTeammates: boolean;
+	hasSeenTour: boolean;
 }
 
 export interface GettingStartedInput {
@@ -84,6 +86,7 @@ export function buildGettingStartedSteps(
 		connect: { show: permissions.canConnect, done: facts.hasConnection },
 		appearance: { show: true, done: facts.hasAppearanceChoice },
 		invite: { show: permissions.canInvite, done: facts.hasTeammates },
+		tour: { show: true, done: facts.hasSeenTour },
 	};
 	return GETTING_STARTED_STEP_IDS.filter((id) => offered[id].show).map((id) => ({
 		id,
@@ -208,6 +211,7 @@ export async function getGettingStartedSteps(
 			hasConnection: hasApiKey || hasOauthClient,
 			hasAppearanceChoice: hasAppearanceChoice(input.preferences),
 			hasTeammates: hasMember || hasInvite,
+			hasSeenTour: input.preferences?.tourSeen === true,
 		},
 		permissions
 	);

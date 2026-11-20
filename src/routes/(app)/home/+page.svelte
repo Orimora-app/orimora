@@ -92,6 +92,7 @@
 				/>
 				<button
 					class="import-btn"
+					data-tour="import"
 					onclick={() => importInput?.click()}
 					disabled={importing}
 					aria-label={m.home_import_label()}

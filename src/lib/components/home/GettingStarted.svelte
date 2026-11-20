@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import { apiPost } from '$lib/utils/api';
+	import { tour } from '$lib/stores/tour.svelte';
 	import { createDocumentAndOpen } from './new-document';
 	import type {
 		GettingStartedStep,
@@ -17,7 +18,7 @@
 		title: () => string;
 		description: () => string;
 		action: () => string;
-		/** Settings page the step leads to; the document step creates in place. */
+		/** Page the step leads to; the document and tour steps act in place. */
 		href?: string;
 	}
 
@@ -66,6 +67,11 @@
 			description: m.getting_started_invite_desc,
 			action: m.getting_started_invite_action,
 			href: '/settings/members',
+		},
+		tour: {
+			title: m.getting_started_tour_title,
+			description: m.getting_started_tour_desc,
+			action: m.getting_started_tour_action,
 		},
 	};
 
@@ -148,6 +154,10 @@
 					{#if !step.done}
 						{#if copy.href}
 							<a class="step-action" href={copy.href}>{copy.action()}</a>
+						{:else if step.id === 'tour'}
+							<button type="button" class="step-action" onclick={() => tour.start()}>
+								{copy.action()}
+							</button>
 						{:else if collectionId}
 							<button
 								type="button"
