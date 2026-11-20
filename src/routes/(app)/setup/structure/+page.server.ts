@@ -9,8 +9,12 @@ import {
 	applyWorkspaceTemplates,
 	isWorkspaceTemplateId,
 	planWorkspaceTemplates,
+	resolveTemplateLocale,
 } from '$lib/server/services/workspace-templates';
-import { WORKSPACE_TEMPLATE_IDS } from '$lib/server/workspace-templates/types';
+import {
+	WORKSPACE_TEMPLATE_IDS,
+	WORKSPACE_TEMPLATE_LOCALES,
+} from '$lib/server/workspace-templates/types';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -20,9 +24,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!can(user, 'collection.create')) redirect(303, '/home');
 
 	return {
+		// The content language is a choice of its own: a team may write in
+		// German while one member runs the interface in English.
+		languages: [...WORKSPACE_TEMPLATE_LOCALES],
+		defaultLanguage: resolveTemplateLocale(locals.locale),
 		templates: WORKSPACE_TEMPLATE_IDS.map((id) => ({
 			id,
-			collections: planWorkspaceTemplates([id], locals.locale).map((c) => c.name),
+			collections: Object.fromEntries(
+				WORKSPACE_TEMPLATE_LOCALES.map((language) => [
+					language,
+					planWorkspaceTemplates([id], language).map((c) => c.name),
+				])
+			) as Record<(typeof WORKSPACE_TEMPLATE_LOCALES)[number], string[]>,
 		})),
 	};
 };
@@ -36,6 +49,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const templates = form.getAll('template').filter(isWorkspaceTemplateId);
 		const startEmpty = form.has('skip');
+		const language = form.get('language');
 		if (!startEmpty && templates.length === 0) return fail(400, { error: 'none' as const });
 
 		let openDocumentId: string | null = null;
@@ -46,7 +60,7 @@ export const actions: Actions = {
 					teamId: user.teamId,
 					userId: user.id,
 					templates,
-					locale: locals.locale,
+					locale: typeof language === 'string' && language ? language : locals.locale,
 				});
 			} catch (err) {
 				if (err instanceof AccessDeniedError)

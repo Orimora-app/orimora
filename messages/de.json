@@ -113,6 +113,8 @@
 	"structure_para_desc": "Projekte, Bereiche und Ressourcen: Dokumente sind danach sortiert, wann du sie brauchst, nicht nach Thema. Erledigtes wandert ins eingebaute Archiv.",
 	"structure_handbook_title": "Als Wissensbasis für mein Team",
 	"structure_handbook_desc": "Ein Handbuch, Anleitungen, Entscheidungen und Meeting-Notizen, jeweils mit einem Beispiel zum Kopieren.",
+	"structure_language_label": "Sprache der Dokumente",
+	"structure_language_hint": "Sammlungen und Startdokumente werden in dieser Sprache angelegt, unabhängig von der Sprache der Oberfläche.",
 	"structure_creates": "Legt die Sammlungen an: {collections}",
 	"structure_reuse_note": "Sammlungen, die es unter gleichem Namen schon gibt, bleiben erhalten und werden nur ergänzt.",
 	"structure_submit": "Struktur anlegen",

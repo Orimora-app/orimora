@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { WorkspaceTemplateId } from '$lib/server/workspace-templates/types';
@@ -6,6 +7,14 @@
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let submitting = $state(false);
+	// Only the starting value comes from the server; after that the choice is the user's.
+	let language = $state(untrack(() => data.defaultLanguage));
+
+	/** Each language under its own name, so it is readable in any interface language. */
+	const LANGUAGE_NAMES: Record<PageData['languages'][number], string> = {
+		en: 'English',
+		de: 'Deutsch',
+	};
 
 	const COPY: Record<WorkspaceTemplateId, { title: () => string; description: () => string }> = {
 		brain: { title: m.structure_brain_title, description: m.structure_brain_desc },
@@ -38,6 +47,16 @@
 			</p>
 		{/if}
 
+		<label class="language">
+			<span class="language-label">{m.structure_language_label()}</span>
+			<select name="language" bind:value={language}>
+				{#each data.languages as code (code)}
+					<option value={code}>{LANGUAGE_NAMES[code]}</option>
+				{/each}
+			</select>
+			<span class="language-hint">{m.structure_language_hint()}</span>
+		</label>
+
 		<ul class="options">
 			{#each data.templates as template (template.id)}
 				{@const copy = COPY[template.id]}
@@ -49,7 +68,7 @@
 							<span class="option-desc">{copy.description()}</span>
 							<span class="option-creates">
 								{m.structure_creates({
-									collections: template.collections.join(', '),
+									collections: template.collections[language].join(', '),
 								})}
 							</span>
 						</span>
@@ -88,6 +107,31 @@
 		margin: var(--space-2) 0 var(--space-6);
 		line-height: 1.5;
 		color: var(--color-text-secondary);
+	}
+
+	.language {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-1) var(--space-3);
+		margin-bottom: var(--space-5);
+	}
+
+	.language-label {
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-text);
+	}
+
+	.language select {
+		justify-self: start;
+		min-height: 44px;
+	}
+
+	.language-hint {
+		grid-column: 1 / -1;
+		font-size: var(--text-xs);
+		color: var(--color-text-tertiary);
 	}
 
 	.options {

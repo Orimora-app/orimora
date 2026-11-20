@@ -113,6 +113,8 @@
 	"structure_para_desc": "Projects, Areas and Resources: documents are sorted by when you need them, not by topic. Finished work goes to the built-in archive.",
 	"structure_handbook_title": "As a knowledge base for my team",
 	"structure_handbook_desc": "A handbook, how-tos, decisions and meeting notes, each with an example to copy.",
+	"structure_language_label": "Language of the documents",
+	"structure_language_hint": "Collections and starter documents are created in this language, whatever language the interface is in.",
 	"structure_creates": "Creates the collections: {collections}",
 	"structure_reuse_note": "Collections that already exist under the same name are kept and only completed.",
 	"structure_submit": "Create structure",

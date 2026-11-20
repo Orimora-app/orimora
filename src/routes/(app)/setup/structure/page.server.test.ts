@@ -44,13 +44,18 @@ describe('/setup/structure', () => {
 		vi.mocked(mergeUserPreferences).mockClear();
 	});
 
-	it('lists each template with its collection names in the user language', async () => {
+	it('lists each template with its collection names per language, defaulting to the interface language', async () => {
 		const data = (await load(event([]) as unknown as Parameters<typeof load>[0])) as {
-			templates: { id: string; collections: string[] }[];
+			defaultLanguage: string;
+			templates: { id: string; collections: Record<string, string[]> }[];
 		};
 
 		expect(data.templates.map((t) => t.id)).toEqual(['brain', 'para', 'handbook']);
-		expect(data.templates[1]?.collections).toEqual(['Projekte', 'Bereiche', 'Ressourcen']);
+		expect(data.defaultLanguage).toBe('de');
+		expect(data.templates[1]?.collections).toEqual({
+			en: ['Projects', 'Areas', 'Resources'],
+			de: ['Projekte', 'Bereiche', 'Ressourcen'],
+		});
 	});
 
 	it('sends users without the right to create collections back home', async () => {
@@ -75,13 +80,14 @@ describe('/setup/structure', () => {
 				event([
 					['template', 'brain'],
 					['template', 'para'],
+					['language', 'en'],
 				])
 			)
 		).rejects.toMatchObject({ status: 303, location: '/doc/doc-1' });
 
 		expect(applyWorkspaceTemplates).toHaveBeenCalledWith(
 			{},
-			{ teamId: 'team-1', userId: 'user-1', templates: ['brain', 'para'], locale: 'de' }
+			{ teamId: 'team-1', userId: 'user-1', templates: ['brain', 'para'], locale: 'en' }
 		);
 		expect(mergeUserPreferences).toHaveBeenCalledWith({}, 'user-1', 'team-1', {
 			structureChosen: true,

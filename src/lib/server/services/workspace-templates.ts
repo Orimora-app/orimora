@@ -35,7 +35,7 @@ export interface ApplyWorkspaceTemplatesInput {
 	teamId: string;
 	userId: string;
 	templates: readonly WorkspaceTemplateId[];
-	/** UI locale of the acting user; anything unknown falls back to English. */
+	/** Language of the created content; anything unknown falls back to English. */
 	locale: string;
 }
 
@@ -55,7 +55,8 @@ export function isWorkspaceTemplateId(value: unknown): value is WorkspaceTemplat
 	return (WORKSPACE_TEMPLATE_IDS as readonly unknown[]).includes(value);
 }
 
-function resolveLocale(locale: string): WorkspaceTemplateLocale {
+/** Maps any locale tag to a language the templates exist in (English otherwise). */
+export function resolveTemplateLocale(locale: string): WorkspaceTemplateLocale {
 	const base = locale.toLowerCase().split('-')[0];
 	return WORKSPACE_TEMPLATE_LOCALES.find((l) => l === base) ?? 'en';
 }
@@ -69,7 +70,7 @@ export function planWorkspaceTemplates(
 	locale: string
 ): TemplateCollection[] {
 	const selection = new Set(templates);
-	const content = CONTENT[resolveLocale(locale)];
+	const content = CONTENT[resolveTemplateLocale(locale)];
 	const byName = new Map<string, TemplateCollection>();
 	for (const id of WORKSPACE_TEMPLATE_IDS) {
 		if (!selection.has(id)) continue;
