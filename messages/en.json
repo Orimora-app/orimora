@@ -112,7 +112,7 @@
 	"getting_started_passkey_action": "Security",
 	"getting_started_connect_title": "Let your AI work with your documents",
 	"getting_started_connect_desc": "Connect Claude, ChatGPT or another client through MCP, or create an API key.",
-	"getting_started_connect_action": "API & MCP",
+	"getting_started_connect_action": "API & Webhooks",
 	"getting_started_appearance_title": "Make it yours",
 	"getting_started_appearance_desc": "Pick a colour palette and the typography you like to read.",
 	"getting_started_appearance_action": "Theme",
