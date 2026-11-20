@@ -42,6 +42,7 @@ export const AUDIT_ACTIONS = {
 	'account.email_changed': 'user',
 	'account.export_downloaded': 'user',
 	'auth.login_failed': 'user',
+	'auth.operator_link_used': 'user',
 	'auth.step_up': 'user',
 	'auth.step_up_failed': 'user',
 	'mfa.enroll': 'user',

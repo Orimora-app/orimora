@@ -16,6 +16,22 @@ Orimora only sends mail when a real SMTP server is configured. When it isn't, th
 - The startup log names the problem: a warning when no mail server is configured, an error when the configured one cannot be reached.
 - On a fresh instance without any account, the login page also reports a configured mail server that cannot be reached. That notice disappears once the first account exists.
 
+## Locked out? Issue a sign-in link on the server
+
+If mail does not work and you cannot get in (first start without a mail server, or the mail server failed later and you have no passkey), issue a sign-in link from inside the app container:
+
+```bash
+docker exec -it <container> node scripts/login-link.mjs you@example.com
+```
+
+The command prints a link that is valid for 15 minutes and works once. Open it in your browser.
+
+- It works for an existing account, or for any address while the instance has no account yet (that creates the first one).
+- Two-factor sign-in still applies. A suspended account gets no link.
+- The link appears only in your terminal, never in the logs. When it is used, the audit log records it and the user sees a notice.
+
+Afterwards, fix the mail settings and add a passkey under **Settings → Security**, so sign-in no longer depends on mail.
+
 ## 2. Run the live connection test
 
 A **system administrator** can verify connectivity without sending a real message under **Settings → Admin** → **Test SMTP**. This connects to the server and authenticates:

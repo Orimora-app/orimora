@@ -49,6 +49,8 @@ export interface MagicLinkResult {
 	email: string;
 	userId: string | null;
 	isNewUser: boolean;
+	/** True for a link an operator issued with `scripts/login-link.mjs`. */
+	issuedByOperator: boolean;
 }
 
 /**
@@ -85,7 +87,7 @@ export async function verifyMagicLink(db: DbOrTx, token: string): Promise<MagicL
 				gt(magicLinkTokens.expiresAt, now)
 			)
 		)
-		.returning({ email: magicLinkTokens.email });
+		.returning({ email: magicLinkTokens.email, issuedBy: magicLinkTokens.issuedBy });
 
 	const row = claimed[0];
 	if (!row) return null;
@@ -100,6 +102,7 @@ export async function verifyMagicLink(db: DbOrTx, token: string): Promise<MagicL
 		email: row.email,
 		userId: existingUser[0]?.id ?? null,
 		isNewUser: existingUser.length === 0,
+		issuedByOperator: row.issuedBy === 'operator',
 	};
 }
 

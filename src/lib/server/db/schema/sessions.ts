@@ -42,6 +42,8 @@ export const magicLinkTokens = pgTable('magic_link_tokens', {
 	tokenHash: text('token_hash').notNull().unique(),
 	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 	usedAt: timestamp('used_at', { withTimezone: true }),
+	/** `'operator'` for a link from `scripts/login-link.mjs`; null when requested by mail. */
+	issuedBy: text('issued_by'),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

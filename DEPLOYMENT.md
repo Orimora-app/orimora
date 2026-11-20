@@ -122,7 +122,7 @@ Open `APP_URL` in your browser and complete the onboarding.
 | `VAPID_PRIVATE_KEY`      | Web Push private key — server-only              |                                     |
 | `VAPID_SUBJECT`          | `mailto:` or `https:` URL identifying operator  | _(required if VAPID keys set)_      |
 
-> **Sign-in needs mail.** Users sign in through an emailed link, so the first sign-in requires a working SMTP server or single sign-on (Google, Microsoft or OIDC) configured through the environment. Without one of the two nobody can get in; the app reports this in its startup log and on the login page.
+> **Sign-in needs mail.** Users sign in through an emailed link, so the first sign-in requires a working SMTP server or single sign-on (Google, Microsoft or OIDC) configured through the environment. Without one of the two nobody can get in; the app reports this in its startup log and on the login page. If you are locked out, issue a one-time sign-in link inside the container: `docker exec -it <container> node scripts/login-link.mjs you@example.com` (valid 15 minutes, recorded in the audit log when used).
 
 ---
 

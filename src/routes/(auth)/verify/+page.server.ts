@@ -7,6 +7,7 @@ import {
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
 import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
 import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
+import { recordOperatorLinkUse } from '$lib/server/services/auth/operatorLoginLink';
 import { isMfaEnabled } from '$lib/server/services/mfa';
 import {
 	MFA_PENDING_COOKIE,
@@ -68,6 +69,12 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 	let mfaRequired = false;
 	try {
 		const user = await findOrCreateUser(locals.db, result.email);
+
+		// A link issued from the server shell instead of by mail leaves a trace:
+		// audit entry plus a notice for the user (see operatorLoginLink.ts).
+		if (result.issuedByOperator) {
+			await recordOperatorLinkUse(locals.db, { userId: user.id, ipAddress: clientIp });
+		}
 
 		// E2.5: gate magic-link logins behind TOTP when the user has it enabled.
 		// We do NOT create a session yet (preserves createLoginSession's session-

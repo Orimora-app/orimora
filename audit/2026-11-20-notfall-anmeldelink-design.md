@@ -1,6 +1,6 @@
 # Notfall-Anmeldelink per Kommandozeile: Design und Bedrohungsmodell
 
-Stand: 2026-11-20. Status: **Entwurf, Freigabe offen.** Noch kein Code.
+Stand: 2026-11-20. Status: **freigegeben und umgesetzt** (2026-11-20, alle drei Entscheidungen wie vorgeschlagen).
 
 ## Problem
 
@@ -58,11 +58,18 @@ kein Geheimnis.
 
 ## Nachvollziehbarkeit
 
-- **Audit-Eintrag** `auth.recovery_link_issued` für das betroffene Konto (neue Aktion in
-  `audit-actions.ts`), geschrieben vom Skript. Beim allerersten Konto gibt es noch kein Team,
-  dort entfällt der Eintrag.
-- **Hinweis in der App** an das betroffene Konto nach der Anmeldung: „Ein Betreiber hat einen
-  Anmeldelink für dein Konto ausgestellt.“ So bemerkt ein Nutzer eine Anmeldung in seinem Namen.
+Die Spur entsteht beim **Einlösen**, nicht beim Ausstellen. Das Skript markiert den Token mit
+`issued_by = 'operator'` (neue, optionale Spalte, Migration 0102) und schreibt sonst nichts.
+Wird der Link eingelöst, erledigt die App den Rest über ihre normalen Services:
+
+- **Audit-Eintrag** `auth.operator_link_used` (Stufe „warning“) für das betroffene Konto.
+- **Hinweis auf der Startseite** des betroffenen Kontos, bis es ihn schließt: „Du wurdest mit
+  einem Link vom Server angemeldet.“ So bemerkt ein Nutzer eine Anmeldung in seinem Namen.
+
+Abweichung vom ersten Entwurf: Dort schrieb das Skript den Audit-Eintrag selbst. Verworfen, weil
+das Skript dann das Audit-Schema kennen müsste und ein nie benutzter Link keine Wirkung hat. Der
+Hinweis ist ein Banner statt einer Benachrichtigung, weil sich Benachrichtigungstypen stumm
+schalten lassen. Beim allerersten Konto gibt es noch kein Team, dort entfällt beides.
 
 ## Bedrohungsmodell
 

@@ -3,6 +3,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { toast } from '$lib/stores/toast.svelte';
 	import { showGamificationToasts } from '$lib/utils/api';
+	import HomeNotices from '$lib/components/home/HomeNotices.svelte';
 	import GettingStarted from '$lib/components/home/GettingStarted.svelte';
 	import HomeEmpty from '$lib/components/home/HomeEmpty.svelte';
 	import WelcomeOverlay from '$lib/components/ui/WelcomeOverlay.svelte';
@@ -74,6 +75,7 @@
 <WelcomeOverlay show={data.showWelcome} teamName={data.teamName} />
 
 <div class="home-page">
+	<HomeNotices operatorLogin={data.operatorLoginNotice} passkeyHint={data.passkeyHint} />
 	<header class="page-header">
 		<div class="header-row">
 			<div>

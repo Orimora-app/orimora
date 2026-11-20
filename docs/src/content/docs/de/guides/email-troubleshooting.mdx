@@ -16,6 +16,22 @@ Orimora versendet nur dann E-Mails, wenn ein echter SMTP-Server konfiguriert ist
 - Das Start-Log nennt das Problem: eine Warnung, wenn kein Mailserver konfiguriert ist, ein Fehler, wenn der konfigurierte nicht erreichbar ist.
 - Auf einer frischen Instanz ohne Konto meldet auch die Login-Seite einen konfigurierten, aber nicht erreichbaren Mailserver. Der Hinweis verschwindet, sobald das erste Konto existiert.
 
+## Ausgesperrt? Anmeldelink auf dem Server ausstellen
+
+Wenn die Mail nicht funktioniert und du nicht hineinkommst (erster Start ohne Mailserver, oder der Mailserver ist später ausgefallen und du hast keinen Passkey), stell im App-Container einen Anmeldelink aus:
+
+```bash
+docker exec -it <container> node scripts/login-link.mjs du@example.com
+```
+
+Der Befehl gibt einen Link aus, der 15 Minuten gültig ist und einmal funktioniert. Öffne ihn im Browser.
+
+- Er funktioniert für ein bestehendes Konto oder für jede Adresse, solange die Instanz noch kein Konto hat (dann entsteht das erste).
+- Die Zwei-Faktor-Anmeldung gilt weiterhin. Ein gesperrtes Konto bekommt keinen Link.
+- Der Link erscheint nur in deinem Terminal, nie in den Logs. Wird er benutzt, steht das im Audit-Log, und der Nutzer sieht einen Hinweis.
+
+Behebe danach die Mail-Einstellungen und füge unter **Einstellungen → Sicherheit** einen Passkey hinzu, damit die Anmeldung nicht mehr an der Mail hängt.
+
 ## 2. Den Live-Verbindungstest ausführen
 
 Ein **Systemadministrator** kann die Verbindung unter **Einstellungen → Admin** → **SMTP testen** prüfen, ohne eine echte Nachricht zu senden. Dabei wird die Verbindung aufgebaut und authentifiziert:

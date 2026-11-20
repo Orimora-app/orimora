@@ -26,10 +26,8 @@ import {
 	authorizationServerMetadata,
 } from '$lib/server/auth/oauth/discovery';
 import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { seedBadges } from '$lib/server/gamification/gamification-config';
+import { runStartupTasks } from '$lib/server/setup/startup';
 import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
-import { bootstrapSystemGroups } from '$lib/server/setup/bootstrapSystemGroups';
-import { reportMailDeliveryAtStartup } from '$lib/server/email/delivery-status';
 import { eq } from 'drizzle-orm';
 import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
 import { runWithRequestContext, getCorrelationId } from '$lib/server/observability/request-context';
@@ -91,14 +89,7 @@ function bootstrapServerOnce(): void {
 
 	startWorkers();
 
-	bootstrapSystemGroups(getDb()).catch((err) =>
-		logger.error('System groups bootstrap failed', { error: err })
-	);
-
-	seedBadges(getDb()).catch((err) => logger.error('Badge seeding failed', { error: err }));
-
-	// Sign-in depends on mail; say so in the log when it cannot be delivered.
-	void reportMailDeliveryAtStartup();
+	runStartupTasks(getDb());
 }
 bootstrapServerOnce();
 

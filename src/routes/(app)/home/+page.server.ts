@@ -10,6 +10,7 @@ import { requirePageUser } from '$lib/server/api-helpers';
 import { getGettingStartedSteps } from '$lib/server/services/getting-started';
 import { canApplyWorkspaceTemplates } from '$lib/server/services/workspace-templates';
 import { can } from '$lib/server/policies';
+import { listUserPasskeys } from '$lib/server/services/webauthn';
 import { teams, users } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 
@@ -100,8 +101,19 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 					},
 				});
 
+	// Notices at the top of the page. The passkey hint is for someone who just
+	// came in through a mailed link and has no passkey: until they add one,
+	// their account depends on mail working.
+	const operatorLoginNotice = user.preferences?.operatorLoginNotice === true;
+	const passkeyHint =
+		locals.session?.authMethod === 'magic_link' &&
+		user.preferences?.passkeyHintDismissed !== true &&
+		(await listUserPasskeys(locals.db, user.id)).length === 0;
+
 	return {
 		user,
+		operatorLoginNotice,
+		passkeyHint,
 		gettingStarted: steps.some((step) => !step.done) ? steps : null,
 		firstCollectionId: newDocumentCollectionId,
 		recentDocuments,

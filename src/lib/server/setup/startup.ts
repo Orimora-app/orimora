@@ -1,0 +1,21 @@
+/**
+ * One-time tasks at process start, called from the bootstrap guard in
+ * `hooks.server.ts`. Each is fire-and-forget: a failure is logged and must not
+ * keep the server from taking traffic.
+ */
+import type { DbOrTx } from '$lib/server/db';
+import { reportMailDeliveryAtStartup } from '$lib/server/email/delivery-status';
+import { logger } from '$lib/server/logger';
+import { seedBadges } from '$lib/server/gamification/gamification-config';
+import { bootstrapSystemGroups } from './bootstrapSystemGroups';
+
+export function runStartupTasks(db: DbOrTx): void {
+	bootstrapSystemGroups(db).catch((err) =>
+		logger.error('System groups bootstrap failed', { error: err })
+	);
+
+	seedBadges(db).catch((err) => logger.error('Badge seeding failed', { error: err }));
+
+	// Sign-in depends on mail; say so in the log when it cannot be delivered.
+	void reportMailDeliveryAtStartup();
+}

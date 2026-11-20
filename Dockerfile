@@ -58,6 +58,9 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/server.js ./
 
 COPY --chown=node:node run-migrations.mjs ./
+# Operator sign-in link for an instance whose mail does not work:
+#   docker exec -it <container> node scripts/login-link.mjs <email>
+COPY --chown=node:node scripts/login-link.mjs ./scripts/
 COPY --chown=node:node scripts/drizzle-stamp-up-to-date.mjs ./scripts/
 # `run-migrations.mjs` imports `./scripts/lib/expected-tables.mjs` at startup
 # for the drift-detection pre/post checks. Without this directory the
