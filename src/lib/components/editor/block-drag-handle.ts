@@ -164,7 +164,8 @@ function createHandleView(view: EditorView) {
 	const render = () => {
 		if (dragging) return;
 		const pos = activePos();
-		if (pos < 0) {
+		// `view.editable` flips when the user switches to reading mode after mount.
+		if (pos < 0 || !view.editable) {
 			handle.style.display = 'none';
 			return;
 		}

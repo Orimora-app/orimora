@@ -226,7 +226,7 @@
 
 	// ADR 0004 Phase 1.3 — `data.user.role` no longer exists in `SessionUser`.
 	// We project the live capability set to a legacy role label for display
-	// purposes only. Logic mirrors `$lib/server/policies/legacy-role.ts`:
+	// purposes only:
 	//   sysadmin OR settings.team_edit → admin
 	//   document.create                → member
 	//   otherwise                      → viewer

@@ -85,7 +85,11 @@
 		<p class="subtitle">{m.login_subtitle()}</p>
 
 		{#if data.oauthErrorMessage}
-			<div class="oauth-error" role="alert">{data.oauthErrorMessage}</div>
+			<div class="oauth-error" role="alert">
+				{data.oauthErrorCode === 'registration_disabled'
+					? m.registration_disabled_message()
+					: data.oauthErrorMessage}
+			</div>
 		{/if}
 
 		<div class="oauth-actions">

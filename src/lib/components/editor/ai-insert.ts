@@ -11,6 +11,7 @@
  * - Passing a pre-parsed ProseMirror node bypasses the patch entirely.
  */
 
+import { AI_NOT_CONFIGURED } from '$lib/shared/ai-errors';
 import MarkdownIt from 'markdown-it';
 // @ts-expect-error – markdown-it-task-lists ships no TypeScript declarations
 import taskLists from 'markdown-it-task-lists';
@@ -220,6 +221,31 @@ export class AiStreamError extends Error {
 	}
 }
 
+/** Thrown by {@link streamAiChat} when the team has no AI provider configured. */
+export class AiNotConfiguredError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'AiNotConfiguredError';
+	}
+}
+
+/**
+ * Turns a failed `/api/ai.chat` response into an error with the server's own
+ * explanation. SvelteKit `error()` responses carry it as `message` (plus an
+ * optional `code`); `error` is accepted as well for handlers that answer in
+ * the `{ ok, error }` shape.
+ */
+export function aiErrorFromResponse(status: number, body: unknown): Error {
+	const fields = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+	const text = [fields['message'], fields['error']].find(
+		(value): value is string => typeof value === 'string' && value.trim().length > 0
+	);
+	const message = text ?? `AI request failed (HTTP ${status})`;
+	return fields['code'] === AI_NOT_CONFIGURED
+		? new AiNotConfiguredError(message)
+		: new Error(message);
+}
+
 /**
  * Calls `/api/ai.chat` and reads the SSE stream of text deltas.
  *
@@ -240,8 +266,7 @@ export async function streamAiChat(opts: StreamAiChatOptions): Promise<StreamAiC
 	});
 
 	if (!res.ok) {
-		const body = (await res.json().catch(() => ({}))) as { error?: string };
-		throw new Error(body.error ?? `AI request failed (HTTP ${res.status})`);
+		throw aiErrorFromResponse(res.status, await res.json().catch(() => null));
 	}
 
 	const reader = res.body?.getReader();

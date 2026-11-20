@@ -700,7 +700,7 @@
 
 	@media (min-width: 768px) {
 		.settings-content {
-			padding: var(--space-8) var(--space-8);
+			padding: var(--space-8) max(var(--space-8), calc((100% - 860px) / 2)); /* one centred 860px column */
 			padding-bottom: max(var(--space-8), env(safe-area-inset-bottom, 0px));
 		}
 	}

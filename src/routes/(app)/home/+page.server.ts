@@ -7,10 +7,12 @@ import { getUserBadges } from '$lib/server/gamification/gamification-queries';
 import { calculateKaizenScore, type KaizenScore } from '$lib/server/gamification/kaizen';
 import { getOpenRequiredDocuments } from '$lib/server/services/required-documents';
 import { requirePageUser } from '$lib/server/api-helpers';
+import { getGettingStartedSteps } from '$lib/server/services/getting-started';
+import { can } from '$lib/server/policies';
 import { teams, users } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	const user = requirePageUser(locals, url);
 	const teamId = user.teamId;
 
@@ -70,8 +72,28 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// accept flow, cleared client-side on dismiss via /api/users.preferences).
 	const showWelcome = user.preferences?.showWelcome === true;
 
+	// Setup list for a workspace that is still being set up. Skipped entirely
+	// once the user hid it, and dropped once nothing is left to do.
+	const steps =
+		user.preferences?.gettingStartedDismissed === true
+			? []
+			: await getGettingStartedSteps(locals.db, {
+					userId: user.id,
+					teamId,
+					preferences: user.preferences,
+					permissions: {
+						canCreateCollections: can(user, 'collection.create'),
+						canConfigureAi: can(user, 'settings.ai'),
+						canConnect: can(user, 'developer.api_key') || can(user, 'developer.mcp'),
+						canInvite: can(user, 'member.invite'),
+					},
+				});
+	const { collections } = await parent();
+
 	return {
 		user,
+		gettingStarted: steps.some((step) => !step.done) ? steps : null,
+		firstCollectionId: collections[0]?.id ?? null,
 		recentDocuments,
 		recentlyViewed,
 		gamification,

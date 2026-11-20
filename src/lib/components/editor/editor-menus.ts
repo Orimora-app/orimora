@@ -24,7 +24,17 @@ export const findTableParent = findParentNode((node) => node.type.name === 'tabl
 export function bubbleMenuOptions(element: HTMLElement) {
 	return {
 		element,
-		shouldShow: ({ from, to }: { from: number; to: number }) => from !== to,
+		// Reading mode keeps the text selectable, but TipTap commands still run on
+		// a non-editable editor, so the formatting menu must not appear there.
+		shouldShow: ({
+			editor,
+			from,
+			to,
+		}: {
+			editor: { isEditable: boolean };
+			from: number;
+			to: number;
+		}) => editor.isEditable && from !== to,
 		options: { strategy: 'fixed' as const },
 	};
 }

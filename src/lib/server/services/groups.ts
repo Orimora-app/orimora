@@ -205,7 +205,7 @@ export async function groupCarriesPrivilegedCapability(
  * Counts distinct users in the team that can edit team settings (i.e.
  * hold the `settings.team_edit` capability through any group). This is
  * the canonical "admin count" for self-lockout guards — see
- * {@link removeGroupMember} and `/api/users.updateRole`.
+ * {@link removeGroupMember}.
  *
  * Closes F-03-019: prior to this helper the route layer counted
  * `users.isSystemAdmin === true` while the service layer counted
@@ -477,8 +477,7 @@ export async function updateUserSystemGroup(
 
 /**
  * F-03-018 helper — maps the legacy `'admin' | 'member' | 'viewer'` role
- * enum (used by `/api/users.updateRole`, the invite flow, and the
- * Members UI) to its system-group equivalent. The mapping is the same
+ * enum (used by the invite flow and the Members UI) to its system-group equivalent. The mapping is the same
  * one `bootstrapSystemGroups` uses for migration — keeping both call
  * sites pointing at the same constant ensures we cannot drift while
  * the legacy enum lives.

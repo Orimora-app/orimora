@@ -186,20 +186,11 @@ const MeResponse = registry.register(
 		name: z.string(),
 		email: z.string().email(),
 		teamId: z.string().uuid(),
-		role: z
-			.enum(['admin', 'member', 'viewer'])
-			.describe(
-				'DEPRECATED — computed from capabilities via computeLegacyRole(). ' +
-					'Use `capabilities` instead. Removed in v0.2.0. ' +
-					'Mapping: settings.team_edit or system-admin → admin; ' +
-					'document.create → member; otherwise viewer.'
-			)
-			.openapi({ deprecated: true }),
 		capabilities: z
 			.array(z.string())
 			.describe(
 				'Granted capabilities for this user/team. System admins receive ["*"]. ' +
-					'Use these to gate integration behaviour instead of `role`.'
+					'Use these to gate integration behaviour.'
 			),
 	})
 );
@@ -215,12 +206,8 @@ registry.registerPath({
 	description:
 		'Returns identity and permission data for the caller. ' +
 		'Used by integrations (n8n, MCP clients, custom bots) to validate credentials ' +
-		'and discover what the caller is allowed to do.\n\n' +
-		'The `role` field is **deprecated** (ADR 0004). New integrations MUST gate on ' +
-		'`capabilities` instead. The field will be removed in v0.2.0; the endpoint itself remains.\n\n' +
-		'Sunset is signalled via response headers:\n' +
-		'- `Sunset: Sun, 15 Nov 2026 00:00:00 GMT` (RFC 8594)\n' +
-		'- `Link: <ADR URL>; rel="deprecation"; type="text/html"` (RFC 8288)',
+		'and discover what the caller is allowed to do. ' +
+		'Gate integration behaviour on `capabilities`.',
 	tags: ['Auth'],
 	security: [{ BearerAuth: [] }],
 	responses: {
@@ -229,21 +216,6 @@ registry.registerPath({
 			content: {
 				'application/json': {
 					schema: z.object({ data: MeResponse }),
-				},
-			},
-			headers: {
-				Sunset: {
-					description:
-						'RFC 8594 — planned removal date of the `role` field (IMF-fixdate)',
-					schema: { type: 'string', example: 'Sun, 15 Nov 2026 00:00:00 GMT' },
-				},
-				Link: {
-					description: 'RFC 8288 — link to the ADR describing the capabilities migration',
-					schema: {
-						type: 'string',
-						example:
-							'<https://docs.orimora.com/guides/api-overview/>; rel="deprecation"; type="text/html"',
-					},
 				},
 			},
 		},

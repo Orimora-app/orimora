@@ -331,8 +331,6 @@
 <style>
 	.settings-page {
 		max-width: 640px;
-		margin: 0 auto;
-		padding: var(--space-8) var(--space-6);
 	}
 
 	.page-title {
@@ -585,11 +583,5 @@
 		cursor: pointer;
 		text-decoration: underline;
 		padding: 0;
-	}
-
-	@media (max-width: 767px) {
-		.settings-page {
-			padding: var(--space-4);
-		}
 	}
 </style>

@@ -108,7 +108,7 @@ const publicListFields = {
  * capability (`settings.team_edit`, `member.*`, `group.manage`,
  * `collection.manage_permissions`, `tag.manage_permissions`). The
  * `/api/users.list` route performs that check; server-side admin
- * loads (settings/members, settings/groups, users.updateRole) are
+ * loads (settings/members, settings/groups) are
  * cap-gated at the load layer and pass `true` directly.
  *
  * The default `false` is the safe default: any forgotten caller
@@ -323,6 +323,12 @@ export const preferencesPatchSchema = z
 		 * `true` by the invite-accept flow, cleared by the client on dismiss.
 		 */
 		showWelcome: z.boolean().optional(),
+		/** Home page setup list: `true` once the user hid it. */
+		gettingStartedDismissed: z.boolean().optional(),
+		/** `true` once the user picked a starter structure or chose to start empty. */
+		structureChosen: z.boolean().optional(),
+		/** `true` once the user finished or skipped the product tour. */
+		tourSeen: z.boolean().optional(),
 		/**
 		 * Document side-panel: which tab is open on load (null = closed). Only
 		 * honoured on desktop; narrow viewports open the panel as a transient drawer.

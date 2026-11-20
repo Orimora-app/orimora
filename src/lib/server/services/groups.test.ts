@@ -250,8 +250,8 @@ describe('removeGroupMember() — last-admin protection (F-02-007)', () => {
 
 /**
  * Standalone tests for {@link countTeamAdmins} — the helper extracted
- * by F-03-019 so both self-lockout guards (`removeGroupMember` +
- * `/api/users.updateRole`) share one query. Tests pin the behavioural
+ * by F-03-019 so the self-lockout guard in `removeGroupMember` has one
+ * canonical query. Tests pin the behavioural
  * contract independently from the call-site tests above, so a future
  * refactor of `removeGroupMember` cannot accidentally regress the
  * helper without these tests catching it.
@@ -634,9 +634,7 @@ describe('updateUserSystemGroup() — F-03-018', () => {
 	});
 
 	it('LEGACY_ROLE_TO_SYSTEM_GROUP maps each legacy enum to its system group counterpart', () => {
-		// Drift-guard for the wire-compat mapping used by both the
-		// deprecated `/api/users.updateRole` route and the Members
-		// page-server action.
+		// Drift-guard for the mapping used by the Members page-server action.
 		expect(LEGACY_ROLE_TO_SYSTEM_GROUP.admin).toBe('Admins');
 		expect(LEGACY_ROLE_TO_SYSTEM_GROUP.member).toBe('Members');
 		expect(LEGACY_ROLE_TO_SYSTEM_GROUP.viewer).toBe('Viewers');
