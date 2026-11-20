@@ -48,6 +48,13 @@ export function isSafeOAuthRedirectPath(next: string): boolean {
 	if (next.length === 0 || next.length > MAX_OAUTH_NEXT_LEN) return false;
 	if (next.includes('\\')) return false;
 	if (/%5c/i.test(next)) return false;
+	// Browsers strip tab and newline while parsing a URL, so `/<TAB>/evil.example`
+	// would become `//evil.example`. No internal route contains control characters.
+	if (/%[01][0-9a-f]|%7f/i.test(next)) return false;
+	for (let i = 0; i < next.length; i++) {
+		const code = next.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f) return false;
+	}
 	if (!next.startsWith('/') || next.startsWith('//')) return false;
 	return true;
 }

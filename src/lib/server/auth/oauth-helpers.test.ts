@@ -48,4 +48,14 @@ describe('isSafeOAuthRedirectPath', () => {
 			expect(isSafeOAuthRedirectPath('\\evil.com')).toBe(false);
 		});
 	});
+
+	it('rejects control characters, raw or encoded, that browsers strip from URLs', () => {
+		expect(isSafeOAuthRedirectPath('/\t/evil.example')).toBe(false);
+		expect(isSafeOAuthRedirectPath('/\n/evil.example')).toBe(false);
+		expect(isSafeOAuthRedirectPath('/%09/evil.example')).toBe(false);
+		expect(isSafeOAuthRedirectPath('/%0A/evil.example')).toBe(false);
+		expect(
+			isSafeOAuthRedirectPath('/oauth/authorize?redirect_uri=https%3A%2F%2Fa.example')
+		).toBe(true);
+	});
 });

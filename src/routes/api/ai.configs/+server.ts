@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { json, error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, requireCapabilityUser } from '$lib/server/api-helpers';
+import { requireCapabilityUser } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import {
 	listLlmConfigs,
@@ -61,11 +61,22 @@ const listModelsSchema = z.object({
 	apiKey: z.string().max(512).optional().nullable(),
 });
 
-/** GET /api/ai.configs – list all configs for the team */
+/**
+ * GET /api/ai.configs – provider configs for the team.
+ *
+ * Every member learns whether AI is set up (`configured`), which the editor
+ * needs to show a setup hint. The configs themselves (labels, models, base
+ * URLs of possibly internal hosts) go only to holders of `settings.ai`.
+ */
 export const GET: RequestHandler = async (event) => {
-	const { user } = requireAuth(event);
+	const { user, capabilityUser } = requireCapabilityUser(event);
 	const configs = await listLlmConfigs(event.locals.db, user.teamId);
-	return json({ configs });
+	const canManage = can(capabilityUser, 'settings.ai');
+	return json({
+		configs: canManage ? configs : [],
+		configured: configs.length > 0,
+		canManage,
+	});
 };
 
 /**

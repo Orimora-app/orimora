@@ -10,7 +10,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { AiNotConfiguredError, insertMarkdownAtPos, streamAiChat } from './ai-insert';
-import { createAiSetupNotice, showAiSetupNotice, teamHasAiProvider } from './ai-setup';
+import { createAiSetupNotice, loadAiSetupState, showAiSetupNotice } from './ai-setup';
 import { el, createInlinePopup } from './inline-popup-dom';
 import * as m from '$lib/paraglide/messages.js';
 
@@ -85,13 +85,16 @@ export function openAiInlinePrompt(editor: Editor, opts: AiInlinePromptOptions =
 	});
 
 	const setupNotice = createAiSetupNotice();
-	const showSetup = () => showAiSetupNotice(setupNotice, [textarea, statusRow, footer]);
+	let canManageAi = true;
+	const showSetup = () =>
+		showAiSetupNotice(setupNotice, [textarea, statusRow, footer], canManageAi);
 
 	popup.append(header, setupNotice, textarea, statusRow, footer);
 	mount();
 
-	void teamHasAiProvider().then((configured) => {
-		if (!configured) showSetup();
+	void loadAiSetupState().then((state) => {
+		canManageAi = state.canManage;
+		if (!state.configured) showSetup();
 	});
 
 	function setBusy(busy: boolean) {
