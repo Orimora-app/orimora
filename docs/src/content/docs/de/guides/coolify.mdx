@@ -319,7 +319,7 @@ Jede Migration läuft in einer eigenen Transaktion — ein Fehler bei Migration 
 
 1. Den Coolify-Service erstellen (Quelle: GitHub, Build-Pack: Docker Compose).
 2. **Noch nicht deployen.** Zum Tab **Environment Variables** wechseln.
-3. Alle sieben Pflicht-Variablen ausfüllen (siehe Tabelle oben) — mindestens `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY`, `PUBLISHING_ENCRYPTION_KEY`.
+3. Alle sieben Pflicht-Variablen ausfüllen (siehe Tabelle oben) — mindestens `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY`, `PUBLISHING_ENCRYPTION_KEY`. Dazu die `SMTP_*`-Variablen (oder Single Sign-on): Der Admin-User aus Schritt 6 meldet sich über einen Link per E-Mail an, der ohne Mailserver nicht ankommen kann.
 4. `ALLOW_REGISTRATION=true` temporär setzen (Einrichtung des ersten Users).
 5. **Deploy** klicken. Der Build läuft, Migrationen werden ausgeführt, die App startet.
 6. Onboarding unter `https://orimora.com` abschließen, um den Admin-User anzulegen.

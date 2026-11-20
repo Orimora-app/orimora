@@ -101,26 +101,28 @@ Open `APP_URL` in your browser and complete the onboarding.
 
 ### Optional
 
-| Variable                 | Description                                     | Default                            |
-| ------------------------ | ----------------------------------------------- | ---------------------------------- |
-| `PORT`                   | HTTP port the app listens on                    | `3000`                             |
-| `CRON_SECRET`            | Bearer token for `POST /api/admin/cron.cleanup` | _(cron jobs disabled if empty)_    |
-| `COLLAB_SECRET`          | Shared secret between app and Hocuspocus        | _(no extra auth if empty)_         |
-| `COLLAB_MAX_CONNECTIONS` | Max simultaneous WebSocket connections          | `100`                              |
-| `SMTP_HOST`              | SMTP server hostname                            | _(email disabled if empty)_        |
-| `SMTP_PORT`              | SMTP port                                       | `587`                              |
-| `SMTP_USER`              | SMTP username                                   |                                    |
-| `SMTP_PASSWORD`          | SMTP password                                   |                                    |
-| `SMTP_FROM`              | From address for outgoing emails                | `noreply@example.com`              |
-| `GOOGLE_CLIENT_ID`       | Google OAuth app ID                             | _(Google login disabled if empty)_ |
-| `GOOGLE_CLIENT_SECRET`   | Google OAuth app secret                         |                                    |
-| `OIDC_ISSUER`            | Generic OIDC issuer URL                         | _(OIDC login disabled if empty)_   |
-| `OIDC_CLIENT_ID`         | OIDC client ID                                  |                                    |
-| `OIDC_CLIENT_SECRET`     | OIDC client secret                              |                                    |
-| `OIDC_SCOPE`             | Space-separated OIDC scopes                     | `openid email profile`             |
-| `VAPID_PUBLIC_KEY`       | Web Push public key (RFC 8292)                  | _(Web Push disabled if empty)_     |
-| `VAPID_PRIVATE_KEY`      | Web Push private key — server-only              |                                    |
-| `VAPID_SUBJECT`          | `mailto:` or `https:` URL identifying operator  | _(required if VAPID keys set)_     |
+| Variable                 | Description                                     | Default                             |
+| ------------------------ | ----------------------------------------------- | ----------------------------------- |
+| `PORT`                   | HTTP port the app listens on                    | `3000`                              |
+| `CRON_SECRET`            | Bearer token for `POST /api/admin/cron.cleanup` | _(cron jobs disabled if empty)_     |
+| `COLLAB_SECRET`          | Shared secret between app and Hocuspocus        | _(no extra auth if empty)_          |
+| `COLLAB_MAX_CONNECTIONS` | Max simultaneous WebSocket connections          | `100`                               |
+| `SMTP_HOST`              | SMTP server hostname                            | _(required for sign-in, see below)_ |
+| `SMTP_PORT`              | SMTP port                                       | `587`                               |
+| `SMTP_USER`              | SMTP username                                   |                                     |
+| `SMTP_PASSWORD`          | SMTP password                                   |                                     |
+| `SMTP_FROM`              | From address for outgoing emails                | `noreply@example.com`               |
+| `GOOGLE_CLIENT_ID`       | Google OAuth app ID                             | _(Google login disabled if empty)_  |
+| `GOOGLE_CLIENT_SECRET`   | Google OAuth app secret                         |                                     |
+| `OIDC_ISSUER`            | Generic OIDC issuer URL                         | _(OIDC login disabled if empty)_    |
+| `OIDC_CLIENT_ID`         | OIDC client ID                                  |                                     |
+| `OIDC_CLIENT_SECRET`     | OIDC client secret                              |                                     |
+| `OIDC_SCOPE`             | Space-separated OIDC scopes                     | `openid email profile`              |
+| `VAPID_PUBLIC_KEY`       | Web Push public key (RFC 8292)                  | _(Web Push disabled if empty)_      |
+| `VAPID_PRIVATE_KEY`      | Web Push private key — server-only              |                                     |
+| `VAPID_SUBJECT`          | `mailto:` or `https:` URL identifying operator  | _(required if VAPID keys set)_      |
+
+> **Sign-in needs mail.** Users sign in through an emailed link, so the first sign-in requires a working SMTP server or single sign-on (Google, Microsoft or OIDC) configured through the environment. Without one of the two nobody can get in; the app reports this in its startup log and on the login page.
 
 ---
 
@@ -310,7 +312,7 @@ app and its database connection are healthy. Use this for:
 | App crashes on start         | Missing required env var      | Check logs: `docker compose logs app`                         |
 | "SESSION_SECRET must be set" | Required secret not in `.env` | Generate and add to `.env`                                    |
 | Login redirects to wrong URL | `APP_URL` mismatch            | Set `APP_URL` to your actual public URL                       |
-| Emails not sent              | SMTP not configured           | Set `SMTP_*` vars or leave empty (emails silently skipped)    |
+| Emails not sent              | SMTP not configured           | Set the `SMTP_*` vars; the startup log and login page say so  |
 | Collaboration not working    | WebSocket proxy misconfigured | Ensure Nginx passes `Upgrade` header (see proxy config above) |
 | Migrations fail              | DB not reachable              | Wait for Postgres healthcheck, then re-run `db:migrate`       |
 

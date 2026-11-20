@@ -256,7 +256,7 @@ Register redirect URIs in each provider console as `{APP_URL}/auth/google/callba
 <details class="env-details">
 <summary>Email / SMTP</summary>
 
-Leave empty to skip email (use OAuth instead). With Mailpit (Path A): `SMTP_HOST=localhost`, `SMTP_PORT=1026`.
+Signing in works by emailed link, so **the first sign-in needs a working mail server** (the `SMTP_*` variables) **or single sign-on** configured through the environment. Without one of the two, nobody can get in. The app says so in its startup log and on the login page. With Mailpit (Path A): `SMTP_HOST=localhost`, `SMTP_PORT=1026`.
 
 | Variable                      | What it does                      |
 | ----------------------------- | --------------------------------- |

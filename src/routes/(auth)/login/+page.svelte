@@ -188,6 +188,20 @@
 				</div>
 			</div>
 		{:else}
+			{#if data.mailSignIn !== 'available'}
+				<div class="oauth-error" role="alert" data-testid="login-mail-unavailable">
+					<strong>
+						{data.mailSignIn === 'unconfigured'
+							? m.login_mail_unconfigured_title()
+							: m.login_mail_unreachable_title()}
+					</strong>
+					<p>
+						{data.mailSignIn === 'unconfigured'
+							? m.login_mail_unconfigured_desc()
+							: m.login_mail_unreachable_desc()}
+					</p>
+				</div>
+			{/if}
 			<form method="POST" action="?/magicLink" onsubmit={() => (isSubmitting = true)}>
 				{#if data.oauthNext}
 					<!-- action="?/magicLink" drops the page query — carry `next` explicitly. -->
@@ -223,7 +237,7 @@
 					type="submit"
 					class="btn-primary"
 					data-testid="login-submit"
-					disabled={isSubmitting}
+					disabled={isSubmitting || data.mailSignIn === 'unconfigured'}
 				>
 					{isSubmitting ? m.login_submitting() : m.login_submit()}
 				</button>

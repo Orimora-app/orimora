@@ -497,3 +497,18 @@ export async function deleteUserAccount(db: Db, userId: string, teamId: string) 
 	if (deleted) terminateUserCollabConnections(userId);
 	return deleted;
 }
+
+/** Positive answers never change back, so one query per process is enough. */
+let knownToHaveUsers = false;
+
+/**
+ * Whether any account exists on this instance (across teams). Used before
+ * sign-in to tell a fresh instance from one in use; it reveals nothing about
+ * a particular address.
+ */
+export async function hasAnyUser(db: Db): Promise<boolean> {
+	if (knownToHaveUsers) return true;
+	const rows = await db.select({ id: users.id }).from(users).limit(1);
+	knownToHaveUsers = rows.length > 0;
+	return knownToHaveUsers;
+}

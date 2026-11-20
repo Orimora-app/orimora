@@ -32,6 +32,9 @@ Fill **all** variables marked as required in `.env`. The Compose file expects at
 - `APP_URL` — public HTTPS URL, e.g. `https://wiki.example.com`
 - `POSTGRES_PASSWORD` — a strong random value (interpolated into `DATABASE_URL`)
 - `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY` — 64-character hex strings (32 bytes each)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` — a real mail server, unless you configure single sign-on
+
+Signing in works by emailed link, so **the first sign-in needs a working mail server** (the `SMTP_*` variables) **or single sign-on** configured through the environment. Without one of the two, nobody can get in. The app says so in its startup log and on the login page.
 
 ### 2. Generate secrets
 

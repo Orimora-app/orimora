@@ -13,6 +13,8 @@ Orimora only sends mail when a real SMTP server is configured. When it isn't, th
 
 - If the email-change form, the invite form, or magic-link sign-in is **greyed out**, SMTP is not set up. Configure the `SMTP_*` variables — see [Configuration → SMTP](/guides/configuration/) — and restart the app.
 - The default `SMTP_HOST=localhost:1026` is the local **Mailpit** placeholder; in production it counts as "not configured".
+- The startup log names the problem: a warning when no mail server is configured, an error when the configured one cannot be reached.
+- On a fresh instance without any account, the login page also reports a configured mail server that cannot be reached. That notice disappears once the first account exists.
 
 ## 2. Run the live connection test
 

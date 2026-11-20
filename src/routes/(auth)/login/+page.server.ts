@@ -4,7 +4,10 @@ import {
 	isGoogleOAuthConfigured,
 	isMicrosoftOAuthConfigured,
 	isOidcOAuthConfigured,
+	isSmtpConfigured,
 } from '$lib/server/config';
+import { getMailDeliveryStatus } from '$lib/server/email/delivery-status';
+import { hasAnyUser } from '$lib/server/services/users';
 import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
 import {
 	resolveOidcLoginProviderByEmail,
@@ -50,7 +53,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			)
 		);
 
+	// Sign-in by mail needs a mail server. Without one the form says so
+	// instead of pretending a link is on its way. A configured but unreachable
+	// server is only reported while no account exists: then the visitor is the
+	// operator, and no account can be inferred from the notice.
+	let mailSignIn: 'available' | 'unconfigured' | 'unreachable' = isSmtpConfigured()
+		? 'available'
+		: 'unconfigured';
+	if (mailSignIn === 'available' && !(await hasAnyUser(locals.db))) {
+		if ((await getMailDeliveryStatus()) === 'unreachable') mailSignIn = 'unreachable';
+	}
+
 	return {
+		mailSignIn,
 		oauthGoogle: isGoogleOAuthConfigured(),
 		oauthMicrosoft: isMicrosoftOAuthConfigured(),
 		oauthOidc: isOidcOAuthConfigured(),
@@ -137,6 +152,12 @@ export const actions: Actions = {
 		}
 
 		const { email } = parsed.data;
+		// No mail server, no link: answer honestly instead of with the generic
+		// success. This is a property of the instance, not of the address.
+		if (!isSmtpConfigured()) {
+			return fail(503, { mailUnavailable: true, email });
+		}
+
 		const clientIp = getClientAddress();
 
 		// Rate limit: 5 magic links per IP per minute. Auth path → fail-closed

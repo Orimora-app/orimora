@@ -13,6 +13,8 @@ Orimora versendet nur dann E-Mails, wenn ein echter SMTP-Server konfiguriert ist
 
 - Ist das E-Mail-Wechsel-Formular, das Einladungsformular oder der Magic-Link-Login **ausgegraut**, ist SMTP nicht eingerichtet. Konfiguriere die `SMTP_*`-Variablen — siehe [Konfiguration → SMTP](/de/guides/configuration/) — und starte die App neu.
 - Der Standardwert `SMTP_HOST=localhost:1026` ist der lokale **Mailpit**-Platzhalter; in Produktion gilt er als „nicht konfiguriert".
+- Das Start-Log nennt das Problem: eine Warnung, wenn kein Mailserver konfiguriert ist, ein Fehler, wenn der konfigurierte nicht erreichbar ist.
+- Auf einer frischen Instanz ohne Konto meldet auch die Login-Seite einen konfigurierten, aber nicht erreichbaren Mailserver. Der Hinweis verschwindet, sobald das erste Konto existiert.
 
 ## 2. Den Live-Verbindungstest ausführen
 
