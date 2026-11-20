@@ -42,7 +42,10 @@ export interface GettingStartedStep {
 
 /** What the acting user may set up; decides which steps are offered at all. */
 export interface GettingStartedPermissions {
-	canCreateCollections: boolean;
+	/** May apply a starter structure (team admin with the create rights). */
+	canSetUpStructure: boolean;
+	/** May create a document and has, or can make, a collection to put it in. */
+	canCreateDocument: boolean;
 	canConfigureAi: boolean;
 	canConnect: boolean;
 	canInvite: boolean;
@@ -79,8 +82,8 @@ export function buildGettingStartedSteps(
 	permissions: GettingStartedPermissions
 ): GettingStartedStep[] {
 	const offered: Record<GettingStartedStepId, { show: boolean; done: boolean }> = {
-		structure: { show: permissions.canCreateCollections, done: facts.hasStructureChoice },
-		document: { show: true, done: facts.hasDocument },
+		structure: { show: permissions.canSetUpStructure, done: facts.hasStructureChoice },
+		document: { show: permissions.canCreateDocument, done: facts.hasDocument },
 		ai: { show: permissions.canConfigureAi, done: facts.hasAiProvider },
 		passkey: { show: true, done: facts.hasPasskey },
 		connect: { show: permissions.canConnect, done: facts.hasConnection },

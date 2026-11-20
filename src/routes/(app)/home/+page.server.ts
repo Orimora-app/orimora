@@ -8,6 +8,7 @@ import { calculateKaizenScore, type KaizenScore } from '$lib/server/gamification
 import { getOpenRequiredDocuments } from '$lib/server/services/required-documents';
 import { requirePageUser } from '$lib/server/api-helpers';
 import { getGettingStartedSteps } from '$lib/server/services/getting-started';
+import { canApplyWorkspaceTemplates } from '$lib/server/services/workspace-templates';
 import { can } from '$lib/server/policies';
 import { teams, users } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
@@ -72,6 +73,15 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	// accept flow, cleared client-side on dismiss via /api/users.preferences).
 	const showWelcome = user.preferences?.showWelcome === true;
 
+	// A first document goes into the team's default collection, as everywhere
+	// else. Without the right to create documents nothing is offered at all.
+	const mayCreateDocument = can(user, 'document.create');
+	const newDocumentCollectionId = mayCreateDocument
+		? (await parent()).newDocumentCollectionId
+		: null;
+	const canCreateDocument =
+		mayCreateDocument && (newDocumentCollectionId !== null || can(user, 'collection.create'));
+
 	// Setup list for a workspace that is still being set up. Skipped entirely
 	// once the user hid it, and dropped once nothing is left to do.
 	const steps =
@@ -82,18 +92,18 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 					teamId,
 					preferences: user.preferences,
 					permissions: {
-						canCreateCollections: can(user, 'collection.create'),
+						canSetUpStructure: canApplyWorkspaceTemplates(user),
+						canCreateDocument,
 						canConfigureAi: can(user, 'settings.ai'),
 						canConnect: can(user, 'developer.api_key') || can(user, 'developer.mcp'),
 						canInvite: can(user, 'member.invite'),
 					},
 				});
-	const { collections } = await parent();
 
 	return {
 		user,
 		gettingStarted: steps.some((step) => !step.done) ? steps : null,
-		firstCollectionId: collections[0]?.id ?? null,
+		firstCollectionId: newDocumentCollectionId,
 		recentDocuments,
 		recentlyViewed,
 		gamification,

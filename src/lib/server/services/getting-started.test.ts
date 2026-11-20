@@ -22,14 +22,16 @@ const NOTHING_DONE: GettingStartedFacts = {
 };
 
 const ADMIN: GettingStartedPermissions = {
-	canCreateCollections: true,
+	canSetUpStructure: true,
+	canCreateDocument: true,
 	canConfigureAi: true,
 	canConnect: true,
 	canInvite: true,
 };
 
 const MEMBER: GettingStartedPermissions = {
-	canCreateCollections: false,
+	canSetUpStructure: false,
+	canCreateDocument: true,
 	canConfigureAi: false,
 	canConnect: false,
 	canInvite: false,

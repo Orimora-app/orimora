@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { and, eq, isNull } from 'drizzle-orm';
-import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { makeTestActor, seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { collections, documents } from '$lib/server/db/schema';
 import type { User } from '$lib/server/db/schema';
+import type { Capability } from '$lib/server/policies';
+import { AccessDeniedError } from './access-control';
 import { WORKSPACE_TEMPLATE_IDS } from '$lib/server/workspace-templates/types';
 import { de } from '$lib/server/workspace-templates/de';
 import { en } from '$lib/server/workspace-templates/en';
@@ -11,7 +13,7 @@ import {
 	isWorkspaceTemplateId,
 	planWorkspaceTemplates,
 } from './workspace-templates';
-import { getBrainCollections } from './teams';
+import { getBrainCollections, setBrainCollections } from './teams';
 
 function allText(plan: ReturnType<typeof planWorkspaceTemplates>): string {
 	const walk = (docs: (typeof plan)[number]['documents']): string =>
@@ -68,9 +70,11 @@ describe('workspace-templates — planWorkspaceTemplates', () => {
 				expect(shape(de[id](selection))).toEqual(shape(en[id](selection)));
 			}
 		}
-		const everything = [...WORKSPACE_TEMPLATE_IDS];
-		expect(allText(planWorkspaceTemplates(everything, 'en'))).not.toContain('—');
-		expect(allText(planWorkspaceTemplates(everything, 'de'))).not.toContain('—');
+		const combos = [[...WORKSPACE_TEMPLATE_IDS], ...WORKSPACE_TEMPLATE_IDS.map((id) => [id])];
+		for (const combo of combos) {
+			expect(allText(planWorkspaceTemplates(combo, 'en'))).not.toContain('—');
+			expect(allText(planWorkspaceTemplates(combo, 'de'))).not.toContain('—');
+		}
 	});
 
 	it('should recognise only known template ids', () => {
@@ -92,8 +96,22 @@ describe('workspace-templates — applyWorkspaceTemplates (Integration)', () => 
 		teamId = seeded.team.id;
 	});
 
-	const apply = (templates: Parameters<typeof planWorkspaceTemplates>[0], locale = 'en') =>
-		applyWorkspaceTemplates(getDb(), { teamId, userId: user.id, templates, locale });
+	const ADMIN: Capability[] = [
+		'settings.team_edit',
+		'collection.create',
+		'document.create',
+		'developer.mcp',
+	];
+
+	const apply = (
+		templates: Parameters<typeof planWorkspaceTemplates>[0],
+		locale = 'en',
+		capabilities: Capability[] = ADMIN
+	) =>
+		applyWorkspaceTemplates(getDb(), makeTestActor({ userId: user.id, teamId, capabilities }), {
+			templates,
+			locale,
+		});
 
 	async function collectionByName(name: string) {
 		const [row] = await getDb()
@@ -142,14 +160,14 @@ describe('workspace-templates — applyWorkspaceTemplates (Integration)', () => 
 	});
 
 	it('should not recreate a page whose subtree the user changed', async () => {
-		const project = await getDb()
+		const notes = await getDb()
 			.select()
 			.from(documents)
 			.where(and(eq(documents.teamId, teamId), eq(documents.title, 'Notes')));
 		await getDb()
 			.update(documents)
 			.set({ deletedAt: new Date() })
-			.where(eq(documents.id, project[0]!.id));
+			.where(eq(documents.id, notes[0]!.id));
 
 		const result = await apply(['para']);
 
@@ -185,5 +203,76 @@ describe('workspace-templates — applyWorkspaceTemplates (Integration)', () => 
 		await apply(['brain'], 'de');
 
 		expect(await getBrainCollections(getDb(), teamId)).toEqual(before);
+	});
+
+	it('should refuse an actor who is not a team admin and create nothing', async () => {
+		const member: Capability[] = ['collection.create', 'document.create'];
+
+		await expect(apply(['handbook'], 'en', member)).rejects.toBeInstanceOf(AccessDeniedError);
+		expect(await collectionByName('Handbook')).toBeUndefined();
+	});
+
+	it('should not touch the capture targets without the right to change them', async () => {
+		await setBrainCollections(getDb(), teamId, {
+			inboxCollectionId: null,
+			journalCollectionId: null,
+		});
+		const withoutMcp = ADMIN.filter((c) => c !== 'developer.mcp');
+
+		await apply(['brain'], 'en', withoutMcp);
+
+		expect(await getBrainCollections(getDb(), teamId)).toEqual({
+			inboxCollectionId: null,
+			journalCollectionId: null,
+		});
+	});
+
+	it('should replace a capture target whose collection is gone', async () => {
+		const inbox = await collectionByName('Inbox');
+		const journal = await collectionByName('Journal');
+		const [trashed] = await getDb()
+			.insert(collections)
+			.values({ name: 'Old inbox', teamId, createdById: user.id, deletedAt: new Date() })
+			.returning();
+		await setBrainCollections(getDb(), teamId, { journalCollectionId: journal!.id });
+		// The settings path refuses a trashed target, so plant it directly.
+		await getDb().execute(
+			sql`update teams set inbox_collection_id = ${trashed!.id} where id = ${teamId}`
+		);
+
+		await apply(['brain']);
+
+		expect(await getBrainCollections(getDb(), teamId)).toEqual({
+			inboxCollectionId: inbox?.id,
+			journalCollectionId: journal?.id,
+		});
+	});
+
+	it('should build next to a restricted collection of the same name, not into it', async () => {
+		const [restricted] = await getDb()
+			.insert(collections)
+			.values({ name: 'Handbook', teamId, createdById: user.id, isRestricted: true })
+			.returning();
+
+		const result = await apply(['handbook']);
+
+		const handbook = result.createdCollections.find((c) => c.name === 'Handbook');
+		expect(handbook?.id).not.toBe(restricted!.id);
+		expect(handbook?.isRestricted).toBe(false);
+		const inRestricted = await getDb()
+			.select({ id: documents.id })
+			.from(documents)
+			.where(eq(documents.collectionId, restricted!.id));
+		expect(inRestricted).toEqual([]);
+	});
+
+	it('should match an existing open collection regardless of letter case', async () => {
+		await getDb()
+			.insert(collections)
+			.values({ name: 'RESSOURCEN', teamId, createdById: user.id });
+
+		const result = await apply(['para'], 'de');
+
+		expect(result.createdCollections.map((c) => c.name)).toEqual(['Projekte', 'Bereiche']);
 	});
 });

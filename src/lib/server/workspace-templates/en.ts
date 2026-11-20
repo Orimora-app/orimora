@@ -10,7 +10,7 @@ const hub = (title: string, emoji: string, what: string, child: TemplateDocument
 const brainReadme = (
 	withPara: boolean,
 	withHandbook: boolean
-) => `This is my second brain. AI assistants read and write here through Orimora's MCP server. The conventions below let the assistant file things in the right place without asking.
+) => `This is a second brain, visible to everyone in this workspace. AI assistants read and write here through Orimora's MCP server. The conventions below let the assistant file things in the right place without asking.
 
 ## Layout
 
@@ -23,18 +23,18 @@ Collections are flat. Depth comes from sub-documents.
     - \`People\`: one sub-document per person, titled \`<First Last>\`.
 ${
 	withPara
-		? '    - `Reading`: notes on books and articles, one sub-document per source.\n- Collections `Projects`, `Areas`, `Resources`: my own filing, sorted by PARA. One document per project in `Projects`, with its notes nested below. Finished work gets archived, not moved.'
+		? '    - `Reading`: notes on books and articles, one sub-document per source.\n- Collections `Projects`, `Areas`, `Resources`: my own filing, sorted by PARA. One document per project in `Projects`, with its notes nested below. I archive finished projects myself in the app. Do not move or delete them.'
 		: '    - `Projects`: one sub-document per project, with its notes nested below.\n    - `Reading`: notes on books and articles, one sub-document per source.'
-}${withHandbook ? '\n- Collections `Handbook`, `How-tos`, `Decisions`, `Meetings`: shared team knowledge. Read freely, change only when I ask.' : ''}
+}${withHandbook ? '\n- Collections `Handbook`, `How-tos`, `Decisions`, `Meetings`: shared team knowledge. Read freely, change only when I ask. A team decision goes to the collection `Decisions`, a personal one to the hub `Decisions` in `Brain`.' : ''}
 
-## Tags (fixed list, do not invent new ones without asking)
+## Tags (fixed list, set with \`assign_tags\`, do not invent new ones without asking)
 
-- \`#capture\`: raw inbox item, not processed yet
-- \`#decision\`: finished decision with its reason
-- \`#followup\`: open action I owe someone, or myself
-- \`#question\`: open question without an answer yet
-- \`#insight\`: non-obvious learning worth keeping
-- \`#processed\`: inbox or journal entry that has been distilled
+- \`capture\`: raw inbox item, not processed yet
+- \`decision\`: finished decision with its reason
+- \`followup\`: open action I owe someone, or myself
+- \`question\`: open question without an answer yet
+- \`insight\`: non-obvious learning worth keeping
+- \`processed\`: inbox or journal entry that has been distilled
 
 ## Titles for new documents
 
@@ -61,7 +61,7 @@ Prefer a noun-shaped title over a sentence. I search by topic later.
 
 Give the assistant this prompt once a week:
 
-> Read the Inbox document and the Journal entries of the past 7 days. Group them by topic. For each group suggest where it belongs, a title for the target document, and a two-sentence summary. Do not write anything yet, show me the plan first. After I confirm, create or append the documents and tag the source entries with \`#processed\`.
+> Read the Inbox document and the Journal entries of the past 7 days. Group them by topic. For each group suggest where it belongs, a title for the target document, and a two-sentence summary. Do not write anything yet, show me the plan first. After I confirm, create or append the documents and tag the source entries with \`processed\`.
 
 ## What does not belong here
 
@@ -102,7 +102,7 @@ export const en: WorkspaceTemplateContent = {
 			),
 			hub('People', '👥', 'What I know about the people I work with.', {
 				title: 'First Last',
-				markdown: '**Role:** \n\n**Context:** \n\n**Open follow-ups:** ',
+				markdown: '**Role:** …\n\n**Context:** …\n\n**Open follow-ups:** …',
 			}),
 		];
 		if (!withPara) {
@@ -110,14 +110,14 @@ export const en: WorkspaceTemplateContent = {
 				hub('Projects', '🚧', 'One page per running project.', {
 					title: 'Project · Example',
 					markdown:
-						'**Goal:** \n\n**Status:** \n\n**Next step:** \n\nNotes for this project go below this page as sub-documents.',
+						'**Goal:** …\n\n**Status:** …\n\n**Next step:** …\n\nNotes for this project go below this page as sub-documents.',
 				})
 			);
 		}
 		hubs.push(
 			hub('Reading', '📚', 'Notes on books, articles and talks.', {
 				title: 'Author: Title',
-				markdown: '**Source:** \n\n**Key points:**\n\n- \n\n**What I take from it:** ',
+				markdown: '**Source:** …\n\n**Key points:**\n\n- \n\n**What I take from it:** …',
 			})
 		);
 		return [
@@ -160,7 +160,7 @@ export const en: WorkspaceTemplateContent = {
 					title: 'Example project',
 					emoji: '🚧',
 					markdown:
-						'**Goal:** What is done when this is finished?\n\n**Deadline:** \n\n**Next step:** \n\nNotes for this project nest below this page. Archive the project when it is done.',
+						'**Goal:** What is done when this is finished?\n\n**Deadline:** …\n\n**Next step:** …\n\nNotes for this project nest below this page. Archive the project when it is done.',
 					children: [
 						{ title: 'Notes', markdown: 'A sub-document of the example project.' },
 					],
@@ -216,7 +216,7 @@ export const en: WorkspaceTemplateContent = {
 				{
 					title: 'Decision · Example question?',
 					markdown:
-						'**Status:** proposed / decided / replaced\n\n**Question:** What was open?\n\n**Decision:** What we do.\n\n**Why:** The reason, and what we ruled out.\n\n**Decided by:** \n\n**Date:** ',
+						'**Status:** proposed / decided / replaced\n\n**Question:** What was open?\n\n**Decision:** What we do.\n\n**Why:** The reason, and what we ruled out.\n\n**Decided by:** …\n\n**Date:** …',
 				},
 			],
 		},
@@ -228,7 +228,7 @@ export const en: WorkspaceTemplateContent = {
 				{
 					title: 'Meeting · YYYY-MM-DD · Topic',
 					markdown:
-						'**Attendees:** \n\n## Agenda\n\n- \n\n## Notes\n\n- \n\n## Decisions\n\n- \n\n## Action items\n\n- [ ] Who does what by when',
+						'**Attendees:** …\n\n## Agenda\n\n- \n\n## Notes\n\n- \n\n## Decisions\n\n- \n\n## Action items\n\n- [ ] Who does what by when',
 				},
 			],
 		},

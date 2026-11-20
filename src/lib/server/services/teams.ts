@@ -13,7 +13,8 @@ export interface UpdateTeamInput {
 	defaultCollectionId?: string | null;
 }
 
-async function isActiveCollectionInTeam(
+/** Whether the collection exists in the team and is neither trashed nor archived. */
+export async function isActiveCollectionInTeam(
 	db: Db,
 	collectionId: string,
 	teamId: string

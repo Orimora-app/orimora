@@ -10,7 +10,7 @@ const hub = (title: string, emoji: string, what: string, child: TemplateDocument
 const brainReadme = (
 	withPara: boolean,
 	withHandbook: boolean
-) => `Das ist mein zweites Gehirn. KI-Assistenten lesen und schreiben hier über den MCP-Server von Orimora. Die Regeln unten erlauben dem Assistenten, Dinge ohne Rückfrage richtig abzulegen.
+) => `Das ist ein zweites Gehirn, sichtbar für alle in diesem Workspace. KI-Assistenten lesen und schreiben hier über den MCP-Server von Orimora. Die Regeln unten erlauben dem Assistenten, Dinge ohne Rückfrage richtig abzulegen.
 
 ## Aufbau
 
@@ -23,18 +23,18 @@ Sammlungen sind flach. Tiefe entsteht über Unterdokumente.
     - \`Personen\`: ein Unterdokument pro Person, Titel \`<Vorname Nachname>\`.
 ${
 	withPara
-		? '    - `Lektüre`: Notizen zu Büchern und Artikeln, ein Unterdokument pro Quelle.\n- Sammlungen `Projekte`, `Bereiche`, `Ressourcen`: meine eigene Ablage, sortiert nach PARA. Ein Dokument pro Projekt in `Projekte`, die Notizen liegen darunter. Erledigtes wird archiviert, nicht verschoben.'
+		? '    - `Lektüre`: Notizen zu Büchern und Artikeln, ein Unterdokument pro Quelle.\n- Sammlungen `Projekte`, `Bereiche`, `Ressourcen`: meine eigene Ablage, sortiert nach PARA. Ein Dokument pro Projekt in `Projekte`, die Notizen liegen darunter. Fertige Projekte archiviere ich selbst in der App. Nicht verschieben oder löschen.'
 		: '    - `Projekte`: ein Unterdokument pro Projekt, die Notizen liegen darunter.\n    - `Lektüre`: Notizen zu Büchern und Artikeln, ein Unterdokument pro Quelle.'
-}${withHandbook ? '\n- Sammlungen `Handbuch`, `Anleitungen`, `Entscheidungen`, `Meetings`: gemeinsames Teamwissen. Frei lesen, ändern nur auf meine Bitte.' : ''}
+}${withHandbook ? '\n- Sammlungen `Handbuch`, `Anleitungen`, `Entscheidungen`, `Meetings`: gemeinsames Teamwissen. Frei lesen, ändern nur auf meine Bitte. Eine Team-Entscheidung gehört in die Sammlung `Entscheidungen`, eine persönliche in den Hub `Entscheidungen` in `Brain`.' : ''}
 
-## Tags (feste Liste, keine neuen ohne Rückfrage)
+## Tags (feste Liste, gesetzt mit \`assign_tags\`, keine neuen ohne Rückfrage)
 
-- \`#capture\`: rohe Inbox-Notiz, noch nicht verarbeitet
-- \`#decision\`: abgeschlossene Entscheidung mit Begründung
-- \`#followup\`: offene Aufgabe, die ich jemandem schulde, auch mir selbst
-- \`#question\`: offene Frage ohne Antwort
-- \`#insight\`: nicht offensichtliche Erkenntnis, die ich behalten will
-- \`#processed\`: Inbox- oder Journal-Eintrag, der verdichtet wurde
+- \`capture\`: rohe Inbox-Notiz, noch nicht verarbeitet
+- \`decision\`: abgeschlossene Entscheidung mit Begründung
+- \`followup\`: offene Aufgabe, die ich jemandem schulde, auch mir selbst
+- \`question\`: offene Frage ohne Antwort
+- \`insight\`: nicht offensichtliche Erkenntnis, die ich behalten will
+- \`processed\`: Inbox- oder Journal-Eintrag, der verdichtet wurde
 
 ## Titel für neue Dokumente
 
@@ -61,7 +61,7 @@ Lieber ein Titel als Hauptwort statt eines Satzes. Ich suche später nach Thema.
 
 Gib dem Assistenten einmal pro Woche diesen Prompt:
 
-> Lies das Inbox-Dokument und die Journal-Einträge der letzten 7 Tage. Gruppiere sie nach Thema. Schlage pro Gruppe vor, wohin sie gehört, einen Titel für das Zieldokument und eine Zusammenfassung in zwei Sätzen. Schreib noch nichts, zeig mir erst den Plan. Nach meiner Bestätigung legst du die Dokumente an oder hängst an und taggst die Quelleinträge mit \`#processed\`.
+> Lies das Inbox-Dokument und die Journal-Einträge der letzten 7 Tage. Gruppiere sie nach Thema. Schlage pro Gruppe vor, wohin sie gehört, einen Titel für das Zieldokument und eine Zusammenfassung in zwei Sätzen. Schreib noch nichts, zeig mir erst den Plan. Nach meiner Bestätigung legst du die Dokumente an oder hängst an und taggst die Quelleinträge mit \`processed\`.
 
 ## Was nicht hierher gehört
 
@@ -102,7 +102,7 @@ export const de: WorkspaceTemplateContent = {
 			),
 			hub('Personen', '👥', 'Was ich über die Menschen weiß, mit denen ich arbeite.', {
 				title: 'Vorname Nachname',
-				markdown: '**Rolle:** \n\n**Kontext:** \n\n**Offene Punkte:** ',
+				markdown: '**Rolle:** …\n\n**Kontext:** …\n\n**Offene Punkte:** …',
 			}),
 		];
 		if (!withPara) {
@@ -110,14 +110,14 @@ export const de: WorkspaceTemplateContent = {
 				hub('Projekte', '🚧', 'Eine Seite pro laufendem Projekt.', {
 					title: 'Projekt · Beispiel',
 					markdown:
-						'**Ziel:** \n\n**Stand:** \n\n**Nächster Schritt:** \n\nNotizen zu diesem Projekt liegen als Unterdokumente unter dieser Seite.',
+						'**Ziel:** …\n\n**Stand:** …\n\n**Nächster Schritt:** …\n\nNotizen zu diesem Projekt liegen als Unterdokumente unter dieser Seite.',
 				})
 			);
 		}
 		hubs.push(
 			hub('Lektüre', '📚', 'Notizen zu Büchern, Artikeln und Vorträgen.', {
 				title: 'Autor: Titel',
-				markdown: '**Quelle:** \n\n**Kernpunkte:**\n\n- \n\n**Was ich mitnehme:** ',
+				markdown: '**Quelle:** …\n\n**Kernpunkte:**\n\n- \n\n**Was ich mitnehme:** …',
 			})
 		);
 		return [
@@ -162,7 +162,7 @@ export const de: WorkspaceTemplateContent = {
 					title: 'Beispielprojekt',
 					emoji: '🚧',
 					markdown:
-						'**Ziel:** Was ist erledigt, wenn das hier fertig ist?\n\n**Termin:** \n\n**Nächster Schritt:** \n\nNotizen zu diesem Projekt liegen unter dieser Seite. Archiviere das Projekt, wenn es fertig ist.',
+						'**Ziel:** Was ist erledigt, wenn das hier fertig ist?\n\n**Termin:** …\n\n**Nächster Schritt:** …\n\nNotizen zu diesem Projekt liegen unter dieser Seite. Archiviere das Projekt, wenn es fertig ist.',
 					children: [
 						{ title: 'Notizen', markdown: 'Ein Unterdokument des Beispielprojekts.' },
 					],
@@ -218,7 +218,7 @@ export const de: WorkspaceTemplateContent = {
 				{
 					title: 'Entscheidung · Beispielfrage?',
 					markdown:
-						'**Status:** vorgeschlagen / entschieden / ersetzt\n\n**Frage:** Was war offen?\n\n**Entscheidung:** Was wir tun.\n\n**Warum:** Die Begründung, und was wir verworfen haben.\n\n**Entschieden von:** \n\n**Datum:** ',
+						'**Status:** vorgeschlagen / entschieden / ersetzt\n\n**Frage:** Was war offen?\n\n**Entscheidung:** Was wir tun.\n\n**Warum:** Die Begründung, und was wir verworfen haben.\n\n**Entschieden von:** …\n\n**Datum:** …',
 				},
 			],
 		},
@@ -230,7 +230,7 @@ export const de: WorkspaceTemplateContent = {
 				{
 					title: 'Meeting · JJJJ-MM-TT · Thema',
 					markdown:
-						'**Teilnehmende:** \n\n## Agenda\n\n- \n\n## Notizen\n\n- \n\n## Entscheidungen\n\n- \n\n## Aufgaben\n\n- [ ] Wer macht was bis wann',
+						'**Teilnehmende:** …\n\n## Agenda\n\n- \n\n## Notizen\n\n- \n\n## Entscheidungen\n\n- \n\n## Aufgaben\n\n- [ ] Wer macht was bis wann',
 				},
 			],
 		},

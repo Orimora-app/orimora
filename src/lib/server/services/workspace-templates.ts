@@ -5,11 +5,12 @@
  * brain README then describes the PARA collections instead of duplicating a
  * projects hub).
  *
- * Applying is repeatable: an existing collection with the same name is reused
- * and a document whose title already exists at the same place is left alone,
- * so a second run adds only what is missing.
+ * Applying again adds only what is missing, matched by name: an open collection
+ * with the same name is reused, and a page whose title already exists at the
+ * same place is left alone together with everything below it. Renamed or
+ * trashed pieces count as missing and are created again.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { collections, documents } from '$lib/server/db/schema';
 import type { DbOrTx } from '$lib/server/db';
 import { markdownToTiptapJson } from '$lib/utils/markdown';
@@ -24,19 +25,43 @@ import {
 	type WorkspaceTemplateId,
 	type WorkspaceTemplateLocale,
 } from '$lib/server/workspace-templates/types';
+import type { Capability } from '$lib/server/policies';
+import { AccessDeniedError, type ServiceActor } from './access-control';
 import { assertCollectionWritableFor } from './collection-write-guard';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
-import { getBrainCollections, setBrainCollections } from './teams';
+import { getBrainCollections, isActiveCollectionInTeam, setBrainCollections } from './teams';
 
 const CONTENT: Record<WorkspaceTemplateLocale, WorkspaceTemplateContent> = { en, de };
 
 export interface ApplyWorkspaceTemplatesInput {
-	teamId: string;
-	userId: string;
 	templates: readonly WorkspaceTemplateId[];
 	/** Language of the created content; anything unknown falls back to English. */
 	locale: string;
+}
+
+/**
+ * What applying a structure needs. The collections are visible to the whole
+ * team, so this is an admin action (`settings.team_edit`) on top of the two
+ * create capabilities.
+ */
+export const WORKSPACE_TEMPLATE_CAPABILITIES = [
+	'settings.team_edit',
+	'collection.create',
+	'document.create',
+] as const satisfies readonly Capability[];
+
+/** Changing the team-wide capture targets is its own right, as in the settings. */
+const PIN_CAPABILITY: Capability = 'developer.mcp';
+
+export function canApplyWorkspaceTemplates(actor: {
+	isSystemAdmin?: boolean | null;
+	capabilities: ReadonlySet<Capability>;
+}): boolean {
+	return (
+		actor.isSystemAdmin === true ||
+		WORKSPACE_TEMPLATE_CAPABILITIES.every((c) => actor.capabilities.has(c))
+	);
 }
 
 type CollectionRow = typeof collections.$inferSelect;
@@ -88,7 +113,12 @@ export function planWorkspaceTemplates(
 	return [...byName.values()];
 }
 
-async function findActiveCollectionByName(db: DbOrTx, teamId: string, name: string) {
+/**
+ * An open collection of that name to build into, oldest first. Restricted
+ * collections are never reused: starter pages placed there would be invisible
+ * to the team, and a team-wide capture target must be writable by everyone.
+ */
+async function findReusableCollectionByName(db: DbOrTx, teamId: string, name: string) {
 	const [row] = await db
 		.select()
 		.from(collections)
@@ -96,10 +126,12 @@ async function findActiveCollectionByName(db: DbOrTx, teamId: string, name: stri
 			and(
 				eq(collections.teamId, teamId),
 				sql`lower(${collections.name}) = ${name.toLowerCase()}`,
+				eq(collections.isRestricted, false),
 				isNull(collections.deletedAt),
 				isNull(collections.archivedAt)
 			)
 		)
+		.orderBy(asc(collections.createdAt), asc(collections.id))
 		.limit(1);
 	return row ?? null;
 }
@@ -130,28 +162,47 @@ async function documentExists(
 }
 
 /**
- * Creates the collections and documents of the chosen templates and, for the
- * brain template, pins its inbox and journal collections for the MCP capture
- * tools unless the team already pinned something.
+ * Creates the collections and documents of the chosen templates. For the brain
+ * template it also points the MCP capture tools at the new inbox and journal,
+ * but only for an actor who may change those targets (`developer.mcp`) and
+ * only where no working target is set.
  *
- * The caller checks the `collection.create` capability. Everything runs in one
- * transaction, so a failure leaves no half-built structure behind.
+ * Runs in one transaction under a per-team lock: a failure leaves nothing
+ * half-built, and two submits at once cannot create the structure twice.
  *
- * @throws {AccessDeniedError} when a collection of the same name exists but
- *         the user may not write to it.
+ * @throws {AccessDeniedError} `NO_CAPABILITY` when the actor may not apply
+ *         structures; `NO_PERMISSION` when a same-named open collection exists
+ *         that the actor may not write to.
  */
 export async function applyWorkspaceTemplates(
 	db: DbOrTx,
+	actor: ServiceActor,
 	input: ApplyWorkspaceTemplatesInput
 ): Promise<ApplyWorkspaceTemplatesResult> {
-	return db.transaction((tx) => applyInTransaction(tx, input));
+	if (!canApplyWorkspaceTemplates(actor)) {
+		const missing =
+			WORKSPACE_TEMPLATE_CAPABILITIES.find((c) => !actor.capabilities.has(c)) ??
+			WORKSPACE_TEMPLATE_CAPABILITIES[0];
+		throw new AccessDeniedError(
+			'NO_CAPABILITY',
+			{ kind: 'collection', id: 'workspace-template' },
+			{ capability: missing }
+		);
+	}
+	return db.transaction(async (tx) => {
+		await tx.execute(
+			sql`select pg_advisory_xact_lock(hashtext(${'workspace-templates:' + actor.teamId}))`
+		);
+		return applyInTransaction(tx, actor, input);
+	});
 }
 
 async function applyInTransaction(
 	db: DbOrTx,
+	actor: ServiceActor,
 	input: ApplyWorkspaceTemplatesInput
 ): Promise<ApplyWorkspaceTemplatesResult> {
-	const { teamId, userId } = input;
+	const { teamId, userId } = actor;
 	const createdCollections: CollectionRow[] = [];
 	const createdDocuments: DocumentRow[] = [];
 	const roleTargets: { inbox?: string; journal?: string } = {};
@@ -179,7 +230,7 @@ async function applyInTransaction(
 	}
 
 	for (const spec of planWorkspaceTemplates(input.templates, input.locale)) {
-		let collection = await findActiveCollectionByName(db, teamId, spec.name);
+		let collection = await findReusableCollectionByName(db, teamId, spec.name);
 		if (collection) {
 			await assertCollectionWritableFor(db, userId, teamId, collection.id);
 		} else {
@@ -198,11 +249,15 @@ async function applyInTransaction(
 		}
 	}
 
-	if (roleTargets.inbox || roleTargets.journal) {
+	const mayPin = actor.isSystemAdmin || actor.capabilities.has(PIN_CAPABILITY);
+	if (mayPin && (roleTargets.inbox || roleTargets.journal)) {
 		const pinned = await getBrainCollections(db, teamId);
+		// A target whose collection was trashed or archived counts as unset.
+		const working = async (id: string | null) =>
+			id !== null && (await isActiveCollectionInTeam(db, id, teamId)) ? id : null;
 		await setBrainCollections(db, teamId, {
-			inboxCollectionId: pinned.inboxCollectionId ?? roleTargets.inbox,
-			journalCollectionId: pinned.journalCollectionId ?? roleTargets.journal,
+			inboxCollectionId: (await working(pinned.inboxCollectionId)) ?? roleTargets.inbox,
+			journalCollectionId: (await working(pinned.journalCollectionId)) ?? roleTargets.journal,
 		});
 	}
 

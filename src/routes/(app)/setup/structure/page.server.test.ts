@@ -5,13 +5,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/policies', () => ({ can: vi.fn(() => true) }));
 vi.mock('$lib/server/services/users', () => ({ mergeUserPreferences: vi.fn(async () => ({})) }));
 vi.mock('$lib/server/services/workspace-templates', async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import('$lib/server/services/workspace-templates')>();
 	return {
 		...actual,
+		canApplyWorkspaceTemplates: vi.fn(() => true),
 		applyWorkspaceTemplates: vi.fn(async () => ({
 			createdCollections: [],
 			createdDocuments: [],
@@ -21,17 +21,22 @@ vi.mock('$lib/server/services/workspace-templates', async (importOriginal) => {
 });
 
 import { actions, load } from './+page.server';
-import { can } from '$lib/server/policies';
 import { mergeUserPreferences } from '$lib/server/services/users';
-import { applyWorkspaceTemplates } from '$lib/server/services/workspace-templates';
+import {
+	applyWorkspaceTemplates,
+	canApplyWorkspaceTemplates,
+} from '$lib/server/services/workspace-templates';
+import { AccessDeniedError } from '$lib/server/services/access-control';
 
-const user = { id: 'user-1', teamId: 'team-1' };
+const user = { id: 'user-1', teamId: 'team-1', isSystemAdmin: false };
+const capabilities = new Set(['settings.team_edit']);
+const actor = { userId: 'user-1', teamId: 'team-1', isSystemAdmin: false, capabilities };
 
 function event(fields: [string, string][]) {
 	const body = new FormData();
 	for (const [key, value] of fields) body.append(key, value);
 	return {
-		locals: { user, db: {}, locale: 'de' },
+		locals: { user, capabilities, db: {}, locale: 'de' },
 		url: new URL('http://localhost/setup/structure'),
 		request: new Request('http://localhost/setup/structure', { method: 'POST', body }),
 	} as unknown as Parameters<NonNullable<typeof actions.default>>[0];
@@ -39,7 +44,7 @@ function event(fields: [string, string][]) {
 
 describe('/setup/structure', () => {
 	beforeEach(() => {
-		vi.mocked(can).mockReturnValue(true);
+		vi.mocked(canApplyWorkspaceTemplates).mockReturnValue(true);
 		vi.mocked(applyWorkspaceTemplates).mockClear();
 		vi.mocked(mergeUserPreferences).mockClear();
 	});
@@ -58,8 +63,8 @@ describe('/setup/structure', () => {
 		});
 	});
 
-	it('sends users without the right to create collections back home', async () => {
-		vi.mocked(can).mockReturnValue(false);
+	it('sends users who may not set up a structure back home', async () => {
+		vi.mocked(canApplyWorkspaceTemplates).mockReturnValue(false);
 
 		await expect(
 			Promise.resolve().then(() => load(event([]) as unknown as Parameters<typeof load>[0]))
@@ -85,10 +90,10 @@ describe('/setup/structure', () => {
 			)
 		).rejects.toMatchObject({ status: 303, location: '/doc/doc-1' });
 
-		expect(applyWorkspaceTemplates).toHaveBeenCalledWith(
-			{},
-			{ teamId: 'team-1', userId: 'user-1', templates: ['brain', 'para'], locale: 'en' }
-		);
+		expect(applyWorkspaceTemplates).toHaveBeenCalledWith({}, actor, {
+			templates: ['brain', 'para'],
+			locale: 'en',
+		});
 		expect(mergeUserPreferences).toHaveBeenCalledWith({}, 'user-1', 'team-1', {
 			structureChosen: true,
 		});
@@ -106,5 +111,16 @@ describe('/setup/structure', () => {
 
 		expect(applyWorkspaceTemplates).not.toHaveBeenCalled();
 		expect(mergeUserPreferences).toHaveBeenCalledOnce();
+	});
+
+	it('answers 403 and leaves the step open when the service denies access', async () => {
+		vi.mocked(applyWorkspaceTemplates).mockRejectedValueOnce(
+			new AccessDeniedError('NO_PERMISSION', { kind: 'collection', id: 'c-1' })
+		);
+
+		const result = await actions.default!(event([['template', 'para']]));
+
+		expect(result).toMatchObject({ status: 403, data: { error: 'access' } });
+		expect(mergeUserPreferences).not.toHaveBeenCalled();
 	});
 });
