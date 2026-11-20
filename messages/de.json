@@ -1354,6 +1354,7 @@
 	"cmd_palette_hint_label": "Befehle und Suche öffnen",
 	"cmd_palette_hint_tooltip": "Befehle und Suche · {shortcut}",
 	"cmd_nav_home": "Startseite",
+	"cmd_search_all": "Alle Dokumente nach „{query}“ durchsuchen",
 	"cmd_nav_search": "Suche öffnen",
 	"cmd_nav_settings": "Einstellungen",
 	"cmd_nav_archive": "Archiv",

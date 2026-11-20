@@ -1354,6 +1354,7 @@
 	"cmd_palette_hint_label": "Open commands and search",
 	"cmd_palette_hint_tooltip": "Commands and search · {shortcut}",
 	"cmd_nav_home": "Home",
+	"cmd_search_all": "Search all documents for “{query}”",
 	"cmd_nav_search": "Open search",
 	"cmd_nav_settings": "Settings",
 	"cmd_nav_archive": "Archive",

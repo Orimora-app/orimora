@@ -4,6 +4,7 @@
 	import { toast } from '$lib/stores/toast.svelte';
 	import { showGamificationToasts } from '$lib/utils/api';
 	import * as m from '$lib/paraglide/messages.js';
+	import { buildPaletteNav, type PaletteNavItem as NavItem } from './command-palette-nav';
 
 	interface Collection {
 		id: string;
@@ -16,15 +17,6 @@
 		title: string | null;
 		emoji: string | null;
 		collectionId: string | null;
-	}
-
-	interface NavItem {
-		id: string;
-		label: string;
-		icon: 'home' | 'search' | 'settings' | 'archive' | 'trash' | 'trophy' | 'sparkles';
-		href: string;
-		/** When set, choosing this row creates a document instead of navigating. */
-		newDocumentCollectionId?: string;
 	}
 
 	interface Tag {
@@ -89,26 +81,19 @@
 		isTagMode ? tags.filter((t) => t.name.toLowerCase().includes(tagQuery)).slice(0, 8) : []
 	);
 
-	const filteredNav = $derived.by(() => {
-		if (isTagMode) return [];
-		const q = query.trim().toLowerCase();
-		const prefix: NavItem[] = [];
-		if (canWrite && newDocumentCollectionId) {
-			const label = m.cmd_new_document();
-			if (!q || label.toLowerCase().includes(q)) {
-				prefix.push({
-					id: 'new-doc',
-					label,
-					icon: 'sparkles',
-					href: '/home',
-					newDocumentCollectionId,
-				});
-			}
-		}
-		const rest =
-			q.length > 0 ? NAV_ITEMS.filter((n) => n.label.toLowerCase().includes(q)) : NAV_ITEMS;
-		return [...prefix, ...rest];
-	});
+	const filteredNav = $derived(
+		isTagMode
+			? []
+			: buildPaletteNav({
+					query,
+					items: NAV_ITEMS,
+					newDocument:
+						canWrite && newDocumentCollectionId
+							? { label: m.cmd_new_document(), collectionId: newDocumentCollectionId }
+							: null,
+					searchAllLabel: (text) => m.cmd_search_all({ query: text }),
+				})
+	);
 
 	const filteredCollections = $derived(
 		!isTagMode && query.trim()
@@ -181,12 +166,13 @@
 		debounceTimer = setTimeout(() => search(query), 200);
 	}
 
-	async function createNewDocument(collectionId: string) {
+	/** Creates a document (blank in a collection, or from a template) and opens it. */
+	async function createDocument(body: Record<string, string>, successMessage: string) {
 		try {
 			const res = await fetch('/api/documents.create', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ collectionId }),
+				body: JSON.stringify(body),
 			});
 			if (!res.ok) {
 				const err = (await res.json().catch(() => ({}))) as { error?: string };
@@ -195,28 +181,7 @@
 			const json = (await res.json()) as { data: { id: string }; meta?: unknown };
 			showGamificationToasts(json as Parameters<typeof showGamificationToasts>[0]);
 			await invalidate('app:collections');
-			toast.success(m.cmd_toast_doc_created());
-			await goto(`/doc/${json.data.id}`);
-		} catch (e) {
-			toast.error(e instanceof Error ? e.message : m.cmd_toast_doc_create_failed());
-		}
-	}
-
-	async function createFromTemplate(templateId: string) {
-		try {
-			const res = await fetch('/api/documents.create', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ templateId }),
-			});
-			if (!res.ok) {
-				const err = (await res.json().catch(() => ({}))) as { error?: string };
-				throw new Error(err.error ?? `HTTP ${res.status}`);
-			}
-			const json = (await res.json()) as { data: { id: string }; meta?: unknown };
-			showGamificationToasts(json as Parameters<typeof showGamificationToasts>[0]);
-			await invalidate('app:collections');
-			toast.success(m.cmd_toast_template_created());
+			toast.success(successMessage);
 			await goto(`/doc/${json.data.id}`);
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : m.cmd_toast_doc_create_failed());
@@ -231,12 +196,15 @@
 			goto(`/search?tag=${encodeURIComponent(entry.item.name)}`);
 		} else if (entry.type === 'nav') {
 			if (entry.item.newDocumentCollectionId) {
-				void createNewDocument(entry.item.newDocumentCollectionId);
+				void createDocument(
+					{ collectionId: entry.item.newDocumentCollectionId },
+					m.cmd_toast_doc_created()
+				);
 			} else {
 				goto(entry.item.href);
 			}
 		} else if (entry.type === 'template') {
-			void createFromTemplate(entry.item.id);
+			void createDocument({ templateId: entry.item.id }, m.cmd_toast_template_created());
 		} else if (entry.type === 'collection') {
 			goto(`/search?collectionId=${encodeURIComponent(entry.item.id)}`);
 		} else {

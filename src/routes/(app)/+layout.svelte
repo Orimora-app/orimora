@@ -13,7 +13,7 @@
 	import { zen } from '$lib/stores/zen.svelte';
 	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
 	import CommandPalette from '$lib/components/ui/CommandPalette.svelte';
-	import CommandHint from '$lib/components/ui/CommandHint.svelte';
+	import SearchTrigger from '$lib/components/ui/SearchTrigger.svelte';
 	import NotificationBell from '$lib/components/ui/NotificationBell.svelte';
 	import { parseTypographyPrefs, typographyPrefsToCSS } from '$lib/types/typography';
 	import { canClient } from '$lib/utils/can';
@@ -38,7 +38,6 @@
 		initial: 260,
 		side: 'left',
 	});
-	let searchValue = $state('');
 	let paletteOpen = $state(false);
 	let userMenuOpen = $state(false);
 	/** Avoid re-applying server theme on every `invalidate()` when preference is unchanged (e.g. star → collections reload). */
@@ -201,12 +200,6 @@
 		drawerOpen = false;
 	}
 
-	function handleSearchSubmit(e: SubmitEvent) {
-		e.preventDefault();
-		const q = searchValue.trim();
-		if (q) goto(`/search?q=${encodeURIComponent(q)}`);
-	}
-
 	function handleKeydown(e: KeyboardEvent) {
 		// Don't fire shortcuts when typing in inputs/editors
 		const target = e.target as HTMLElement;
@@ -240,14 +233,10 @@
 
 		if (isTyping) return;
 
-		// / → focus search
+		// / → search (the command palette is the one search surface)
 		if (e.key === '/') {
 			e.preventDefault();
-			const searchInput = document.getElementById(
-				'topbar-search-input'
-			) as HTMLInputElement | null;
-			searchInput?.focus();
-			searchInput?.select();
+			paletteOpen = true;
 			return;
 		}
 
@@ -369,30 +358,7 @@
 			</a>
 		</div>
 
-		<form class="topbar-search" onsubmit={handleSearchSubmit} role="search">
-			<label class="sr-only" for="topbar-search-input">{m.nav_search_label()}</label>
-			<svg
-				class="search-icon"
-				width="14"
-				height="14"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				aria-hidden="true"
-			>
-				<circle cx="11" cy="11" r="8" />
-				<line x1="21" y1="21" x2="16.65" y2="16.65" />
-			</svg>
-			<input
-				id="topbar-search-input"
-				type="search"
-				placeholder={m.nav_search_placeholder()}
-				bind:value={searchValue}
-				class="search-input"
-				autocomplete="off"
-			/>
-		</form>
+		<SearchTrigger onclick={() => (paletteOpen = true)} />
 
 		<nav class="topbar-right" aria-label={m.nav_account_menu()}>
 			<!-- Persistent gamification pill (cross-viewport, mobile-visible);
@@ -400,11 +366,6 @@
 			{#if data.gamificationActive}
 				<StreakPill xp={data.xp ?? 0} streak={data.streak ?? 0} />
 			{/if}
-
-			<!-- Visible affordance for the existing Cmd+K command palette
-			     (desktop only). The palette is mounted at the bottom of
-			     this layout; the hint just toggles `paletteOpen`. -->
-			<CommandHint onclick={() => (paletteOpen = true)} />
 
 			<!-- Notification bell -->
 			<NotificationBell unreadCount={data.unreadNotifications ?? 0} />
@@ -806,55 +767,6 @@
 		align-items: center;
 		gap: var(--space-1);
 		flex-shrink: 0;
-	}
-
-	/* ── Search ─────────────────────────────────────────────────────────── */
-
-	.topbar-search {
-		position: relative;
-		display: flex;
-		align-items: center;
-		flex: 1;
-		max-width: 320px;
-	}
-
-	.search-icon {
-		position: absolute;
-		left: var(--space-2);
-		color: var(--color-text-tertiary);
-		pointer-events: none;
-	}
-
-	.search-input {
-		height: 32px;
-		width: 100%;
-		padding: 0 var(--space-3) 0 28px;
-		background: var(--color-bg-secondary);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		font-size: var(--text-sm);
-		color: var(--color-text);
-		transition: border-color var(--transition-fast);
-
-		&::placeholder {
-			color: var(--color-text-tertiary);
-		}
-
-		&:focus {
-			outline: none;
-			border-color: var(--color-accent);
-		}
-
-		&::-webkit-search-cancel-button {
-			-webkit-appearance: none;
-		}
-	}
-
-	/* Hide search label text on very small screens */
-	@media (max-width: 479px) {
-		.topbar-search {
-			max-width: 140px;
-		}
 	}
 
 	/* ── Icon buttons ───────────────────────────────────────────────────── */
