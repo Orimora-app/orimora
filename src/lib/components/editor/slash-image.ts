@@ -182,6 +182,8 @@ export function openImageGenerationPopup(editor: Editor): void {
 		`${m.slash_image_provider_label()}:`
 	);
 	const providerSelect = el('select', 'ai-inline-popup__select');
+	// Too narrow for the drawn arrow and its padding (see forms.css).
+	providerSelect.dataset['nativeArrow'] = '';
 	providerSelect.disabled = true;
 	const loadingOpt = el('option', undefined, m.slash_image_loading_providers());
 	providerSelect.appendChild(loadingOpt);

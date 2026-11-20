@@ -1391,7 +1391,7 @@
 	"cmd_hint_navigate": "Navigieren",
 	"cmd_hint_open": "Öffnen",
 	"cmd_hint_close": "Schließen",
-	"cmd_palette_hint_label": "Befehle und Suche öffnen",
+	"cmd_palette_hint_label": "Suchen und Befehle",
 	"cmd_palette_hint_tooltip": "Befehle und Suche · {shortcut}",
 	"cmd_nav_home": "Startseite",
 	"cmd_search_all": "Alle Dokumente nach „{query}“ durchsuchen",

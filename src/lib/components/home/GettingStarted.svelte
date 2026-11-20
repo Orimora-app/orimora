@@ -77,11 +77,13 @@
 
 	const doneCount = $derived(steps.filter((step) => step.done).length);
 
-	function hide() {
+	async function hide() {
 		hidden = true;
-		// Fire-and-forget: if the write fails the list shows again on the next
-		// visit, which is harmless.
-		void apiPost('/api/users.preferences', { gettingStartedDismissed: true }).catch(() => {});
+		try {
+			await apiPost('/api/users.preferences', { gettingStartedDismissed: true });
+		} catch {
+			// Offline or a failed write: the list shows again on the next visit.
+		}
 	}
 
 	async function createDocument() {

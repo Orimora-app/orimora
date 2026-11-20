@@ -20,32 +20,39 @@
 	const tooltip = $derived(m.cmd_palette_hint_tooltip({ shortcut: formatShortcut('mod', 'k') }));
 </script>
 
-<button
-	type="button"
-	class="search-trigger"
-	data-tour="search"
-	{onclick}
-	aria-label={m.cmd_palette_hint_label()}
-	aria-haspopup="dialog"
-	title={tooltip}
->
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		aria-hidden="true"
+<div role="search" class="search-landmark">
+	<button
+		type="button"
+		class="search-trigger"
+		data-tour="search"
+		{onclick}
+		aria-label={m.cmd_palette_hint_label()}
+		aria-haspopup="dialog"
+		title={tooltip}
 	>
-		<circle cx="11" cy="11" r="8" />
-		<line x1="21" y1="21" x2="16.65" y2="16.65" />
-	</svg>
-	<span class="text">{m.nav_search_placeholder()}</span>
-	<span class="keys" aria-hidden="true"><kbd>{modKeyLabel}</kbd><kbd>K</kbd></span>
-</button>
+		<svg
+			width="14"
+			height="14"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			aria-hidden="true"
+		>
+			<circle cx="11" cy="11" r="8" />
+			<line x1="21" y1="21" x2="16.65" y2="16.65" />
+		</svg>
+		<span class="text">{m.nav_search_placeholder()}</span>
+		<span class="keys" aria-hidden="true"><kbd>{modKeyLabel}</kbd><kbd>K</kbd></span>
+	</button>
+</div>
 
 <style>
+	/* The landmark adds no box of its own; the button stays the flex item. */
+	.search-landmark {
+		display: contents;
+	}
+
 	.search-trigger {
 		display: flex;
 		align-items: center;
@@ -137,6 +144,13 @@
 		.search-trigger::before,
 		.text {
 			display: none;
+		}
+
+		/* The field outline is gone here, so the button carries the focus ring. */
+		.search-trigger:focus-visible {
+			outline: 2px solid var(--color-accent);
+			outline-offset: -4px;
+			border-radius: var(--radius-md);
 		}
 	}
 </style>

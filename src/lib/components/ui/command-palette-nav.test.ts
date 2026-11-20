@@ -17,10 +17,19 @@ describe('buildPaletteNav', () => {
 		expect(nav[2]?.href).toBe('/search');
 	});
 
-	it('puts matching destinations before the full-search row', () => {
+	it('leads with the full-search row so Enter on typed text always searches', () => {
 		const nav = buildPaletteNav({ query: 'sett', items, newDocument, searchAllLabel });
 
-		expect(nav.map((n) => n.id)).toEqual(['settings', 'search']);
+		expect(nav.map((n) => n.id)).toEqual(['search', 'settings']);
+	});
+
+	it('never puts an action first for a word that happens to match its label', () => {
+		for (const query of ['new', 'doc', 'home']) {
+			const nav = buildPaletteNav({ query, items, newDocument, searchAllLabel });
+
+			expect(nav[0]?.id).toBe('search');
+			expect(nav[0]?.href).toBe(`/search?q=${query}`);
+		}
 	});
 
 	it('offers the full result page as the only row for a pure search term', () => {
@@ -42,7 +51,7 @@ describe('buildPaletteNav', () => {
 		const typed = buildPaletteNav({ query: 'new', items, newDocument, searchAllLabel });
 		const denied = buildPaletteNav({ query: '', items, newDocument: null, searchAllLabel });
 
-		expect(typed[0]).toMatchObject({ id: 'new-doc', newDocumentCollectionId: 'col-1' });
+		expect(typed[1]).toMatchObject({ id: 'new-doc', newDocumentCollectionId: 'col-1' });
 		expect(denied.some((n) => n.id === 'new-doc')).toBe(false);
 	});
 });

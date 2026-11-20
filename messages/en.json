@@ -1391,7 +1391,7 @@
 	"cmd_hint_navigate": "Navigate",
 	"cmd_hint_open": "Open",
 	"cmd_hint_close": "Close",
-	"cmd_palette_hint_label": "Open commands and search",
+	"cmd_palette_hint_label": "Search and commands",
 	"cmd_palette_hint_tooltip": "Commands and search · {shortcut}",
 	"cmd_nav_home": "Home",
 	"cmd_search_all": "Search all documents for “{query}”",

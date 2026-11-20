@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { m } from '$lib/paraglide/messages.js';
 	import { tour } from '$lib/stores/tour.svelte';
 	import { apiPost } from '$lib/utils/api';
@@ -45,15 +46,27 @@
 		cardEl?.querySelector<HTMLElement>('[data-tour-primary]')?.focus();
 	}
 
+	async function markSeen() {
+		try {
+			const res = await apiPost('/api/users.preferences', { tourSeen: true });
+			if (res.ok && page.url.pathname === '/home') await invalidateAll();
+		} catch {
+			// Offline or a failed write: the setup step stays open and the tour
+			// is simply offered again.
+		}
+	}
+
 	function close() {
 		tour.stop();
-		returnFocus?.focus();
+		// The element the tour was started from is often gone by now (a closed
+		// menu, a setup step that just got ticked); fall back to the account button.
+		const target =
+			returnFocus?.isConnected && returnFocus !== document.body
+				? returnFocus
+				: document.querySelector<HTMLElement>('[data-tour="account"]');
+		target?.focus();
 		returnFocus = null;
-		// Fire-and-forget: if the write fails the setup step stays open, which
-		// only means the tour is offered again.
-		void apiPost('/api/users.preferences', { tourSeen: true })
-			.then(() => invalidateAll())
-			.catch(() => {});
+		void markSeen();
 	}
 
 	function next() {
@@ -65,28 +78,44 @@
 		if (index > 0) void show(index - 1);
 	}
 
+	/** Keeps focus on the card: a click on the dimmed page must not drop it. */
+	function keepFocus(e: MouseEvent) {
+		if (cardEl?.contains(e.target as Node)) return;
+		e.preventDefault();
+		cardEl?.querySelector<HTMLElement>('[data-tour-primary]')?.focus();
+	}
+
+	/**
+	 * Window-level and in the capture phase, so the tour owns the keyboard
+	 * wherever focus is and the app's single-key shortcuts stay quiet.
+	 */
 	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') {
-			e.preventDefault();
-			e.stopPropagation();
-			close();
-		} else if (e.key === 'ArrowRight') {
-			next();
-		} else if (e.key === 'ArrowLeft') {
-			back();
-		} else if (e.key === 'Tab' && cardEl) {
-			// Keep focus inside the card while the tour is open.
-			const focusable = [...cardEl.querySelectorAll<HTMLElement>('button')];
-			const first = focusable[0];
-			const last = focusable[focusable.length - 1];
-			if (e.shiftKey && document.activeElement === first) {
+		const buttons = cardEl ? [...cardEl.querySelectorAll<HTMLElement>('button')] : [];
+		const inCard = !!cardEl && cardEl.contains(document.activeElement);
+		if (e.key === 'Tab') {
+			const first = buttons[0];
+			const last = buttons[buttons.length - 1];
+			if (!inCard || (e.shiftKey && document.activeElement === first)) {
 				e.preventDefault();
-				last?.focus();
+				(e.shiftKey ? last : first)?.focus();
 			} else if (!e.shiftKey && document.activeElement === last) {
 				e.preventDefault();
 				first?.focus();
 			}
+			e.stopPropagation();
+			return;
 		}
+		// Enter and Space must still reach the focused button.
+		if (inCard && (e.key === 'Enter' || e.key === ' ')) {
+			e.stopPropagation();
+			return;
+		}
+		e.preventDefault();
+		e.stopPropagation();
+		if (e.repeat) return;
+		if (e.key === 'Escape') close();
+		else if (e.key === 'ArrowRight') next();
+		else if (e.key === 'ArrowLeft') back();
 	}
 
 	$effect(() => {
@@ -95,15 +124,22 @@
 		void show(0);
 		window.addEventListener('resize', measure);
 		window.addEventListener('scroll', measure, true);
+		window.addEventListener('keydown', handleKeydown, true);
 		return () => {
 			window.removeEventListener('resize', measure);
 			window.removeEventListener('scroll', measure, true);
+			window.removeEventListener('keydown', handleKeydown, true);
 		};
+	});
+
+	// The anchors live on the home page; leaving it ends the tour.
+	$effect(() => {
+		if (tour.active && page.url.pathname !== '/home') tour.stop();
 	});
 </script>
 
 {#if tour.active && step}
-	<div class="tour" onkeydown={handleKeydown} role="presentation">
+	<div class="tour" onmousedown={keepFocus} role="presentation">
 		{#if spotlight}
 			<div
 				class="spotlight"
@@ -126,11 +162,16 @@
 			aria-labelledby="tour-title"
 			aria-describedby="tour-body"
 		>
-			<p class="progress">
-				{m.tour_progress({ current: String(index + 1), total: String(TOUR_STEPS.length) })}
-			</p>
-			<h2 id="tour-title">{step.title()}</h2>
-			<p id="tour-body" class="body">{step.body()}</p>
+			<div aria-live="polite">
+				<p class="progress">
+					{m.tour_progress({
+						current: String(index + 1),
+						total: String(TOUR_STEPS.length),
+					})}
+				</p>
+				<h2 id="tour-title">{step.title()}</h2>
+				<p id="tour-body" class="body">{step.body()}</p>
+			</div>
 			<div class="actions">
 				<button type="button" class="ghost" onclick={close}>{m.tour_skip()}</button>
 				<span class="spacer"></span>

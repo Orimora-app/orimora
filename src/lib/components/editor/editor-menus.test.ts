@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bubbleMenuOptions } from './editor-menus';
+import { bubbleMenuMetaForMode, bubbleMenuOptions } from './editor-menus';
 
 describe('editor-menus — bubbleMenuOptions.shouldShow', () => {
 	const { shouldShow } = bubbleMenuOptions({} as HTMLElement);
@@ -14,5 +14,20 @@ describe('editor-menus — bubbleMenuOptions.shouldShow', () => {
 
 	it('should stay hidden in reading mode even with a selection', () => {
 		expect(shouldShow({ editor: { isEditable: false }, from: 3, to: 9 })).toBe(false);
+	});
+});
+
+describe('editor-menus — bubbleMenuMetaForMode', () => {
+	it('should hide the menu when the editor leaves edit mode, selection or not', () => {
+		expect(bubbleMenuMetaForMode(false, 3, 9)).toBe('hide');
+		expect(bubbleMenuMetaForMode(false, 3, 3)).toBe('hide');
+	});
+
+	it('should show the menu again when edit mode returns with text still selected', () => {
+		expect(bubbleMenuMetaForMode(true, 3, 9)).toBe('show');
+	});
+
+	it('should keep the menu hidden in edit mode without a selection', () => {
+		expect(bubbleMenuMetaForMode(true, 3, 3)).toBe('hide');
 	});
 });

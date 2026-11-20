@@ -14,7 +14,12 @@
 	import MathPopover from './MathPopover.svelte';
 	import type { MathClickEvent } from './extensions';
 	import { startCollaboration, type CollaborationConnection } from './collaboration-provider';
-	import { TableBubbleMenu, bubbleMenuOptions, tableBubbleMenuOptions } from './editor-menus';
+	import {
+		TableBubbleMenu,
+		bubbleMenuOptions,
+		setEditorEditable,
+		tableBubbleMenuOptions,
+	} from './editor-menus';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { logger } from '$lib/logger';
@@ -338,20 +343,7 @@
 
 	$effect(() => {
 		if (!editor) return;
-		editor.setEditable(editable && !collabDenied);
-		/*
-		 * `setEditable()` updates `view.props.editable` but ProseMirror only
-		 * rewrites the `contenteditable` DOM attribute when the view next
-		 * re-renders. Without a state transition that re-render does not
-		 * happen synchronously — the toolbar disappears (because Svelte
-		 * re-evaluates `{#if editable}`) but TipTap stays focusable and
-		 * accepts keystrokes until the next user-initiated transaction.
-		 *
-		 * Dispatching the current transaction with `setMeta('addToHistory', false)`
-		 * forces an immediate view update without polluting undo history,
-		 * so `contenteditable=false` lands on the DOM in the same tick.
-		 */
-		editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false));
+		setEditorEditable(editor, editable && !collabDenied);
 	});
 
 	$effect(() => {

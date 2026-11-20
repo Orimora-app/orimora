@@ -119,14 +119,19 @@
 		...results.map((r) => ({ type: 'doc' as const, item: r })),
 	]);
 
-	// Focus input when palette opens
+	// Focus the input when the palette opens and hand focus back when it closes,
+	// so keyboard users continue where they were (search button, editor, …).
 	$effect(() => {
-		if (open) {
-			tick().then(() => inputEl?.focus());
-			query = '';
-			results = [];
-			activeIndex = 0;
-		}
+		if (!open) return;
+		const opener =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		tick().then(() => inputEl?.focus());
+		query = '';
+		results = [];
+		activeIndex = 0;
+		return () => {
+			if (opener?.isConnected) opener.focus();
+		};
 	});
 
 	// Reset activeIndex when items change
@@ -507,6 +512,11 @@
 
 		&::placeholder {
 			color: var(--color-text-tertiary);
+		}
+
+		/* Below 16px iOS Safari zooms the page when the input gets focus. */
+		@media (max-width: 767px) {
+			font-size: 16px;
 		}
 	}
 

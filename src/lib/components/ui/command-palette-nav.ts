@@ -22,32 +22,38 @@ export interface PaletteNavInput {
 }
 
 /**
- * Without a query: every destination. With a query: the destinations whose
- * label matches, then one row that opens the full result page for the typed
- * text. That row replaces the plain "open search" entry and comes last, so
- * typing "sett" + Enter still opens Settings while a pure search term + Enter
- * lands on the result page (filters by tag, collection and status live there).
+ * Without a query: every destination. With a query: first one row that opens
+ * the full result page for the typed text, then the destinations and actions
+ * whose label matches.
+ *
+ * The search row leads on purpose. The palette is the only search surface, so
+ * typing a word and pressing Enter must search for it. Ordinary words match
+ * action labels ("new" hits "New document", "archiv" hits "Archive"), and an
+ * Enter that silently created a document or navigated away would be wrong far
+ * more often than right. Destinations stay one arrow key away.
  */
 export function buildPaletteNav(input: PaletteNavInput): PaletteNavItem[] {
 	const text = input.query.trim();
 	const q = text.toLowerCase();
-	const prefix: PaletteNavItem[] = [];
-	if (input.newDocument && (!q || input.newDocument.label.toLowerCase().includes(q))) {
-		prefix.push({
-			id: 'new-doc',
-			label: input.newDocument.label,
-			icon: 'sparkles',
-			href: '/home',
-			newDocumentCollectionId: input.newDocument.collectionId,
-		});
-	}
-	if (!q) return [...prefix, ...input.items];
-	const rest = input.items.filter((n) => n.id !== 'search' && n.label.toLowerCase().includes(q));
+	const newDocument: PaletteNavItem[] =
+		input.newDocument && (!q || input.newDocument.label.toLowerCase().includes(q))
+			? [
+					{
+						id: 'new-doc',
+						label: input.newDocument.label,
+						icon: 'sparkles',
+						href: '/home',
+						newDocumentCollectionId: input.newDocument.collectionId,
+					},
+				]
+			: [];
+	if (!q) return [...newDocument, ...input.items];
 	const searchAll: PaletteNavItem = {
 		id: 'search',
 		label: input.searchAllLabel(text),
 		icon: 'search',
 		href: `/search?q=${encodeURIComponent(text)}`,
 	};
-	return [...prefix, ...rest, searchAll];
+	const rest = input.items.filter((n) => n.id !== 'search' && n.label.toLowerCase().includes(q));
+	return [searchAll, ...newDocument, ...rest];
 }

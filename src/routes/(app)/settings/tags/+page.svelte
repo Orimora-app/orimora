@@ -781,7 +781,7 @@
 						spellcheck="false"
 					/>
 
-					<select class="field-input acl-permission-select" bind:value={addPermission}>
+					<select class="field-input" data-native-arrow bind:value={addPermission}>
 						<option value="read_only">Read Only</option>
 						<option value="read_write">Read + Write</option>
 						<option value="admin">Admin</option>
@@ -1572,9 +1572,5 @@
 		width: 16px;
 		height: 16px;
 		cursor: pointer;
-	}
-
-	.acl-permission-select {
-		appearance: auto;
 	}
 </style>

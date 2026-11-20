@@ -14,7 +14,8 @@ export const tour = {
 	/** Starts the tour on the home page, where all of its anchors live. */
 	async start() {
 		if (window.location.pathname !== '/home') await goto('/home');
-		active = true;
+		// A navigation guard may have kept the user where they were.
+		if (window.location.pathname === '/home') active = true;
 	},
 	stop() {
 		active = false;

@@ -203,6 +203,7 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
+		if (tour.active) return;
 		// Don't fire shortcuts when typing in inputs/editors
 		const target = e.target as HTMLElement;
 		const isTyping =

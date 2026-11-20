@@ -308,11 +308,11 @@ export const BlockDragHandle = Extension.create({
 		return [
 			new Plugin({
 				key: new PluginKey('blockDragHandle'),
-				view: (editorView) => {
-					// Only the editable surface gets a drag handle (skip read-only renders).
-					if (!editorView.editable) return { destroy() {} };
-					return createHandleView(editorView);
-				},
+				// Always mounted: ProseMirror keeps a plugin view for the editor's
+				// lifetime, so skipping it for a document opened in reading mode
+				// would leave no handle after switching to edit. `render` hides the
+				// grip while the view is not editable.
+				view: (editorView) => createHandleView(editorView),
 			}),
 		];
 	},
