@@ -57,6 +57,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		hasTeamSso: count > 0,
 		oauthNext,
 		oauthErrorMessage,
+		oauthErrorCode: oauthErrorMessage ? err : null,
 	};
 };
 

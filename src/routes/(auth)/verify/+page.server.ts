@@ -100,11 +100,9 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 		}
 	} catch (err) {
 		if (err instanceof RegistrationDisabledError) {
-			error(403, {
-				message:
-					'Registration is currently closed. Please contact your administrator for an invitation.',
-				code: 'REGISTRATION_DISABLED',
-			});
+			// Same landing as the SSO callbacks: the login page explains it in the
+			// user's language instead of a bare "403 Forbidden".
+			redirect(303, '/login?error=registration_disabled');
 		}
 		logger.error('Failed to create session after magic link verification', { error: err });
 		error(500, { message: 'Sign-in failed. Please try again.', code: 'SESSION_ERROR' });

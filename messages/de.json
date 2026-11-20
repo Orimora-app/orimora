@@ -1777,7 +1777,7 @@
 	"backup_health_ok": "Letztes Backup ist weniger als 48 Stunden alt.",
 	"backup_health_stale": "Letztes Backup ist älter als 48 Stunden — überprüfe den Backup-Zeitplan.",
 	"registration_disabled_title": "Registrierung geschlossen",
-	"registration_disabled_message": "Die Registrierung ist derzeit geschlossen. Bitte kontaktiere deinen Administrator für eine Einladung.",
+	"registration_disabled_message": "Für diese E-Mail-Adresse gibt es kein Konto und die Registrierung ist geschlossen. Bitte lass dich von einem Admin dieses Workspace einladen.",
 	"mcp_settings_title": "MCP-Server",
 	"mcp_settings_description": "Aktiviere den Model Context Protocol (MCP) HTTP-Endpunkt, damit externe Tools (Cursor, Claude Desktop etc.) über API-Keys auf deine Wissensdatenbank zugreifen können.",
 	"oauth_consent_page_title": "{name} autorisieren",
