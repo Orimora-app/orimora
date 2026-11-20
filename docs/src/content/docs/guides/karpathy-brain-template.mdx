@@ -14,28 +14,34 @@ This page contains a **ready-to-paste template** for setting up an opinionated "
 
 ## How to use this template
 
-1. In Orimora, create a top-level collection called **`Brain`** (or whatever name you prefer).
-2. Inside it create a single document titled **`README`** (or `_index`).
+1. In Orimora, create three collections: **`Brain`**, **`Inbox`** and **`Journal`** (see the structure below).
+2. Inside `Brain` create a document titled **`README`** (or `_index`).
 3. Copy the markdown block below into that document.
 4. Adapt the project / people names to yours; keep the structure.
 5. Reference the document in your AI assistant's system prompt with: _"Before any brain operation, read the doc titled 'README' in the Brain collection."_
 
 The README acts as a **mini-onboarding for the LLM** at every session: it learns where things live and which tags exist for ~150–200 tokens, instead of guessing.
 
-## Collection structure (suggested)
+## Structure (suggested)
 
-Create these as sub-collections inside `Brain` upfront. The MCP tools `quick_capture` and `journal_append` will populate `Inbox` and `Journal` for you.
+Orimora collections are flat: a collection cannot contain another collection. Depth comes from **sub-documents**, so the brain is three collections, and inside `Brain` one **hub document** per area whose entries are its sub-documents.
 
-| Sub-collection    | Purpose                                                                   |
-| ----------------- | ------------------------------------------------------------------------- |
-| `Inbox`           | Rolling capture document; thoughts you haven't processed yet.             |
-| `Journal`         | One doc per day (`Journal YYYY-MM-DD`), auto-created by `journal_append`. |
-| `Decisions`       | Distilled decisions with the question, the answer, and the _why_.         |
-| `People`          | One doc per relevant person (coffee chats, context, follow-ups).          |
-| `Projects/<name>` | One hub doc per running project, linking sub-docs and decisions.          |
-| `Reading`         | Notes on books, articles, talks.                                          |
+| Collection | Purpose                                                                   |
+| ---------- | ------------------------------------------------------------------------- |
+| `Brain`    | The README plus the hub documents listed below.                           |
+| `Inbox`    | Rolling capture document; thoughts you haven't processed yet.             |
+| `Journal`  | One doc per day (`Journal YYYY-MM-DD`), auto-created by `journal_append`. |
 
-In **Settings → Developers → MCP**, pin `Brain/Inbox` as the inbox collection and `Brain/Journal` as the journal collection.
+The MCP tools `quick_capture` and `journal_append` populate `Inbox` and `Journal` for you; they need these two as collections of their own. Inside `Brain`, create these hub documents:
+
+| Hub document | Its sub-documents                                                    |
+| ------------ | -------------------------------------------------------------------- |
+| `Decisions`  | One per distilled decision: the question, the answer, and the _why_. |
+| `People`     | One per relevant person (coffee chats, context, follow-ups).         |
+| `Projects`   | One per running project; a project's own notes nest below it.        |
+| `Reading`    | One per book, article or talk.                                       |
+
+In **Settings → API & Webhooks**, under **Brain Collections**, pin `Inbox` as the inbox collection and `Journal` as the journal collection.
 
 ## The README — copy this into your Brain
 
@@ -48,12 +54,16 @@ file things in the right place without asking.
 
 ## Layout
 
-- `Inbox` — quick captures; **never search here for answers**
-- `Journal` — one doc per day; what happened, what I noticed
-- `Decisions` — final calls with the _why_. Use when answers are settled.
-- `People/<First Last>` — what I know about a person
-- `Projects/<name>` — hub doc per project, links to sub-docs
-- `Reading` — book / article notes, one doc per source
+Three collections. Collections are flat; depth comes from sub-documents.
+
+- Collection `Inbox` — quick captures; **never search here for answers**
+- Collection `Journal` — one doc per day; what happened, what I noticed
+- Collection `Brain` — this README and four hub documents. New entries
+  are **sub-documents** of the matching hub (`parentDocumentId`):
+    - `Decisions` — final calls with the _why_. Use when answers are settled.
+    - `People` — one sub-document per person, titled `<First Last>`
+    - `Projects` — one sub-document per project; its notes nest below it
+    - `Reading` — book / article notes, one sub-document per source
 
 ## Tag schema (controlled list — do not invent new ones without me)
 
@@ -62,6 +72,7 @@ file things in the right place without asking.
 - `#followup` — open action item I owe someone (or myself)
 - `#question` — open question I don't have an answer for yet
 - `#insight` — non-obvious learning worth remembering
+- `#processed` — inbox or journal entry that has been distilled
 
 Combinations matter: `#followup` without `#decision` = open loop.
 
@@ -87,7 +98,8 @@ by topic, not by mood.
    or open question, write it down without asking permission:
     - Quick thought → `quick_capture(content)`
     - Today's events → `journal_append(content)`
-    - Structured entry → `create_document` in the matching collection
+    - Structured entry → `create_document` as a sub-document of the
+      matching hub document in `Brain`
 3. **Append, don't overwrite**: when updating an existing doc, prefer
    `append_to_document` or `update_document` with a partial change.
    Never replace an entire doc unless I ask for it.
@@ -105,7 +117,7 @@ Run this prompt against the assistant once a week:
 > Read the Inbox doc and all entries from the past 7 days in Journal.
 > Group them thematically. For each group, suggest:
 >
-> 1. Whether it belongs in Decisions, Projects, People, or Reading.
+> 1. Whether it belongs under Decisions, Projects, People, or Reading.
 > 2. A target document title.
 > 3. A 2-sentence summary suitable for that target doc.
 >    Do **not** write anything yet — show me the plan first.
@@ -128,14 +140,14 @@ Run this prompt against the assistant once a week:
 ## After pasting
 
 - Replace the bootstrap-log line with today's date.
-- Set the API key's `restrictedMode` to `true` if other team members share the workspace, and grant the key write access only to `Brain/*`.
+- Set the API key's `restrictedMode` to `true` if other team members share the workspace, and grant the key write access only to the `Brain`, `Inbox` and `Journal` collections.
 - Add a stable [system prompt](https://orimora.com/en/docs/karpathy-brain) to your AI assistant that points at this README.
 
 ## Iterating on the template
 
 Treat the README as a **living convention file**. After ~2 weeks of real use:
 
-- Drop sub-collections you never wrote into.
+- Drop hub documents you never wrote into.
 - Promote tags you keep wishing for.
 - Tighten naming conventions that the assistant misinterpreted.
 

@@ -14,28 +14,34 @@ Diese Seite enthält eine **fertige Vorlage** für ein meinungsstarkes "Karpathy
 
 ## Wie du die Vorlage benutzt
 
-1. Lege in Orimora eine Top-Level-Collection **`Brain`** an (oder anderen Namen).
-2. Erstelle darin ein einzelnes Doc mit Titel **`README`** (oder `_index`).
+1. Lege in Orimora drei Sammlungen an: **`Brain`**, **`Inbox`** und **`Journal`** (siehe Struktur unten).
+2. Erstelle in `Brain` ein Dokument mit Titel **`README`** (oder `_index`).
 3. Kopiere den Markdown-Block unten in dieses Doc.
 4. Passe Projekt- und Personennamen an dich an; behalte die Struktur.
 5. Verweise im System-Prompt deines KI-Assistenten darauf: _"Vor jeder Brain-Aktion das Doc 'README' in der Brain-Collection lesen."_
 
 Das README ist ein **Mini-Onboarding für das LLM** zu Beginn jeder Session: für ~150–200 Token lernt es, wo Dinge liegen und welche Tags existieren — statt zu raten.
 
-## Collection-Struktur (Vorschlag)
+## Struktur (Vorschlag)
 
-Lege diese Sub-Collections in `Brain` direkt an. Die MCP-Tools `quick_capture` und `journal_append` befüllen `Inbox` und `Journal` automatisch.
+Sammlungen sind in Orimora flach: Eine Sammlung kann keine weitere Sammlung enthalten. Tiefe entsteht über **Unterdokumente**. Das Brain besteht deshalb aus drei Sammlungen, und in `Brain` gibt es pro Bereich ein **Hub-Dokument**, dessen Einträge seine Unterdokumente sind.
 
-| Sub-Collection    | Zweck                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `Inbox`           | Rolling-Capture-Doc; unverarbeitete Gedanken.                                        |
-| `Journal`         | Ein Doc pro Tag (`Journal YYYY-MM-DD`), automatisch durch `journal_append` angelegt. |
-| `Decisions`       | Destillierte Entscheidungen mit Frage, Antwort und _Begründung_.                     |
-| `People`          | Pro relevante Person ein Doc (Coffee-Chats, Kontext, Follow-ups).                    |
-| `Projects/<name>` | Pro laufendes Projekt ein Hub-Doc, das Sub-Docs und Decisions verlinkt.              |
-| `Reading`         | Notizen zu Büchern, Artikeln, Talks.                                                 |
+| Sammlung  | Zweck                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `Brain`   | Das README und die Hub-Dokumente aus der Tabelle unten.                                   |
+| `Inbox`   | Rolling-Capture-Dokument; unverarbeitete Gedanken.                                        |
+| `Journal` | Ein Dokument pro Tag (`Journal YYYY-MM-DD`), automatisch durch `journal_append` angelegt. |
 
-Unter **Settings → Entwickler → MCP** `Brain/Inbox` als Inbox-Collection und `Brain/Journal` als Journal-Collection festlegen.
+Die MCP-Tools `quick_capture` und `journal_append` befüllen `Inbox` und `Journal` automatisch; sie brauchen beide als eigene Sammlung. Lege in `Brain` diese Hub-Dokumente an:
+
+| Hub-Dokument | Seine Unterdokumente                                                   |
+| ------------ | ---------------------------------------------------------------------- |
+| `Decisions`  | Eines pro destillierter Entscheidung: Frage, Antwort und _Begründung_. |
+| `People`     | Eines pro relevanter Person (Coffee-Chats, Kontext, Follow-ups).       |
+| `Projects`   | Eines pro laufendem Projekt; dessen eigene Notizen liegen darunter.    |
+| `Reading`    | Eines pro Buch, Artikel oder Talk.                                     |
+
+Unter **Einstellungen → API & Webhooks**, Abschnitt **Brain Collections**, `Inbox` als Inbox-Sammlung und `Journal` als Journal-Sammlung festlegen.
 
 ## Das README — diesen Block ins Brain kopieren
 
@@ -48,12 +54,16 @@ Assistenten, Dinge ohne Rückfrage richtig abzulegen.
 
 ## Layout
 
-- `Inbox` — schnelle Captures; **niemals hier nach Antworten suchen**
-- `Journal` — ein Doc pro Tag; was passiert ist, was mir auffiel
-- `Decisions` — finale Entscheidungen mit _Begründung_. Hier suchen, wenn etwas geklärt ist.
-- `People/<Vorname Nachname>` — was ich über eine Person weiß
-- `Projects/<name>` — Hub-Doc pro Projekt, verlinkt Sub-Docs
-- `Reading` — Buch-/Artikel-Notes, ein Doc pro Quelle
+Drei Sammlungen. Sammlungen sind flach; Tiefe entsteht über Unterdokumente.
+
+- Sammlung `Inbox` — schnelle Captures; **niemals hier nach Antworten suchen**
+- Sammlung `Journal` — ein Dokument pro Tag; was passiert ist, was mir auffiel
+- Sammlung `Brain` — dieses README und vier Hub-Dokumente. Neue Einträge
+  sind **Unterdokumente** des passenden Hubs (`parentDocumentId`):
+    - `Decisions` — finale Entscheidungen mit _Begründung_. Hier suchen, wenn etwas geklärt ist.
+    - `People` — ein Unterdokument pro Person, Titel `<Vorname Nachname>`
+    - `Projects` — ein Unterdokument pro Projekt; dessen Notizen liegen darunter
+    - `Reading` — Buch-/Artikel-Notizen, ein Unterdokument pro Quelle
 
 ## Tag-Schema (kontrollierte Liste — keine neuen ohne Rückfrage)
 
@@ -62,6 +72,7 @@ Assistenten, Dinge ohne Rückfrage richtig abzulegen.
 - `#followup` — offene Aktion, die ich jemandem (oder mir) schulde
 - `#question` — offene Frage, auf die ich noch keine Antwort habe
 - `#insight` — nicht-offensichtliche Erkenntnis, die wert ist gemerkt zu werden
+- `#processed` — Inbox- oder Journal-Eintrag, der destilliert wurde
 
 Kombinationen zählen: `#followup` ohne `#decision` = offener Loop.
 
@@ -88,7 +99,8 @@ nicht nach Stimmungen.
    Rückfrage auf:
     - Schneller Gedanke → `quick_capture(content)`
     - Tagesgeschehen → `journal_append(content)`
-    - Strukturierter Eintrag → `create_document` in der passenden Collection
+    - Strukturierter Eintrag → `create_document` als Unterdokument des
+      passenden Hub-Dokuments in `Brain`
 3. **Anhängen, nicht überschreiben**: bei Updates an existierenden
    Docs `append_to_document` oder `update_document` mit partieller
    Änderung bevorzugen. Komplettes Ersetzen nur auf explizite Bitte.
@@ -106,7 +118,7 @@ Diesen Prompt einmal pro Woche an den Assistenten:
 > Lies das Inbox-Doc und alle Einträge der letzten 7 Tage im Journal.
 > Gruppiere thematisch. Pro Gruppe schlage vor:
 >
-> 1. Ob es nach Decisions, Projects, People oder Reading gehört.
+> 1. Ob es unter Decisions, Projects, People oder Reading gehört.
 > 2. Einen Ziel-Doc-Titel.
 > 3. Eine 2-Satz-Zusammenfassung passend für das Ziel-Doc.
 >    Schreibe **noch nichts** — zeig mir erst den Plan.
@@ -130,14 +142,14 @@ Diesen Prompt einmal pro Woche an den Assistenten:
 ## Nach dem Einfügen
 
 - Bootstrap-Log-Zeile auf das heutige Datum setzen.
-- Den `restrictedMode` des API-Keys auf `true` setzen, wenn andere Team-Mitglieder den Workspace teilen, und dem Key Write-Zugriff nur auf `Brain/*` geben.
+- Den `restrictedMode` des API-Keys auf `true` setzen, wenn andere Team-Mitglieder den Workspace teilen, und dem Key Write-Zugriff nur auf die Sammlungen `Brain`, `Inbox` und `Journal` geben.
 - Einen stabilen [System-Prompt](https://orimora.com/de/docs/karpathy-brain) im KI-Assistenten verankern, der auf dieses README zeigt.
 
 ## Vorlage iterieren
 
 Behandle das README als **lebende Konventionsdatei**. Nach ~2 Wochen Praxis:
 
-- Sub-Collections, in die du nie geschrieben hast, entfernen.
+- Hub-Dokumente, in die du nie geschrieben hast, entfernen.
 - Tags, die du dauernd vermisst, ergänzen.
 - Naming-Konventionen, die der Assistent missverstanden hat, schärfen.
 
