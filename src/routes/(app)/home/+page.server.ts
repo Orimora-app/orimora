@@ -82,6 +82,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 					teamId,
 					preferences: user.preferences,
 					permissions: {
+						canCreateCollections: can(user, 'collection.create'),
 						canConfigureAi: can(user, 'settings.ai'),
 						canConnect: can(user, 'developer.api_key') || can(user, 'developer.mcp'),
 						canInvite: can(user, 'member.invite'),

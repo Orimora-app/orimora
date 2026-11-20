@@ -325,6 +325,8 @@ export const preferencesPatchSchema = z
 		showWelcome: z.boolean().optional(),
 		/** Home page setup list: `true` once the user hid it. */
 		gettingStartedDismissed: z.boolean().optional(),
+		/** `true` once the user picked a starter structure or chose to start empty. */
+		structureChosen: z.boolean().optional(),
 		/**
 		 * Document side-panel: which tab is open on load (null = closed). Only
 		 * honoured on desktop; narrow viewports open the panel as a transient drawer.

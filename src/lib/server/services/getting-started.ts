@@ -2,7 +2,8 @@
  * Getting-started checklist for the home page.
  *
  * A new workspace is empty and most of what makes Orimora useful sits in the
- * settings (AI provider, passkey, MCP access, appearance, members). The
+ * settings (AI provider, passkey, MCP access, appearance, members), plus an
+ * optional starter structure. The
  * checklist points at those places and ticks a step off from real state, so
  * it never asks the user to confirm something the system can see itself.
  *
@@ -22,6 +23,7 @@ import {
 import type { DbOrTx } from '$lib/server/db';
 
 export const GETTING_STARTED_STEP_IDS = [
+	'structure',
 	'document',
 	'ai',
 	'passkey',
@@ -39,6 +41,7 @@ export interface GettingStartedStep {
 
 /** What the acting user may set up; decides which steps are offered at all. */
 export interface GettingStartedPermissions {
+	canCreateCollections: boolean;
 	canConfigureAi: boolean;
 	canConnect: boolean;
 	canInvite: boolean;
@@ -46,6 +49,7 @@ export interface GettingStartedPermissions {
 
 /** Observed state behind each step. */
 export interface GettingStartedFacts {
+	hasStructureChoice: boolean;
 	hasDocument: boolean;
 	hasAiProvider: boolean;
 	hasPasskey: boolean;
@@ -73,6 +77,7 @@ export function buildGettingStartedSteps(
 	permissions: GettingStartedPermissions
 ): GettingStartedStep[] {
 	const offered: Record<GettingStartedStepId, { show: boolean; done: boolean }> = {
+		structure: { show: permissions.canCreateCollections, done: facts.hasStructureChoice },
 		document: { show: true, done: facts.hasDocument },
 		ai: { show: permissions.canConfigureAi, done: facts.hasAiProvider },
 		passkey: { show: true, done: facts.hasPasskey },
@@ -195,6 +200,8 @@ export async function getGettingStartedSteps(
 
 	return buildGettingStartedSteps(
 		{
+			// Set by the structure page, also when the user chose to start empty.
+			hasStructureChoice: input.preferences?.structureChosen === true,
 			hasDocument,
 			hasAiProvider,
 			hasPasskey,

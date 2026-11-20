@@ -26,6 +26,12 @@
 	let creating = $state(false);
 
 	const COPY: Record<GettingStartedStepId, StepCopy> = {
+		structure: {
+			title: m.getting_started_structure_title,
+			description: m.getting_started_structure_desc,
+			action: m.getting_started_structure_action,
+			href: '/setup/structure',
+		},
 		document: {
 			title: m.getting_started_document_title,
 			description: m.getting_started_document_desc,

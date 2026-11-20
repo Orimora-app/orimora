@@ -11,6 +11,7 @@ import {
 } from './getting-started';
 
 const NOTHING_DONE: GettingStartedFacts = {
+	hasStructureChoice: false,
 	hasDocument: false,
 	hasAiProvider: false,
 	hasPasskey: false,
@@ -20,12 +21,14 @@ const NOTHING_DONE: GettingStartedFacts = {
 };
 
 const ADMIN: GettingStartedPermissions = {
+	canCreateCollections: true,
 	canConfigureAi: true,
 	canConnect: true,
 	canInvite: true,
 };
 
 const MEMBER: GettingStartedPermissions = {
+	canCreateCollections: false,
 	canConfigureAi: false,
 	canConnect: false,
 	canInvite: false,
@@ -36,6 +39,7 @@ describe('getting-started — buildGettingStartedSteps', () => {
 		const steps = buildGettingStartedSteps(NOTHING_DONE, ADMIN);
 
 		expect(steps.map((s) => s.id)).toEqual([
+			'structure',
 			'document',
 			'ai',
 			'passkey',
