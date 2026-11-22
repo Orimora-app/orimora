@@ -29,6 +29,12 @@ export const userRepository = {
 			.limit(1);
 	},
 
+	/** True when at least one user row exists. Uncached: the first-account rule depends on it. */
+	async hasAny(db: DbOrTx): Promise<boolean> {
+		const rows = await db.select({ id: users.id }).from(users).limit(1);
+		return rows.length > 0;
+	},
+
 	/** Single insert point — normalizes the email (C1). Returns the drizzle builder so callers pick `.returning()`. */
 	insert(db: DbOrTx, values: UserInsert) {
 		return db.insert(users).values({ ...values, email: normalizeEmail(values.email) });

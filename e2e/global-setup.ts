@@ -4,6 +4,11 @@
  * Performs a single magic-link login and saves the authenticated
  * browser storage state to e2e/.auth/user.json so individual test
  * files can reuse the session without repeating the full login flow.
+ *
+ * On an empty database this login creates the first account. The server must
+ * therefore run with INITIAL_ADMIN_EMAIL set to the same address as
+ * E2E_TEST_EMAIL (default e2e@example.com), and with ALLOW_REGISTRATION=true,
+ * because every spec signs in with a fresh address of its own.
  */
 
 import { chromium, type FullConfig } from '@playwright/test';

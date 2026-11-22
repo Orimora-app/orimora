@@ -1,23 +1,20 @@
 import { createHmac, randomBytes } from 'crypto';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { firstRowOrThrow, type DbOrTx } from '../db';
 import { magicLinkTokens, users } from '../db/schema';
 import { config } from '../config';
 import { logger } from '../logger';
 import { normalizeEmail } from '../utils/normalize-email';
 import { userRepository } from '../repositories/userRepository';
-import { DomainError } from '../errors';
 import { pseudonymiseEmailForLogs } from './log-pii';
+import {
+	FirstAccountRestrictedError,
+	RegistrationDisabledError,
+	getFirstAccountMode,
+	isFirstAccountAllowed,
+} from './account-creation';
 
-/**
- * Thrown when a new user tries to register but registration is disabled.
- * Callers should catch this to show a user-friendly message.
- */
-export class RegistrationDisabledError extends DomainError {
-	constructor() {
-		super('Registration is currently disabled');
-	}
-}
+export { FirstAccountRestrictedError, RegistrationDisabledError };
 
 const TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
 
@@ -109,6 +106,12 @@ export async function verifyMagicLink(db: DbOrTx, token: string): Promise<MagicL
 export interface FindOrCreateUserOptions {
 	/** Display name from OAuth profile; used only when creating a new user. */
 	displayName?: string;
+	/**
+	 * True only when the caller redeemed a link issued with
+	 * `scripts/login-link.mjs`. Without `INITIAL_ADMIN_EMAIL` that is the one
+	 * way to create the first account.
+	 */
+	operatorIssued?: boolean;
 }
 
 export interface FindOrCreateUserResult {
@@ -121,8 +124,10 @@ export interface FindOrCreateUserResult {
  * Returns their user ID and stored locale preference.
  * Email is normalized to lowercase.
  *
- * @throws {RegistrationDisabledError} if ALLOW_REGISTRATION=false and the user doesn't exist
- *         (exception: the very first user is always allowed so the admin can onboard)
+ * @throws {FirstAccountRestrictedError} if no account exists yet and the
+ *         first-account rule (`account-creation.ts`) does not allow this one
+ * @throws {RegistrationDisabledError} if accounts exist, ALLOW_REGISTRATION=false
+ *         and the user doesn't exist
  */
 export async function findOrCreateUser(
 	db: DbOrTx,
@@ -134,17 +139,23 @@ export async function findOrCreateUser(
 	const existing = await userRepository.findByEmail(db, normalized);
 	if (existing[0]) return { id: existing[0].id, locale: existing[0].locale };
 
-	if (!config.allowRegistration) {
-		const { count } = firstRowOrThrow(
-			await db.select({ count: sql<number>`count(*)::int` }).from(users),
-			'magic-link:countUsers'
-		);
-		if (count > 0) {
-			logger.warn('Registration attempt blocked', {
+	const firstAccount = await getFirstAccountMode(db);
+	if (firstAccount !== null) {
+		const operatorIssued = options?.operatorIssued === true;
+		if (!isFirstAccountAllowed(firstAccount, normalized, { operatorIssued })) {
+			logger.warn('First-account attempt blocked', {
 				emailHash: pseudonymiseEmailForLogs(normalized),
+				operatorIssued,
 			});
-			throw new RegistrationDisabledError();
+			throw new FirstAccountRestrictedError(
+				firstAccount === 'operator_only' ? firstAccount : firstAccount.mode
+			);
 		}
+	} else if (!config.allowRegistration) {
+		logger.warn('Registration attempt blocked', {
+			emailHash: pseudonymiseEmailForLogs(normalized),
+		});
+		throw new RegistrationDisabledError();
 	}
 
 	const created = firstRowOrThrow(

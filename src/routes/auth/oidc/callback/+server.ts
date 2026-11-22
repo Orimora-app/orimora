@@ -2,7 +2,10 @@ import { OAuth2Client, OAuth2RequestError, decodeIdToken } from 'arctic';
 import { redirect, isRedirect, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { config, isOidcOAuthConfigured } from '$lib/server/config';
-import { RegistrationDisabledError } from '$lib/server/auth/magic-link';
+import {
+	RegistrationDisabledError,
+	registrationErrorCode,
+} from '$lib/server/auth/account-creation';
 import {
 	provisionSsoUser,
 	CrossTenantAccountError,
@@ -299,7 +302,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 			throw redirect(303, '/login?error=account_team_mismatch');
 		}
 		if (err instanceof RegistrationDisabledError) {
-			throw redirect(303, '/login?error=registration_disabled');
+			throw redirect(303, `/login?error=${registrationErrorCode(err)}`);
 		}
 		// H-1: the known business outcomes are handled above; anything left is an
 		// unexpected (most likely DB) failure — escalate so an outage during sign-in

@@ -3,6 +3,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { DbOrTx as Db } from '$lib/server/db';
 import { users, groups, groupMemberships } from '$lib/server/db/schema';
 import { normalizeEmail } from '$lib/server/utils/normalize-email';
+import { createTeamAccount } from '$lib/server/auth/account-creation';
 import {
 	unsuspendUser,
 	revokeUserCredentials,
@@ -216,15 +217,14 @@ export async function provisionUser(
 		return { row: row!, created: false };
 	}
 
-	const [row] = await userRepository
-		.insert(db, {
-			email,
-			name,
-			teamId,
-			externalId,
-			suspendedAt: input.active === false ? new Date() : null,
-		})
-		.returning(userColumns);
+	const id = await createTeamAccount(db, {
+		email,
+		name,
+		teamId,
+		externalId,
+		suspendedAt: input.active === false ? new Date() : null,
+	});
+	const [row] = await db.select(userColumns).from(users).where(eq(users.id, id)).limit(1);
 	const gid = await viewersGroupId(db, teamId);
 	if (gid) {
 		await db
