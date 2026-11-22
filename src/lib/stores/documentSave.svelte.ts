@@ -13,7 +13,7 @@
 import { browser } from '$app/environment';
 import { invalidate } from '$app/navigation';
 import { showGamificationToasts } from '$lib/utils/api';
-import { debounce } from '$lib/utils/debounce';
+import { debounce, type Debounced } from '$lib/utils/debounce';
 
 const TITLE_DEBOUNCE_MS = 500;
 const CONTENT_DEBOUNCE_MS = 1000;
@@ -32,43 +32,58 @@ export class DocumentSave {
 	// Monotonic counter: lets a save response check "am I still the latest?"
 	// without comparing $state proxies to raw values.
 	#seq = 0;
-	#queueTitle: (title: string) => void;
-	#queueContent: (content: object, text: string, seq: number) => void;
+	// The document id travels WITH each queued save. The debounce outlives a
+	// navigation, so a save that read the id when it fired would write document
+	// A's body (or title) into whichever document is open by then.
+	#queueTitle: Debounced<(documentId: string, title: string) => void>;
+	#queueContent: Debounced<
+		(documentId: string, content: object, text: string, seq: number) => void
+	>;
 
 	constructor(documentId: string) {
 		this.#documentId = documentId;
-		this.#queueTitle = debounce((title: string) => {
-			void this.#saveTitle(title);
+		this.#queueTitle = debounce((id: string, title: string) => {
+			void this.#saveTitle(id, title);
 		}, TITLE_DEBOUNCE_MS);
-		this.#queueContent = debounce((content: object, text: string, seq: number) => {
-			void this.#saveContent(content, text, seq);
+		this.#queueContent = debounce((id: string, content: object, text: string, seq: number) => {
+			void this.#saveContent(id, content, text, seq);
 		}, CONTENT_DEBOUNCE_MS);
 	}
 
-	/** Re-bind to another document and drop any buffered content (on navigation). */
+	/**
+	 * Re-bind to another document (on navigation). Saves still waiting in the
+	 * debounce are sent now, to the document they were queued for.
+	 */
 	reset(documentId: string): void {
+		this.#queueTitle.flush();
+		this.#queueContent.flush();
 		this.#documentId = documentId;
 		this.pendingContent = null;
 	}
 
 	/** Debounced title save (from the title input). */
 	queueTitle(title: string): void {
-		this.#queueTitle(title);
+		this.#queueTitle(this.#documentId, title);
 	}
 
 	/** Buffer + debounced content save (from the editor's onUpdate). */
 	queueContent(content: object, text: string): void {
 		const seq = ++this.#seq;
 		this.pendingContent = { content, text };
-		this.#queueContent(content, text, seq);
+		this.#queueContent(this.#documentId, content, text, seq);
 	}
 
 	/** Immediately persist title + any pending content (Cmd/Ctrl+S). */
 	forceSave(title: string): void {
-		void this.#saveTitle(title);
+		void this.#saveTitle(this.#documentId, title);
 		if (this.pendingContent) {
 			const seq = ++this.#seq;
-			void this.#saveContent(this.pendingContent.content, this.pendingContent.text, seq);
+			void this.#saveContent(
+				this.#documentId,
+				this.pendingContent.content,
+				this.pendingContent.text,
+				seq
+			);
 		}
 	}
 
@@ -86,12 +101,12 @@ export class DocumentSave {
 		);
 	}
 
-	async #saveTitle(title: string): Promise<void> {
+	async #saveTitle(documentId: string, title: string): Promise<void> {
 		try {
 			const res = await fetch('/api/documents.update', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: this.#documentId, title }),
+				body: JSON.stringify({ id: documentId, title }),
 			});
 			if (res.ok) {
 				const json = await res.json();
@@ -103,12 +118,17 @@ export class DocumentSave {
 		}
 	}
 
-	async #saveContent(content: object, text: string, seq: number): Promise<void> {
+	async #saveContent(
+		documentId: string,
+		content: object,
+		text: string,
+		seq: number
+	): Promise<void> {
 		try {
 			const res = await fetch('/api/documents.update', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: this.#documentId, content, text }),
+				body: JSON.stringify({ id: documentId, content, text }),
 			});
 			if (res.ok) {
 				const json = await res.json();
