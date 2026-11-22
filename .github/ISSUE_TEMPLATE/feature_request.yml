@@ -1,6 +1,6 @@
 name: 💡 Feature request
 description: Suggest an idea or improvement
-labels: ['enhancement', 'beta']
+labels: ['enhancement', 'beta', 'needs-triage']
 body:
     - type: markdown
       attributes:

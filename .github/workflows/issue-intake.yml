@@ -1,0 +1,37 @@
+name: Issue intake
+
+# Deterministic part of the issue process (no agent, no secrets):
+#   - every new issue carries `needs-triage`, also one opened without a template
+#   - a `P1` label assigns the maintainer, which sends a notification
+# See audit/2026-11-22-issue-triage-agent-design.md.
+
+on:
+    issues:
+        types: [opened, labeled]
+
+permissions:
+    issues: write
+
+jobs:
+    needs-triage:
+        name: Mark a new issue for triage
+        if: github.event.action == 'opened' && !contains(github.event.issue.labels.*.name, 'status-report')
+        runs-on: ubuntu-latest
+        steps:
+            - run: gh issue edit "${ISSUE}" --add-label needs-triage
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  ISSUE: ${{ github.event.issue.number }}
+
+    p1-alert:
+        name: Assign the maintainer on P1
+        if: github.event.action == 'labeled' && github.event.label.name == 'P1' && vars.MAINTAINER_LOGIN != ''
+        runs-on: ubuntu-latest
+        steps:
+            - run: gh issue edit "${ISSUE}" --add-assignee "${MAINTAINER}"
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  ISSUE: ${{ github.event.issue.number }}
+                  MAINTAINER: ${{ vars.MAINTAINER_LOGIN }}

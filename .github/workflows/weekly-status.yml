@@ -1,0 +1,27 @@
+name: Weekly status
+
+# One issue a week that says what is waiting: untriaged reports, accepted work,
+# P1s, stale questions, what came in and what was closed. Assigned to the
+# maintainer, so it arrives as a notification.
+
+on:
+    schedule:
+        # Mondays 06:00 UTC
+        - cron: '0 6 * * 1'
+    workflow_dispatch:
+
+permissions:
+    issues: write
+    pull-requests: read
+
+jobs:
+    report:
+        name: Open the status issue
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - run: ./.github/scripts/weekly-status.sh
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  MAINTAINER_LOGIN: ${{ vars.MAINTAINER_LOGIN }}

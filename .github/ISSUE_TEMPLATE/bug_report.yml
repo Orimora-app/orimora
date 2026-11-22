@@ -1,6 +1,6 @@
 name: 🐛 Bug report
 description: Something is broken or behaves unexpectedly
-labels: ['bug', 'beta']
+labels: ['bug', 'beta', 'needs-triage']
 body:
     - type: markdown
       attributes:

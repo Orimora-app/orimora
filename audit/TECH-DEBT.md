@@ -4,6 +4,10 @@ Living list of known, deliberate technical debt: things we shipped a pragmatic
 interim for, with the proper fix recorded. Append new items; keep `Status` current.
 Severity reflects user/operational impact, not effort.
 
+> **Closed for new entries (2026-11-22).** Technical debt is tracked as GitHub issues with the
+> label `tech-debt` from now on, so there is one list. This file stays as the record of TD-1 to
+> TD-7. See `audit/2026-11-22-issue-triage-agent-design.md`.
+
 | ID   | Item                                                     | Severity | Status          |
 | ---- | -------------------------------------------------------- | -------- | --------------- |
 | TD-1 | Container image is amd64-only (no arm64)                 | Low      | Open (deferred) |
