@@ -26,6 +26,16 @@ RUN npx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/l
 # devDependencies — it only affects what Vite compiles into the output.
 RUN NODE_ENV=production ./node_modules/.bin/vite build
 
+# ── Runtime dependencies ──────────────────────────────────────────
+# The runtime image gets `dependencies` only. Copying the build stage's
+# node_modules shipped every devDependency (compilers, linters, Playwright,
+# TypeScript): roughly 800 MB the server never loads.
+FROM base AS prod-deps
+ENV NODE_ENV=production
+COPY package.json yarn.lock ./
+RUN yarn install --frozen-lockfile --production --ignore-scripts \
+	&& yarn cache clean
+
 # ── Production ────────────────────────────────────────────────────
 FROM node:24-alpine AS production
 # DR-0: postgresql16-client ships pg_dump/pg_restore — without them the backup
@@ -54,7 +64,7 @@ WORKDIR /app
 
 COPY --from=build --chown=node:node /app/build ./build
 COPY --from=build --chown=node:node /app/package.json ./
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/server.js ./
 
 COPY --chown=node:node run-migrations.mjs ./
