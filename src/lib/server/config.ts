@@ -322,8 +322,13 @@ export const config = {
 		.map((o) => o.trim())
 		.filter(Boolean),
 
-	/** When false, only invited users and the very first user (admin setup) can register. */
-	allowRegistration: (env.ALLOW_REGISTRATION ?? 'true') === 'true',
+	/**
+	 * Self-service registration. Closed by default: once an account exists, new
+	 * people join by invitation (or SCIM). `true` lets anyone who can sign in
+	 * with an unknown address create an account. The first account follows its
+	 * own rule (`initialAdminEmail`), whatever this is set to.
+	 */
+	allowRegistration: (env.ALLOW_REGISTRATION ?? 'false') === 'true',
 	/**
 	 * Address of the first account. While no account exists, only this address
 	 * gets a sign-in link (by mail or from `scripts/login-link.mjs`); empty means

@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { provisionSsoUser, CrossTenantAccountError } from './provisionSsoUser';
 import { users } from '$lib/server/db/schema';
+import { config } from '$lib/server/config';
+import { RegistrationDisabledError } from '$lib/server/auth/account-creation';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 
 /**
@@ -11,6 +13,17 @@ import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
  */
 describe('provisionSsoUser (A3-H-1)', () => {
 	const { getDb } = useTestTransaction();
+
+	// Just-in-time accounts are a form of registration. It is closed by default,
+	// so the tests that create an account open it explicitly.
+	const mutableConfig = config as { allowRegistration: boolean };
+	const registrationDefault = config.allowRegistration;
+	beforeEach(() => {
+		mutableConfig.allowRegistration = true;
+	});
+	afterEach(() => {
+		mutableConfig.allowRegistration = registrationDefault;
+	});
 
 	async function teamIdOf(db: ReturnType<typeof getDb>, userId: string): Promise<string | null> {
 		const [row] = await db
@@ -71,6 +84,20 @@ describe('provisionSsoUser (A3-H-1)', () => {
 		expect(err).toBeInstanceOf(CrossTenantAccountError);
 		// The victim is NOT moved to team B.
 		expect(await teamIdOf(db, a.user.id)).toBe(a.team.id);
+	});
+
+	it('creates no account while registration is closed (the default)', async () => {
+		const db = getDb();
+		const { team } = await seedTestTeam('sso-closed-' + Date.now(), db);
+		const email = `closed-${Date.now()}@example.com`;
+		mutableConfig.allowRegistration = registrationDefault;
+
+		expect(registrationDefault).toBe(false);
+		await expect(provisionSsoUser(db, { email, teamId: team.id })).rejects.toBeInstanceOf(
+			RegistrationDisabledError
+		);
+		const rows = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+		expect(rows).toEqual([]);
 	});
 
 	it('with teamId null only find-or-creates (no binding, no guard)', async () => {
