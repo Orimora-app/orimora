@@ -1,7 +1,7 @@
 # Verlorener zweiter Faktor und erstes Konto: Design und Bedrohungsmodell
 
-Stand: 2026-11-22. Status: **freigegeben am 2026-11-22** (Entscheidungen 1 bis 4 wie empfohlen, inklusive
-Dokumentation; Entscheidung 5 offen). Umsetzung läuft.
+Stand: 2026-11-22. Status: **freigegeben und umgesetzt** (2026-11-22, Entscheidungen 1 bis 4 wie
+empfohlen, Entscheidung 5: kein Assistent im Browser). Abweichungen stehen am Ende.
 Bezug: Issue #56, `audit/2026-11-20-notfall-anmeldelink-design.md`.
 
 ## Befund
@@ -128,3 +128,29 @@ Geschätzter Aufwand: 4 bis 5 Stunden Agent-Zeit, dazu CI und ein Review-Durchga
    Start-Log.
 4. **B3: Registrierung standardmäßig geschlossen?** Empfehlung: ja, vor der Open Beta.
 5. **Kein Assistent im Browser?** Empfehlung: kein Assistent, stattdessen B1 und B2.
+
+## Umsetzung: Abweichungen und Präzisierungen
+
+- **Spur des Resets per Skript.** Die App schreibt den Audit-Eintrag `mfa.operator_reset` und
+  setzt den Hinweis beim ersten Request des Kontos nach dem Reset (Session-Hook), nicht erst
+  beim nächsten Login. So erfährt auch ein Konto mit noch offener Sitzung sofort davon. Die
+  Markierung ist die Spalte `users.mfa_operator_reset_at` (Migration 0103). Für ein Konto ohne
+  Team (erstes Konto vor dem Onboarding) gibt es kein Audit-Log; dort wird nur die Markierung
+  gelöscht.
+- **Kein Orakel im Login-Formular.** Ist `INITIAL_ADMIN_EMAIL` gesetzt, antwortet das Formular
+  auf jede Adresse gleich („Link verschickt“). Sonst ließe sich die hinterlegte Adresse durch
+  Probieren bestätigen. Ohne die Variable sagt das Formular offen, dass kein Link verschickt
+  wurde; das ist eine Eigenschaft der Instanz, nicht einer Adresse.
+- **Erstkonto-Regel an jeder Einfügestelle.** Die Regel liegt in `auth/account-creation.ts` und
+  gilt auch für angenommene Einladungen und SCIM. Beide setzen ein Team voraus und können auf
+  einer wirklich leeren Instanz nicht vorkommen (Konten werden nie hart gelöscht); die Prüfung
+  ist dort Vorsorge. Ein Test schlägt fehl, sobald eine neue Einfügestelle für Nutzer entsteht.
+- **Backup-Code auch beim Step-up.** Der Audit-Eintrag `mfa.backup_code_used` entsteht nicht nur
+  beim Login, sondern auch, wenn ein Backup-Code für eine erneute Bestätigung verbraucht wird.
+- **Hinweise als Banner.** Die Hinweise an das Konto (Reset durch Admin, Reset per Skript,
+  wenige Backup-Codes) sind schließbare Banner auf der Startseite, wie beim Notfall-Anmeldelink,
+  weil sich Benachrichtigungstypen stumm schalten lassen. Beim Reset durch einen Admin kommt
+  die E-Mail hinzu.
+- **SSO und geschlossene Registrierung.** Ein Konto, das beim ersten Login über Google,
+  Microsoft, OIDC oder SAML entstünde, zählt als Registrierung. Das war schon vorher so, wird
+  mit dem neuen Default aber für mehr Installationen sichtbar und steht jetzt in der Doku.
