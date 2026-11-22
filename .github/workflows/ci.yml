@@ -204,16 +204,6 @@ jobs:
                     --health-interval 10s
                     --health-timeout 5s
                     --health-retries 5
-            mailpit:
-                image: axllent/mailpit:latest
-                ports:
-                    - '1025:1025' # SMTP (app → mailpit)
-                    - '9025:8025' # HTTP API (e2e helper extracts magic-link token)
-                options: >-
-                    --health-cmd "wget -q -O - http://localhost:8025/api/v1/info || exit 1"
-                    --health-interval 10s
-                    --health-timeout 5s
-                    --health-retries 5
         # NODE_ENV deliberately NOT set at job level — `yarn install` would
         # otherwise drop devDependencies (incl. @sveltejs/adapter-node), which
         # makes svelte-kit sync and the production build fail. NODE_ENV is
@@ -233,10 +223,13 @@ jobs:
             PORT: '4000'
             HOST: '127.0.0.1'
             # Not `localhost`: in production mode the app treats SMTP_HOST
-            # `localhost`/`127.0.0.1` as "mail not configured" (inside a container
-            # that address is never a mail server) and disables the sign-in form.
-            # The `mailpit` name is mapped to the service in the step below.
+            # `localhost`/`127.0.0.1` as "mail not configured" and disables the
+            # sign-in form, and for every other host it requires STARTTLS. So the
+            # E2E mail sink runs under the name `mailpit` with a certificate the
+            # server trusts (step "Start mailpit with TLS"): the suite exercises
+            # the same mail path as a real deployment.
             SMTP_HOST: mailpit
+            NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.e2e-mail/cert.pem
             SMTP_PORT: '1025'
             SMTP_FROM: test@localhost
             E2E_BASE_URL: http://localhost:4000
@@ -263,8 +256,30 @@ jobs:
                   NODE_ENV: production
             - name: Install Playwright browsers
               run: yarn playwright install --with-deps chromium
-            - name: Resolve the mailpit service by name
-              run: echo "127.0.0.1 mailpit" | sudo tee -a /etc/hosts
+            - name: Start mailpit with TLS
+              run: |
+                  mkdir -p .e2e-mail
+                  openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+                      -subj "/CN=mailpit" -addext "subjectAltName=DNS:mailpit" \
+                      -keyout .e2e-mail/key.pem -out .e2e-mail/cert.pem
+                  chmod 644 .e2e-mail/key.pem
+                  docker run -d --name mailpit \
+                      -p 1025:1025 -p 9025:8025 \
+                      -v "${PWD}/.e2e-mail:/tls:ro" \
+                      -e MP_SMTP_TLS_CERT=/tls/cert.pem \
+                      -e MP_SMTP_TLS_KEY=/tls/key.pem \
+                      axllent/mailpit:latest
+                  echo "127.0.0.1 mailpit" | sudo tee -a /etc/hosts
+                  for i in $(seq 1 30); do
+                      if curl -fsS http://localhost:9025/api/v1/info > /dev/null 2>&1; then
+                          echo "mailpit ready after ${i}s"
+                          exit 0
+                      fi
+                      sleep 1
+                  done
+                  echo "::error::mailpit did not become ready within 30s"
+                  docker logs mailpit
+                  exit 1
             - name: Start production server
               env:
                   NODE_ENV: production
