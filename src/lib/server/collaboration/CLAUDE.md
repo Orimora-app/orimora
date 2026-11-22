@@ -18,8 +18,15 @@ durch den Guard.
 
 ## State & Persistenz
 
-- Yjs ist die Live-CRDT-Wahrheit während einer Session; die kanonische Persistenz bleibt
-  ProseMirror-JSON in der DB (`document.content`). Persistenz debounced, nicht pro Keystroke.
+- Der Yjs-Zustand (`yjs_documents.state`) ist der maßgebliche Dokument-Body, sobald er
+  existiert: `loadCollabInitialState` bevorzugt ihn. `documents.content`/`text` ist eine
+  **Projektion** daraus (ProseMirror-JSON für Export, Suche, MCP-Lesen), geschrieben vom
+  Store-Mirror (`mirrorYStateToDocumentContent`). Persistenz debounced, nicht pro Keystroke.
+- Body-Schreiber gehen durch den CRDT, nie an ihm vorbei in die Spalte: externe Schreiber
+  über den Body-Command Port (`document-body-service.ts`), der Editor-HTTP-Save über
+  `saveEditorBody` (`editor-save.ts`), das den Client-Body verwirft, sobald ein Yjs-Zustand
+  existiert, und nur Metadaten (`revision`, `lastModifiedById`, Backlinks) auf dem
+  maßgeblichen Inhalt fortschreibt.
 - Kein Vertrauen in Client-gelieferte Awareness/Metadaten für Autorisierung.
 
 ## Secret

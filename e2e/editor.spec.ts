@@ -54,6 +54,46 @@ test.describe('Editor – Basic Input', () => {
 			});
 		}).toPass({ timeout: 20_000 });
 	});
+
+	test('a stale HTTP save does not overwrite the collaborative body', async ({ page }) => {
+		await openNewDocument(page);
+		const documentId = new URL(page.url()).pathname.split('/').pop()!;
+		const exportUrl = `/api/documents.export?id=${documentId}&format=json`;
+
+		const editor = page.locator('.ProseMirror');
+		await editor.pressSequentially('Typed in the live editor');
+
+		// Wait for the collab store: from here on the Yjs state exists and its
+		// projection carries the typed text.
+		await expect(async () => {
+			const res = await page.request.get(exportUrl);
+			expect(res.ok()).toBe(true);
+			expect(await res.text()).toContain('Typed in the live editor');
+		}).toPass({ timeout: 20_000 });
+
+		// What an outdated tab would send: a body that no longer matches the CRDT.
+		const stale = await page.request.post('/api/documents.update', {
+			data: {
+				id: documentId,
+				content: {
+					type: 'doc',
+					content: [
+						{ type: 'paragraph', content: [{ type: 'text', text: 'STALE BODY' }] },
+					],
+				},
+				text: 'STALE BODY',
+			},
+		});
+		expect(stale.ok()).toBe(true);
+
+		const exported = await (await page.request.get(exportUrl)).text();
+		expect(exported).toContain('Typed in the live editor');
+		expect(exported).not.toContain('STALE BODY');
+
+		await page.reload();
+		await expect(page.locator('.ProseMirror')).toContainText('Typed in the live editor');
+		await expect(page.locator('.ProseMirror')).not.toContainText('STALE BODY');
+	});
 });
 
 test.describe('Editor – Document Title', () => {

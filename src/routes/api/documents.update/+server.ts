@@ -10,11 +10,8 @@ import {
 } from '$lib/server/api-helpers';
 import { can } from '$lib/server/policies';
 import { UpdateDocumentSchema } from '$lib/server/schemas/documents';
-import {
-	saveDocumentContent,
-	renameDocument,
-	updateDocument,
-} from '$lib/server/services/documents';
+import { renameDocument, updateDocument } from '$lib/server/services/documents';
+import { saveEditorBody } from '$lib/server/collaboration/editor-save';
 import { findDocument } from '$lib/server/services/document-queries';
 import { notify, dispatchDocumentUpdatedNotifications } from '$lib/server/services/notify';
 import { listDocumentReaderIds } from '$lib/server/services/access-control';
@@ -61,7 +58,7 @@ export const POST: RequestHandler = async (event) => {
 
 		let updated;
 		try {
-			updated = await saveDocumentContent(db, toServiceActor(event), id, content, text ?? '');
+			updated = await saveEditorBody(db, toServiceActor(event), id, content, text ?? '');
 		} catch (err) {
 			const mapped = mapAppError(err, event);
 			if (mapped) return fail(mapped.message, mapped.status);
@@ -80,8 +77,8 @@ export const POST: RequestHandler = async (event) => {
 			: GAMIFICATION_ACTIONS.DOCUMENT_UPDATED;
 		const award = await awardPoints(db, user.id, user.teamId, updateAction, id, 'document');
 		meta = buildGamificationMeta(award);
-		// A3-H-20: backlink maintenance now lives inside saveDocumentContent — no
-		// per-route call needed (and it is now atomic with the content write).
+		// A3-H-20: backlink maintenance lives inside the save service — no
+		// per-route call needed (and it is atomic with the content write).
 		emitDocumentContentUpdated(db, user.teamId, user.id, id);
 
 		// N-3: skip the reader fan-out + mention diff for a no-op save (autosave
@@ -89,8 +86,16 @@ export const POST: RequestHandler = async (event) => {
 		// the hard guard; this trims the obvious no-ops at the source.
 		if (updated.contentChanged) {
 			notifyContentOrTitle = true;
-			// Diff mentions: only newly-added user mentions trigger a ping.
-			mentionDiff = await resolveNewMentions(db, user.teamId, user.id, prevContent, content);
+			// Diff mentions: only newly-added user mentions trigger a ping. Diffed
+			// against the authoritative body the save returns — on a collaborative
+			// document the request body is discarded and may be stale.
+			mentionDiff = await resolveNewMentions(
+				db,
+				user.teamId,
+				user.id,
+				prevContent,
+				updated.content
+			);
 		}
 	}
 

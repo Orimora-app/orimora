@@ -131,8 +131,8 @@ export function userIdToColor(userId: string): string {
 
 /**
  * Loads the initial Yjs state served to a joining collaboration client: the
- * cached `yjsDocuments` row if present, otherwise built once from the canonical
- * ProseMirror JSON in `documents.content` and then cached.
+ * `yjsDocuments` row if present (authoritative from then on), otherwise built
+ * once from the ProseMirror JSON in `documents.content` and then persisted.
  *
  * Extracted from the `Database.fetch` closure so the read model is testable in
  * isolation (P0-3). The soft-delete guard lives here, up front, on purpose:
@@ -215,19 +215,19 @@ export async function loadCollabInitialState(
 }
 
 /**
- * C2: keeps the canonical ProseMirror JSON in `documents.content` current from the
+ * C2: keeps the ProseMirror JSON projection in `documents.content` current from the
  * live Yjs state. Hocuspocus persists only the binary Yjs state in `yjs_documents`,
  * and `loadCollabInitialState` prefers that binary state over `documents.content`
  * (see above) — so without this mirror, `documents.content` silently lags behind
- * every collaborative edit. Anything that treats `documents.content` as the source
- * of truth (markdown/zip export, git-mirror, search index, and the dereferenced-
- * attachment GC) would then act on stale content and could, for instance, delete an
- * image that is still live in the session.
+ * every collaborative edit. Anything that reads `documents.content` (markdown/zip
+ * export, git-mirror, search index, and the dereferenced-attachment GC) would then
+ * act on stale content and could, for instance, delete an image that is still live
+ * in the session.
  *
  * We write `content` + `text` ONLY — deliberately without bumping the `revision`
  * counter, snapshotting a revision, or rebuilding the backlink index. Those remain
- * owned by the debounced client save through `saveDocumentContent`; the mirror is a
- * pure freshness safety-net, so it must not create revision/backlink churn every
+ * owned by the debounced editor save (`saveEditorBody`), which computes them on
+ * this same projection; the mirror must not create revision/backlink churn every
  * store debounce.
  */
 export async function mirrorYStateToDocumentContent(
@@ -464,7 +464,7 @@ export function getCollaborationServer(): Server {
 						return;
 					}
 
-					// C2: mirror the live Yjs state into the canonical `documents.content`
+					// C2: mirror the live Yjs state into the `documents.content` projection
 					// so readers (export, git-mirror, search, attachment GC) never act on
 					// stale content. Best-effort: the binary state above is already safely
 					// persisted, so a mirror failure must not fail the store.

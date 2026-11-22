@@ -226,7 +226,7 @@ export async function updateDocument(
  * compare equal regardless of key order (jsonb sorts, the client does not).
  * Used by the N-3 content-equality gate in {@link saveDocumentContent}.
  */
-function stableStringify(value: unknown): string {
+export function stableStringify(value: unknown): string {
 	if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
 	if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
 	const obj = value as Record<string, unknown>;
@@ -239,9 +239,9 @@ function stableStringify(value: unknown): string {
 
 /**
  * Writes the projected body into `documents.content`/`text` — nothing else (no
- * revision/snapshot/backlinks). The SINGLE writer of those columns (collab
- * mirror, Body-Command Port and `saveDocumentContent` all route here), so the
- * projection never diverges through a second path.
+ * revision/snapshot/backlinks). The SINGLE writer of those columns (collab mirror,
+ * Body-Command Port, `saveDocumentContent`). Once a Yjs state exists the content
+ * must be derived from it (editor saves: `saveEditorBody`), never a client copy.
  */
 export async function persistContent(
 	db: Db,
