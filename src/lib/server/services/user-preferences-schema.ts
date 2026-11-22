@@ -57,6 +57,15 @@ export const preferencesPatchSchema = z
 		 * server; the home page shows a notice until the user dismisses it.
 		 */
 		operatorLoginNotice: z.boolean().optional(),
+		/**
+		 * Set when an admin removed this account's second factor; the home page
+		 * shows a notice until the user dismisses it.
+		 */
+		mfaAdminResetNotice: z.boolean().optional(),
+		/** Same, for a reset from the server shell (`scripts/reset-mfa.mjs`). */
+		mfaOperatorResetNotice: z.boolean().optional(),
+		/** Set when a sign-in left two or fewer backup codes; cleared by new codes. */
+		backupCodesLowNotice: z.boolean().optional(),
 		/** `true` once the user dismissed the hint to add a passkey. */
 		passkeyHintDismissed: z.boolean().optional(),
 		/** `true` once the user finished or skipped the product tour. */

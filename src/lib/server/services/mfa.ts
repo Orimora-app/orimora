@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import * as OTPAuth from 'otpauth';
-import { mfaTotp, mfaBackupCodes } from '$lib/server/db/schema';
+import { mfaTotp, mfaBackupCodes, users } from '$lib/server/db/schema';
 import { encrypt, decrypt } from '$lib/server/crypto';
 import { config } from '$lib/server/config';
 import { DomainError } from '$lib/server/errors';
@@ -21,6 +21,21 @@ const DIGITS = 6;
 const ALGORITHM = 'SHA1';
 const WINDOW = 1; // ±1 step (±30 s) clock-skew tolerance
 const BACKUP_CODE_COUNT = 10;
+/**
+ * Entropy of a backup code. NIST SP 800-63B asks for at least 64 bits for a
+ * stored recovery code; the 32 bits issued before were only held up by the
+ * rate limit. Codes issued earlier stay valid until the user creates new ones
+ * (the hash covers whatever digits were issued).
+ */
+export const BACKUP_CODE_BITS = 80;
+const BACKUP_CODE_GROUP = 5;
+
+/**
+ * Upper bound for a submitted code. A backup code is 20 digits in four groups;
+ * leave room for the separators and stray spaces of a paste. The routes that
+ * accept a TOTP or backup code share this limit so a valid code is never cut off.
+ */
+export const MFA_CODE_MAX_LENGTH = 40;
 
 /** A business-rule violation in the MFA flow (M-1 taxonomy: domain → 400/409). */
 export class MfaError extends DomainError {}
@@ -70,9 +85,10 @@ export function verifyTotpCode(
 	return step;
 }
 
+/** Lower case, without the dashes and spaces a person types or pastes. */
 function hashBackupCode(raw: string): string {
 	return createHmac('sha256', config.mfaBackupCodeSecret)
-		.update(raw.toLowerCase().replace(/-/g, ''))
+		.update(raw.toLowerCase().replace(/[-\s]/g, ''))
 		.digest('hex');
 }
 
@@ -85,13 +101,13 @@ function constantTimeEqualHex(a: string, b: string): boolean {
 	}
 }
 
-/** Generates N display codes (e.g. `a1b2-c3d4`) + their hashes. */
+/** Generates N display codes (e.g. `a1b2c-3d4e5-f6a7b-8c9d0`) + their hashes. */
 export function generateBackupCodes(): { plain: string[]; hashes: string[] } {
 	const plain: string[] = [];
 	const hashes: string[] = [];
 	for (let i = 0; i < BACKUP_CODE_COUNT; i++) {
-		const raw = randomBytes(4).toString('hex'); // 8 hex chars
-		const display = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+		const raw = randomBytes(BACKUP_CODE_BITS / 8).toString('hex');
+		const display = (raw.match(new RegExp(`.{${BACKUP_CODE_GROUP}}`, 'g')) ?? [raw]).join('-');
 		plain.push(display);
 		hashes.push(hashBackupCode(display));
 	}
@@ -109,6 +125,16 @@ export async function getMfa(db: Db, userId: string) {
 export async function isMfaEnabled(db: Db, userId: string): Promise<boolean> {
 	const row = await getMfa(db, userId);
 	return !!row?.confirmedAt;
+}
+
+/** Ids of the team's members with a CONFIRMED TOTP enrollment. */
+export async function listTeamUserIdsWithMfa(db: Db, teamId: string): Promise<string[]> {
+	const rows = await db
+		.select({ userId: mfaTotp.userId })
+		.from(mfaTotp)
+		.innerJoin(users, eq(users.id, mfaTotp.userId))
+		.where(and(eq(users.teamId, teamId), isNotNull(mfaTotp.confirmedAt)));
+	return rows.map((row) => row.userId);
 }
 
 /**

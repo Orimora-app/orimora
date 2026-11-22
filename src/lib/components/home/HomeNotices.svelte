@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * Notices at the top of the home page that concern the account itself:
-	 * a sign-in through an operator-issued link, and the hint to add a passkey
+	 * a sign-in through an operator-issued link, a second factor that someone
+	 * else reset, backup codes running out, and the hint to add a passkey
 	 * after signing in by mail. Each is shown until dismissed.
 	 */
 	import { untrack } from 'svelte';
@@ -11,12 +12,19 @@
 	interface Props {
 		operatorLogin: boolean;
 		passkeyHint: boolean;
+		/** Who removed the account's second factor, when someone else did. */
+		mfaReset: { byAdmin: boolean; byOperator: boolean };
+		/** Unused backup codes left, when the account should create new ones. */
+		backupCodesLow: number | null;
 	}
 
-	let { operatorLogin, passkeyHint }: Props = $props();
+	let { operatorLogin, passkeyHint, mfaReset, backupCodesLow }: Props = $props();
 	// Server values are the starting point; dismissing hides at once.
 	let showOperatorLogin = $state(untrack(() => operatorLogin));
 	let showPasskeyHint = $state(untrack(() => passkeyHint));
+	let showAdminReset = $state(untrack(() => mfaReset.byAdmin));
+	let showOperatorReset = $state(untrack(() => mfaReset.byOperator));
+	let showBackupCodesLow = $state(untrack(() => backupCodesLow !== null));
 
 	async function remember(patch: Record<string, boolean>) {
 		try {
@@ -29,6 +37,21 @@
 	function dismissOperatorLogin() {
 		showOperatorLogin = false;
 		void remember({ operatorLoginNotice: false });
+	}
+
+	function dismissAdminReset() {
+		showAdminReset = false;
+		void remember({ mfaAdminResetNotice: false });
+	}
+
+	function dismissOperatorReset() {
+		showOperatorReset = false;
+		void remember({ mfaOperatorResetNotice: false });
+	}
+
+	function dismissBackupCodesLow() {
+		showBackupCodesLow = false;
+		void remember({ backupCodesLowNotice: false });
 	}
 
 	function dismissPasskeyHint() {
@@ -44,6 +67,45 @@
 			<p>{m.home_operator_login_desc()}</p>
 		</div>
 		<button type="button" class="dismiss" onclick={dismissOperatorLogin}>
+			{m.home_notice_dismiss()}
+		</button>
+	</section>
+{/if}
+
+{#if showOperatorReset}
+	<section class="notice notice--warning" role="status" data-testid="mfa-operator-reset-notice">
+		<div class="text">
+			<strong>{m.home_mfa_operator_reset_title()}</strong>
+			<p>{m.home_mfa_operator_reset_desc()}</p>
+		</div>
+		<a class="action" href="/settings/security">{m.home_security_settings_action()}</a>
+		<button type="button" class="dismiss" onclick={dismissOperatorReset}>
+			{m.home_notice_dismiss()}
+		</button>
+	</section>
+{/if}
+
+{#if showAdminReset}
+	<section class="notice notice--warning" role="status" data-testid="mfa-admin-reset-notice">
+		<div class="text">
+			<strong>{m.home_mfa_admin_reset_title()}</strong>
+			<p>{m.home_mfa_admin_reset_desc()}</p>
+		</div>
+		<a class="action" href="/settings/security">{m.home_security_settings_action()}</a>
+		<button type="button" class="dismiss" onclick={dismissAdminReset}>
+			{m.home_notice_dismiss()}
+		</button>
+	</section>
+{/if}
+
+{#if showBackupCodesLow && backupCodesLow !== null}
+	<section class="notice notice--warning" role="status" data-testid="backup-codes-low-notice">
+		<div class="text">
+			<strong>{m.home_backup_codes_low_title()}</strong>
+			<p>{m.home_backup_codes_low_desc({ count: backupCodesLow })}</p>
+		</div>
+		<a class="action" href="/settings/security">{m.home_security_settings_action()}</a>
+		<button type="button" class="dismiss" onclick={dismissBackupCodesLow}>
 			{m.home_notice_dismiss()}
 		</button>
 	</section>

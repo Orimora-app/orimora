@@ -66,6 +66,17 @@ const en = {
 	email_changed_notif_footer:
 		"This is an automated security notification sent to your previous email address. You're receiving it because you can no longer sign in to this account at the previous address.",
 
+	// Second factor reset by an admin (notification to the affected account)
+	mfa_reset_notif_subject: 'Security notice: your second factor was reset',
+	mfa_reset_notif_heading: 'Your second factor was reset',
+	mfa_reset_notif_body:
+		'Hi {userName}, an admin of your workspace removed the authenticator app and the backup codes from your Orimora account, so that you can sign in again with your sign-in link alone.',
+	mfa_reset_notif_action:
+		'If you asked for this, sign in and set up a new second factor in the security settings. If you did NOT ask for it, tell an admin of your workspace right away: someone may be trying to get into your account.',
+	mfa_reset_notif_cta: 'Open security settings',
+	mfa_reset_notif_footer:
+		'This is an automated security notification. Passkeys on your account were not removed.',
+
 	// Account Deletion Confirm
 	account_deletion_subject: 'Confirm account deletion',
 	account_deletion_heading: 'Confirm account deletion',
@@ -198,6 +209,17 @@ const de: Record<keyof typeof en, string> = {
 	email_changed_notif_cta: 'Support kontaktieren',
 	email_changed_notif_footer:
 		'Dies ist eine automatische Sicherheitsbenachrichtigung an deine vorherige E-Mail-Adresse. Du erhältst sie, weil du dich an dieser Adresse nicht mehr in dieses Konto einloggen kannst.',
+
+	// Zweiter Faktor durch einen Admin zurückgesetzt (Benachrichtigung an das betroffene Konto)
+	mfa_reset_notif_subject: 'Sicherheitshinweis: Dein zweiter Faktor wurde zurückgesetzt',
+	mfa_reset_notif_heading: 'Dein zweiter Faktor wurde zurückgesetzt',
+	mfa_reset_notif_body:
+		'Hallo {userName}, ein Admin deines Workspace hat die Authenticator-App und die Backup-Codes aus deinem Orimora-Konto entfernt, damit du dich wieder allein mit dem Anmeldelink anmelden kannst.',
+	mfa_reset_notif_action:
+		'Wenn du darum gebeten hast, melde dich an und richte in den Sicherheitseinstellungen einen neuen zweiten Faktor ein. Wenn du NICHT darum gebeten hast, sag sofort einem Admin deines Workspace Bescheid: Möglicherweise versucht jemand, in dein Konto zu gelangen.',
+	mfa_reset_notif_cta: 'Sicherheitseinstellungen öffnen',
+	mfa_reset_notif_footer:
+		'Dies ist eine automatische Sicherheitsbenachrichtigung. Passkeys in deinem Konto wurden nicht entfernt.',
 
 	// Account Deletion Confirm
 	account_deletion_subject: 'Kontolöschung bestätigen',

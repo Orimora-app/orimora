@@ -1,9 +1,10 @@
+import { mergeUserPreferences } from '$lib/server/services/users';
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireAuth, parseBody, ok, fail, logAuditFromEvent } from '$lib/server/api-helpers';
-import { verifyForLogin, resetBackupCodes } from '$lib/server/services/mfa';
+import { MFA_CODE_MAX_LENGTH, verifyForLogin, resetBackupCodes } from '$lib/server/services/mfa';
 
-const schema = z.object({ code: z.string().min(1).max(20) });
+const schema = z.object({ code: z.string().min(1).max(MFA_CODE_MAX_LENGTH) });
 
 /**
  * Regenerates the MFA backup codes (E2.5). Requires a current TOTP or backup
@@ -19,6 +20,12 @@ export const POST: RequestHandler = async (event) => {
 	if (!method) return fail('Invalid code', 400);
 
 	const backupCodes = await resetBackupCodes(event.locals.db, user.id);
+	// A full set again: the "few codes left" notice no longer applies.
+	if (user.teamId) {
+		await mergeUserPreferences(event.locals.db, user.id, user.teamId, {
+			backupCodesLowNotice: false,
+		});
+	}
 	await logAuditFromEvent(event, {
 		action: 'mfa.regenerate_backup_codes',
 		resourceType: 'user',

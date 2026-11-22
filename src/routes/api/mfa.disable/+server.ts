@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireAuth, parseBody, ok, fail, logAuditFromEvent } from '$lib/server/api-helpers';
-import { disableMfaWithCode, MfaError } from '$lib/server/services/mfa';
+import { disableMfaWithCode, MfaError, MFA_CODE_MAX_LENGTH } from '$lib/server/services/mfa';
 
-const schema = z.object({ code: z.string().min(1).max(20) });
+const schema = z.object({ code: z.string().min(1).max(MFA_CODE_MAX_LENGTH) });
 
 /**
  * Disables TOTP MFA (E2.5). Requires a current TOTP or backup code (proof of

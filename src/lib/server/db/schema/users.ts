@@ -129,6 +129,13 @@ export const users = pgTable(
 		 * `avatarUrl` remains the read-path source-of-truth.
 		 */
 		avatarStorageObjectId: uuid('avatar_storage_object_id'),
+		/**
+		 * Set by `scripts/reset-mfa.mjs` when an operator removed this account's
+		 * TOTP and backup codes from the server shell. The next sign-in writes
+		 * the audit entry, shows the account a notice and clears it
+		 * (`services/mfa-recovery.ts`). NULL = nothing pending.
+		 */
+		mfaOperatorResetAt: timestamp('mfa_operator_reset_at', { withTimezone: true }),
 	},
 	// F-05-007: ARCHITECTURAL NOTE — Hard-Delete is intentionally NOT IMPLEMENTED.
 	//
