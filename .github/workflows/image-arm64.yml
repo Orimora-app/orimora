@@ -1,0 +1,49 @@
+name: Image (arm64)
+
+# Builds the container image for linux/arm64 on a native arm64 runner, without
+# publishing it. The release workflow builds arm64 the same way, but only runs
+# on a version tag: this catches a Dockerfile change that breaks arm64 before
+# the release does.
+
+on:
+    push:
+        branches: [dev, main]
+        paths:
+            - Dockerfile
+            - .dockerignore
+            - .github/workflows/image-arm64.yml
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: image-arm64-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: Build linux/arm64 (native)
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v6
+
+            - uses: docker/setup-buildx-action@v4
+
+            - name: Build
+              uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  platforms: linux/arm64
+                  push: false
+                  load: true
+                  tags: orimora:arm64-check
+                  cache-from: type=gha,scope=release-arm64
+                  cache-to: type=gha,mode=max,scope=image-arm64-check
+
+            - name: The image runs as arm64
+              run: |
+                  arch=$(docker run --rm --entrypoint node orimora:arm64-check -p process.arch)
+                  echo "process.arch=${arch}"
+                  test "${arch}" = "arm64"
