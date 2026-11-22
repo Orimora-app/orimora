@@ -14,6 +14,7 @@
 	import MathPopover from './MathPopover.svelte';
 	import type { MathClickEvent } from './extensions';
 	import { startCollaboration, type CollaborationConnection } from './collaboration-provider';
+	import CollabUnavailableNotice from './CollabUnavailableNotice.svelte';
 	import {
 		TableBubbleMenu,
 		bubbleMenuOptions,
@@ -126,6 +127,9 @@
 	// document). Terminal for this mount: overrides `editable` — nothing typed
 	// into a denied editor could ever be persisted.
 	let collabDenied = $state(false);
+	// Collab setup failed (import/WS bootstrap). Terminal like a denial: edits
+	// made without the Yjs connection would never reach the Yjs state.
+	let collabFailed = $state(false);
 	let docWords = $state(0);
 	let docChars = $state(0);
 	let saveStatus: 'idle' | 'saving' | 'saved' = $state('idle');
@@ -317,11 +321,9 @@
 						logger.warn('Collaboration access denied, editor set read-only', { err });
 					},
 					onError: (err) => {
-						logger.error(
-							'Failed to initialize collaboration, falling back to local editing',
-							{ err }
-						);
-						contentLoaded = true;
+						if (destroyed) return;
+						collabFailed = true;
+						logger.error('Collaboration setup failed, editor set read-only', { err });
 					},
 				}
 			);
@@ -343,7 +345,7 @@
 
 	$effect(() => {
 		if (!editor) return;
-		setEditorEditable(editor, editable && !collabDenied);
+		setEditorEditable(editor, editable && !collabDenied && !collabFailed);
 	});
 
 	$effect(() => {
@@ -361,7 +363,10 @@
 </script>
 
 <div class="editor-wrapper" class:editor-wrapper--no-block-focus={!blockFocusHighlight}>
-	{#if editable && !collabDenied}
+	{#if editable && collabFailed}
+		<CollabUnavailableNotice />
+	{/if}
+	{#if editable && !collabDenied && !collabFailed}
 		<div
 			class="toolbar-area"
 			class:toolbar-area--centered={!fullWidth}

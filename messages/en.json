@@ -1492,6 +1492,7 @@
 	"ui_reconnecting": "Reconnecting…",
 	"ui_offline": "Offline – changes are saved locally",
 	"ui_collab_access_denied": "No permission for live collaboration on this document – changes cannot be saved",
+	"editor_collab_unavailable": "Live collaboration could not be started. This document is read-only until you reload the page.",
 	"ui_xp_title": "{xp} XP · Level {level}",
 	"ui_xp_level_aria": "Level {level}",
 	"ui_xp_level_badge": "Lv {level}",
