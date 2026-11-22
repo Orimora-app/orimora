@@ -624,6 +624,13 @@
       "when": 1795176000000,
       "tag": "0102_magic_link_issued_by",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1795262400000,
+      "tag": "0103_users_mfa_operator_reset",
+      "breakpoints": true
     }
   ]
 }

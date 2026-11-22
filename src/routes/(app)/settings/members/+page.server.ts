@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { listTeamUsers } from '$lib/server/services/users';
+import { listTeamUserIdsWithMfa } from '$lib/server/services/mfa';
 import {
 	createInvitation,
 	buildInviteUrl,
@@ -41,6 +42,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const canInvite = can(cu, 'member.invite');
 
 	const canManageGroups = can(cu, 'member.manage_groups');
+	const canResetMfa = can(cu, 'member.suspend');
 
 	const [members, pendingInvites, allGroups, memberGroupRows, ownerUserId] = await Promise.all([
 		// Settings page: caller passes own caps below; the page itself is
@@ -76,9 +78,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 		});
 	}
 
+	// Admin reset of a lost second factor: offered for members who have TOTP,
+	// never for oneself (security settings) and never for the owner, whom only
+	// the reset from the server reaches. The endpoint enforces the same rules.
+	const mfaResettableUserIds = canResetMfa
+		? (await listTeamUserIdsWithMfa(locals.db, teamId)).filter(
+				(id) => id !== locals.user?.id && id !== ownerUserId
+			)
+		: [];
+
 	return {
 		members,
 		pendingInvites,
+		mfaResettableUserIds,
 		canInvite,
 		canManageGroups,
 		allGroups,

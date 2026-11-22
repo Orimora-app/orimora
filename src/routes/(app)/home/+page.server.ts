@@ -11,6 +11,7 @@ import { getGettingStartedSteps } from '$lib/server/services/getting-started';
 import { canApplyWorkspaceTemplates } from '$lib/server/services/workspace-templates';
 import { can } from '$lib/server/policies';
 import { listUserPasskeys } from '$lib/server/services/webauthn';
+import { getLowBackupCodeCount } from '$lib/server/services/mfa-recovery';
 import { teams, users } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 
@@ -110,9 +111,23 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		user.preferences?.passkeyHintDismissed !== true &&
 		(await listUserPasskeys(locals.db, user.id)).length === 0;
 
+	// A second factor someone else removed, and backup codes running out. The
+	// count is only read while that notice is up, and the notice ends by itself
+	// once the codes were replaced or MFA was switched off.
+	const mfaResetNotice = {
+		byAdmin: user.preferences?.mfaAdminResetNotice === true,
+		byOperator: user.preferences?.mfaOperatorResetNotice === true,
+	};
+	const backupCodesLow =
+		user.preferences?.backupCodesLowNotice === true
+			? await getLowBackupCodeCount(locals.db, user.id)
+			: null;
+
 	return {
 		user,
 		operatorLoginNotice,
+		mfaResetNotice,
+		backupCodesLow,
 		passkeyHint,
 		gettingStarted: steps.some((step) => !step.done) ? steps : null,
 		firstCollectionId: newDocumentCollectionId,

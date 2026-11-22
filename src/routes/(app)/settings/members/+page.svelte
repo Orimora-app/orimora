@@ -3,7 +3,8 @@
 	import { invalidateAll } from '$app/navigation';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PageData, ActionData } from './$types';
-	import type { SystemGroupName } from '$lib/server/policies/capabilities';
+	import { systemGroupToLegacyRole } from '$lib/utils/legacy-role';
+	import MemberMfaReset from '$lib/components/settings/MemberMfaReset.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -21,27 +22,6 @@
 		if (role === 'admin') return 'var(--color-accent)';
 		if (role === 'viewer') return 'var(--color-text-tertiary)';
 		return 'var(--color-text-secondary)';
-	}
-
-	/**
-	 * F-03-018 — the legacy `member.role` DB column is no longer written
-	 * on role-change (see `updateUserSystemGroup`). The authoritative
-	 * label is now derived live from the user's *system*-group
-	 * membership and projected back into the legacy 3-state UI token.
-	 *
-	 * `Editors` collapses to `member` because the Members page UI is
-	 * the legacy 3-state surface; fine-grained Editor management lives
-	 * in `/settings/groups`. `null` means the user has no system-group
-	 * membership at all (legacy data anomaly — bootstrap should have
-	 * caught this).
-	 */
-	function systemGroupToLegacyRole(
-		sg: SystemGroupName | null
-	): 'admin' | 'member' | 'viewer' | null {
-		if (sg === 'Admins') return 'admin';
-		if (sg === 'Viewers') return 'viewer';
-		if (sg === 'Members' || sg === 'Editors') return 'member';
-		return null;
 	}
 
 	function formatDate(date: Date | string | null): string {
@@ -253,6 +233,12 @@
 								>
 									{m.settings_members_recover_email_btn()}
 								</button>
+							{/if}
+							{#if data.mfaResettableUserIds.includes(member.id)}
+								<MemberMfaReset
+									userId={member.id}
+									name={member.name || member.email}
+								/>
 							{/if}
 						</div>
 					</div>

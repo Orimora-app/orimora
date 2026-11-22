@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PageData } from './$types';
+	import PasskeyBackupHint from '$lib/components/settings/PasskeyBackupHint.svelte';
 
 	interface Props {
 		data: PageData;
@@ -325,6 +326,7 @@
 				{mfaBusy ? 'Starting…' : 'Set up authenticator app'}
 			</button>
 		{/if}
+		{#if mfaEnabled && passkeys.length === 0}<PasskeyBackupHint />{/if}
 	</div>
 </div>
 

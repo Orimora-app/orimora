@@ -93,6 +93,8 @@ export type AuthMethod = 'magic_link' | 'sso' | 'sso_no_mfa' | 'passkey' | 'oaut
 export interface ValidSession {
 	user: SessionUser;
 	session: { id: string; userId: string; authMethod: string | null };
+	/** `scripts/reset-mfa.mjs` removed this account's second factor; the trace is still to be written. */
+	operatorMfaResetPending: boolean;
 }
 
 /**
@@ -144,6 +146,7 @@ export async function validateSession(db: DbOrTx, sessionId: string): Promise<Va
 				suspendedAt: users.suspendedAt,
 				avatarUrl: users.avatarUrl,
 			},
+			mfaOperatorResetAt: users.mfaOperatorResetAt,
 		})
 		.from(sessions)
 		.innerJoin(users, eq(sessions.userId, users.id))
@@ -210,6 +213,7 @@ export async function validateSession(db: DbOrTx, sessionId: string): Promise<Va
 	return {
 		user: { ...row.user, capabilities },
 		session: { id: row.sessionId, userId: row.userId, authMethod: row.authMethod },
+		operatorMfaResetPending: row.mfaOperatorResetAt !== null,
 	};
 }
 

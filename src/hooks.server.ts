@@ -9,6 +9,7 @@ import { env } from '$env/dynamic/private';
 import { paraglideMiddleware } from '$lib/paraglide/server.js';
 import { getDb } from '$lib/server/db';
 import { validateSession, SESSION_COOKIE } from '$lib/server/auth/session';
+import { traceOperatorMfaReset } from '$lib/server/auth/operator-mfa-reset';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { resolveApiKeyAuth, resolveScimTokenAuth } from '$lib/server/auth/bearer-auth-gate';
 import { startWorkers, stopWorkers } from '$lib/server/queues';
@@ -265,6 +266,8 @@ const authHandle: Handle = async ({ event, resolve }) => {
 				// (`event.locals.capabilities.has(...)`) keep working.
 				// validateSession already loaded them — no second roundtrip.
 				event.locals.capabilities = result.user.capabilities;
+				// Second factor removed with scripts/reset-mfa.mjs: audit entry and notice.
+				if (result.operatorMfaResetPending) await traceOperatorMfaReset(event, result.user);
 
 				const storedLocale = result.user.locale;
 				const cookieLocale = event.cookies.get(LOCALE_COOKIE_NAME);

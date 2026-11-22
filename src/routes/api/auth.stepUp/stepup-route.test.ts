@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as OTPAuth from 'otpauth';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { getRedis } from '$lib/server/redis';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 
@@ -16,7 +16,7 @@ async function warmRedis(): Promise<void> {
 		}
 	}
 }
-import { mfaTotp } from '$lib/server/db/schema';
+import { auditEvents, mfaTotp } from '$lib/server/db/schema';
 import { decrypt } from '$lib/server/crypto';
 import { config } from '$lib/server/config';
 import { startEnrollment, confirmEnrollment } from '$lib/server/services/mfa';
@@ -79,6 +79,24 @@ describe('POST /api/auth.stepUp (E2.6)', () => {
 		const cookie = cookies.get(STEP_UP_COOKIE);
 		expect(cookie).toBeTruthy();
 		expect(verifyStepUp(cookie, 'sess-1')).toBe('totp');
+	});
+
+	it('audits a backup code spent on a step-up', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('stepup-backup-audit', db);
+		const { backupCodes } = await enableMfa(db, user.id, user.email);
+
+		const { ev } = event(db, { id: user.id, teamId: user.teamId! }, backupCodes[0]!);
+		expect((await stepUp(ev)).status).toBe(200);
+
+		const entries = await db
+			.select()
+			.from(auditEvents)
+			.where(
+				and(eq(auditEvents.teamId, team.id), eq(auditEvents.action, 'mfa.backup_code_used'))
+			);
+		expect(entries).toHaveLength(1);
+		expect(entries[0]?.metadata).toMatchObject({ context: 'step_up', remaining: 9 });
 	});
 
 	it('rejects a wrong code with 400 and no cookie', async () => {

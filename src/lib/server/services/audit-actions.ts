@@ -48,6 +48,8 @@ export const AUDIT_ACTIONS = {
 	'mfa.enroll': 'user',
 	'mfa.disable': 'user',
 	'mfa.admin_reset': 'user',
+	'mfa.operator_reset': 'user',
+	'mfa.backup_code_used': 'user',
 	'mfa.regenerate_backup_codes': 'user',
 	'mfa.verify_failed': 'user',
 	'passkey.register': 'passkey',

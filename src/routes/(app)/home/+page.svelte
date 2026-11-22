@@ -75,7 +75,12 @@
 <WelcomeOverlay show={data.showWelcome} teamName={data.teamName} />
 
 <div class="home-page">
-	<HomeNotices operatorLogin={data.operatorLoginNotice} passkeyHint={data.passkeyHint} />
+	<HomeNotices
+		operatorLogin={data.operatorLoginNotice}
+		passkeyHint={data.passkeyHint}
+		mfaReset={data.mfaResetNotice}
+		backupCodesLow={data.backupCodesLow}
+	/>
 	<header class="page-header">
 		<div class="header-row">
 			<div>

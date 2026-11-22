@@ -1,7 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireAuth, parseBody, ok, fail, logAuditFromEvent } from '$lib/server/api-helpers';
-import { verifyForLogin } from '$lib/server/services/mfa';
+import { MFA_CODE_MAX_LENGTH, verifyForLogin } from '$lib/server/services/mfa';
+import { recordBackupCodeUse } from '$lib/server/services/mfa-recovery';
 import { verifyPasskeyAuthentication } from '$lib/server/services/webauthn';
 import {
 	consumeChallenge,
@@ -17,7 +18,7 @@ import { checkRateLimit } from '$lib/server/rate-limit';
 import { recordAuthAttempt } from '$lib/server/observability/metrics';
 import { logger } from '$lib/server/logger';
 
-const codeSchema = z.object({ code: z.string().min(1).max(20) });
+const codeSchema = z.object({ code: z.string().min(1).max(MFA_CODE_MAX_LENGTH) });
 const passkeySchema = z.object({
 	passkey: z.record(z.string(), z.unknown()),
 	challenge: z.string(),
@@ -88,6 +89,13 @@ export const POST: RequestHandler = async (event) => {
 		(parsed.data as { code: string }).code
 	);
 	if (!method) return await reject(event, user.id);
+	if (method === 'backup') {
+		await recordBackupCodeUse(event.locals.db, {
+			userId: user.id,
+			context: 'step_up',
+			ipAddress: event.getClientAddress(),
+		});
+	}
 	// A backup code is still a "totp"-family factor for cookie purposes.
 	return await grant(event, session.id, user.id, 'totp', method);
 };
