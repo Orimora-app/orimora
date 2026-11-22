@@ -51,13 +51,16 @@ cp .env.example .env
 # Generate four independent 64-hex secrets and paste them into .env
 # (SESSION_SECRET, MAGIC_LINK_SECRET, LLM_ENCRYPTION_KEY, PUBLISHING_ENCRYPTION_KEY):
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# Set INITIAL_ADMIN_EMAIL in .env to the address you will sign in with first.
 
 # Migrate + run
 yarn db:migrate
 yarn dev
 ```
 
-Open **http://localhost:5173** and complete onboarding (creates your workspace admin). Magic-link emails land in Mailpit at **http://localhost:9025**.
+Open **http://localhost:5173**, request a sign-in link for the address in `INITIAL_ADMIN_EMAIL` and complete onboarding (creates your workspace admin). Magic-link emails land in Mailpit at **http://localhost:9025**.
+
+The first account is bound to the operator: while no account exists, only the address in `INITIAL_ADMIN_EMAIL` gets a sign-in link. Without the variable, create the first account from the server with `node scripts/login-link.mjs <email>`. Registration is closed by default; further people join by invitation.
 
 Full walkthrough (incl. native non-Docker setup): **[Installation](https://docs.orimora.com/guides/installation/)**.
 

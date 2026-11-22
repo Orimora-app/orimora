@@ -80,7 +80,7 @@ You can also have an AI agent assist a **production** deployment, but proceed wi
     cp .env.example .env
     ```
 
-    The template already matches the Docker dev stack (database URL, Mailpit ports, registration enabled) — you only need to **fill in the four secrets**. For reference, this is the minimum working dev configuration:
+    The template already matches the Docker dev stack (database URL, Mailpit ports). You only need to **fill in the four secrets** and set `INITIAL_ADMIN_EMAIL` to the address you will sign in with first. For reference, this is the minimum working dev configuration:
 
     ```bash
     # ── Required ─────────────────────────────────────────────
@@ -99,7 +99,10 @@ You can also have an AI agent assist a **production** deployment, but proceed wi
 
     # ── Dev defaults ─────────────────────────────────────────
     NODE_ENV=development
-    ALLOW_REGISTRATION=true
+    # The first account: only this address gets a sign-in link while no account exists.
+    INITIAL_ADMIN_EMAIL=you@example.com
+    # Closed by default. Set true locally to sign in with further test addresses.
+    ALLOW_REGISTRATION=false
     ```
 
     Generate four independent secrets (run four times):
@@ -140,7 +143,9 @@ You can also have an AI agent assist a **production** deployment, but proceed wi
     yarn dev
     ```
 
-7. **Open the app** at http://localhost:5173 and complete **onboarding** (creates your workspace admin).
+7. **Open the app** at http://localhost:5173, request a sign-in link for the address in `INITIAL_ADMIN_EMAIL`, open it from Mailpit, and complete **onboarding** (creates your workspace admin).
+
+    While no account exists, no other address gets a link. Without `INITIAL_ADMIN_EMAIL` the login page shows the command that creates the first account instead; in a local checkout that is `node --env-file=.env scripts/login-link.mjs you@example.com`.
 
 8. **Verify health:**
 
@@ -256,7 +261,7 @@ Register redirect URIs in each provider console as `{APP_URL}/auth/google/callba
 <details class="env-details">
 <summary>Email / SMTP</summary>
 
-Signing in works by emailed link, so **the first sign-in needs a working mail server** (the `SMTP_*` variables) **or single sign-on** configured through the environment. Without one of the two, nobody can get in. The app says so in its startup log and on the login page. With Mailpit (Path A): `SMTP_HOST=localhost`, `SMTP_PORT=1026`.
+Signing in works by emailed link, so sign-in needs a working mail server (the `SMTP_*` variables) or single sign-on configured through the environment. The app says so in its startup log and on the login page. The **first account** is bound to the operator: it is created for the address in `INITIAL_ADMIN_EMAIL`, or without mail from the server with `scripts/login-link.mjs` (see [Deployment → First start](/guides/deployment/#first-start-the-first-account)). With Mailpit (Path A): `SMTP_HOST=localhost`, `SMTP_PORT=1026`.
 
 | Variable                      | What it does                      |
 | ----------------------------- | --------------------------------- |
@@ -270,12 +275,13 @@ Signing in works by emailed link, so **the first sign-in needs a working mail se
 <details class="env-details">
 <summary>App behaviour</summary>
 
-| Variable                | What it does                                                    | Default                                       |
-| ----------------------- | --------------------------------------------------------------- | --------------------------------------------- |
-| `NODE_ENV`              | `development` or `production`                                   | `development`                                 |
-| `ALLOW_REGISTRATION`    | Allow open sign-up                                              | `false` in `.env.example`; use `true` locally |
-| `DOCS_URL`              | Redirect target for `/docs` in the app                          | `https://docs.orimora.com`                    |
-| `EXTRA_ALLOWED_ORIGINS` | Extra allowed origins for WebSocket `/collab` (comma-separated) | —                                             |
+| Variable                | What it does                                                                                                                                        | Default                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `NODE_ENV`              | `development` or `production`                                                                                                                       | `development`              |
+| `ALLOW_REGISTRATION`    | Allow open sign-up. Closed by default: people join by invitation                                                                                    | `false`                    |
+| `INITIAL_ADMIN_EMAIL`   | Address of the first account; while no account exists only this address gets a sign-in link. Empty: first account only via `scripts/login-link.mjs` | _(empty)_                  |
+| `DOCS_URL`              | Redirect target for `/docs` in the app                                                                                                              | `https://docs.orimora.com` |
+| `EXTRA_ALLOWED_ORIGINS` | Extra allowed origins for WebSocket `/collab` (comma-separated)                                                                                     | —                          |
 
 </details>
 

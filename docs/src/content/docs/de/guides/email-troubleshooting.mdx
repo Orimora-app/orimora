@@ -26,11 +26,30 @@ docker exec -it <container> node scripts/login-link.mjs du@example.com
 
 Der Befehl gibt einen Link aus, der 15 Minuten gültig ist und einmal funktioniert. Öffne ihn im Browser.
 
-- Er funktioniert für ein bestehendes Konto oder für jede Adresse, solange die Instanz noch kein Konto hat (dann entsteht das erste).
+- Er funktioniert für ein bestehendes Konto oder für das erste Konto, solange die Instanz noch keines hat. Ist `INITIAL_ADMIN_EMAIL` gesetzt, kann das erste Konto nur für diese Adresse entstehen; jede andere lehnt das Skript ab, ohne die erwartete Adresse zu nennen.
 - Die Zwei-Faktor-Anmeldung gilt weiterhin. Ein gesperrtes Konto bekommt keinen Link.
 - Der Link erscheint nur in deinem Terminal, nie in den Logs. Wird er benutzt, steht das im Audit-Log, und der Nutzer sieht einen Hinweis.
 
 Behebe danach die Mail-Einstellungen und füge unter **Einstellungen → Sicherheit** einen Passkey hinzu, damit die Anmeldung nicht mehr an der Mail hängt.
+
+### Frische Instanz: „Es wurde kein Anmeldelink verschickt“
+
+Solange es kein Konto gibt, gehen keine Anmeldelinks an beliebige Adressen. So kann niemand sonst eine neue Instanz für sich beanspruchen. Die Login-Seite zeigt einen Erststart-Hinweis mit dem Befehl von oben. Du hast zwei Wege hinein:
+
+- `scripts/login-link.mjs` mit deiner Adresse ausführen (funktioniert ohne Mail), oder
+- `INITIAL_ADMIN_EMAIL` auf deine Adresse setzen, neu starten und den Link auf der Login-Seite anfordern.
+
+Ist `INITIAL_ADMIN_EMAIL` gesetzt, antwortet die Login-Seite auf jede Adresse mit „Prüfe dein Postfach“, einen Link bekommt aber nur die hinterlegte Adresse. Kommt nichts an, vergleiche die Variable mit der eingegebenen Adresse (Groß- und Kleinschreibung sowie Leerzeichen am Rand spielen keine Rolle), korrigiere sie und starte neu.
+
+### Auch die Authenticator-App verloren?
+
+Der Anmeldelink überspringt die Zwei-Faktor-Anmeldung nicht. Hat das Konto zusätzlich seine Authenticator-App und seine Backup-Codes verloren, setz zuerst den zweiten Faktor zurück:
+
+```bash
+docker exec -it <container> node scripts/reset-mfa.mjs du@example.com
+```
+
+Details: [Sicherheit → Verlorenen zweiten Faktor wiederherstellen](/de/guides/security/#verlorenen-zweiten-faktor-wiederherstellen).
 
 ## 2. Den Live-Verbindungstest ausführen
 

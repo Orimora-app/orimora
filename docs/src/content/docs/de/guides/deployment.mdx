@@ -33,6 +33,7 @@ Setze **alle** als erforderlich markierten Variablen in `.env`. Das Compose-File
 - `POSTGRES_PASSWORD` — ein starker Zufallswert (wird in `DATABASE_URL` interpoliert)
 - `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY` — 64-stellige Hex-Strings (je 32 Byte)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` — ein echter Mailserver, sofern du kein Single Sign-on einrichtest
+- `INITIAL_ADMIN_EMAIL`: die Adresse des ersten Admins (empfohlen, siehe [Erster Start](#erster-start-das-erste-konto))
 
 Die Anmeldung läuft über einen Link per E-Mail. **Der erste Login braucht deshalb einen funktionierenden Mailserver** (die `SMTP_*`-Variablen) **oder Single Sign-on**, eingerichtet über die Umgebungsvariablen. Ohne eines von beiden kommt niemand hinein. Die App sagt das im Start-Log und auf der Login-Seite.
 
@@ -66,7 +67,29 @@ docker compose -f docker-compose.prod.yml exec app yarn db:migrate
 curl -s http://localhost:3000/api/ready
 ```
 
-Öffne dann `APP_URL` im Browser und schließe das Onboarding ab, falls dies eine frische Datenbank ist.
+Öffne dann `APP_URL` im Browser. Bei einer frischen Datenbank legst du das erste Konto wie im nächsten Abschnitt an und schließt das Onboarding ab.
+
+### Erster Start: das erste Konto
+
+Das erste Konto wird Eigentümer der Instanz. Damit niemand sonst eine frisch gestartete Instanz für sich beanspruchen kann, ist es an dich als Betreiber gebunden. Wähle einen von zwei Wegen:
+
+**A. Die Adresse vorab benennen.** Setze vor dem ersten Start `INITIAL_ADMIN_EMAIL` auf deine Adresse. Solange es kein Konto gibt, bekommt nur diese Adresse einen Anmeldelink: Gib sie auf der Login-Seite ein (braucht funktionierenden Mailversand) oder melde dich mit ihr über Google, Microsoft oder Single Sign-on an.
+
+```bash
+INITIAL_ADMIN_EMAIL=du@example.com
+```
+
+**B. Vom Server aus anlegen.** Ohne die Variable ist die Anmeldung per E-Mail gesperrt, bis das erste Konto existiert. Stell den ersten Anmeldelink im App-Container aus; das funktioniert auch ohne Mailserver:
+
+```bash
+docker exec -it <container> node scripts/login-link.mjs du@example.com
+```
+
+Der Befehl gibt einen Link aus, der 15 Minuten gültig ist und einmal funktioniert. Ist `INITIAL_ADMIN_EMAIL` gesetzt, akzeptiert das Skript nur diese Adresse.
+
+Die Login-Seite einer leeren Instanz zeigt diesen Befehl, und das Start-Log weist darauf hin, wenn die Instanz leer ist und die Variable fehlt. `INITIAL_ADMIN_EMAIL` ist kein Geheimnis, wird ohne Rücksicht auf Groß- und Kleinschreibung oder Leerzeichen am Rand verglichen und hat keine Wirkung mehr, sobald ein Konto existiert. Füge nach der Anmeldung unter **Einstellungen → Sicherheit** einen Passkey hinzu, damit die Anmeldung nicht an der Mail hängt.
+
+Die Registrierung bleibt danach geschlossen (`ALLOW_REGISTRATION=false` ist der Standard): Weitere Personen treten per Einladung unter **Einstellungen → Mitglieder** bei.
 
 <Aside type="note">
 	**Health-Probes.** `/api/live` ist eine reine Liveness-Prüfung (immer `200`, solange der Prozess
@@ -158,12 +181,15 @@ Probe dann eine Wiederherstellung. Siehe [Backups](/de/guides/backups/) und das 
 
 ## Fehlerbehebung
 
-| Problem                 | Prüfungen                                                                          |
-| ----------------------- | ---------------------------------------------------------------------------------- |
-| OAuth-Redirect-Mismatch | `APP_URL` muss exakt mit der URL in der Google-/OIDC-Konsole übereinstimmen        |
-| Redis-Verbindungsfehler | `REDIS_URL` erreichbar; `redis`-Container healthy                                  |
-| 502 vom Proxy           | App lauscht nicht auf erwartetem Port; WebSocket-Pfad blockiert                    |
-| Migration schlägt fehl  | DB zuerst sichern; sicherstellen, dass nur ein Migration-Runner gleichzeitig läuft |
+| Problem                                     | Prüfungen                                                                                                                                             |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OAuth-Redirect-Mismatch                     | `APP_URL` muss exakt mit der URL in der Google-/OIDC-Konsole übereinstimmen                                                                           |
+| Redis-Verbindungsfehler                     | `REDIS_URL` erreichbar; `redis`-Container healthy                                                                                                     |
+| 502 vom Proxy                               | App lauscht nicht auf erwartetem Port; WebSocket-Pfad blockiert                                                                                       |
+| Migration schlägt fehl                      | DB zuerst sichern; sicherstellen, dass nur ein Migration-Runner gleichzeitig läuft                                                                    |
+| Frische Instanz, keine Anmelde-Mail         | Gewollt: `INITIAL_ADMIN_EMAIL` setzen oder `scripts/login-link.mjs` ausführen, siehe [Erster Start](#erster-start-das-erste-konto)                    |
+| Ausgesperrt (Mail ausgefallen)              | `docker exec -it <container> node scripts/login-link.mjs <email>`, siehe [E-Mail-Fehlersuche](/de/guides/email-troubleshooting/)                      |
+| Authenticator-App und Backup-Codes verloren | `docker exec -it <container> node scripts/reset-mfa.mjs <email>`, siehe [Sicherheit](/de/guides/security/#verlorenen-zweiten-faktor-wiederherstellen) |
 
 ## Weiterführend
 

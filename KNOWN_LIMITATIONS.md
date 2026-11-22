@@ -57,6 +57,21 @@ is part of the trust model. See [ROADMAP.md](ROADMAP.md) for maturity levels and
   commits may reference earlier names. History is **not** rewritten (it would
   require a force-push). The current tree is clean.
 
+## Sign-in & recovery
+
+- **The first account needs the operator.** While no account exists, sign-in
+  links go only to the address in `INITIAL_ADMIN_EMAIL`; without that variable
+  the first account is created with `scripts/login-link.mjs` inside the
+  container. There is no setup wizard in the browser, on purpose: it would let
+  the first visitor claim the instance.
+- **A lost second factor of the owner needs the server.** Other admins cannot
+  reset the team owner's second factor. The owner, and the only admin of a team,
+  recover with `scripts/reset-mfa.mjs` inside the container.
+- **Google, Microsoft and single sign-on do not ask for the Orimora
+  authenticator code.** A passkey does not either. The second factor of those
+  sign-ins is the provider's (or the passkey itself). Where that matters,
+  enforce MFA at the provider.
+
 ## Security side-notes (tracked)
 
 - The Kirby panel build pulls `esbuild@0.25.x` via kirbyup, separate from the

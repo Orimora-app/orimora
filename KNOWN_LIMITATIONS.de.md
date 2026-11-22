@@ -64,6 +64,22 @@ für die Reifegrade und [BACKUP.md](BACKUP.md) für die Datensicherheit.
   Die Historie wird **nicht** umgeschrieben (das würde einen Force-Push erfordern).
   Der aktuelle Baum ist sauber.
 
+## Anmeldung und Wiederherstellung
+
+- **Das erste Konto braucht den Betreiber.** Solange es kein Konto gibt, gehen
+  Anmeldelinks nur an die Adresse aus `INITIAL_ADMIN_EMAIL`; ohne diese Variable
+  entsteht das erste Konto mit `scripts/login-link.mjs` im Container. Einen
+  Einrichtungsassistenten im Browser gibt es bewusst nicht: Mit ihm könnte der
+  erste Besucher die Instanz für sich beanspruchen.
+- **Ein verlorener zweiter Faktor des Eigentümers braucht den Server.** Andere
+  Admins können den zweiten Faktor des Team-Eigentümers nicht zurücksetzen. Der
+  Eigentümer und der einzige Admin eines Teams stellen den Zugang mit
+  `scripts/reset-mfa.mjs` im Container wieder her.
+- **Google, Microsoft und Single Sign-on fragen den Authenticator-Code von
+  Orimora nicht ab.** Ein Passkey ebenfalls nicht. Der zweite Faktor dieser
+  Anmeldungen ist der des Anbieters (oder der Passkey selbst). Wo das wichtig
+  ist, erzwingen Sie MFA beim Anbieter.
+
 ## Sicherheits-Randnotizen (verfolgt)
 
 - Der Kirby-Panel-Build zieht `esbuild@0.25.x` über kirbyup, getrennt vom an die

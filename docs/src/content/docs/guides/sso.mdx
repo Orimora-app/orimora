@@ -28,6 +28,12 @@ A provider is only auto-discovered by email when its **allowed domains** are set
 its team slug. New users are **provisioned on first login** (JIT) and bound to the
 SSO team; existing members are never reassigned.
 
+JIT provisioning counts as registration: it creates accounts only while
+`ALLOW_REGISTRATION=true`. With the default `false`, a first SSO login of someone
+without an account is refused; invite the person first or provision accounts through
+SCIM. The very first account of an instance follows `INITIAL_ADMIN_EMAIL`, see
+[Deployment → First start](/guides/deployment/#first-start-the-first-account).
+
 <Aside type="caution">
 	Set `APP_URL` to your public `https://…` origin before enabling SSO — it is the basis for
 	redirect URIs, the OIDC issuer check and the SAML entityID/ACS URL.

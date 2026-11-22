@@ -26,11 +26,30 @@ docker exec -it <container> node scripts/login-link.mjs you@example.com
 
 The command prints a link that is valid for 15 minutes and works once. Open it in your browser.
 
-- It works for an existing account, or for any address while the instance has no account yet (that creates the first one).
+- It works for an existing account, or for the first account while the instance has none yet. If `INITIAL_ADMIN_EMAIL` is set, the first account can only be created for that address; the script refuses any other one without naming the expected address.
 - Two-factor sign-in still applies. A suspended account gets no link.
 - The link appears only in your terminal, never in the logs. When it is used, the audit log records it and the user sees a notice.
 
 Afterwards, fix the mail settings and add a passkey under **Settings → Security**, so sign-in no longer depends on mail.
+
+### Fresh instance: "no sign-in link was sent"
+
+While no account exists, sign-in links are not mailed to arbitrary addresses, so that nobody else can claim a new instance. The login page shows a first-start notice with the command above. You have two ways in:
+
+- Run `scripts/login-link.mjs` with your address (works without mail), or
+- set `INITIAL_ADMIN_EMAIL` to your address, restart, and request the link on the login page.
+
+With `INITIAL_ADMIN_EMAIL` set, the login page answers every address with "check your email", but only the named address receives a link. If nothing arrives, compare the variable with the address you typed (case and surrounding spaces do not matter), correct it and restart.
+
+### Lost the authenticator app as well?
+
+The sign-in link does not skip two-factor sign-in. If the account also lost its authenticator app and its backup codes, reset the second factor first:
+
+```bash
+docker exec -it <container> node scripts/reset-mfa.mjs you@example.com
+```
+
+Details: [Security → Recovering a lost second factor](/guides/security/#recovering-a-lost-second-factor).
 
 ## 2. Run the live connection test
 
