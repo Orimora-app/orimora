@@ -1,6 +1,7 @@
 # Verlorener zweiter Faktor und erstes Konto: Design und Bedrohungsmodell
 
-Stand: 2026-11-22. Status: **Entwurf, wartet auf Freigabe.** Kein Code geschrieben.
+Stand: 2026-11-22. Status: **freigegeben am 2026-11-22** (Entscheidungen 1 bis 4 wie empfohlen, inklusive
+Dokumentation; Entscheidung 5 offen). Umsetzung läuft.
 Bezug: Issue #56, `audit/2026-11-20-notfall-anmeldelink-design.md`.
 
 ## Befund
