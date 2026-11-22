@@ -37,7 +37,7 @@ jobs:
         steps:
             # Default branch only: the agent must never run a checkout that the
             # reporter controls.
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
               with:
                   persist-credentials: false
 

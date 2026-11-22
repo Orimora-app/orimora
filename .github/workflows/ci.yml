@@ -47,8 +47,8 @@ jobs:
         name: Lint & Typecheck
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v6
-            - uses: actions/setup-node@v6
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
@@ -77,8 +77,8 @@ jobs:
         name: Production Build
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v6
-            - uses: actions/setup-node@v6
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
@@ -133,8 +133,8 @@ jobs:
             SMTP_PORT: 1025
             SMTP_FROM: test@localhost
         steps:
-            - uses: actions/checkout@v6
-            - uses: actions/setup-node@v6
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
@@ -242,8 +242,8 @@ jobs:
             LLM_ENCRYPTION_KEY: 91d2fc4f3ec51d478a7cdd6325f6244d93ddac5a8ab6d7a1a1ff0cc857b1d195
             PUBLISHING_ENCRYPTION_KEY: e06e66abdd9528dc1d8b7bba1ef97bfc0759fc44225d65e8a5f6591031b7ad87
         steps:
-            - uses: actions/checkout@v6
-            - uses: actions/setup-node@v6
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
@@ -330,7 +330,7 @@ jobs:
         needs: [lint, test-unit, build, test-e2e]
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
             - uses: docker/setup-buildx-action@v4
             - uses: docker/build-push-action@v7
               with:
@@ -345,8 +345,8 @@ jobs:
         runs-on: ubuntu-latest
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         steps:
-            - uses: actions/checkout@v6
-            - uses: actions/setup-node@v6
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
@@ -360,8 +360,8 @@ jobs:
         runs-on: ubuntu-latest
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         steps:
-            - uses: actions/checkout@v6
-            - uses: actions/setup-node@v6
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: yarn
