@@ -239,6 +239,9 @@ jobs:
             # first account is bound to this address (global-setup signs in
             # with E2E_TEST_EMAIL first); must mirror E2E_TEST_EMAIL.
             INITIAL_ADMIN_EMAIL: e2e@example.com
+            # Registration is closed by default. Every spec signs in with a
+            # fresh address and expects an account, so the suite opens it.
+            ALLOW_REGISTRATION: 'true'
             # Production-required encryption keys. These are CI-only synthetic
             # values — they never touch real user data and only need to satisfy
             # the `requireInProd` guard in src/lib/server/config.ts so the
