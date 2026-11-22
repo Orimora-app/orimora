@@ -2,7 +2,11 @@ import { Google, OAuth2RequestError, decodeIdToken } from 'arctic';
 import { redirect, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { config, isGoogleOAuthConfigured } from '$lib/server/config';
-import { findOrCreateUser, RegistrationDisabledError } from '$lib/server/auth/magic-link';
+import { findOrCreateUser } from '$lib/server/auth/magic-link';
+import {
+	RegistrationDisabledError,
+	registrationErrorCode,
+} from '$lib/server/auth/account-creation';
 import {
 	createLoginSession,
 	SESSION_COOKIE,
@@ -146,7 +150,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		logger.info('User signed in via Google OAuth', { userId: user.id });
 	} catch (err) {
 		if (err instanceof RegistrationDisabledError) {
-			throw redirect(303, '/login?error=registration_disabled');
+			throw redirect(303, `/login?error=${registrationErrorCode(err)}`);
 		}
 		// H-1: RegistrationDisabledError handled above; anything left is an
 		// unexpected (most likely DB) failure — escalate so a sign-in outage is

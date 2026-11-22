@@ -2,6 +2,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
+	import FirstStartNotice from '$lib/components/auth/FirstStartNotice.svelte';
 
 	interface Props {
 		data: PageData;
@@ -88,7 +89,9 @@
 			<div class="oauth-error" role="alert">
 				{data.oauthErrorCode === 'registration_disabled'
 					? m.registration_disabled_message()
-					: data.oauthErrorMessage}
+					: data.oauthErrorCode === 'first_account_restricted'
+						? m.login_first_account_restricted()
+						: data.oauthErrorMessage}
 			</div>
 		{/if}
 
@@ -188,6 +191,12 @@
 				</div>
 			</div>
 		{:else}
+			{#if data.firstStart}
+				<FirstStartNotice
+					mode={data.firstStart}
+					linkRefused={form?.firstAccountScriptOnly === true}
+				/>
+			{/if}
 			{#if data.mailSignIn !== 'available'}
 				<div class="oauth-error" role="alert" data-testid="login-mail-unavailable">
 					<strong>

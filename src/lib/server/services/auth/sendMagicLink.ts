@@ -1,6 +1,10 @@
 import { createMagicLink, buildMagicLinkUrl } from '$lib/server/auth/magic-link';
 import { renderMagicLinkEmail } from '$lib/server/email';
 import { queueEmail } from '$lib/server/queues';
+import {
+	assertFirstAccountAllowed,
+	FirstAccountRestrictedError,
+} from '$lib/server/auth/account-creation';
 import { InfrastructureError } from '$lib/server/errors';
 import type { DbOrTx } from '$lib/server/db';
 
@@ -27,6 +31,12 @@ export interface SendMagicLinkInput {
  * route boundary escalates them to the tracker and answers honestly with a 503
  * (closing H-1). A template/i18n bug propagates as-is (non-infra), so the caller
  * can keep enumeration protection (generic success) for that case.
+ *
+ * While no account exists, a link is mailed only to the address the
+ * first-account rule allows; any other address gets no token and no mail.
+ *
+ * @throws {FirstAccountRestrictedError} no account exists and this address may
+ *         not create the first one.
  */
 export async function sendMagicLink(
 	deps: SendMagicLinkDeps,
@@ -36,8 +46,10 @@ export async function sendMagicLink(
 
 	let token: string;
 	try {
+		await assertFirstAccountAllowed(deps.db, input.email);
 		token = await createMagicLink(deps.db, input.email);
 	} catch (err) {
+		if (err instanceof FirstAccountRestrictedError) throw err;
 		throw new InfrastructureError('db', { cause: err });
 	}
 

@@ -1,3 +1,4 @@
+import { FirstAccountRestrictedError } from '$lib/server/auth/account-creation';
 import type { RequestHandler } from './$types';
 import {
 	getScimAuth,
@@ -63,6 +64,8 @@ export const POST: RequestHandler = async (event) => {
 		});
 	} catch (err) {
 		if (err instanceof ScimFilterError) return scimError(400, err.message, 'invalidValue');
+		// An instance without any account: the operator creates the first one.
+		if (err instanceof FirstAccountRestrictedError) return scimError(403, err.message);
 		throw err;
 	}
 };

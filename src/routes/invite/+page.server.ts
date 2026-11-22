@@ -9,6 +9,7 @@ import {
 	InviteAccountConflictError,
 } from '$lib/server/services/invitations';
 import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
+import { FirstAccountRestrictedError } from '$lib/server/auth/account-creation';
 import { notify, notifyMany } from '$lib/server/services/notify';
 import { listTeamUserIdsExcluding, mergeUserPreferences } from '$lib/server/services/users';
 import { eq } from 'drizzle-orm';
@@ -143,6 +144,10 @@ export const actions: Actions = {
 			// moved by accepting an invite — surface a clear conflict, not a 500.
 			if (err instanceof InviteAccountConflictError) {
 				return fail(409, { acceptError: err.message });
+			}
+			// An instance without any account: the operator creates the first one.
+			if (err instanceof FirstAccountRestrictedError) {
+				return fail(403, { acceptError: err.message });
 			}
 			throw err;
 		}

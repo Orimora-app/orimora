@@ -8,6 +8,10 @@ import {
 } from '$lib/server/config';
 import { getMailDeliveryStatus } from '$lib/server/email/delivery-status';
 import { hasAnyUser } from '$lib/server/services/users';
+import {
+	FirstAccountRestrictedError,
+	getFirstAccountMode,
+} from '$lib/server/auth/account-creation';
 import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
 import {
 	resolveOidcLoginProviderByEmail,
@@ -38,6 +42,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			'Your email domain is not permitted for that single sign-on provider. Contact your administrator.',
 		registration_disabled:
 			'Registration is currently closed. Please contact your administrator for an invitation.',
+		first_account_restricted:
+			'This instance has no account yet. The first account can only be created by its operator.',
 	};
 	const oauthErrorMessage = err ? (oauthErrorMap[err] ?? null) : null;
 
@@ -60,12 +66,22 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	let mailSignIn: 'available' | 'unconfigured' | 'unreachable' = isSmtpConfigured()
 		? 'available'
 		: 'unconfigured';
-	if (mailSignIn === 'available' && !(await hasAnyUser(locals.db))) {
+	const instanceEmpty = !(await hasAnyUser(locals.db));
+	if (mailSignIn === 'available' && instanceEmpty) {
 		if ((await getMailDeliveryStatus()) === 'unreachable') mailSignIn = 'unreachable';
 	}
 
+	// First start: say how the first account is created. Only the mode goes to
+	// the client, never the address from INITIAL_ADMIN_EMAIL.
+	const firstAccount = instanceEmpty ? await getFirstAccountMode(locals.db) : null;
+	const firstStart: 'operator_only' | 'named_address' | null =
+		firstAccount === null || firstAccount === 'operator_only'
+			? firstAccount
+			: firstAccount.mode;
+
 	return {
 		mailSignIn,
+		firstStart,
 		oauthGoogle: isGoogleOAuthConfigured(),
 		oauthMicrosoft: isMicrosoftOAuthConfigured(),
 		oauthOidc: isOidcOAuthConfigured(),
@@ -199,6 +215,16 @@ export const actions: Actions = {
 			recordAuthAttempt('magic_link', 'success');
 		} catch (err) {
 			recordAuthAttempt('magic_link', 'failure');
+			if (err instanceof FirstAccountRestrictedError) {
+				// No account exists yet. Without INITIAL_ADMIN_EMAIL no address gets
+				// a link, which is a property of the instance and said plainly. With
+				// the variable set, every address gets the generic success below, so
+				// the form cannot confirm a guess of the named address.
+				if (err.reason === 'operator_only') {
+					return fail(403, { firstAccountScriptOnly: true, email });
+				}
+				return { success: true, email };
+			}
 			if (err instanceof InfrastructureError) {
 				// H-1: DB/Redis down — escalate to the tracker (fatal) instead of
 				// swallowing it, and answer honestly. A neutral 503 reveals nothing

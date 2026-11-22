@@ -5,6 +5,7 @@ import { invitations, users, teams, groups, groupMemberships } from '$lib/server
 import { config } from '$lib/server/config';
 import { logger } from '$lib/server/logger';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
+import { createTeamAccount } from '$lib/server/auth/account-creation';
 import { normalizeEmail } from '$lib/server/utils/normalize-email';
 import { userRepository } from '$lib/server/repositories/userRepository';
 import { DomainError } from '$lib/server/errors';
@@ -283,10 +284,7 @@ async function assignOrUpdateUserForInvite(
 		await userRepository.attachToTeam(db, userId, teamId);
 	} else {
 		const name = email.split('@')[0] ?? email;
-		const result = await userRepository
-			.insert(db, { email, name, teamId })
-			.returning({ id: users.id });
-		userId = result[0]!.id;
+		userId = await createTeamAccount(db, { email, name, teamId });
 	}
 
 	// Immediately add the user to the appropriate system group so their

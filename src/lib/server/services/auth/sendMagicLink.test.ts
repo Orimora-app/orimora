@@ -1,10 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { sendMagicLink } from './sendMagicLink';
 import { InfrastructureError } from '$lib/server/errors';
-import { useTestTransaction } from '../../../../tests/helpers/db';
+import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 
 describe('sendMagicLink use-case (M-3, H-1)', () => {
 	const { getDb } = useTestTransaction();
+
+	// An instance in use. While no account exists the first-account rule decides
+	// who gets a link (covered in auth/account-creation.test.ts).
+	beforeAll(async () => {
+		await seedTestTeam('send-magic-link-' + Date.now(), getDb());
+	});
 
 	it('creates a token and enqueues the rendered email (happy path)', async () => {
 		const db = getDb();

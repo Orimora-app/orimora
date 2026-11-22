@@ -37,6 +37,10 @@ services:
             - NODE_ENV=production
             - PORT=3000
             - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
+            # First account: only this address gets a sign-in link while no
+            # account exists. Empty = first account only via
+            # `node scripts/login-link.mjs <email>` in the container terminal.
+            - INITIAL_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL:-}
             - COLLAB_SECRET=${COLLAB_SECRET}
             - COLLAB_MAX_CONNECTIONS=${COLLAB_MAX_CONNECTIONS:-50}
             - CRON_SECRET=${CRON_SECRET}

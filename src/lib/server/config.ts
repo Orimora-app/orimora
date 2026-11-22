@@ -324,6 +324,13 @@ export const config = {
 
 	/** When false, only invited users and the very first user (admin setup) can register. */
 	allowRegistration: (env.ALLOW_REGISTRATION ?? 'true') === 'true',
+	/**
+	 * Address of the first account. While no account exists, only this address
+	 * gets a sign-in link (by mail or from `scripts/login-link.mjs`); empty means
+	 * the first account can only be created with that script. Not a secret, and
+	 * without effect once an account exists. Rule: `auth/account-creation.ts`.
+	 */
+	initialAdminEmail: (env.INITIAL_ADMIN_EMAIL ?? '').trim().toLowerCase(),
 	backup: {
 		enabled: (env.BACKUP_ENABLED ?? 'false') === 'true',
 		path: env.BACKUP_PATH ?? '/backups/orimora',

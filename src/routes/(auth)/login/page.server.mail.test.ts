@@ -15,6 +15,11 @@ vi.mock('$lib/server/email/delivery-status', () => ({
 	getMailDeliveryStatus: vi.fn(async () => 'ok'),
 }));
 vi.mock('$lib/server/services/users', () => ({ hasAnyUser: vi.fn(async () => true) }));
+// First start has its own test file; here the instance only counts as empty.
+vi.mock('$lib/server/auth/account-creation', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/account-creation')>()),
+	getFirstAccountMode: vi.fn(async () => 'operator_only'),
+}));
 vi.mock('$lib/server/services/auth/sendMagicLink', () => ({ sendMagicLink: vi.fn() }));
 vi.mock('$lib/server/rate-limit', () => ({
 	checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 99 })),

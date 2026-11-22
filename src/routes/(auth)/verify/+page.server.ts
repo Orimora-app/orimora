@@ -2,6 +2,7 @@ import { redirect, error } from '@sveltejs/kit';
 import {
 	verifyMagicLink,
 	findOrCreateUser,
+	FirstAccountRestrictedError,
 	RegistrationDisabledError,
 } from '$lib/server/auth/magic-link';
 import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
@@ -68,7 +69,11 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 	// on after the try block (mirrors the existing `/home` redirect).
 	let mfaRequired = false;
 	try {
-		const user = await findOrCreateUser(locals.db, result.email);
+		// Only a link from scripts/login-link.mjs counts as operator-issued; the
+		// first-account rule in findOrCreateUser depends on it.
+		const user = await findOrCreateUser(locals.db, result.email, {
+			operatorIssued: result.issuedByOperator,
+		});
 
 		// A link issued from the server shell instead of by mail leaves a trace:
 		// audit entry plus a notice for the user (see operatorLoginLink.ts).
@@ -106,6 +111,9 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 			});
 		}
 	} catch (err) {
+		if (err instanceof FirstAccountRestrictedError) {
+			redirect(303, '/login?error=first_account_restricted');
+		}
 		if (err instanceof RegistrationDisabledError) {
 			// Same landing as the SSO callbacks: the login page explains it in the
 			// user's language instead of a bare "403 Forbidden".

@@ -71,6 +71,41 @@ describe('login-link — rules', () => {
 		expect(inserted).toHaveLength(1);
 	});
 
+	it('with INITIAL_ADMIN_EMAIL set, issues the first link for that address only', async () => {
+		const { sql, inserted } = fakeSql({ anyUser: false });
+		const named = { ...base, initialAdminEmail: '  Owner@Example.com ' };
+
+		const link = await issueLoginLink(sql, { ...named, email: 'owner@EXAMPLE.com' });
+		const refused = await issueLoginLink(sql, { ...named, email: 'other@example.com' }).catch(
+			(err: unknown) => err
+		);
+
+		expect(link.firstAccount).toBe(true);
+		expect(inserted).toHaveLength(1);
+		expect(refused).toMatchObject({
+			name: 'LoginLinkError',
+			code: 'FIRST_ACCOUNT_RESTRICTED',
+		});
+		// T7: the output must not tell a stranger which address is expected.
+		expect((refused as Error).message.toLowerCase()).not.toContain('owner@example.com');
+	});
+
+	it('ignores INITIAL_ADMIN_EMAIL once accounts exist', async () => {
+		const { sql, inserted } = fakeSql({
+			user: { id: 'u1', suspended_at: null },
+			anyUser: true,
+		});
+
+		const link = await issueLoginLink(sql, {
+			...base,
+			initialAdminEmail: 'owner@example.com',
+			email: 'member@example.com',
+		});
+
+		expect(link.firstAccount).toBe(false);
+		expect(inserted).toHaveLength(1);
+	});
+
 	it('refuses an unknown address once accounts exist, and writes nothing', async () => {
 		const { sql, inserted } = fakeSql({ anyUser: true });
 

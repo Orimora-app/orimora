@@ -33,7 +33,7 @@ export const ISSUED_BY_OPERATOR = 'operator';
 
 export class LoginLinkError extends Error {
 	/**
-	 * @param {'INVALID_EMAIL'|'UNKNOWN_EMAIL'|'SUSPENDED'|'MISSING_CONFIG'} code
+	 * @param {'INVALID_EMAIL'|'UNKNOWN_EMAIL'|'SUSPENDED'|'MISSING_CONFIG'|'FIRST_ACCOUNT_RESTRICTED'} code
 	 * @param {string} message
 	 */
 	constructor(code, message) {
@@ -63,13 +63,18 @@ export function hashToken(token, secret) {
 /**
  * Issues a sign-in link for `email`.
  *
- * Allowed for an existing, non-suspended account, or for any address while no
- * account exists at all (the first admin). An unknown address on an instance
- * that already has accounts is refused: this must not become a way around a
- * closed registration.
+ * Allowed for an existing, non-suspended account, or for the first account
+ * while none exists at all. An unknown address on an instance that already has
+ * accounts is refused: this must not become a way around a closed
+ * registration.
+ *
+ * The first account follows the same rule as the app
+ * (src/lib/server/auth/account-creation.ts): with INITIAL_ADMIN_EMAIL set,
+ * only that address; without it, any address, because running this script is
+ * the proof of being the operator. The app checks again at redemption.
  *
  * @param {import('postgres').Sql} sql
- * @param {{ email: string, secret: string, appUrl: string, now?: Date }} input
+ * @param {{ email: string, secret: string, appUrl: string, initialAdminEmail?: string, now?: Date }} input
  * @returns {Promise<{ url: string, email: string, expiresAt: Date, firstAccount: boolean }>}
  */
 export async function issueLoginLink(sql, input) {
@@ -93,6 +98,16 @@ export async function issueLoginLink(sql, input) {
 				'UNKNOWN_EMAIL',
 				`No account uses ${email}. A link is only issued for an existing account, ` +
 					'or for the first account on an empty instance.'
+			);
+		}
+		const named = normalizeEmail(input.initialAdminEmail ?? '');
+		if (named && named !== email) {
+			// Deliberately without the expected address: the variable is not a
+			// secret, but this output should not hand it to whoever is guessing.
+			throw new LoginLinkError(
+				'FIRST_ACCOUNT_RESTRICTED',
+				'No account exists yet, and INITIAL_ADMIN_EMAIL names a different address. ' +
+					'Use that address, or correct the variable and restart the container.'
 			);
 		}
 		firstAccount = true;
@@ -128,6 +143,7 @@ async function main() {
 			email,
 			secret: process.env.MAGIC_LINK_SECRET ?? '',
 			appUrl: process.env.APP_URL ?? '',
+			initialAdminEmail: process.env.INITIAL_ADMIN_EMAIL ?? '',
 		});
 		const minutes = LOGIN_LINK_TTL_MS / 60000;
 		console.log(

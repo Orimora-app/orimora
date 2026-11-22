@@ -5,6 +5,7 @@
  */
 import type { DbOrTx } from '$lib/server/db';
 import { reportMailDeliveryAtStartup } from '$lib/server/email/delivery-status';
+import { reportFirstAccountAtStartup } from './firstAccountNotice';
 import { logger } from '$lib/server/logger';
 import { seedBadges } from '$lib/server/gamification/gamification-config';
 import { bootstrapSystemGroups } from './bootstrapSystemGroups';
@@ -18,4 +19,9 @@ export function runStartupTasks(db: DbOrTx): void {
 
 	// Sign-in depends on mail; say so in the log when it cannot be delivered.
 	void reportMailDeliveryAtStartup();
+
+	// An instance without accounts: say how the first one is created.
+	reportFirstAccountAtStartup(db).catch((err) =>
+		logger.error('First-account startup check failed', { error: err })
+	);
 }

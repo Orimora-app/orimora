@@ -235,6 +235,10 @@ jobs:
             E2E_BASE_URL: http://localhost:4000
             MAILPIT_URL: http://localhost:9025
             E2E_TEST_EMAIL: e2e@example.com
+            # The suite starts on an empty database and signs in by mail. The
+            # first account is bound to this address (global-setup signs in
+            # with E2E_TEST_EMAIL first); must mirror E2E_TEST_EMAIL.
+            INITIAL_ADMIN_EMAIL: e2e@example.com
             # Production-required encryption keys. These are CI-only synthetic
             # values — they never touch real user data and only need to satisfy
             # the `requireInProd` guard in src/lib/server/config.ts so the

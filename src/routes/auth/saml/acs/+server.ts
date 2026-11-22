@@ -1,5 +1,8 @@
 import { redirect, isRedirect, type RequestHandler } from '@sveltejs/kit';
-import { RegistrationDisabledError } from '$lib/server/auth/magic-link';
+import {
+	RegistrationDisabledError,
+	registrationErrorCode,
+} from '$lib/server/auth/account-creation';
 import {
 	provisionSsoUser,
 	CrossTenantAccountError,
@@ -136,7 +139,7 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 			throw redirect(303, '/login?error=account_team_mismatch');
 		}
 		if (err instanceof RegistrationDisabledError) {
-			throw redirect(303, '/login?error=registration_disabled');
+			throw redirect(303, `/login?error=${registrationErrorCode(err)}`);
 		}
 		// H-1: known business outcomes handled above; anything left is an unexpected
 		// (most likely DB) failure — escalate so a sign-in outage is visible.
