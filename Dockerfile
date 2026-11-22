@@ -71,6 +71,9 @@ COPY --chown=node:node run-migrations.mjs ./
 # Operator sign-in link for an instance whose mail does not work:
 #   docker exec -it <container> node scripts/login-link.mjs <email>
 COPY --chown=node:node scripts/login-link.mjs ./scripts/
+# Operator reset of a lost second factor (TOTP and backup codes):
+#   docker exec -it <container> node scripts/reset-mfa.mjs <email>
+COPY --chown=node:node scripts/reset-mfa.mjs ./scripts/
 COPY --chown=node:node scripts/drizzle-stamp-up-to-date.mjs ./scripts/
 # Read-only report of documents whose Yjs state and `documents.content` disagree:
 #   docker exec -i <container> node scripts/collab-divergence-report.mjs

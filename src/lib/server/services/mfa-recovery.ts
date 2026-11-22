@@ -14,7 +14,7 @@
  * A reset removes TOTP and backup codes. Passkeys stay: they are a factor of
  * their own and often the way back in.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { users } from '$lib/server/db/schema';
 import type { DbOrTx } from '$lib/server/db';
 import { AuthzError } from '$lib/server/errors';
@@ -132,15 +132,13 @@ export async function recordOperatorMfaReset(
 			.limit(1);
 		if (!user?.resetAt) return false;
 
-		// Claim the mark first, so two sign-ins at once leave one entry.
+		// Claim the mark first, so two requests at once leave one entry. The
+		// claim matches on "still set", not on the value read above: Postgres
+		// keeps microseconds, a JS Date only milliseconds.
 		const claimed = await userRepository
-			.updateWhere(
-				db,
-				and(eq(users.id, input.userId), eq(users.mfaOperatorResetAt, user.resetAt)),
-				{
-					mfaOperatorResetAt: null,
-				}
-			)
+			.updateWhere(db, and(eq(users.id, input.userId), isNotNull(users.mfaOperatorResetAt)), {
+				mfaOperatorResetAt: null,
+			})
 			.returning({ id: users.id });
 		if (claimed.length === 0) return false;
 

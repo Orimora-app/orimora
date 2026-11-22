@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import {
 	auditEvents,
@@ -213,8 +213,12 @@ describe('recordOperatorMfaReset (trace of scripts/reset-mfa.mjs, A2)', () => {
 	it('writes the audit entry, raises the notice and clears the mark, once', async () => {
 		const db = getDb();
 		const { team, member } = await seedTeam(db);
-		const resetAt = new Date('2026-11-22T08:00:00Z');
-		await db.update(users).set({ mfaOperatorResetAt: resetAt }).where(eq(users.id, member.id));
+		// Set as the script does, with the microseconds Postgres keeps: a claim
+		// that compared against the millisecond value read into JS would miss.
+		await db.execute(
+			sql`update users set mfa_operator_reset_at = '2026-11-22T08:00:00.123456Z' where id = ${member.id}`
+		);
+		const resetAt = new Date('2026-11-22T08:00:00.123Z');
 
 		await recordOperatorMfaReset(db, { userId: member.id, ipAddress: '10.0.0.9' });
 		await recordOperatorMfaReset(db, { userId: member.id, ipAddress: '10.0.0.9' });
