@@ -62,6 +62,9 @@ COPY --chown=node:node run-migrations.mjs ./
 #   docker exec -it <container> node scripts/login-link.mjs <email>
 COPY --chown=node:node scripts/login-link.mjs ./scripts/
 COPY --chown=node:node scripts/drizzle-stamp-up-to-date.mjs ./scripts/
+# Read-only report of documents whose Yjs state and `documents.content` disagree:
+#   docker exec -i <container> node scripts/collab-divergence-report.mjs
+COPY --chown=node:node scripts/collab-divergence-report.mjs ./scripts/
 # `run-migrations.mjs` imports `./scripts/lib/expected-tables.mjs` at startup
 # for the drift-detection pre/post checks. Without this directory the
 # container boots but the migration runner crashes with ERR_MODULE_NOT_FOUND
