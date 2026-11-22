@@ -49,7 +49,7 @@ Triggered by pushing a version tag (`v*`).
 | Step                  | What it does                                                                             |
 | --------------------- | ---------------------------------------------------------------------------------------- |
 | Verify CI gate        | Polls the tagged commit's required checks; aborts unless CI is green                     |
-| Build Docker image    | Multi-arch (`linux/amd64` + `linux/arm64`)                                               |
+| Build Docker image    | `linux/amd64` only (no `linux/arm64` image yet)                                          |
 | Vulnerability scan    | Trivy scan of the image; fails on HIGH/CRITICAL                                          |
 | Push to GHCR          | `ghcr.io/orimora-app/orimora:<version>` (+ `:latest`/`:{major}.{minor}` for stable tags) |
 | Create GitHub Release | Auto-generated release notes                                                             |

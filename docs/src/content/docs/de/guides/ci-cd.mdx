@@ -49,7 +49,7 @@ Ausgelöst durch das Pushen eines Version-Tags (`v*`).
 | Schritt                  | Aufgabe                                                                                   |
 | ------------------------ | ----------------------------------------------------------------------------------------- |
 | CI-Gate verifizieren     | Pollt die Required-Checks des getaggten Commits; bricht ab, falls CI nicht grün ist       |
-| Docker-Image bauen       | Multi-Arch (`linux/amd64` + `linux/arm64`)                                                |
+| Docker-Image bauen       | Nur `linux/amd64` (noch kein `linux/arm64`-Image)                                         |
 | Vulnerability-Scan       | Trivy-Scan des Images; schlägt bei HIGH/CRITICAL fehl                                     |
 | Push zu GHCR             | `ghcr.io/orimora-app/orimora:<version>` (+ `:latest`/`:{major}.{minor}` für stabile Tags) |
 | GitHub Release erstellen | Automatisch generierte Release Notes                                                      |
