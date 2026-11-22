@@ -22,7 +22,7 @@
 		"starlight-openapi": "^0.27.1"
 	},
 	"devDependencies": {
-		"@asteasolutions/zod-to-openapi": "^8.5.0",
+		"@asteasolutions/zod-to-openapi": "^9.1.0",
 		"zod": "^4.4.3"
 	},
 	"resolutions": {
@@ -30,6 +30,7 @@
 		"esbuild": "^0.28.1",
 		"fast-uri": "^3.1.2",
 		"form-data": "^4.0.6",
-		"postcss": "^8.5.10"
+		"postcss": "^8.5.10",
+		"katex": "^0.19.1"
 	}
 }
