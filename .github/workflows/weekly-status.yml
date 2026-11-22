@@ -11,6 +11,8 @@ on:
     workflow_dispatch:
 
 permissions:
+    # checkout of the script; without it a private repository is "not found"
+    contents: read
     issues: write
     pull-requests: read
 
