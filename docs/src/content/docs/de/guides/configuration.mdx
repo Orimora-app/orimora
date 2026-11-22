@@ -70,11 +70,12 @@ Optionale dedizierte HMAC-Secrets (in Produktion für unabhängige Rotation empf
 <details class="env-details">
 <summary>Registrierung, Docs-Redirect, CORS</summary>
 
-| Variable                | Standard                   | Beschreibung                                                                            |
-| ----------------------- | -------------------------- | --------------------------------------------------------------------------------------- |
-| `ALLOW_REGISTRATION`    | `false`                    | Bei `false` können nur eingeladene Nutzer beitreten (offene Registrierung deaktiviert). |
-| `DOCS_URL`              | `https://docs.orimora.com` | Wohin die App `/docs`-Anfragen umleitet (Starlight-Seite).                              |
-| `EXTRA_ALLOWED_ORIGINS` | —                          | Komma-getrennte zusätzliche Origins für WebSocket `/collab` und Origin-Checks.          |
+| Variable                | Standard                   | Beschreibung                                                                                                                                                                                                                                                        |
+| ----------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ALLOW_REGISTRATION`    | `false`                    | Standardmäßig geschlossen: Nach dem ersten Konto treten Personen per Einladung oder SCIM bei. Mit `true` kann jeder, der sich mit einer unbekannten Adresse anmeldet, ein Konto anlegen, auch bei der ersten Anmeldung über Google, Microsoft oder Single Sign-on.  |
+| `INITIAL_ADMIN_EMAIL`   | _(leer)_                   | Adresse des ersten Kontos. Solange es kein Konto gibt, bekommt nur diese Adresse einen Anmeldelink (per E-Mail oder aus `scripts/login-link.mjs`). Leer: Das erste Konto entsteht nur über dieses Skript. Kein Geheimnis; ohne Wirkung, sobald ein Konto existiert. |
+| `DOCS_URL`              | `https://docs.orimora.com` | Wohin die App `/docs`-Anfragen umleitet (Starlight-Seite).                                                                                                                                                                                                          |
+| `EXTRA_ALLOWED_ORIGINS` | —                          | Komma-getrennte zusätzliche Origins für WebSocket `/collab` und Origin-Checks.                                                                                                                                                                                      |
 
 </details>
 

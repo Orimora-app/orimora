@@ -30,6 +30,13 @@ ist nur über den Team-Slug erreichbar. Neue Nutzer werden **beim ersten Login
 angelegt** (JIT) und dem SSO-Team zugeordnet; bestehende Mitglieder werden nie neu
 zugewiesen.
 
+Das Anlegen per JIT zählt als Registrierung: Konten entstehen nur, solange
+`ALLOW_REGISTRATION=true` gesetzt ist. Mit dem Standard `false` wird der erste
+SSO-Login einer Person ohne Konto abgelehnt; lade die Person vorher ein oder lege
+Konten per SCIM an. Für das allererste Konto einer Instanz gilt
+`INITIAL_ADMIN_EMAIL`, siehe
+[Deployment → Erster Start](/de/guides/deployment/#erster-start-das-erste-konto).
+
 <Aside type="caution">
 	Setze `APP_URL` auf deinen öffentlichen `https://…`-Origin, bevor du SSO aktivierst — er ist die
 	Basis für Redirect-URIs, die OIDC-Issuer-Prüfung und die SAML-EntityID/ACS-URL.

@@ -137,14 +137,15 @@ These **must** be set in Coolify or the container fails at startup:
 <details class="env-details">
 <summary>App settings (optional defaults)</summary>
 
-| Variable in YAML         | Default      | Meaning                                                   |
-| ------------------------ | ------------ | --------------------------------------------------------- |
-| `NODE_ENV`               | `production` | Fixed in compose — do not change                          |
-| `PORT`                   | `3000`       | Internal container port (Traefik routes to this)          |
-| `ALLOW_REGISTRATION`     | `false`      | Set `true` only during initial setup if needed            |
-| `COLLAB_SECRET`          | —            | Optional shared secret for `/collab` WebSocket            |
-| `COLLAB_MAX_CONNECTIONS` | `50`         | Max simultaneous editors                                  |
-| `CRON_SECRET`            | —            | Protects cleanup cron endpoint — generate a random string |
+| Variable in YAML         | Default      | Meaning                                                         |
+| ------------------------ | ------------ | --------------------------------------------------------------- |
+| `NODE_ENV`               | `production` | Fixed in compose — do not change                                |
+| `PORT`                   | `3000`       | Internal container port (Traefik routes to this)                |
+| `ALLOW_REGISTRATION`     | `false`      | Leave `false`: people join by invitation                        |
+| `INITIAL_ADMIN_EMAIL`    | _(empty)_    | Address of the first admin; only it gets the first sign-in link |
+| `COLLAB_SECRET`          | —            | Optional shared secret for `/collab` WebSocket                  |
+| `COLLAB_MAX_CONNECTIONS` | `50`         | Max simultaneous editors                                        |
+| `CRON_SECRET`            | —            | Protects cleanup cron endpoint — generate a random string       |
 
 </details>
 
@@ -318,10 +319,10 @@ Each migration runs in its own transaction — a failure on migration 15 does no
 1. Create the Coolify service (Source: GitHub, Build pack: Docker Compose).
 2. **Do not deploy yet.** Go to the **Environment Variables** tab.
 3. Fill in all seven required variables (see table above) — at minimum `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY`, `PUBLISHING_ENCRYPTION_KEY`. Add the `SMTP_*` variables as well (or single sign-on): the admin user in step 6 signs in through an emailed link, which cannot arrive without a mail server.
-4. Set `ALLOW_REGISTRATION=true` temporarily (first user setup).
+4. Set `INITIAL_ADMIN_EMAIL` to the address of the first admin. While no account exists, only this address gets a sign-in link. Leave `ALLOW_REGISTRATION` at `false`; it is not needed for the first account.
 5. Click **Deploy**. The build runs, migrations execute, the app starts.
-6. Complete onboarding at `https://orimora.com` to create the admin user.
-7. Set `ALLOW_REGISTRATION=false` again and redeploy (or keep it per your policy).
+6. Open `https://orimora.com`, request a sign-in link for that address and complete onboarding to create the admin user.
+7. No mail yet, or no `INITIAL_ADMIN_EMAIL`? Open the service's **Terminal** in Coolify and run `node scripts/login-link.mjs you@example.com`. It prints a one-time sign-in link for the first account.
 
 </Steps>
 
@@ -376,7 +377,9 @@ Coolify → app service → **General → HTTP Basic Auth** → enable, set cred
 
 ## Registration gate
 
-`ALLOW_REGISTRATION=false` (default) blocks open sign-up via magic link or OAuth. The **first user** (onboarding) and **invited users** can still join.
+`ALLOW_REGISTRATION=false` (default) blocks open sign-up via magic link, OAuth and single sign-on. **Invited users** can still join.
+
+The **first account** follows its own rule, whatever `ALLOW_REGISTRATION` says: while no account exists, only the address in `INITIAL_ADMIN_EMAIL` can create it, by a mailed sign-in link or with `node scripts/login-link.mjs <email>` in the container terminal. Without the variable, only the script works. This keeps a freshly deployed instance from being claimed by whoever finds it first.
 
 ---
 

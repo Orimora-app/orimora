@@ -107,6 +107,8 @@ Open `APP_URL` in your browser and complete the onboarding.
 | `CRON_SECRET`            | Bearer token for `POST /api/admin/cron.cleanup` | _(cron jobs disabled if empty)_     |
 | `COLLAB_SECRET`          | Shared secret between app and Hocuspocus        | _(no extra auth if empty)_          |
 | `COLLAB_MAX_CONNECTIONS` | Max simultaneous WebSocket connections          | `100`                               |
+| `INITIAL_ADMIN_EMAIL`    | Address of the first account (see below)        | _(first account via script only)_   |
+| `ALLOW_REGISTRATION`     | `true` opens self-service sign-up               | `false`                             |
 | `SMTP_HOST`              | SMTP server hostname                            | _(required for sign-in, see below)_ |
 | `SMTP_PORT`              | SMTP port                                       | `587`                               |
 | `SMTP_USER`              | SMTP username                                   |                                     |
@@ -123,6 +125,10 @@ Open `APP_URL` in your browser and complete the onboarding.
 | `VAPID_SUBJECT`          | `mailto:` or `https:` URL identifying operator  | _(required if VAPID keys set)_      |
 
 > **Sign-in needs mail.** Users sign in through an emailed link, so the first sign-in requires a working SMTP server or single sign-on (Google, Microsoft or OIDC) configured through the environment. Without one of the two nobody can get in; the app reports this in its startup log and on the login page. If you are locked out, issue a one-time sign-in link inside the container: `docker exec -it <container> node scripts/login-link.mjs you@example.com` (valid 15 minutes, recorded in the audit log when used).
+
+> **The first account is bound to the operator.** While no account exists, sign-in links are not mailed to arbitrary addresses. Either set `INITIAL_ADMIN_EMAIL` to the address of the first admin (then only that address gets a link, by email or from the script), or leave it empty and create the first account with the `login-link.mjs` command above. Registration is closed by default afterwards (`ALLOW_REGISTRATION=false`); further people join by invitation.
+
+> **Lost second factor.** If an account lost its authenticator app and its backup codes and no admin can reset it in the app (the team owner, or the only admin), reset it inside the container: `docker exec -it <container> node scripts/reset-mfa.mjs you@example.com`. Passkeys are kept; the reset is recorded in the audit log and shown to the account.
 
 ---
 

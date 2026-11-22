@@ -44,10 +44,11 @@ Sessions are cookie-based and rotate on login. Two timeouts apply:
 
 Magic-link users can add a **time-based one-time code** (RFC 6238) from an authenticator app (Google Authenticator, 1Password, Aegis, …) as a second factor, under **Settings → Security**.
 
-- **Set up:** scan the QR code (or enter the key manually), then confirm a 6-digit code. You're shown **10 single-use backup codes** once — store them safely.
+- **Set up:** scan the QR code (or enter the key manually), then confirm a 6-digit code. You're shown **10 single-use backup codes** once — store them safely. Each code has four groups of five characters (80 bits); dashes, spaces and upper case do not matter when you type one.
 - **At login:** after a magic link, you're asked for a code before the session is created. A backup code works if you don't have your authenticator.
 - **Passkeys always bypass it; SSO only when the IdP asserts MFA:** a passkey is already a strong factor. For OIDC/SAML the MFA requirement is delegated to your identity provider **only if the provider's assertion proves it performed MFA** (an `amr` of `mfa`/a recognised second factor, or an MFA `AuthnContextClassRef`). A single-factor SSO login does **not** count and falls through to the local-factor requirement.
-- **Disable / regenerate backup codes** requires a current code (proof of possession). If a member is locked out (lost device + backup codes), a team admin can **reset their MFA** (audited) so they can re-enroll.
+- **Disable / regenerate backup codes** requires a current code (proof of possession). Creating new codes replaces the whole set; codes issued by an older version stay valid until you do.
+- **Lost your authenticator?** See [Recovering a lost second factor](#recovering-a-lost-second-factor) below.
 
 Secrets are encrypted at rest, backup codes are hashed and single-use, codes can't be replayed within their window, and verification is rate-limited.
 
@@ -59,13 +60,53 @@ A workspace admin can **require** every member to hold a second factor under **S
 
 - Members without a TOTP authenticator or a passkey are sent to a one-time enrollment page and cannot use the workspace until they set one up.
 - **SSO logins are exempt only when the IdP asserts MFA** — if a member signs in through OIDC/SAML and the provider's assertion proves multi-factor (`amr: ['mfa']`/a recognised second factor, or an MFA `AuthnContextClassRef` such as Microsoft Entra's multi-auth class), MFA is delegated to the IdP and they are **not** asked to add a local factor. A **single-factor** SSO login is treated as not-yet-MFA, and the member is sent to the local enrollment page like everyone else. To rely on this exemption, configure your IdP to assert MFA.
-- To switch it on you must already have your own second factor (so you can't lock yourself out), and the change is **step-up** protected and audited. If a member loses their factor, an admin can reset their MFA so they can re-enroll.
+- To switch it on you must already have your own second factor (so you can't lock yourself out), and the change is **step-up** protected and audited. If a member loses their factor, an admin can reset it so they can re-enroll (see below).
+
+## Recovering a lost second factor
+
+Losing the authenticator app must not lock an account out for good. Recovery has three steps; use the first one that applies.
+
+| Step | Who                          | How                                                                              |
+| ---- | ---------------------------- | -------------------------------------------------------------------------------- |
+| 1    | You                          | Sign in with a **backup code**, or with a **passkey** (a passkey needs no code). |
+| 2    | An admin of the team         | **Settings → Members → Reset second factor**                                     |
+| 3    | The operator of the instance | `node scripts/reset-mfa.mjs <email>` inside the app container                    |
+
+A reset (step 2 or 3) removes the authenticator app and the backup codes. **Passkeys are kept.** Afterwards the account signs in with its sign-in link alone and sets up a new factor under **Settings → Security**. If the team requires MFA, the account lands on the enrollment page right after signing in.
+
+### 1. Backup codes and passkeys
+
+- A backup code replaces the authenticator code for one sign-in. Every use is recorded in the audit log (`mfa.backup_code_used`). When two or fewer codes are left, the home page reminds you to create a new set.
+- After you set up an authenticator app, the security settings suggest adding a **passkey** as a second way in. A passkey signs in on its own, so it still works when the app and the codes are gone.
+
+### 2. Reset by an admin
+
+On **Settings → Members**, members who use an authenticator app have a **Reset second factor** button. It is available to admins who may manage members, under these rules:
+
+- **The admin needs a second factor of their own** (authenticator app or passkey) and re-verifies it for the reset. This holds even when the team does not require MFA, so a hijacked admin session alone cannot remove someone's factor.
+- **The team owner cannot be reset by another admin.** The owner uses step 3.
+- **The member is told:** by email and with a notice on their home page. The audit log records the reset (`mfa.admin_reset`).
+
+Before you reset someone's factor, confirm through another channel (a call, in person) that the request really comes from them. A reset request is a common way to take over an account.
+
+### 3. Reset from the server
+
+For the team owner, for a team with a single admin, or when no admin can help:
+
+```bash
+docker exec -it <container> node scripts/reset-mfa.mjs admin@example.com
+```
+
+- Running a command inside the container is the proof of being the operator. The script adds no network endpoint and prints no secret.
+- It refuses unknown addresses and suspended accounts. An account without an authenticator app is left untouched.
+- It does not sign anyone in. If mail does not work either, issue a sign-in link afterwards with [`scripts/login-link.mjs`](/guides/email-troubleshooting/#locked-out-issue-a-sign-in-link-on-the-server).
+- The next time the account is used, the app writes the audit entry `mfa.operator_reset` and shows the account a notice, so a reset in someone's name does not go unnoticed.
 
 ## Step-up (re-verification)
 
 Some actions are sensitive enough that a valid session alone isn't sufficient — Orimora asks you to **re-verify a second factor** immediately before they proceed, even if you're already signed in. This limits the damage of a borrowed or hijacked session.
 
-Step-up protects, among others: changing your email, transferring workspace ownership, recovering a member's email, toggling team-enforced MFA, deleting the workspace, and managing API keys / developer settings. When required, you're prompted for a passkey or a current TOTP/backup code; the re-verification stays valid for a short window so a burst of actions doesn't prompt repeatedly.
+Step-up protects, among others: changing your email, transferring workspace ownership, recovering a member's email, resetting a member's second factor, toggling team-enforced MFA, deleting the workspace, and managing API keys / developer settings. When required, you're prompted for a passkey or a current TOTP/backup code; the re-verification stays valid for a short window so a burst of actions doesn't prompt repeatedly.
 
 <Aside type="note">
 	Step-up is a **soft gate** for members who have **no** second factor at all (so magic-link-only

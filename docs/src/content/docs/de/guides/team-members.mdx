@@ -64,6 +64,16 @@ Orimora ändert eine E-Mail-Adresse erst nach [doppelter Bestätigung](/de/guide
 	bewusst, daher ist er auf Systemadministratoren beschränkt und stets auditiert.
 </Aside>
 
+## Zweiten Faktor eines Mitglieds zurücksetzen
+
+Ein Mitglied, das seine Authenticator-App **und** seine Backup-Codes verloren hat, kann die Anmeldung nicht abschließen. Ein Admin, der Mitglieder verwalten darf, kann diesen Faktor entfernen, damit das Mitglied einen neuen einrichtet:
+
+1. **Einstellungen → Mitglieder** → Zeile des Mitglieds → **Zweiten Faktor zurücksetzen**. Der Knopf erscheint bei Mitgliedern mit Authenticator-App.
+2. Bestätigen. Dies ist **Step-Up**-geschützt, und du brauchst selbst einen zweiten Faktor (Authenticator-App oder Passkey).
+3. Die Authenticator-App und die Backup-Codes des Mitglieds werden entfernt; Passkeys bleiben erhalten. Das Mitglied wird per E-Mail und in der App benachrichtigt, und das Zurücksetzen steht im Audit-Log.
+
+Der **Eigentümer des Arbeitsbereichs** kann nicht von einem anderen Admin zurückgesetzt werden; er nutzt das Zurücksetzen vom Server aus. Regeln und die ganze Wiederherstellungskette: [Sicherheit → Verlorenen zweiten Faktor wiederherstellen](/de/guides/security/#verlorenen-zweiten-faktor-wiederherstellen).
+
 ## Siehe auch
 
 - [Berechtigungen & Gruppen](/de/guides/permissions/) — Rollen, Capabilities und der Eigentümer

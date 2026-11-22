@@ -33,8 +33,9 @@ Fill **all** variables marked as required in `.env`. The Compose file expects at
 - `POSTGRES_PASSWORD` — a strong random value (interpolated into `DATABASE_URL`)
 - `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY` — 64-character hex strings (32 bytes each)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` — a real mail server, unless you configure single sign-on
+- `INITIAL_ADMIN_EMAIL`: the address of the first admin (recommended, see [First start](#first-start-the-first-account))
 
-Signing in works by emailed link, so **the first sign-in needs a working mail server** (the `SMTP_*` variables) **or single sign-on** configured through the environment. Without one of the two, nobody can get in. The app says so in its startup log and on the login page.
+Signing in works by emailed link, so day-to-day sign-in needs a working mail server (the `SMTP_*` variables) or single sign-on. The app says so in its startup log and on the login page when mail is missing or unreachable.
 
 ### 2. Generate secrets
 
@@ -66,7 +67,29 @@ docker compose -f docker-compose.prod.yml exec app yarn db:migrate
 curl -s http://localhost:3000/api/ready
 ```
 
-Then open `APP_URL` in the browser and complete onboarding if this is a fresh database.
+Then open `APP_URL` in the browser. On a fresh database, create the first account as described next and complete onboarding.
+
+### First start: the first account
+
+The first account becomes the owner of the instance. So that nobody else can claim a freshly deployed instance, it is bound to you as the operator. Pick one of two ways:
+
+**A. Name the address up front.** Set `INITIAL_ADMIN_EMAIL` to your address before the first start. While no account exists, only this address gets a sign-in link: enter it on the login page (needs working mail), or sign in with it through Google, Microsoft or single sign-on.
+
+```bash
+INITIAL_ADMIN_EMAIL=you@example.com
+```
+
+**B. Create it from the server.** Without the variable, sign-in by email is locked until the first account exists. Issue the first sign-in link inside the app container; this also works without a mail server:
+
+```bash
+docker exec -it <container> node scripts/login-link.mjs you@example.com
+```
+
+The command prints a link that is valid for 15 minutes and works once. With `INITIAL_ADMIN_EMAIL` set, the script only accepts that address.
+
+The login page of an empty instance shows this command, and the startup log says so when the instance is empty and the variable is missing. `INITIAL_ADMIN_EMAIL` is not a secret, is compared without regard to case or surrounding spaces, and has no effect once an account exists. After signing in, add a passkey under **Settings → Security** so sign-in does not depend on mail.
+
+Registration stays closed afterwards (`ALLOW_REGISTRATION=false` is the default): further people join by invitation under **Settings → Members**.
 
 <Aside type="note">
 	**Health probes.** `/api/live` is a pure liveness check (always `200` while the process is up —
@@ -103,6 +126,8 @@ The table below aligns with **`.env.example`**. Variable names differ from older
 | `CRON_SECRET`                               | Bearer token for `POST /api/admin/cron.cleanup` (scheduled trash purge, reminders)                                                                                                                                                                                                                                                                                                                                                                                               |
 | `COLLAB_SECRET`                             | Shared secret for Yjs / Hocuspocus collaboration                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `COLLAB_MAX_CONNECTIONS`                    | Cap simultaneous collab sockets (default 50)                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `INITIAL_ADMIN_EMAIL`                       | Address of the first account; while no account exists only this address gets a sign-in link. Empty: first account only via `scripts/login-link.mjs`. See [First start](#first-start-the-first-account)                                                                                                                                                                                                                                                                           |
+| `ALLOW_REGISTRATION`                        | Default `false`: people join by invitation. `true` opens self-service sign-up                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `SMTP_*`                                    | Outbound email for magic links (`SMTP_PASSWORD` in `.env.example`)                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `OIDC_*`                                    | Generic OIDC provider                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -157,12 +182,15 @@ Then rehearse a restore. See [Backups](/guides/backups/) and the [Disaster Recov
 
 ## Troubleshooting
 
-| Issue                   | Checks                                                        |
-| ----------------------- | ------------------------------------------------------------- |
-| OAuth redirect mismatch | `APP_URL` must exactly match the URL in Google / OIDC console |
-| Redis connection errors | `REDIS_URL` reachable; `redis` container healthy              |
-| 502 from proxy          | App not listening on expected port; WebSocket path blocked    |
-| Migrations fail         | Backup DB first; ensure only one migration runner at a time   |
+| Issue                                   | Checks                                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| OAuth redirect mismatch                 | `APP_URL` must exactly match the URL in Google / OIDC console                                                                       |
+| Redis connection errors                 | `REDIS_URL` reachable; `redis` container healthy                                                                                    |
+| 502 from proxy                          | App not listening on expected port; WebSocket path blocked                                                                          |
+| Migrations fail                         | Backup DB first; ensure only one migration runner at a time                                                                         |
+| Fresh instance, no sign-in mail         | Intended: set `INITIAL_ADMIN_EMAIL` or run `scripts/login-link.mjs`, see [First start](#first-start-the-first-account)              |
+| Locked out (mail down)                  | `docker exec -it <container> node scripts/login-link.mjs <email>`, see [Email troubleshooting](/guides/email-troubleshooting/)      |
+| Lost authenticator app and backup codes | `docker exec -it <container> node scripts/reset-mfa.mjs <email>`, see [Security](/guides/security/#recovering-a-lost-second-factor) |
 
 ## Further reading
 

@@ -81,7 +81,7 @@ Du kannst eine KI auch bei einem **Produktions**-Deployment helfen lassen, aber 
     cp .env.example .env
     ```
 
-    Die Vorlage passt bereits zum Docker-Dev-Stack (Datenbank-URL, Mailpit-Ports, Registrierung aktiv) — du musst nur die **vier Geheimnisse eintragen**. Zur Referenz die minimale, funktionierende Dev-Konfiguration:
+    Die Vorlage passt bereits zum Docker-Dev-Stack (Datenbank-URL, Mailpit-Ports). Du musst nur die **vier Geheimnisse eintragen** und `INITIAL_ADMIN_EMAIL` auf die Adresse setzen, mit der du dich zuerst anmeldest. Zur Referenz die minimale, funktionierende Dev-Konfiguration:
 
     ```bash
     # ── Required ─────────────────────────────────────────────
@@ -100,7 +100,10 @@ Du kannst eine KI auch bei einem **Produktions**-Deployment helfen lassen, aber 
 
     # ── Dev defaults ─────────────────────────────────────────
     NODE_ENV=development
-    ALLOW_REGISTRATION=true
+    # Das erste Konto: Solange es kein Konto gibt, bekommt nur diese Adresse einen Anmeldelink.
+    INITIAL_ADMIN_EMAIL=du@example.com
+    # Standardmäßig geschlossen. Lokal auf true setzen, um dich mit weiteren Testadressen anzumelden.
+    ALLOW_REGISTRATION=false
     ```
 
     Erzeuge vier unabhängige Geheimnisse (vier Mal ausführen):
@@ -141,7 +144,9 @@ Du kannst eine KI auch bei einem **Produktions**-Deployment helfen lassen, aber 
     yarn dev
     ```
 
-7. **App öffnen** unter http://localhost:5173 und das **Onboarding** abschließen (legt deinen Workspace-Admin an).
+7. **App öffnen** unter http://localhost:5173, einen Anmeldelink für die Adresse aus `INITIAL_ADMIN_EMAIL` anfordern, ihn in Mailpit öffnen und das **Onboarding** abschließen (legt deinen Workspace-Admin an).
+
+    Solange es kein Konto gibt, bekommt keine andere Adresse einen Link. Ohne `INITIAL_ADMIN_EMAIL` zeigt die Login-Seite stattdessen den Befehl, der das erste Konto anlegt; in einem lokalen Checkout lautet er `node --env-file=.env scripts/login-link.mjs du@example.com`.
 
 8. **Health prüfen:**
 
@@ -257,7 +262,7 @@ Registriere Redirect-URIs in der jeweiligen Provider-Konsole als `{APP_URL}/auth
 <details class="env-details">
 <summary>E-Mail / SMTP</summary>
 
-Die Anmeldung läuft über einen Link per E-Mail. **Der erste Login braucht deshalb einen funktionierenden Mailserver** (die `SMTP_*`-Variablen) **oder Single Sign-on**, eingerichtet über die Umgebungsvariablen. Ohne eines von beiden kommt niemand hinein. Die App sagt das im Start-Log und auf der Login-Seite. Mit Mailpit (Weg A): `SMTP_HOST=localhost`, `SMTP_PORT=1026`.
+Die Anmeldung läuft über einen Link per E-Mail. Sie braucht deshalb einen funktionierenden Mailserver (die `SMTP_*`-Variablen) oder Single Sign-on, eingerichtet über die Umgebungsvariablen. Die App sagt das im Start-Log und auf der Login-Seite. Das **erste Konto** ist an den Betreiber gebunden: Es entsteht für die Adresse aus `INITIAL_ADMIN_EMAIL` oder ohne Mail vom Server aus mit `scripts/login-link.mjs` (siehe [Deployment → Erster Start](/de/guides/deployment/#erster-start-das-erste-konto)). Mit Mailpit (Weg A): `SMTP_HOST=localhost`, `SMTP_PORT=1026`.
 
 | Variable                      | Was sie tut                       |
 | ----------------------------- | --------------------------------- |
@@ -271,12 +276,13 @@ Die Anmeldung läuft über einen Link per E-Mail. **Der erste Login braucht desh
 <details class="env-details">
 <summary>App-Verhalten</summary>
 
-| Variable                | Was sie tut                                                           | Standard                                       |
-| ----------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
-| `NODE_ENV`              | `development` oder `production`                                       | `development`                                  |
-| `ALLOW_REGISTRATION`    | Offene Registrierung erlauben                                         | `false` in `.env.example`; lokal `true` nutzen |
-| `DOCS_URL`              | Redirect-Ziel für `/docs` in der App                                  | `https://docs.orimora.com`                     |
-| `EXTRA_ALLOWED_ORIGINS` | Zusätzliche erlaubte Origins für WebSocket `/collab` (komma-getrennt) | —                                              |
+| Variable                | Was sie tut                                                                                                                                              | Standard                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `NODE_ENV`              | `development` oder `production`                                                                                                                          | `development`              |
+| `ALLOW_REGISTRATION`    | Offene Registrierung erlauben. Standardmäßig geschlossen: Beitritt per Einladung                                                                         | `false`                    |
+| `INITIAL_ADMIN_EMAIL`   | Adresse des ersten Kontos; solange es kein Konto gibt, bekommt nur diese Adresse einen Anmeldelink. Leer: erstes Konto nur über `scripts/login-link.mjs` | _(leer)_                   |
+| `DOCS_URL`              | Redirect-Ziel für `/docs` in der App                                                                                                                     | `https://docs.orimora.com` |
+| `EXTRA_ALLOWED_ORIGINS` | Zusätzliche erlaubte Origins für WebSocket `/collab` (komma-getrennt)                                                                                    | —                          |
 
 </details>
 

@@ -62,6 +62,16 @@ Orimora changes an email address only after [dual confirmation](/guides/security
 	it is limited to system administrators and always audited.
 </Aside>
 
+## Reset a member's second factor
+
+A member who lost their authenticator app **and** their backup codes cannot complete sign-in. An admin who may manage members can remove that factor so the member can set up a new one:
+
+1. **Settings → Members** → the member's row → **Reset second factor**. The button appears for members who use an authenticator app.
+2. Confirm. This is **step-up** protected, and you need a second factor of your own (authenticator app or passkey).
+3. The member's authenticator app and backup codes are removed; passkeys stay. The member is notified by email and in the app, and the reset is recorded in the audit log.
+
+The **workspace owner** cannot be reset by another admin; the owner uses the reset from the server. Rules and the full recovery chain: [Security → Recovering a lost second factor](/guides/security/#recovering-a-lost-second-factor).
+
 ## See also
 
 - [Permissions & groups](/guides/permissions/) — roles, capabilities, and the workspace owner

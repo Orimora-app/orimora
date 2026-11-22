@@ -138,14 +138,15 @@ Diese **müssen** in Coolify gesetzt sein, sonst scheitert der Container beim St
 <details class="env-details">
 <summary>App-Einstellungen (optionale Defaults)</summary>
 
-| Variable im YAML         | Default      | Bedeutung                                                  |
-| ------------------------ | ------------ | ---------------------------------------------------------- |
-| `NODE_ENV`               | `production` | In Compose fixiert — nicht ändern                          |
-| `PORT`                   | `3000`       | Interner Container-Port (Traefik routet hierhin)           |
-| `ALLOW_REGISTRATION`     | `false`      | Nur während der initialen Einrichtung ggf. auf `true`      |
-| `COLLAB_SECRET`          | —            | Optionales gemeinsames Geheimnis für `/collab`-WebSocket   |
-| `COLLAB_MAX_CONNECTIONS` | `50`         | Max. gleichzeitige Editoren                                |
-| `CRON_SECRET`            | —            | Schützt den Cleanup-Cron-Endpunkt — Zufallsstring erzeugen |
+| Variable im YAML         | Default      | Bedeutung                                                         |
+| ------------------------ | ------------ | ----------------------------------------------------------------- |
+| `NODE_ENV`               | `production` | In Compose fixiert — nicht ändern                                 |
+| `PORT`                   | `3000`       | Interner Container-Port (Traefik routet hierhin)                  |
+| `ALLOW_REGISTRATION`     | `false`      | Auf `false` lassen: Beitritt per Einladung                        |
+| `INITIAL_ADMIN_EMAIL`    | _(leer)_     | Adresse des ersten Admins; nur sie bekommt den ersten Anmeldelink |
+| `COLLAB_SECRET`          | —            | Optionales gemeinsames Geheimnis für `/collab`-WebSocket          |
+| `COLLAB_MAX_CONNECTIONS` | `50`         | Max. gleichzeitige Editoren                                       |
+| `CRON_SECRET`            | —            | Schützt den Cleanup-Cron-Endpunkt — Zufallsstring erzeugen        |
 
 </details>
 
@@ -320,10 +321,10 @@ Jede Migration läuft in einer eigenen Transaktion — ein Fehler bei Migration 
 1. Den Coolify-Service erstellen (Quelle: GitHub, Build-Pack: Docker Compose).
 2. **Noch nicht deployen.** Zum Tab **Environment Variables** wechseln.
 3. Alle sieben Pflicht-Variablen ausfüllen (siehe Tabelle oben) — mindestens `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY`, `PUBLISHING_ENCRYPTION_KEY`. Dazu die `SMTP_*`-Variablen (oder Single Sign-on): Der Admin-User aus Schritt 6 meldet sich über einen Link per E-Mail an, der ohne Mailserver nicht ankommen kann.
-4. `ALLOW_REGISTRATION=true` temporär setzen (Einrichtung des ersten Users).
+4. `INITIAL_ADMIN_EMAIL` auf die Adresse des ersten Admins setzen. Solange es kein Konto gibt, bekommt nur diese Adresse einen Anmeldelink. `ALLOW_REGISTRATION` bleibt auf `false`; für das erste Konto wird es nicht gebraucht.
 5. **Deploy** klicken. Der Build läuft, Migrationen werden ausgeführt, die App startet.
-6. Onboarding unter `https://orimora.com` abschließen, um den Admin-User anzulegen.
-7. `ALLOW_REGISTRATION=false` wieder setzen und neu deployen (oder gemäß deiner Policy belassen).
+6. `https://orimora.com` öffnen, einen Anmeldelink für diese Adresse anfordern und das Onboarding abschließen, um den Admin-User anzulegen.
+7. Noch kein Mailversand oder kein `INITIAL_ADMIN_EMAIL`? Im Coolify-Service das **Terminal** öffnen und `node scripts/login-link.mjs du@example.com` ausführen. Der Befehl gibt einen einmaligen Anmeldelink für das erste Konto aus.
 
 </Steps>
 
@@ -378,7 +379,9 @@ Coolify → App-Service → **General → HTTP Basic Auth** → aktivieren, Zuga
 
 ## Registrierungs-Sperre
 
-`ALLOW_REGISTRATION=false` (Default) blockiert die offene Registrierung via Magic Link oder OAuth. Der **erste User** (Onboarding) und **eingeladene User** können weiterhin beitreten.
+`ALLOW_REGISTRATION=false` (Default) blockiert die offene Registrierung via Magic Link, OAuth und Single Sign-on. **Eingeladene User** können weiterhin beitreten.
+
+Für das **erste Konto** gilt eine eigene Regel, unabhängig von `ALLOW_REGISTRATION`: Solange es kein Konto gibt, kann nur die Adresse aus `INITIAL_ADMIN_EMAIL` es anlegen, über einen Anmeldelink per E-Mail oder mit `node scripts/login-link.mjs <email>` im Container-Terminal. Ohne die Variable funktioniert nur das Skript. So kann eine frisch gestartete Instanz nicht von dem beansprucht werden, der sie zuerst findet.
 
 ---
 
