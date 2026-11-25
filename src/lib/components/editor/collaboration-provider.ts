@@ -136,8 +136,9 @@ function orimoraCursorBuilder(user: { name?: string; color?: string }): HTMLElem
  *     visible content with a still-empty Y.Doc (OC-3).
  *   - `onDenied` — terminal auth rejection; the retry loop is already stopped
  *     (OC-4). Caller should freeze editing.
- *   - `onError` — setup failure (dynamic import, WS bootstrap): fall back to
- *     local editing. AbortError is swallowed (editor destroyed during startup).
+ *   - `onError` — setup failure (dynamic import, WS bootstrap). Caller should
+ *     freeze editing: edits made without the connection never reach the Yjs
+ *     state. AbortError is swallowed (editor destroyed during startup).
  */
 export function startCollaboration(
 	opts: ConnectOptions,

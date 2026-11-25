@@ -14,6 +14,8 @@
 	import MathPopover from './MathPopover.svelte';
 	import type { MathClickEvent } from './extensions';
 	import { startCollaboration, type CollaborationConnection } from './collaboration-provider';
+	import { CollabGate } from './collab-gate.svelte';
+	import CollabGateNotice from './CollabGateNotice.svelte';
 	import {
 		TableBubbleMenu,
 		bubbleMenuOptions,
@@ -122,10 +124,7 @@
 	} | null>(null);
 
 	let tick = $state(0);
-	// True when the collab server refused the connection (no read access on the
-	// document). Terminal for this mount: overrides `editable` — nothing typed
-	// into a denied editor could ever be persisted.
-	let collabDenied = $state(false);
+	const collabGate = new CollabGate();
 	let docWords = $state(0);
 	let docChars = $state(0);
 	let saveStatus: 'idle' | 'saving' | 'saved' = $state('idle');
@@ -184,9 +183,8 @@
 		const isCollab = !!(collabUrl && documentId && collabUser);
 		let connection: CollaborationConnection | null = null;
 
-		if (!isCollab) {
-			contentLoaded = true;
-		}
+		if (isCollab) collabGate.start();
+		else contentLoaded = true;
 
 		editor = new Editor({
 			element: editorEl!,
@@ -216,7 +214,7 @@
 				TableBubbleMenu.configure(tableBubbleMenuOptions(tableFloatingMenuEl!)),
 			],
 			content: content ?? undefined,
-			editable,
+			editable: collabGate.canEdit(editable),
 			editorProps: {
 				// Document @-mentions navigate to the linked document on click, in
 				// both read and edit mode (mentions are non-editable atoms, so a
@@ -308,20 +306,17 @@
 							editor?.registerPlugin(plugin);
 						}
 						contentLoaded = true;
+						collabGate.synced();
 					},
 					onDenied: (err) => {
 						if (destroyed) return;
-						// Keep the server-rendered content visible and freeze editing —
-						// nothing typed here could be saved.
-						collabDenied = true;
+						collabGate.denied();
 						logger.warn('Collaboration access denied, editor set read-only', { err });
 					},
 					onError: (err) => {
-						logger.error(
-							'Failed to initialize collaboration, falling back to local editing',
-							{ err }
-						);
-						contentLoaded = true;
+						if (destroyed) return;
+						collabGate.failed();
+						logger.error('Collaboration setup failed, editor set read-only', { err });
 					},
 				}
 			);
@@ -331,6 +326,7 @@
 			destroyed = true;
 			// Abort any in-flight connection setup before the WebSocket is opened.
 			collabAbort.abort();
+			collabGate.dispose();
 			allowTick = false;
 			if (saveTimeout) clearTimeout(saveTimeout);
 			if (savedTimeout) clearTimeout(savedTimeout);
@@ -343,7 +339,7 @@
 
 	$effect(() => {
 		if (!editor) return;
-		setEditorEditable(editor, editable && !collabDenied);
+		setEditorEditable(editor, collabGate.canEdit(editable));
 	});
 
 	$effect(() => {
@@ -361,9 +357,13 @@
 </script>
 
 <div class="editor-wrapper" class:editor-wrapper--no-block-focus={!blockFocusHighlight}>
-	{#if editable && !collabDenied}
+	{#if editable && collabGate.notice}
+		<CollabGateNotice kind={collabGate.notice} />
+	{/if}
+	{#if editable && !collabGate.closed}
 		<div
 			class="toolbar-area"
+			inert={collabGate.locked}
 			class:toolbar-area--centered={!fullWidth}
 			class:toolbar-area--collapsed={!toolbarVisible}
 		>

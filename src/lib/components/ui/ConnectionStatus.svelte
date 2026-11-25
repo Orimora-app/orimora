@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { COLLAB_LOAD_FAILED_REASON } from '$lib/shared/collab-reasons';
 
@@ -17,8 +16,12 @@
 	let status = $state<ConnectionState>('connecting');
 	let visible = $state(false);
 
-	onMount(() => {
-		if (!provider) return;
+	// The connection is created after this component mounts (the editor sets it
+	// up asynchronously) and changes when another document opens, so the
+	// listeners follow the prop instead of being attached once on mount.
+	$effect(() => {
+		const current = provider;
+		if (!current) return;
 
 		function onStatus(data?: unknown) {
 			// A rejection is terminal: the provider fires a final `status:
@@ -47,11 +50,14 @@
 			visible = true;
 		}
 
-		provider.on('status', onStatus);
-		provider.on('authenticationFailed', onAuthFailed);
+		current.on('status', onStatus);
+		current.on('authenticationFailed', onAuthFailed);
 		return () => {
-			provider.off('status', onStatus);
-			provider.off('authenticationFailed', onAuthFailed);
+			current.off('status', onStatus);
+			current.off('authenticationFailed', onAuthFailed);
+			// The next connection starts without the previous one's banner.
+			status = 'connecting';
+			visible = false;
 		};
 	});
 </script>
