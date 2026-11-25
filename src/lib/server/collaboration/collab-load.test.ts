@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { loadCollabInitialState } from './hocuspocus';
+import { CollabLoadError, loadCollabInitialState } from './collab-load';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
-import { documents } from '../db/schema';
+import { documents, yjsDocuments } from '../db/schema';
+import { COLLAB_LOAD_FAILED_REASON } from '$lib/shared/collab-reasons';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 
 /** Minimal TipTap/ProseMirror doc usable as `documents.content`. */
@@ -70,5 +71,31 @@ describe('loadCollabInitialState — trashed documents are never served (P0-3)',
 		const db = getDb();
 		const state = await loadCollabInitialState(db, '00000000-dead-beef-0000-000000000002');
 		expect(state).toBeNull();
+	});
+
+	it('should fail the load instead of serving an empty document when the body cannot be converted', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Unconvertible',
+			content: simpleDoc('real text'),
+		});
+		// A body the editor schema rejects, as an import or an older version may have left it.
+		await db
+			.update(documents)
+			.set({ content: { type: 'doc', content: [{ type: 'node_the_schema_never_had' }] } })
+			.where(eq(documents.id, doc.id));
+
+		const load = loadCollabInitialState(db, doc.id);
+
+		await expect(load).rejects.toBeInstanceOf(CollabLoadError);
+		await expect(load).rejects.toMatchObject({ reason: COLLAB_LOAD_FAILED_REASON });
+		// No state was stored, so the next attempt fails the same way instead of
+		// finding an empty state and letting the first keystroke replace the body.
+		expect(
+			await db.select().from(yjsDocuments).where(eq(yjsDocuments.documentId, doc.id))
+		).toHaveLength(0);
 	});
 });

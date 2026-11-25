@@ -1513,6 +1513,7 @@
 	"ui_reconnecting": "Reconnecting…",
 	"ui_offline": "Offline – changes are saved locally",
 	"ui_collab_access_denied": "No permission for live collaboration on this document – changes cannot be saved",
+	"ui_collab_load_failed": "This document could not be opened for editing. It is shown read-only; please contact your administrator.",
 	"ui_xp_title": "{xp} XP · Level {level}",
 	"ui_xp_level_aria": "Level {level}",
 	"ui_xp_level_badge": "Lv {level}",

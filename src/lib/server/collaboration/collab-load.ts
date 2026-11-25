@@ -1,0 +1,122 @@
+import { eq } from 'drizzle-orm';
+import type { DbOrTx } from '$lib/server/db';
+import { documents, yjsDocuments } from '$lib/server/db/schema';
+import { getEditorSchema } from '$lib/editor-schema';
+import { COLLAB_LOAD_FAILED_REASON } from '$lib/shared/collab-reasons';
+import { DomainError, InfrastructureError } from '$lib/server/errors';
+import { logger } from '$lib/server/logger';
+import { getErrorTracker } from '$lib/server/observability/error-tracker';
+
+/**
+ * The stored body of a document could not be turned into a Yjs state. Thrown
+ * out of the load so that no connection ever sees an empty document in its
+ * place. Hocuspocus forwards `reason` to the client with the rejection; callers
+ * of the Body-Command Port get a domain error instead of an empty document.
+ */
+export class CollabLoadError extends DomainError {
+	readonly reason = COLLAB_LOAD_FAILED_REASON;
+
+	constructor(options?: { cause?: unknown }) {
+		super('The document body cannot be opened for editing', options);
+	}
+}
+
+/**
+ * Loads the initial Yjs state served to a joining collaboration client: the
+ * cached `yjsDocuments` row if present, otherwise built once from the canonical
+ * ProseMirror JSON in `documents.content` and then cached.
+ *
+ * Extracted from the `Database.fetch` closure so the read model is testable in
+ * isolation (P0-3). The soft-delete guard lives here, up front, on purpose:
+ * soft-deleting a document does NOT clear its cached `yjsDocuments` row, so a
+ * filter on the rebuild fallback alone would still serve a trashed document
+ * that was opened before. Checking `deletedAt` first covers BOTH paths.
+ */
+export async function loadCollabInitialState(
+	db: DbOrTx,
+	documentId: string
+): Promise<Buffer | null> {
+	// A trashed document must never be loaded into the editor (P0-3). Done before
+	// the cache lookup because soft-delete leaves the cached Yjs state in place.
+	const [meta] = await db
+		.select({ deletedAt: documents.deletedAt })
+		.from(documents)
+		.where(eq(documents.id, documentId))
+		.limit(1);
+	if (!meta || meta.deletedAt !== null) return null;
+
+	const [row] = await db
+		.select({ state: yjsDocuments.state })
+		.from(yjsDocuments)
+		.where(eq(yjsDocuments.documentId, documentId))
+		.limit(1);
+
+	if (row?.state) {
+		return row.state;
+	}
+
+	const [doc] = await db
+		.select({ content: documents.content })
+		.from(documents)
+		.where(eq(documents.id, documentId))
+		.limit(1);
+
+	if (!doc?.content) return null;
+
+	// H-1: returning null on a failure below would make Hocuspocus load the
+	// document empty, and the first keystroke would then replace the real body.
+	// Both failures throw instead: Hocuspocus drops the document and rejects the
+	// connection, and the editor stays read-only on the server-rendered content.
+	let state: Buffer;
+	try {
+		const { prosemirrorJSONToYDoc } = await import('y-prosemirror');
+		const Y = await import('yjs');
+		const schema = getEditorSchema();
+		const ydoc = prosemirrorJSONToYDoc(schema, doc.content, 'prosemirror');
+		state = Buffer.from(Y.encodeStateAsUpdate(ydoc));
+		ydoc.destroy();
+	} catch (err) {
+		logger.error('Failed to convert document content to Yjs state', {
+			documentId,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		getErrorTracker().captureException(err, {
+			level: 'fatal',
+			transaction: 'collab.loadInitialState',
+			tags: { subsystem: 'collab' },
+		});
+		throw new CollabLoadError({ cause: err });
+	}
+
+	try {
+		await db
+			.insert(yjsDocuments)
+			.values({
+				documentId,
+				state,
+				updatedAt: new Date(),
+			})
+			.onConflictDoUpdate({
+				target: yjsDocuments.documentId,
+				set: { state, updatedAt: new Date() },
+			});
+	} catch (err) {
+		logger.error('Failed to store the initial Yjs state', {
+			documentId,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		getErrorTracker().captureException(err, {
+			level: 'fatal',
+			transaction: 'collab.loadInitialState',
+			tags: { subsystem: 'db' },
+		});
+		throw new InfrastructureError('db', { cause: err });
+	}
+
+	logger.info('Created initial Yjs state from document content', {
+		documentId,
+		stateSize: state.length,
+	});
+
+	return state;
+}

@@ -12,10 +12,8 @@ import { Server } from '@hocuspocus/server';
 import type { fetchPayload, storePayload } from '@hocuspocus/server';
 import { Database } from '@hocuspocus/extension-database';
 import type { DbOrTx } from '$lib/server/db';
-import {
-	loadCollabInitialState,
-	mirrorYStateToDocumentContent,
-} from '$lib/server/collaboration/hocuspocus';
+import { loadCollabInitialState } from '$lib/server/collaboration/collab-load';
+import { mirrorYStateToDocumentContent } from '$lib/server/collaboration/hocuspocus';
 import { persistYState } from '$lib/server/collaboration/body-projection';
 
 /** Builds a no-listen Hocuspocus server whose persistence uses `db`. */

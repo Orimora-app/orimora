@@ -20,6 +20,7 @@ import {
 	takeFirst,
 } from '../../../tests/helpers/db';
 import { makeTestCollabServer } from '../../../tests/helpers/collab';
+import { CollabLoadError } from './collab-load';
 
 function p(text: string): DocJson {
 	return { type: 'paragraph', content: [{ type: 'text', text }] };
@@ -44,6 +45,44 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		userId = user.id;
 		const col = await createCollection(db, { name: 'Port', teamId, createdById: userId });
 		collectionId = col.id;
+	});
+
+	it('should refuse a command on a body it cannot load instead of replacing it', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Unconvertible',
+			content: doc(p('real text')),
+		});
+		const unconvertible = { type: 'doc', content: [{ type: 'node_the_schema_never_had' }] };
+		await db
+			.update(documents)
+			.set({ content: unconvertible })
+			.where(eq(documents.id, created.id));
+
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+		const command = applyBodyCommand(
+			db,
+			actor,
+			created.id,
+			(current) => appendContent(current, doc(p('added'))),
+			{ server }
+		);
+
+		await expect(command).rejects.toBeInstanceOf(CollabLoadError);
+		const after = takeFirst(
+			await db
+				.select({ content: documents.content })
+				.from(documents)
+				.where(eq(documents.id, created.id))
+		);
+		expect(after.content).toEqual(unconvertible);
+		expect(
+			await db.select().from(yjsDocuments).where(eq(yjsDocuments.documentId, created.id))
+		).toHaveLength(0);
 	});
 
 	it('applies a mutation, persists Yjs state and projects content read-after-write', async () => {

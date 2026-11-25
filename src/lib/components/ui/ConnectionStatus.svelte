@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages.js';
+	import { COLLAB_LOAD_FAILED_REASON } from '$lib/shared/collab-reasons';
 
-	type ConnectionState = 'connected' | 'connecting' | 'disconnected' | 'denied';
+	type ConnectionState = 'connected' | 'connecting' | 'disconnected' | 'denied' | 'load_failed';
 
 	interface Props {
 		/** HocuspocusProvider instance (typed loosely to avoid SSR import issues). */
@@ -20,10 +21,10 @@
 		if (!provider) return;
 
 		function onStatus(data?: unknown) {
-			// `denied` is terminal: the provider fires a final `status:
-			// disconnected` when the auth-rejected socket is torn down — that
+			// A rejection is terminal: the provider fires a final `status:
+			// disconnected` when the rejected socket is torn down — that
 			// must not repaint the banner into a generic "offline".
-			if (status === 'denied') return;
+			if (status === 'denied' || status === 'load_failed') return;
 			const s = (data as { status?: string } | undefined)?.status;
 			if (s === 'connected') {
 				status = 'connected';
@@ -40,8 +41,9 @@
 			}
 		}
 
-		function onAuthFailed() {
-			status = 'denied';
+		function onAuthFailed(data?: unknown) {
+			const reason = (data as { reason?: string } | undefined)?.reason;
+			status = reason === COLLAB_LOAD_FAILED_REASON ? 'load_failed' : 'denied';
 			visible = true;
 		}
 
@@ -59,7 +61,7 @@
 		class="connection-status"
 		class:connection-status--connecting={status === 'connecting'}
 		class:connection-status--disconnected={status === 'disconnected'}
-		class:connection-status--denied={status === 'denied'}
+		class:connection-status--denied={status === 'denied' || status === 'load_failed'}
 		role="status"
 		aria-live="polite"
 	>
@@ -69,6 +71,8 @@
 			{m.ui_offline()}
 		{:else if status === 'denied'}
 			{m.ui_collab_access_denied()}
+		{:else if status === 'load_failed'}
+			{m.ui_collab_load_failed()}
 		{/if}
 	</div>
 {/if}

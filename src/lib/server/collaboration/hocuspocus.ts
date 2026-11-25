@@ -9,10 +9,9 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { config } from '../config';
 import { logger } from '../logger';
-import { getErrorTracker } from '../observability/error-tracker';
 import { getDb, type DbOrTx } from '../db';
-import { yjsDocuments, documents, users, sessions, teams } from '../db/schema';
-import { getEditorSchema } from '$lib/editor-schema';
+import { users, sessions, teams } from '../db/schema';
+import { loadCollabInitialState } from './collab-load';
 import {
 	assertResourceAccess,
 	AccessDeniedError,
@@ -127,91 +126,6 @@ export function userIdToColor(userId: string): string {
 	const idx = Math.abs(hash) % COLLAB_USER_PALETTE.length;
 	// Modulo into a known-non-empty palette literal — narrow with `!`.
 	return COLLAB_USER_PALETTE[idx]!;
-}
-
-/**
- * Loads the initial Yjs state served to a joining collaboration client: the
- * cached `yjsDocuments` row if present, otherwise built once from the canonical
- * ProseMirror JSON in `documents.content` and then cached.
- *
- * Extracted from the `Database.fetch` closure so the read model is testable in
- * isolation (P0-3). The soft-delete guard lives here, up front, on purpose:
- * soft-deleting a document does NOT clear its cached `yjsDocuments` row, so a
- * filter on the rebuild fallback alone would still serve a trashed document
- * that was opened before. Checking `deletedAt` first covers BOTH paths.
- */
-export async function loadCollabInitialState(
-	db: DbOrTx,
-	documentId: string
-): Promise<Buffer | null> {
-	// A trashed document must never be loaded into the editor (P0-3). Done before
-	// the cache lookup because soft-delete leaves the cached Yjs state in place.
-	const [meta] = await db
-		.select({ deletedAt: documents.deletedAt })
-		.from(documents)
-		.where(eq(documents.id, documentId))
-		.limit(1);
-	if (!meta || meta.deletedAt !== null) return null;
-
-	const [row] = await db
-		.select({ state: yjsDocuments.state })
-		.from(yjsDocuments)
-		.where(eq(yjsDocuments.documentId, documentId))
-		.limit(1);
-
-	if (row?.state) {
-		return row.state;
-	}
-
-	const [doc] = await db
-		.select({ content: documents.content })
-		.from(documents)
-		.where(eq(documents.id, documentId))
-		.limit(1);
-
-	if (!doc?.content) return null;
-
-	try {
-		const { prosemirrorJSONToYDoc } = await import('y-prosemirror');
-		const Y = await import('yjs');
-		const schema = getEditorSchema();
-		const ydoc = prosemirrorJSONToYDoc(schema, doc.content, 'prosemirror');
-		const state = Buffer.from(Y.encodeStateAsUpdate(ydoc));
-		ydoc.destroy();
-
-		await db
-			.insert(yjsDocuments)
-			.values({
-				documentId,
-				state,
-				updatedAt: new Date(),
-			})
-			.onConflictDoUpdate({
-				target: yjsDocuments.documentId,
-				set: { state, updatedAt: new Date() },
-			});
-
-		logger.info('Created initial Yjs state from document content', {
-			documentId,
-			stateSize: state.length,
-		});
-
-		return state;
-	} catch (err) {
-		// H-1: returning null makes Hocuspocus treat the doc as empty — a later store
-		// could then overwrite real content. Escalate at `fatal` (data-loss risk) so
-		// a DB fault during lazy migration is never silently swallowed.
-		logger.error('Failed to convert document content to Yjs state', {
-			documentId,
-			error: err instanceof Error ? err.message : String(err),
-		});
-		getErrorTracker().captureException(err, {
-			level: 'fatal',
-			transaction: 'collab.loadInitialState',
-			tags: { subsystem: 'db' },
-		});
-		return null;
-	}
 }
 
 /**
