@@ -12,7 +12,8 @@ identity provider (IdP). Two protocols are available:
 - **SAML 2.0** — the same IdPs plus JumpCloud, OneLogin and other enterprise IdPs.
 
 Process-wide environment providers (the `OIDC_*` and Google variables)
-still work as an instance-wide fallback.
+still work as an instance-wide fallback. They never create accounts on their own
+unless `ALLOW_REGISTRATION=true`.
 
 ## How users sign in
 
@@ -23,16 +24,43 @@ redirects into the right flow. A team can also be reached directly via its slug:
 - OIDC: `/auth/oidc?team=<team-slug>`
 - SAML: `/auth/saml/login?team=<team-slug>`
 
-A provider is only auto-discovered by email when its **allowed domains** are set
-(otherwise it would match every address); such a provider is reachable only via
-its team slug. New users are **provisioned on first login** (JIT) and bound to the
-SSO team; existing members are never reassigned.
+A provider only signs in addresses of its **allowed email domains**: its own
+list, or the workspace's if it has none. A provider without any domains cannot be
+enabled. Existing members are never moved to another team.
 
-JIT provisioning counts as registration: it creates accounts only while
-`ALLOW_REGISTRATION=true`. With the default `false`, a first SSO login of someone
-without an account is refused; invite the person first or provision accounts through
-SCIM. The very first account of an instance follows `INITIAL_ADMIN_EMAIL`, see
+### Who gets an account
+
+Each provider has a setting **Create accounts on first sign-in**:
+
+- **Off (default):** only people who already have an account, or were invited,
+  can sign in through the provider. Everyone else is refused.
+- **On:** anyone who signs in with an address of the allowed domains gets an
+  account in the workspace, also while `ALLOW_REGISTRATION=false`. You decided who
+  may join by choosing the provider and its domains.
+
+People who join the workspace through the provider start in the **group for new
+members** you pick (Viewers, Members or Editors). Administrator rights are never
+granted this way. The very first account of an instance follows
+`INITIAL_ADMIN_EMAIL`, see
 [Deployment → First start](/guides/deployment/#first-start-the-first-account).
+
+### How accounts are matched
+
+The first sign-in through a provider finds the account by its email address and
+links it to the **identity the provider reports** (the OIDC `sub`, or the SAML
+NameID). From then on the account is opened by that identity alone. A changed
+address at the provider no longer matters, and an address that was handed to
+someone else does not reach the account.
+
+- An address only links an account when the provider vouches for it. Google must
+  report it as verified. A provider that marks an address as unverified is refused.
+- If someone signs in with the address of a linked account but a **different**
+  identity, the sign-in is refused. This happens when a person's account at the
+  provider was deleted and recreated. An admin then removes the old link under
+  **Settings → Members → Remove sign-in link**, after confirming the new account
+  really belongs to that person; the next sign-in links it anew.
+- A user who set up an authenticator app is asked for the code after Google
+  sign-in, and after SSO unless the provider itself proved a second factor.
 
 <Aside type="caution">
 	Set `APP_URL` to your public `https://…` origin before enabling SSO — it is the basis for
@@ -56,10 +84,24 @@ Open **Settings → Identity (SSO)** (requires the `settings.team_edit` capabili
 
 1. **Add OIDC provider** and fill in: display name, issuer URL, client ID, client
    secret, optional scope (default `openid email profile`).
-2. Optionally set **allowed email domains** to enable email-based discovery and to
-   restrict which domains may sign in.
-3. Register the redirect URI `\${APP_URL}/auth/oidc/callback` in your IdP.
-4. Enable the provider.
+2. Set the **allowed email domains** (or rely on the workspace's). They decide
+   which addresses may sign in and enable email-based discovery.
+3. Choose whether the provider **creates accounts on first sign-in**, and the
+   **group for new members**.
+4. Register the redirect URI `\${APP_URL}/auth/oidc/callback` in your IdP.
+5. Enable the provider.
+
+#### Microsoft Entra ID
+
+Use the issuer of **one** tenant: `https://login.microsoftonline.com/<tenant-id>/v2.0`.
+The shared endpoints `common`, `organizations` and `consumers` are refused: they
+accept accounts from any tenant, and such an account can claim an address it does
+not own. Grant the `email` scope in the app registration.
+
+<Aside type="caution">
+	The Entra ID path follows Microsoft's documentation and is covered by tests with constructed
+	tokens. It has not been verified against a live tenant yet.
+</Aside>
 
 ### SAML 2.0
 
@@ -73,7 +115,10 @@ openssl req -x509 -newkey rsa:2048 -nodes \
 
 Then in **Settings → Identity (SSO) → Add SAML provider**, fill in the IdP entity
 ID (Issuer), IdP SSO URL, the IdP **signing certificate** (PEM), NameID format,
-optional email attribute, and optional allowed domains.
+optional email attribute, the allowed domains, and the account settings described
+above. Prefer the NameID format **persistent**: it gives each person an identity
+that survives a change of address. With `emailAddress` the address itself is the
+identity.
 
 Give your IdP these SP details:
 

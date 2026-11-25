@@ -45,7 +45,7 @@ Sessions are cookie-based and rotate on login. Two timeouts apply:
 Magic-link users can add a **time-based one-time code** (RFC 6238) from an authenticator app (Google Authenticator, 1Password, Aegis, …) as a second factor, under **Settings → Security**.
 
 - **Set up:** scan the QR code (or enter the key manually), then confirm a 6-digit code. You're shown **10 single-use backup codes** once — store them safely. Each code has four groups of five characters (80 bits); dashes, spaces and upper case do not matter when you type one.
-- **At login:** after a magic link, you're asked for a code before the session is created. A backup code works if you don't have your authenticator.
+- **At login:** you're asked for a code before the session is created: after a magic link, after Google sign-in, after accepting an invitation, and after SSO unless the identity provider itself proved a second factor. A passkey sign-in is not asked again. A backup code works if you don't have your authenticator.
 - **Passkeys always bypass it; SSO only when the IdP asserts MFA:** a passkey is already a strong factor. For OIDC/SAML the MFA requirement is delegated to your identity provider **only if the provider's assertion proves it performed MFA** (an `amr` of `mfa`/a recognised second factor, or an MFA `AuthnContextClassRef`). A single-factor SSO login does **not** count and falls through to the local-factor requirement.
 - **Disable / regenerate backup codes** requires a current code (proof of possession). Creating new codes replaces the whole set; codes issued by an older version stay valid until you do.
 - **Lost your authenticator?** See [Recovering a lost second factor](#recovering-a-lost-second-factor) below.

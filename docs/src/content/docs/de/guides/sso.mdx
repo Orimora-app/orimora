@@ -12,7 +12,8 @@ eigenen Identity Provider (IdP) mitbringen. Zwei Protokolle stehen zur Verfügun
 - **SAML 2.0** — dieselben IdPs plus JumpCloud, OneLogin und weitere Enterprise-IdPs.
 
 Die prozessweiten Env-Provider (`OIDC_*` sowie Google) funktionieren
-weiterhin als instanzweiter Fallback.
+weiterhin als instanzweiter Fallback. Sie legen von sich aus keine Konten an,
+außer `ALLOW_REGISTRATION=true` ist gesetzt.
 
 ## Wie sich Nutzer anmelden
 
@@ -24,18 +25,47 @@ seinen Slug erreichbar:
 - OIDC: `/auth/oidc?team=<team-slug>`
 - SAML: `/auth/saml/login?team=<team-slug>`
 
-Ein Provider wird nur per E-Mail automatisch erkannt, wenn seine **erlaubten
-Domains** gesetzt sind (sonst würde er jede Adresse matchen); ein solcher Provider
-ist nur über den Team-Slug erreichbar. Neue Nutzer werden **beim ersten Login
-angelegt** (JIT) und dem SSO-Team zugeordnet; bestehende Mitglieder werden nie neu
+Ein Provider meldet nur Adressen seiner **erlaubten E-Mail-Domains** an: seine
+eigene Liste oder, wenn er keine hat, die des Workspace. Ein Provider ohne Domains
+lässt sich nicht aktivieren. Bestehende Mitglieder werden nie einem anderen Team
 zugewiesen.
 
-Das Anlegen per JIT zählt als Registrierung: Konten entstehen nur, solange
-`ALLOW_REGISTRATION=true` gesetzt ist. Mit dem Standard `false` wird der erste
-SSO-Login einer Person ohne Konto abgelehnt; lade die Person vorher ein oder lege
-Konten per SCIM an. Für das allererste Konto einer Instanz gilt
+### Wer ein Konto bekommt
+
+Jeder Provider hat die Einstellung **Konten beim ersten Login anlegen**:
+
+- **Aus (Standard):** Über den Provider können sich nur Personen anmelden, die
+  schon ein Konto haben oder eingeladen wurden. Alle anderen werden abgelehnt.
+- **An:** Wer sich mit einer Adresse der erlaubten Domains anmeldet, bekommt ein
+  Konto im Workspace, auch bei `ALLOW_REGISTRATION=false`. Wer beitreten darf, hast
+  du mit der Wahl des Providers und seiner Domains entschieden.
+
+Wer über den Provider in den Workspace kommt, startet in der **Gruppe für neue
+Mitglieder**, die du auswählst (Viewers, Members oder Editors). Admin-Rechte werden
+auf diesem Weg nie vergeben. Für das allererste Konto einer Instanz gilt
 `INITIAL_ADMIN_EMAIL`, siehe
 [Deployment → Erster Start](/de/guides/deployment/#erster-start-das-erste-konto).
+
+### Wie Konten zugeordnet werden
+
+Die erste Anmeldung über einen Provider findet das Konto über die E-Mail-Adresse
+und verknüpft es mit der **Identität, die der Provider meldet** (bei OIDC `sub`,
+bei SAML die NameID). Danach öffnet nur noch diese Identität das Konto. Eine
+geänderte Adresse beim Provider spielt keine Rolle mehr, und eine Adresse, die
+jemand anderem zugeteilt wurde, erreicht das Konto nicht.
+
+- Eine Adresse verknüpft ein Konto nur, wenn der Provider für sie einsteht. Google
+  muss sie als verifiziert melden. Ein Provider, der eine Adresse als unverifiziert
+  kennzeichnet, wird abgelehnt.
+- Meldet sich jemand mit der Adresse eines verknüpften Kontos, aber einer
+  **anderen** Identität an, wird die Anmeldung abgelehnt. Das passiert, wenn das
+  Konto einer Person beim Provider gelöscht und neu angelegt wurde. Ein Admin löst
+  dann die alte Verknüpfung unter **Einstellungen → Mitglieder →
+  Anmelde-Verknüpfung lösen**, nachdem er geprüft hat, dass das neue Konto wirklich
+  dieser Person gehört; die nächste Anmeldung verknüpft neu.
+- Wer eine Authenticator-App eingerichtet hat, wird nach der Google-Anmeldung nach
+  dem Code gefragt, und nach SSO ebenfalls, außer der Provider hat selbst einen
+  zweiten Faktor bestätigt.
 
 <Aside type="caution">
 	Setze `APP_URL` auf deinen öffentlichen `https://…`-Origin, bevor du SSO aktivierst — er ist die
@@ -61,10 +91,26 @@ Konten per SCIM an. Für das allererste Konto einer Instanz gilt
 
 1. **OIDC-Provider hinzufügen** und ausfüllen: Anzeigename, Issuer-URL, Client-ID,
    Client-Secret, optionaler Scope (Standard `openid email profile`).
-2. Optional **erlaubte E-Mail-Domains** setzen, um die E-Mail-basierte Erkennung zu
-   aktivieren und die Anmeldung auf diese Domains zu beschränken.
-3. Die Redirect-URI `\${APP_URL}/auth/oidc/callback` im IdP registrieren.
-4. Den Provider aktivieren.
+2. Die **erlaubten E-Mail-Domains** setzen (oder die des Workspace verwenden). Sie
+   legen fest, welche Adressen sich anmelden dürfen, und aktivieren die
+   E-Mail-basierte Erkennung.
+3. Festlegen, ob der Provider **Konten beim ersten Login anlegt**, und die
+   **Gruppe für neue Mitglieder** wählen.
+4. Die Redirect-URI `\${APP_URL}/auth/oidc/callback` im IdP registrieren.
+5. Den Provider aktivieren.
+
+#### Microsoft Entra ID
+
+Verwende den Issuer **eines** Mandanten:
+`https://login.microsoftonline.com/<tenant-id>/v2.0`. Die Sammel-Endpunkte `common`,
+`organizations` und `consumers` werden abgelehnt: Sie lassen Konten aus jedem
+Mandanten zu, und ein solches Konto kann eine Adresse behaupten, die ihm nicht
+gehört. Gib in der App-Registrierung den Scope `email` frei.
+
+<Aside type="caution">
+	Der Weg über Entra ID folgt der Microsoft-Dokumentation und ist mit konstruierten Tokens
+	getestet. Gegen einen echten Mandanten wurde er noch nicht geprüft.
+</Aside>
 
 ### SAML 2.0
 
@@ -79,8 +125,10 @@ openssl req -x509 -newkey rsa:2048 -nodes \
 
 Dann unter **Einstellungen → Identität (SSO) → SAML-Provider hinzufügen** die
 IdP-Entity-ID (Issuer), die IdP-SSO-URL, das **Signaturzertifikat** des IdP (PEM),
-das NameID-Format, optional das Email-Attribut und optionale erlaubte Domains
-eintragen.
+das NameID-Format, optional das Email-Attribut, die erlaubten Domains und die oben
+beschriebenen Konto-Einstellungen eintragen. Bevorzuge das NameID-Format
+**persistent**: Es gibt jeder Person eine Identität, die eine Adressänderung
+übersteht. Bei `emailAddress` ist die Adresse selbst die Identität.
 
 Gib deinem IdP diese SP-Daten:
 
