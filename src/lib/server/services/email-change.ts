@@ -7,7 +7,7 @@ import { logger } from '../logger';
 import { pseudonymiseEmailForLogs } from '../auth/log-pii';
 import { normalizeEmail } from '../utils/normalize-email';
 import { userRepository } from '../repositories/userRepository';
-import { emailDomainAllowed } from '$lib/server/utils/email-domains';
+import { emailDomainAllowed } from '#lib/server/utils/email-domains.ts';
 
 const TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -110,7 +110,7 @@ export async function requestEmailChange(
  *
  * The old-email notification is the caller's responsibility because the
  * email infrastructure (queueEmail, renderEmailChangedNotificationEmail)
- * lives in `$lib/server/email` / `$lib/server/queues` and we keep the
+ * lives in `#lib/server/email` / `#lib/server/queues` and we keep the
  * service layer pure (no I/O beyond the DB).
  */
 export interface EmailChangeSuccess {

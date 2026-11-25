@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { getCollectionPermissions } from '$lib/server/services/collection-permissions';
-import { findCollection } from '$lib/server/services/collections';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { getCollectionPermissions } from '#lib/server/services/collection-permissions.ts';
+import { findCollection } from '#lib/server/services/collections.ts';
 
 const schema = z.object({ collectionId: z.string().uuid() });
 

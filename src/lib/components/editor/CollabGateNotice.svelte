@@ -3,7 +3,7 @@
 	 * Tells the user why a collaborative document cannot be edited right now:
 	 * the live connection is slow to come up, or it could not be set up at all.
 	 */
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		kind: 'slow' | 'failed';

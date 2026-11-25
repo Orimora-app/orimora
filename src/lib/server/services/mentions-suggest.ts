@@ -1,7 +1,7 @@
 import { and, eq, or, ilike, isNull, desc } from 'drizzle-orm';
-import { users, documents } from '$lib/server/db/schema';
+import { users, documents } from '#lib/server/db/schema/index.ts';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import { resolveDocumentReadFilter, type ReadAccessContext } from './access-control';
 export interface MentionSuggestItem {
 	id: string;

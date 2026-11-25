@@ -6,10 +6,10 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { updateTag } from '$lib/server/services/tags';
-import { UpdateTagSchema } from '$lib/server/schemas/tags';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { updateTag } from '#lib/server/services/tags.ts';
+import { UpdateTagSchema } from '#lib/server/schemas/tags.ts';
 
 /**
  * Closes the update-half of F-03-029 (P1) AND the per-tag ACL gap that was

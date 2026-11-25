@@ -11,8 +11,8 @@ import { POST as initiate } from './apiKeys.transferOwnership.initiate/+server';
 import { POST as accept } from './apiKeys.transferOwnership.accept/+server';
 import { POST as cancel } from './apiKeys.transferOwnership.cancel/+server';
 import { GET as list } from './apiKeys.transferOwnership.list/+server';
-import { createApiKey } from '$lib/server/services/api-keys';
-import { apiKeys, users } from '$lib/server/db/schema';
+import { createApiKey } from '#lib/server/services/api-keys.ts';
+import { apiKeys, users } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../tests/helpers/db';
 

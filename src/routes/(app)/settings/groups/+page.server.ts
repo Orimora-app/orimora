@@ -1,7 +1,7 @@
 import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
 import {
 	listGroupsWithMemberCount,
 	createGroup,
@@ -10,13 +10,13 @@ import {
 	addGroupMember,
 	removeGroupMember,
 	findGroup,
-} from '$lib/server/services/groups';
-import { setGroupCapabilities, AdminsGroupProtected } from '$lib/server/services/capabilities';
-import { stepUpSatisfied } from '$lib/server/auth/step-up';
-import { CAPABILITIES } from '$lib/server/policies/capabilities';
-import type { Capability } from '$lib/server/policies/capabilities';
-import { listTeamUsers } from '$lib/server/services/users';
-import { users } from '$lib/server/db/schema';
+} from '#lib/server/services/groups.ts';
+import { setGroupCapabilities, AdminsGroupProtected } from '#lib/server/services/capabilities.ts';
+import { stepUpSatisfied } from '#lib/server/auth/step-up.ts';
+import { CAPABILITIES } from '#lib/server/policies/capabilities.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import { listTeamUsers } from '#lib/server/services/users.ts';
+import { users } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
 

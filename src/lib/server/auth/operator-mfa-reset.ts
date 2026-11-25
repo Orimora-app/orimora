@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { applyPendingOperatorMfaReset } from '$lib/server/services/mfa-recovery';
+import { applyPendingOperatorMfaReset } from '#lib/server/services/mfa-recovery.ts';
 import type { SessionUser } from './session';
 
 /**

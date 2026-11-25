@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { ActionData, PageData } from './$types';
-	import { m } from '$lib/paraglide/messages.js';
+	import { m } from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
-	import FirstStartNotice from '$lib/components/auth/FirstStartNotice.svelte';
+	import FirstStartNotice from '#lib/components/auth/FirstStartNotice.svelte';
 
 	interface Props {
 		data: PageData;

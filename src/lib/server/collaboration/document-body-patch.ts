@@ -26,7 +26,7 @@
  *   - A match may not span a non-text inline node (math, mention, hard break) —
  *     that would silently destroy it, so it is refused.
  */
-import { markdownToTiptapJson } from '$lib/utils/markdown';
+import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
 
 /** ProseMirror document JSON (`{ type: 'doc', content: [...] }`). */
 export type DocJson = Record<string, unknown>;

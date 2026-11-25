@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, ok, fail, logAuditFromEvent } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { isAuditExportEnabled, sendTestEvent } from '$lib/server/services/audit-export';
+import { requireCapabilityUser, ok, fail, logAuditFromEvent } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { isAuditExportEnabled, sendTestEvent } from '#lib/server/services/audit-export.ts';
 
 /**
  * Send a synthetic event to the configured SIEM sinks so an admin can verify

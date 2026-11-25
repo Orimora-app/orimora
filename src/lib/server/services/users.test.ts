@@ -1,13 +1,13 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { listTeamUsers, suspendUser, LastAdminError, preferencesPatchSchema } from './users';
-import { PALETTES } from '$lib/types/theme-palette';
+import { PALETTES } from '#lib/types/theme-palette.ts';
 import { createApiKey, validateApiKey } from './api-keys';
 import {
 	registerCollabConnection,
 	countCollabConnections,
-} from '$lib/server/collaboration/connection-registry';
+} from '#lib/server/collaboration/connection-registry.ts';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
-import { users, apiKeys } from '$lib/server/db/schema';
+import { users, apiKeys } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 
 describe('listTeamUsers — F-03-034 PII / DSGVO field-level redaction', () => {

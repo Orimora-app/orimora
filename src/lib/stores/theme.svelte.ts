@@ -8,7 +8,7 @@ import {
 	parseCustomColors,
 	customColorsToVars,
 	isHexColor,
-} from '$lib/types/theme-palette';
+} from '#lib/types/theme-palette.ts';
 
 const STORAGE_KEY = 'kb-theme';
 const STORAGE_KEY_PALETTE = 'kb-palette';

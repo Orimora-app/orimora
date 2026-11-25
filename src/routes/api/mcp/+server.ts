@@ -10,18 +10,18 @@
  */
 
 import type { RequestHandler } from '@sveltejs/kit';
-import type { DB } from '$lib/server/db';
+import type { DB } from '#lib/server/db/index.ts';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { validateApiKey } from '$lib/server/services/api-keys';
-import { isMcpEnabled } from '$lib/server/services/teams';
-import { isMcpOAuthEnabled } from '$lib/server/config';
-import { protectedResourceMetadataUrl } from '$lib/server/auth/oauth/discovery';
-import { validateOAuthAccessToken } from '$lib/server/auth/oauth/validate-token';
-import { createMcpServer } from '$lib/server/mcp/server';
-import { createInProcessBodyService } from '$lib/server/mcp/body-service';
-import { addSseHeartbeat } from '$lib/server/mcp/sse-heartbeat';
-import { logger } from '$lib/server/logger';
-import { checkRateLimit } from '$lib/server/rate-limit';
+import { validateApiKey } from '#lib/server/services/api-keys.ts';
+import { isMcpEnabled } from '#lib/server/services/teams.ts';
+import { isMcpOAuthEnabled } from '#lib/server/config.ts';
+import { protectedResourceMetadataUrl } from '#lib/server/auth/oauth/discovery.ts';
+import { validateOAuthAccessToken } from '#lib/server/auth/oauth/validate-token.ts';
+import { createMcpServer } from '#lib/server/mcp/server.ts';
+import { createInProcessBodyService } from '#lib/server/mcp/body-service.ts';
+import { addSseHeartbeat } from '#lib/server/mcp/sse-heartbeat.ts';
+import { logger } from '#lib/server/logger.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
 
 /**
  * Per-API-key rate cap on MCP HTTP requests (F-08-006; raised from 60

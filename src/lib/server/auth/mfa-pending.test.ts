@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createHmac } from 'crypto';
-import { config } from '$lib/server/config';
+import { config } from '#lib/server/config.ts';
 import { readMfaPending, signMfaPending, verifyMfaPending } from './mfa-pending';
 
 describe('MFA pending cookie (E2.5)', () => {

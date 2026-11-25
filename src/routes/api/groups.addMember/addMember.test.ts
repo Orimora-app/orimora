@@ -3,17 +3,17 @@ import { eq, and } from 'drizzle-orm';
 import * as OTPAuth from 'otpauth';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 import { createApiRequestEvent } from '../../../tests/helpers/mock-api-event';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 import {
 	groups as groupsTable,
 	groupMemberships,
 	mfaTotp,
 	users,
 	type User,
-} from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import { startEnrollment, confirmEnrollment } from '$lib/server/services/mfa';
+} from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import { startEnrollment, confirmEnrollment } from '#lib/server/services/mfa.ts';
 import { POST } from './+server';
 
 /**

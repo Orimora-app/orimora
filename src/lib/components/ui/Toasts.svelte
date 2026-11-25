@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
-	import { toast, type ToastType } from '$lib/stores/toast.svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import { toast, type ToastType } from '#lib/stores/toast.svelte.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	const TOAST_FLY_X = 64;
 	const TOAST_MOTION_MS = 200;

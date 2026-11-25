@@ -4,9 +4,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { logAuditEvent, listAuditEvents, purgeOldAuditEvents } from './audit';
-import { auditEvents } from '$lib/server/db/schema';
+import { auditEvents } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
-import { runWithRequestContext } from '$lib/server/observability/request-context';
+import { runWithRequestContext } from '#lib/server/observability/request-context.ts';
 
 describe('audit service (M-6)', () => {
 	const { getDb } = useTestTransaction();

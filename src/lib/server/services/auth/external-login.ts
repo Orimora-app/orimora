@@ -1,16 +1,16 @@
 import { eq } from 'drizzle-orm';
-import { users, type ProvisionableGroup } from '$lib/server/db/schema';
-import { findOrCreateUser } from '$lib/server/auth/magic-link';
-import { createTeamAccount, RegistrationDisabledError } from '$lib/server/auth/account-creation';
-import type { ExternalIdentity } from '$lib/server/auth/oidc-claims';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
-import { AuthzError } from '$lib/server/errors';
-import { logger } from '$lib/server/logger';
-import { normalizeEmail } from '$lib/server/utils/normalize-email';
-import { ssoDomainAllowed } from '$lib/server/utils/email-domains';
-import { ensureGroupMembership } from '$lib/server/services/system-group-membership';
-import type { DbOrTx } from '$lib/server/db';
+import { users, type ProvisionableGroup } from '#lib/server/db/schema/index.ts';
+import { findOrCreateUser } from '#lib/server/auth/magic-link.ts';
+import { createTeamAccount, RegistrationDisabledError } from '#lib/server/auth/account-creation.ts';
+import type { ExternalIdentity } from '#lib/server/auth/oidc-claims.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { userIdentityRepository } from '#lib/server/repositories/userIdentityRepository.ts';
+import { AuthzError } from '#lib/server/errors.ts';
+import { logger } from '#lib/server/logger.ts';
+import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
+import { ssoDomainAllowed } from '#lib/server/utils/email-domains.ts';
+import { ensureGroupMembership } from '#lib/server/services/system-group-membership.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 /**
  * Raised when an SSO assertion resolves to a user who already belongs to a

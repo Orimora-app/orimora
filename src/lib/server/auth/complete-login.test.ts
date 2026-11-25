@@ -8,7 +8,7 @@ import type { Cookies } from '@sveltejs/kit';
 import { completeLogin, mfaChallengePath } from './complete-login';
 import { MFA_PENDING_COOKIE, readMfaPending } from './mfa-pending';
 import { SESSION_COOKIE } from './session';
-import { sessions } from '$lib/server/db/schema';
+import { sessions } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { enrollTotp } from '../../../tests/helpers/mfa';
 

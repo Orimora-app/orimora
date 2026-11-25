@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { suspendUser, LastAdminError } from '$lib/server/services/users';
-import { OwnerProtectedError } from '$lib/server/services/member-protection';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { suspendUser, LastAdminError } from '#lib/server/services/users.ts';
+import { OwnerProtectedError } from '#lib/server/services/member-protection.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({

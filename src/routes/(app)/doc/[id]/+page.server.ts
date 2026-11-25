@@ -1,31 +1,34 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { getEditorBlockFocusHighlight, getNestedDocsPosition } from '$lib/utils/editor-preferences';
+import {
+	getEditorBlockFocusHighlight,
+	getNestedDocsPosition,
+} from '#lib/utils/editor-preferences.ts';
 import {
 	requirePageUser,
 	toServiceActor,
 	mapAppError,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { deleteDocument } from '$lib/server/services/documents';
-import { getDocumentBreadcrumb } from '$lib/server/services/document-breadcrumb';
-import { findDocument, listChildDocuments } from '$lib/server/services/document-queries';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { deleteDocument } from '#lib/server/services/documents.ts';
+import { getDocumentBreadcrumb } from '#lib/server/services/document-breadcrumb.ts';
+import { findDocument, listChildDocuments } from '#lib/server/services/document-queries.ts';
 import {
 	canReadDocument,
 	assertResourceAccess,
 	AccessDeniedError,
-} from '$lib/server/services/access-control';
-import { listDocumentTags } from '$lib/server/services/tags';
-import { isStarred } from '$lib/server/services/stars';
-import { trackDocumentView } from '$lib/server/services/views';
-import { getBacklinks } from '$lib/server/services/backlinks';
-import { userIdToColor } from '$lib/server/collaboration/hocuspocus';
+} from '#lib/server/services/access-control.ts';
+import { listDocumentTags } from '#lib/server/services/tags.ts';
+import { isStarred } from '#lib/server/services/stars.ts';
+import { trackDocumentView } from '#lib/server/services/views.ts';
+import { getBacklinks } from '#lib/server/services/backlinks.ts';
+import { userIdToColor } from '#lib/server/collaboration/hocuspocus.ts';
 import {
 	getRequiredDocStatus,
 	getRequiredDocAssignment,
-} from '$lib/server/services/required-documents';
-import { groups } from '$lib/server/db/schema';
+} from '#lib/server/services/required-documents.ts';
+import { groups } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 
 export const load: PageServerLoad = async ({ params, locals, depends, url }) => {

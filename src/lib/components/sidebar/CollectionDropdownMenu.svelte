@@ -7,7 +7,7 @@
 	 */
 	import { DropdownMenu } from 'bits-ui';
 	import type { Snippet } from 'svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import {
 		buildCollectionMenuItems,
 		type CollectionMenuActions,

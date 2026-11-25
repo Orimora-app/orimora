@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
-import { webauthnCredentials } from '$lib/server/db/schema';
+import { webauthnCredentials } from '#lib/server/db/schema/index.ts';
 import { deletePasskey, renamePasskey } from './webauthn';
 
 /**

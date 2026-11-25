@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages.js';
-	import { apiPost } from '$lib/utils/api';
+	import { m } from '#lib/paraglide/messages.js';
+	import { apiPost } from '#lib/utils/api.ts';
 
 	interface Props {
 		/** Render gate — false renders nothing (lets the parent stay a one-liner). */

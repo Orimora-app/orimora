@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import type { PageData } from './$types';
-	import type { AiProvider } from '$lib/server/db/schema/llm-configs';
-	import * as m from '$lib/paraglide/messages.js';
-	import ImageConfigsSection from '$lib/components/settings/ImageConfigsSection.svelte';
+	import type { AiProvider } from '#lib/server/db/schema/llm-configs.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import ImageConfigsSection from '#lib/components/settings/ImageConfigsSection.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -296,7 +296,7 @@
 				return;
 			}
 			resetAddForm();
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			addError = m.settings_ai_error_network();
 		} finally {
@@ -364,7 +364,7 @@
 					err?.message ?? m.settings_ai_error_http({ status: String(res.status) });
 				return;
 			}
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			actionError[id] = m.settings_ai_error_network();
 		}
@@ -390,7 +390,7 @@
 					err?.message ?? m.settings_ai_error_http({ status: String(res.status) });
 				return;
 			}
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			actionError[id] = m.settings_ai_error_network();
 		} finally {

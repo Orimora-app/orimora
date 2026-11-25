@@ -1,7 +1,7 @@
 import { vi, describe, it, expect, beforeAll } from 'vitest';
 
 const { mockStore } = vi.hoisted(() => ({ mockStore: new Map<string, Buffer>() }));
-vi.mock('$lib/server/services/storage', () => ({
+vi.mock('#lib/server/services/storage/index.ts', () => ({
 	getStorage: () => ({
 		put: async (key: string, bytes: Buffer) => {
 			mockStore.set(key, bytes);
@@ -18,7 +18,7 @@ import { eq } from 'drizzle-orm';
 import { setTeamLogo, removeTeamLogo } from './team-logos';
 import { getTeamPreferences } from './teams';
 import { useTestTransaction, seedTestTeam } from '../../../tests/helpers/db';
-import { teams } from '$lib/server/db/schema';
+import { teams } from '#lib/server/db/schema/index.ts';
 
 const PNG_1x1 = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC',

@@ -98,7 +98,7 @@
 <script lang="ts">
 	import { Popover } from 'bits-ui';
 	import type { Snippet } from 'svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		/** Selected emoji (empty string = none). Bindable. */

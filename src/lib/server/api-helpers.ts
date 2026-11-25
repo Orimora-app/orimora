@@ -1,21 +1,21 @@
-import { json, error, redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
-import type { SessionUser } from '$lib/server/auth/session';
-import { actorCan, toCapabilityUser, type CapabilityUser } from '$lib/server/policies/index';
-import type { Capability } from '$lib/server/policies/capabilities';
-import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
-import type { ApiKeyScope } from '$lib/server/db/schema';
+import type { SessionUser } from '#lib/server/auth/session.ts';
+import { actorCan, toCapabilityUser, type CapabilityUser } from '#lib/server/policies/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import { hasScope, type ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import type { ApiKeyScope } from '#lib/server/db/schema/index.ts';
 import {
 	AccessDeniedError,
 	serviceActorForApiKey,
 	type ServiceActor,
-} from '$lib/server/services/access-control';
-import { AppError, InfrastructureError } from '$lib/server/errors';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { logAuditEvent } from '$lib/server/services/audit';
-import type { AuditOutcome, AuditSeverity } from '$lib/server/db/schema';
-import type { AuditAction } from '$lib/server/services/audit-actions';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/services/access-control.ts';
+import { AppError, InfrastructureError } from '#lib/server/errors.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import type { AuditOutcome, AuditSeverity } from '#lib/server/db/schema/index.ts';
+import type { AuditAction } from '#lib/server/services/audit-actions.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { ZodType } from 'zod';
 
 type AuthenticatedUser = SessionUser & { teamId: string };
@@ -359,10 +359,13 @@ export function buildGamificationMeta(award: {
 }
 
 export const ok = (data: unknown, status = 200, meta?: ApiMeta) =>
-	json({ ok: true, data, ...(meta && Object.keys(meta).length > 0 ? { meta } : {}) }, { status });
+	Response.json(
+		{ ok: true, data, ...(meta && Object.keys(meta).length > 0 ? { meta } : {}) },
+		{ status }
+	);
 
 export const fail = (message: string, status = 400, details?: Record<string, unknown>) =>
-	json({ ok: false, error: message, ...(details ? { details } : {}) }, { status });
+	Response.json({ ok: false, error: message, ...(details ? { details } : {}) }, { status });
 
 /**
  * Validates URL search params against a Zod schema.

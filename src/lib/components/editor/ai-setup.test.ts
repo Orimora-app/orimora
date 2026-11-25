@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	ai_setup_title: () => 'title',
 	ai_setup_desc: () => 'desc',
 	ai_setup_desc_member: () => 'ask an admin',

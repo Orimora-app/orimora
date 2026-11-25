@@ -9,13 +9,13 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { POST as convertToTemplate } from './documents.convertToTemplate/+server';
-import { createDocument } from '$lib/server/services/documents';
-import { createCollection } from '$lib/server/services/collections';
-import { documents } from '$lib/server/db/schema';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
 import { createApiRequestEvent } from '../../tests/helpers/mock-api-event';
-import type { User } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { User } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 describe('documents.convertToTemplate route — trashed docs (P0-5)', () => {
 	const { getDb } = useTestTransaction();

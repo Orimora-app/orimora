@@ -148,7 +148,7 @@ oxlint (keine Errors), Prettier, TypeScript kompiliert (`strict: true`), betroff
 - **Alle** Unit + Integration Tests grün
 - Coverage-Gate grün: erzwungen wird ein **Baseline-Ratchet** (aktueller Floor in
   `vitest.config.ts`, Quelle der Wahrheit), der pro Quality-Sprint um ≥2pp Richtung
-  Ziel **≥80 % `$lib/server/` · ≥60 % `$lib/`** klettert. Der Floor darf bei Merge
+  Ziel **≥80 % `#lib/server/` · ≥60 % `#lib/`** klettert. Der Floor darf bei Merge
   nie sinken (jede Datei, die ihn unterschreitet, blockt CI). Die 80/60 sind das
   **Ziel**, nicht der heute erzwungene Wert — siehe `TODO(coverage)` in der Config.
 - `yarn audit:check` grün — keine unbewerteten `moderate`+-Advisories (bewertete Ausnahmen mit
@@ -297,7 +297,7 @@ Alle nutzersichtbaren Texte sind i18n — EN + DE. Quelle der Wahrheit: `src/lib
 kompiliert nach `src/lib/paraglide/` (generiert — **nie** von Hand editieren).
 
 - **Keine hardcodierten UI-Strings.** Jeder sichtbare Text läuft über eine Message:
-  `import * as m from '$lib/paraglide/messages'` → `m.error_go_home()`,
+  `import * as m from '#lib/paraglide/messages'` → `m.error_go_home()`,
   parametrisiert `m.error_page_title({ code })`.
 - **Message-Keys:** sprechend, `snake_case`, nach Feature gruppiert (`error_*`, `settings_*`).
   Neuer Text → Key in **`messages/en.json` und `messages/de.json`** (beide Sprachen
@@ -313,8 +313,8 @@ kompiliert nach `src/lib/paraglide/` (generiert — **nie** von Hand editieren).
 
 ## Logging & Observability (Kurzfassung — Details: `observability/CLAUDE.md`)
 
-Kein `console.*` in Produktionscode → `logger` aus `$lib/server/logger` (bzw. isomorph
-`$lib/logger`), strukturiert mit Context-Objekt, `Error` als `error`-Feld (nicht in den
+Kein `console.*` in Produktionscode → `logger` aus `#lib/server/logger.ts` (bzw. isomorph
+`#lib/logger`), strukturiert mit Context-Objekt, `Error` als `error`-Feld (nicht in den
 String). `correlationId` hängt der Server-Logger automatisch an. Metriken nur über die Helper
 in `observability/metrics.ts` (keine hoch-kardinalen Labels). Unerwartete Fehler über den
 Error-Tracker (`getErrorTracker().capture`), der vor Versand scrubbt.
@@ -339,7 +339,7 @@ Error-Tracker (`getErrorTracker().capture`), der vor Versand scrubbt.
 - **Benennung:** `camelCase` (Vars/Funktionen), `PascalCase` (Typen/Komponenten),
   `SCREAMING_SNAKE_CASE` (Konstanten), Dateien `camelCase.ts` / `PascalCase.svelte`,
   Ordner `kebab-case`.
-- **Imports:** absolute via `$lib/`-Alias · kein Barrel-Export für interne Module · `import type`.
+- **Imports:** absolute via `#lib/`-Alias mit Dateiendung (`#lib/server/config.ts`) · kein Barrel-Export für interne Module · `import type`.
 - **Kein toter Code:** keine auskommentierten Blöcke, keine unbenutzten Imports, keine Magic Numbers.
 
 ---
@@ -418,13 +418,13 @@ nur auf Desktop getestet wurde.
   Idempotenz, Grenzwerte.
 - **Mocking:** DB via `pg-mem` oder Test-DB mit Rollback · Redis `ioredis-mock` · HTTP
   `vi.fn()`/`msw`. **Keine** internen Implementation-Details mocken.
-- **Coverage:** Ziel `$lib/server/` ≥80 % · `$lib/` ≥60 %. Heute erzwungen wird ein
+- **Coverage:** Ziel `#lib/server/` ≥80 % · `#lib/` ≥60 %. Heute erzwungen wird ein
   **Baseline-Ratchet** (realer Floor in `vitest.config.ts`), der pro Sprint +≥2pp
   Richtung Ziel klettert und bei Merge nie sinken darf. Aus der Messung ausgenommen:
   generierte Paraglide-Kataloge, `.svelte` (E2E), `src/server.ts`/`hooks.client.ts`,
   der MCP-Server (eigene Integration-Suite). `src/routes/**` sind dünn (ADR 0003) und
   bleiben ausgenommen; `hooks.server.ts` wird seit TA-02 **mitgemessen**.
-- **Wann:** neue Funktion in `$lib/server/` → Unit sofort · neuer API-Endpunkt →
+- **Wann:** neue Funktion in `#lib/server/` → Unit sofort · neuer API-Endpunkt →
   Integration sofort · E2E pro Phase · Bugfix = erst Failing Test, dann Fix (TDD) ·
   Refactoring = bestehende Tests bleiben grün.
 - **Isolation:** Tests unabhängig, DB-Tests Transaktion+Rollback, keine Reihenfolge-

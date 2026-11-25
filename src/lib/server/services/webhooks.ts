@@ -1,13 +1,13 @@
 import { createHmac, randomBytes, randomUUID } from 'crypto';
 import { and, eq, isNull } from 'drizzle-orm';
-import { webhooks, type WebhookEvent } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
-import { config } from '$lib/server/config';
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { validateWebhookUrl, SsrfError } from '$lib/server/utils/ssrf';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
+import { webhooks, type WebhookEvent } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { config } from '#lib/server/config.ts';
+import { encrypt, decrypt } from '#lib/server/crypto.ts';
+import { validateWebhookUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
 export interface CreateWebhookInput {
 	name: string;
 	url: string;
@@ -463,7 +463,7 @@ export async function dispatchWebhookEvent(
 	if (subscribed.length === 0) return;
 
 	// Import queue to avoid circular deps
-	const { queueWebhookDelivery } = await import('$lib/server/queues');
+	const { queueWebhookDelivery } = await import('#lib/server/queues/index.ts');
 	await Promise.all(
 		subscribed.map(async (wh) => {
 			try {
@@ -528,7 +528,7 @@ export function dispatchDebouncedDocumentUpdate(
 				.from(webhooks)
 				.where(and(eq(webhooks.teamId, teamId), eq(webhooks.enabled, true)));
 
-			const { queueDebouncedDocumentUpdate } = await import('$lib/server/queues');
+			const { queueDebouncedDocumentUpdate } = await import('#lib/server/queues/index.ts');
 
 			await Promise.all(
 				subscribed

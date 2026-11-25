@@ -1,7 +1,10 @@
 import { z } from 'zod';
-import { SsrfError } from '$lib/server/utils/ssrf';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
-import { isSharedTenantIssuer, SHARED_TENANT_ISSUER_MESSAGE } from '$lib/server/utils/oidc-issuer';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
+import {
+	isSharedTenantIssuer,
+	SHARED_TENANT_ISSUER_MESSAGE,
+} from '#lib/server/utils/oidc-issuer.ts';
 
 const discoverySchema = z.object({
 	authorization_endpoint: z.string().url(),

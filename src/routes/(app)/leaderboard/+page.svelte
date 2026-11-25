@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import XpBar from '$lib/components/gamification/XpBar.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import XpBar from '#lib/components/gamification/XpBar.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

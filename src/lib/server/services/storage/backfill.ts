@@ -1,4 +1,4 @@
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import type { StorageAdapter } from './types';
 
 const EXT_CONTENT_TYPE: Record<string, string> = {

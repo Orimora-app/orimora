@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { runWithRequestContext, getCorrelationId } from './request-context';
 // Importing the server logger wires the ambient correlation-id provider (E4.3).
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 describe('request context + correlation-id logging (E4.3)', () => {
 	it('binds and reads the correlation id within the async scope', () => {

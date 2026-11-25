@@ -1,21 +1,24 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail, toServiceActor, mapAppError } from '$lib/server/api-helpers';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { documents } from '$lib/server/db/schema';
+import { requireUser, ok, fail, toServiceActor, mapAppError } from '#lib/server/api-helpers.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
-import { hasScope } from '$lib/server/services/api-keys';
-import { serviceActorForApiKey, assertResourceAccess } from '$lib/server/services/access-control';
+import { hasScope } from '#lib/server/services/api-keys.ts';
+import {
+	serviceActorForApiKey,
+	assertResourceAccess,
+} from '#lib/server/services/access-control.ts';
 import {
 	loadAccessMap,
 	resolveDocumentAccess,
 	canWrite,
-} from '$lib/server/services/api-key-access';
-import { QuotaExceededError } from '$lib/server/services/storage-quota';
+} from '#lib/server/services/api-key-access.ts';
+import { QuotaExceededError } from '#lib/server/services/storage-quota.ts';
 import {
 	storeImageAttachment,
 	AttachmentValidationError,
 	MAX_IMAGE_SIZE_BYTES,
-} from '$lib/server/services/attachments';
+} from '#lib/server/services/attachments.ts';
 
 /** SvelteKit needs this to accept multipart bodies up to our limit. */
 export const config = { bodySizeLimit: 12 * 1024 * 1024 };

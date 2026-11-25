@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CreateDocumentSchema } from '$lib/server/schemas/documents';
+import { CreateDocumentSchema } from '#lib/server/schemas/documents.ts';
 
 describe('CreateDocumentSchema', () => {
 	describe('collectionId', () => {

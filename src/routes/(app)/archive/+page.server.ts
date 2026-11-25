@@ -1,14 +1,14 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { unarchiveDocument } from '$lib/server/services/documents';
-import { listArchivedDocuments } from '$lib/server/services/document-queries';
-import { can } from '$lib/server/policies';
+import { unarchiveDocument } from '#lib/server/services/documents.ts';
+import { listArchivedDocuments } from '#lib/server/services/document-queries.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	capabilityUserFromLocals,
 	requirePageUser,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
+} from '#lib/server/api-helpers.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requirePageUser(locals, url);

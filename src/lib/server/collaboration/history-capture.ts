@@ -15,14 +15,14 @@
  */
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Doc as YDoc } from 'yjs';
-import type { DbOrTx } from '$lib/server/db';
-import { documents } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
 import {
 	appendDocumentUpdate,
 	getLoggedStateVector,
 	maybeCreateSnapshot,
-} from '$lib/server/services/document-history';
+} from '#lib/server/services/document-history.ts';
 
 /** The slice of the Hocuspocus connection context we use for attribution. */
 type CaptureContext = { user?: { id?: string | null } } | undefined;

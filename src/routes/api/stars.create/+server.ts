@@ -1,10 +1,16 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail, buildGamificationMeta } from '$lib/server/api-helpers';
-import { createStar } from '$lib/server/services/stars';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+import {
+	requireAuth,
+	parseBody,
+	ok,
+	fail,
+	buildGamificationMeta,
+} from '#lib/server/api-helpers.ts';
+import { createStar } from '#lib/server/services/stars.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
 
 const Schema = z.object({ documentId: z.string().uuid() });
 

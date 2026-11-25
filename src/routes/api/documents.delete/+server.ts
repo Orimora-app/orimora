@@ -7,12 +7,12 @@ import {
 	toServiceActor,
 	mapAppError,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { DeleteDocumentSchema } from '$lib/server/schemas/documents';
-import { deleteDocument } from '$lib/server/services/documents';
-import { findDocument } from '$lib/server/services/document-queries';
-import { buildDocumentModel } from '$lib/server/services/webhooks';
-import { bus } from '$lib/server/event-bus';
+} from '#lib/server/api-helpers.ts';
+import { DeleteDocumentSchema } from '#lib/server/schemas/documents.ts';
+import { deleteDocument } from '#lib/server/services/documents.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { buildDocumentModel } from '#lib/server/services/webhooks.ts';
+import { bus } from '#lib/server/event-bus.ts';
 
 export const POST: RequestHandler = async (event) => {
 	// ADR 0003 § 7 — `deleteDocument` enforces capability + ACL + the

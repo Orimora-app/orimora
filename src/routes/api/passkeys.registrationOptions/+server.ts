@@ -1,12 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok, fail } from '$lib/server/api-helpers';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { generatePasskeyRegistrationOptions } from '$lib/server/services/webauthn';
+import { requireAuth, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { generatePasskeyRegistrationOptions } from '#lib/server/services/webauthn.ts';
 import {
 	setChallenge,
 	WebAuthnStoreUnavailable,
-} from '$lib/server/services/webauthn-challenge-store';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/services/webauthn-challenge-store.ts';
+import { logger } from '#lib/server/logger.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);

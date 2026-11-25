@@ -1,11 +1,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import * as OTPAuth from 'otpauth';
-import { mfaTotp, mfaBackupCodes, users } from '$lib/server/db/schema';
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import { DomainError } from '$lib/server/errors';
-import type { DbOrTx as Db } from '$lib/server/db';
+import { mfaTotp, mfaBackupCodes, users } from '#lib/server/db/schema/index.ts';
+import { encrypt, decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import { DomainError } from '#lib/server/errors.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 
 /**
  * TOTP multi-factor auth service (E2.5).

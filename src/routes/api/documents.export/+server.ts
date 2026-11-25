@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, parseQuery } from '$lib/server/api-helpers';
-import { findDocument } from '$lib/server/services/document-queries';
-import { canReadDocument } from '$lib/server/services/access-control';
-import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
+import { requireAuth, parseQuery } from '#lib/server/api-helpers.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { canReadDocument } from '#lib/server/services/access-control.ts';
+import { tiptapJsonToMarkdown } from '#lib/utils/markdown.ts';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import JSZip from 'jszip';
@@ -10,7 +10,7 @@ import {
 	collectLocalImageSrcs,
 	packImagesIntoZip,
 	relativeImagePath,
-} from '$lib/server/services/attachment-export';
+} from '#lib/server/services/attachment-export.ts';
 
 const querySchema = z.object({
 	id: z.string().uuid(),

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { mfaTotp, webauthnCredentials, teams } from '$lib/server/db/schema';
+import { mfaTotp, webauthnCredentials, teams } from '#lib/server/db/schema/index.ts';
 import {
 	signStepUp,
 	verifyStepUp,

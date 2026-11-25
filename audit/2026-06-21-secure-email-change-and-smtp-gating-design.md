@@ -156,7 +156,7 @@ Request→Confirm, Session-Rotation bei Identitätswechsel.
 - **F. SMTP** — `isSmtpConfigured()`, `verifySmtpConnection()`, Client-Flag, breites Gating, Admin-Test.
 - **G. Recovery-UI** — System-Admin „E-Mail setzen" (Step-Up + Audit).
 - **H. Tests** — Service-Unit (nur-alt / nur-neu / beide / Replay / Expiry / Konflikt / falscher Token /
-  Recovery-Override), Route-Integration, ein E2E Happy-Path. Coverage `$lib/server/` ≥80 %.
+  Recovery-Override), Route-Integration, ein E2E Happy-Path. Coverage `#lib/server/` ≥80 %.
 - **I. Verifikation** — typecheck/lint/test, svelte-check, i18n-Check.
 
 **Reihenfolge:** A → B → C/D → E/F → G → H. Migration als sauberer Schnitt (Expand-Contract nicht

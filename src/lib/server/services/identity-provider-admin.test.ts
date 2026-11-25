@@ -16,8 +16,8 @@ import {
 } from './identity-providers';
 import { IdentityProviderError } from './identity-provider-validation';
 import { AccessDeniedError, type ServiceActor } from './access-control';
-import { auditEvents, userIdentities } from '$lib/server/db/schema';
-import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
+import { auditEvents, userIdentities } from '#lib/server/db/schema/index.ts';
+import { userIdentityRepository } from '#lib/server/repositories/userIdentityRepository.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 
 const OIDC: OidcProviderConfig = {

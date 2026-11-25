@@ -5,7 +5,7 @@ import { canReadAttachment } from './access-control';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { createApiKey } from './api-keys';
-import { apiKeyCollectionScopes, documents } from '$lib/server/db/schema';
+import { apiKeyCollectionScopes, documents } from '#lib/server/db/schema/index.ts';
 import type { ValidatedApiKey } from './api-keys';
 
 /**

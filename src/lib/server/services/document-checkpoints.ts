@@ -15,9 +15,9 @@
  */
 import { and, desc, eq } from 'drizzle-orm';
 import type { Server } from '@hocuspocus/server';
-import { documentCheckpoints, type DocumentCheckpoint } from '$lib/server/db/schema';
-import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
-import { AuthzError, DomainError } from '$lib/server/errors';
+import { documentCheckpoints, type DocumentCheckpoint } from '#lib/server/db/schema/index.ts';
+import { firstRowOrThrow, type DbOrTx } from '#lib/server/db/index.ts';
+import { AuthzError, DomainError } from '#lib/server/errors.ts';
 import {
 	assertResourceAccess,
 	assertDocumentReadableById,
@@ -25,8 +25,11 @@ import {
 	type ServiceActor,
 } from './access-control';
 import { maxUpdateSeq, reconstructDocumentAt } from './document-history';
-import { replaceDocumentBody, type DocJson } from '$lib/server/collaboration/document-body-service';
-import type { ProjectedBody } from '$lib/server/collaboration/body-projection';
+import {
+	replaceDocumentBody,
+	type DocJson,
+} from '#lib/server/collaboration/document-body-service.ts';
+import type { ProjectedBody } from '#lib/server/collaboration/body-projection.ts';
 
 /** Per-call options (test-injected collaboration server, like the Port). */
 export interface RestoreOptions {

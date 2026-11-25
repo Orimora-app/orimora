@@ -6,8 +6,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { resolveThread, unresolveThread } from '$lib/server/services/comments';
+} from '#lib/server/api-helpers.ts';
+import { resolveThread, unresolveThread } from '#lib/server/services/comments.ts';
 import { z } from 'zod';
 
 const schema = z.object({

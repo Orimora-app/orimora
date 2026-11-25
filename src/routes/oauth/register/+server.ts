@@ -1,13 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
-import { config, isMcpOAuthEnabled, oauthIssuer } from '$lib/server/config';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { pseudonymiseIpForLogs } from '$lib/server/auth/log-pii';
+
+import { config, isMcpOAuthEnabled, oauthIssuer } from '#lib/server/config.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { pseudonymiseIpForLogs } from '#lib/server/auth/log-pii.ts';
 import {
 	registerClient,
 	ClientRegistrationError,
-} from '$lib/server/auth/oauth/client-registration';
+} from '#lib/server/auth/oauth/client-registration.ts';
 
 /**
  * POST /oauth/register — Dynamic Client Registration (RFC 7591).
@@ -20,7 +20,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export const POST: RequestHandler = async (event) => {
 	if (!isMcpOAuthEnabled()) {
-		return json({ error: 'oauth_disabled' }, { status: 404, headers: NO_STORE });
+		return Response.json({ error: 'oauth_disabled' }, { status: 404, headers: NO_STORE });
 	}
 
 	const ipRaw = event.getClientAddress();
@@ -32,7 +32,7 @@ export const POST: RequestHandler = async (event) => {
 	});
 	if (!allowed) {
 		logger.warn('oauth.register_rate_limited', { ip });
-		return json(
+		return Response.json(
 			{
 				error: 'temporarily_unavailable',
 				error_description: 'registration rate limit reached',
@@ -45,13 +45,13 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		body = await event.request.json();
 	} catch {
-		return json(
+		return Response.json(
 			{ error: 'invalid_client_metadata', error_description: 'request body must be JSON' },
 			{ status: 400, headers: NO_STORE }
 		);
 	}
 	if (typeof body !== 'object' || body === null) {
-		return json(
+		return Response.json(
 			{
 				error: 'invalid_client_metadata',
 				error_description: 'request body must be a JSON object',
@@ -79,7 +79,7 @@ export const POST: RequestHandler = async (event) => {
 		});
 
 		// RFC 7591 §3.2.1 success response.
-		return json(
+		return Response.json(
 			{
 				client_id: client.clientId,
 				client_id_issued_at: Math.floor(client.createdAt.getTime() / 1000),
@@ -95,7 +95,7 @@ export const POST: RequestHandler = async (event) => {
 		);
 	} catch (err) {
 		if (err instanceof ClientRegistrationError) {
-			return json(
+			return Response.json(
 				{ error: err.code, error_description: err.message },
 				{ status: 400, headers: NO_STORE }
 			);
@@ -103,7 +103,7 @@ export const POST: RequestHandler = async (event) => {
 		logger.error('oauth.register_failed', {
 			error: err instanceof Error ? err.message : String(err),
 		});
-		return json(
+		return Response.json(
 			{ error: 'invalid_client_metadata', error_description: 'registration failed' },
 			{ status: 400, headers: NO_STORE }
 		);

@@ -2,13 +2,13 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { and, eq } from 'drizzle-orm';
-import { attachments, documents } from '$lib/server/db/schema';
+import { attachments, documents } from '#lib/server/db/schema/index.ts';
 import {
 	canReadAttachment,
 	type AttachmentDocumentTarget,
-} from '$lib/server/services/access-control';
-import { getStorage } from '$lib/server/services/storage';
-import { config } from '$lib/server/config';
+} from '#lib/server/services/access-control.ts';
+import { getStorage } from '#lib/server/services/storage/index.ts';
+import { config } from '#lib/server/config.ts';
 
 const ATTACHMENTS_DIR = join(process.cwd(), 'uploads', 'attachments');
 

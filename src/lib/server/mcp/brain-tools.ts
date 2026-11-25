@@ -17,32 +17,32 @@
  *     stay consistent with the regular write path.
  */
 import { and, eq, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import type { ValidatedApiKey } from '$lib/server/services/api-keys';
-import { hasScope } from '$lib/server/services/api-keys';
-import { documents } from '$lib/server/db/schema';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import type { ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
 import {
 	DOCUMENT_IS_COLLABORATIVE,
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
-} from '$lib/server/collaboration/collab-state';
-import type { McpBodyService } from '$lib/server/mcp/body-service';
-import { createDocument } from '$lib/server/services/documents';
-import { listDocuments } from '$lib/server/services/document-queries';
-import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
+} from '#lib/server/collaboration/collab-state.ts';
+import type { McpBodyService } from '#lib/server/mcp/body-service.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { listDocuments } from '#lib/server/services/document-queries.ts';
+import { dispatchDocumentUpdatedForActor } from '#lib/server/services/notify.ts';
 import {
 	emitDocumentCreated,
 	emitDocumentContentUpdated,
-} from '$lib/server/services/document-events';
-import type { ServiceActor } from '$lib/server/services/access-control';
-import { getBrainCollections } from '$lib/server/services/teams';
+} from '#lib/server/services/document-events.ts';
+import type { ServiceActor } from '#lib/server/services/access-control.ts';
+import { getBrainCollections } from '#lib/server/services/teams.ts';
 import {
 	type AccessMap,
 	resolveCollectionAccess,
 	canRead,
 	canWrite,
 	filterDocuments,
-} from '$lib/server/services/api-key-access';
-import { markdownToTiptapJson, tiptapJsonToPlainText } from '$lib/utils/markdown';
+} from '#lib/server/services/api-key-access.ts';
+import { markdownToTiptapJson, tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 export interface BrainToolCtx {
 	db: DbOrTx;

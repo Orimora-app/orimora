@@ -1,8 +1,8 @@
 import type { PageServerLoad, Actions } from './$types';
 import { error, redirect } from '@sveltejs/kit';
-import { isMcpOAuthEnabled } from '$lib/server/config';
-import { isMcpEnabled, getTeam } from '$lib/server/services/teams';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { isMcpOAuthEnabled } from '#lib/server/config.ts';
+import { isMcpEnabled, getTeam } from '#lib/server/services/teams.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import {
 	validateAuthorizeRequest,
 	hasValidConsent,
@@ -12,7 +12,7 @@ import {
 	AuthorizeError,
 	InvalidClientError,
 	type AuthorizeRequest,
-} from '$lib/server/auth/oauth/authorize';
+} from '#lib/server/auth/oauth/authorize.ts';
 
 /**
  * /oauth/authorize — Authorization endpoint with a consent screen.
@@ -124,7 +124,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		});
 		// Direct redirect is fine HERE: this is a GET navigation (skipped
 		// consent), not a form submission — `form-action` does not apply.
-		redirect(302, buildSuccessRedirect(validated.redirectUri, code, validated.state));
+		// External by nature: the client's registered redirect URI, and no other origin.
+		redirect(302, buildSuccessRedirect(validated.redirectUri, code, validated.state), {
+			external: [new URL(validated.redirectUri).origin],
+		});
 	}
 
 	const team = await getTeam(locals.db, teamId);

@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { listGroupMembers, findGroup } from '$lib/server/services/groups';
-import { getGroupCapabilities } from '$lib/server/services/capabilities';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { listGroupMembers, findGroup } from '#lib/server/services/groups.ts';
+import { getGroupCapabilities } from '#lib/server/services/capabilities.ts';
 import { z } from 'zod';
 
 const schema = z.object({ groupId: z.string().uuid() });

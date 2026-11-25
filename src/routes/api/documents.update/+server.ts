@@ -7,25 +7,25 @@ import {
 	buildGamificationMeta,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { UpdateDocumentSchema } from '$lib/server/schemas/documents';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { UpdateDocumentSchema } from '#lib/server/schemas/documents.ts';
 import {
 	saveDocumentContent,
 	renameDocument,
 	updateDocument,
-} from '$lib/server/services/documents';
-import { findDocument } from '$lib/server/services/document-queries';
-import { notify, dispatchDocumentUpdatedNotifications } from '$lib/server/services/notify';
-import { listDocumentReaderIds } from '$lib/server/services/access-control';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
+} from '#lib/server/services/documents.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { notify, dispatchDocumentUpdatedNotifications } from '#lib/server/services/notify.ts';
+import { listDocumentReaderIds } from '#lib/server/services/access-control.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
 import {
 	GAMIFICATION_ACTIONS,
 	resolveDocumentUpdateAction,
 	type GamificationAction,
-} from '$lib/server/gamification/actions';
-import { emitDocumentContentUpdated } from '$lib/server/services/document-events';
-import { resolveNewMentions } from '$lib/server/services/mentions';
+} from '#lib/server/gamification/actions.ts';
+import { emitDocumentContentUpdated } from '#lib/server/services/document-events.ts';
+import { resolveNewMentions } from '#lib/server/services/mentions.ts';
 
 export const POST: RequestHandler = async (event) => {
 	// Document content/title/fullWidth mutations need the same write capability

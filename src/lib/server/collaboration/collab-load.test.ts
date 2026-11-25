@@ -4,7 +4,7 @@ import { CollabLoadError, loadCollabInitialState } from './collab-load';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
 import { documents, yjsDocuments } from '../db/schema';
-import { COLLAB_LOAD_FAILED_REASON } from '$lib/shared/collab-reasons';
+import { COLLAB_LOAD_FAILED_REASON } from '#lib/shared/collab-reasons.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 
 /** Minimal TipTap/ProseMirror doc usable as `documents.content`. */

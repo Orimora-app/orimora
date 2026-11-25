@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
-	import CollabLoadCheck from '$lib/components/settings/CollabLoadCheck.svelte';
+	import CollabLoadCheck from '#lib/components/settings/CollabLoadCheck.svelte';
 
 	let { data }: { data: PageData } = $props();
 

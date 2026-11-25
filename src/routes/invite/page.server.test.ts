@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 
-vi.mock('$lib/server/services/notify', () => ({
+vi.mock('#lib/server/services/notify.ts', () => ({
 	notify: vi.fn(async () => {}),
 	notifyMany: vi.fn(async () => {}),
 }));
@@ -13,11 +13,11 @@ vi.mock('$lib/server/services/notify', () => ({
 import { actions } from './+page.server';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../tests/helpers/db';
 import { enrollTotp } from '../../tests/helpers/mfa';
-import { sessions, users } from '$lib/server/db/schema';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { createInvitation } from '$lib/server/services/invitations';
-import { MFA_PENDING_COOKIE, readMfaPending } from '$lib/server/auth/mfa-pending';
-import { SESSION_COOKIE } from '$lib/server/auth/session';
+import { sessions, users } from '#lib/server/db/schema/index.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { createInvitation } from '#lib/server/services/invitations.ts';
+import { MFA_PENDING_COOKIE, readMfaPending } from '#lib/server/auth/mfa-pending.ts';
+import { SESSION_COOKIE } from '#lib/server/auth/session.ts';
 
 describe('/invite accept', () => {
 	const { getDb } = useTestTransaction();

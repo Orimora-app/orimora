@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
-import { getStorage } from '$lib/server/services/storage';
-import { config } from '$lib/server/config';
+import { getStorage } from '#lib/server/services/storage/index.ts';
+import { config } from '#lib/server/config.ts';
 
 const LOGOS_DIR = join(process.cwd(), 'uploads', 'logos');
 

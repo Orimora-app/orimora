@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { setApiKeyRestrictedMode } from '$lib/server/services/api-keys';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { setApiKeyRestrictedMode } from '#lib/server/services/api-keys.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const Schema = z.object({
 	keyId: z.string().uuid(),

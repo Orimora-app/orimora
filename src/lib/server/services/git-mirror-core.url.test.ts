@@ -10,12 +10,13 @@
  * (no real DNS) and assert the allow-list + SSRF integration.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
+import { assertSafeOutboundUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
 import { validateGitRepoUrl, GitMirrorError } from './git-mirror-core';
 
-vi.mock('$lib/server/utils/ssrf', async () => {
-	const actual =
-		await vi.importActual<typeof import('$lib/server/utils/ssrf')>('$lib/server/utils/ssrf');
+vi.mock('#lib/server/utils/ssrf.ts', async () => {
+	const actual = await vi.importActual<typeof import('#lib/server/utils/ssrf.ts')>(
+		'#lib/server/utils/ssrf.ts'
+	);
 	return {
 		...actual,
 		assertSafeOutboundUrl: vi.fn().mockResolvedValue(new URL('https://github.com/o/r')),

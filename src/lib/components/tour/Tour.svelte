@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { m } from '$lib/paraglide/messages.js';
-	import { tour } from '$lib/stores/tour.svelte';
-	import { apiPost } from '$lib/utils/api';
+	import { m } from '#lib/paraglide/messages.js';
+	import { tour } from '#lib/stores/tour.svelte.ts';
+	import { apiPost } from '#lib/utils/api.ts';
 	import { TOUR_STEPS } from './tour-steps';
 	import { placeTourCard, visibleBox, type Box, type TourPlacement } from './tour-placement';
 
@@ -49,7 +49,7 @@
 	async function markSeen() {
 		try {
 			const res = await apiPost('/api/users.preferences', { tourSeen: true });
-			if (res.ok && page.url.pathname === '/home') await invalidateAll();
+			if (res.ok && page.url.pathname === '/home') await refreshAll();
 		} catch {
 			// Offline or a failed write: the setup step stays open and the tour
 			// is simply offered again.

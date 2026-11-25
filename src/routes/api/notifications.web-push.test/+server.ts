@@ -1,7 +1,7 @@
 import { error, type RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok } from '$lib/server/api-helpers';
-import { isWebPushConfigured, config } from '$lib/server/config';
-import { sendPush, countSubscriptions } from '$lib/server/services/web-push';
+import { requireAuth, ok } from '#lib/server/api-helpers.ts';
+import { isWebPushConfigured, config } from '#lib/server/config.ts';
+import { sendPush, countSubscriptions } from '#lib/server/services/web-push.ts';
 
 /**
  * Sends a synthetic push to all of the current user's registered browsers.
@@ -10,7 +10,7 @@ import { sendPush, countSubscriptions } from '$lib/server/services/web-push';
  */
 export const POST: RequestHandler = async (event) => {
 	if (!isWebPushConfigured()) {
-		throw error(503, { message: 'Web Push is not configured on this server' });
+		throw error(503, 'Web Push is not configured on this server');
 	}
 
 	const { user } = requireAuth(event);

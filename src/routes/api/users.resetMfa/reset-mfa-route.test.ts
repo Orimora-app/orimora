@@ -10,17 +10,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { eq } from 'drizzle-orm';
 
-vi.mock('$lib/server/queues', () => ({ queueEmail: vi.fn(async () => {}) }));
+vi.mock('#lib/server/queues/index.ts', () => ({ queueEmail: vi.fn(async () => {}) }));
 
 import { POST } from './+server';
-import { queueEmail } from '$lib/server/queues';
+import { queueEmail } from '#lib/server/queues/index.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { mfaTotp, teams, users, webauthnCredentials } from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import { confirmEnrollment, isMfaEnabled, startEnrollment } from '$lib/server/services/mfa';
-import { STEP_UP_COOKIE, signStepUp } from '$lib/server/auth/step-up';
-import type { Capability } from '$lib/server/policies/capabilities';
+import { mfaTotp, teams, users, webauthnCredentials } from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import { confirmEnrollment, isMfaEnabled, startEnrollment } from '#lib/server/services/mfa.ts';
+import { STEP_UP_COOKIE, signStepUp } from '#lib/server/auth/step-up.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 type Db = ReturnType<ReturnType<typeof useTestTransaction>['getDb']>;
 const SESSION_ID = 'sess-reset-mfa';

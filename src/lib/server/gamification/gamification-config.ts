@@ -7,9 +7,9 @@
  * dependency arrows all point INTO config, keeping the cluster acyclic).
  */
 import { eq, gte, sql, type SQL } from 'drizzle-orm';
-import { pointEvents, badges, pointRules, teams } from '$lib/server/db/schema';
+import { pointEvents, badges, pointRules, teams } from '#lib/server/db/schema/index.ts';
 import { DEFAULT_BADGES, DEFAULT_POINT_RULES } from './badges';
-import { type DbOrTx as Db } from '$lib/server/db';
+import { type DbOrTx as Db } from '#lib/server/db/index.ts';
 
 // ─── Team-config cache (TTL 60s) ─────────────────────────────────────────────
 // Holds gamification flags that are queried on the hot path (awardPoints,

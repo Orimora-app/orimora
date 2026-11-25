@@ -1,12 +1,12 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { documents, collections } from '$lib/server/db/schema';
+import { documents, collections } from '#lib/server/db/schema/index.ts';
 import {
 	tiptapJsonToMarkdown,
 	markdownToHtmlFragment,
 	markdownToTiptapJson,
-} from '$lib/utils/markdown';
+} from '#lib/utils/markdown.ts';
 import JSZip from 'jszip';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import {
 	assertResourceAccess,
 	filterReadableResources,
@@ -15,7 +15,7 @@ import {
 } from './access-control';
 import { collectLocalImageSrcs, packImagesIntoZip, relativeImagePath } from './attachment-export';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 /**
  * Returns a filesystem-safe filename segment from a document title.
  * Preserves Unicode letters (ä, ö, ü, …) — only strips chars that are

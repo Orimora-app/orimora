@@ -1,7 +1,7 @@
 import { redirect, type RequestHandler } from '@sveltejs/kit';
 import { Google, generateCodeVerifier, generateState } from 'arctic';
-import { config, isGoogleOAuthConfigured } from '$lib/server/config';
-import { checkRateLimit } from '$lib/server/rate-limit';
+import { config, isGoogleOAuthConfigured } from '#lib/server/config.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import {
 	appBaseUrl,
 	GOOGLE_OAUTH_STATE_COOKIE,
@@ -10,7 +10,7 @@ import {
 	isSafeOAuthRedirectPath,
 	OAUTH_NEXT_COOKIE,
 	oauthPkceCookieOptions,
-} from '$lib/server/auth/oauth-helpers';
+} from '#lib/server/auth/oauth-helpers.ts';
 
 export const GET: RequestHandler = async ({ url, cookies, getClientAddress }) => {
 	if (!isGoogleOAuthConfigured()) {
@@ -57,5 +57,6 @@ export const GET: RequestHandler = async ({ url, cookies, getClientAddress }) =>
 		cookies.set(OAUTH_NEXT_COOKIE, rawNext, pkce);
 	}
 
-	throw redirect(302, authUrl.toString());
+	// The one external destination of this route: Google's authorization endpoint.
+	throw redirect(302, authUrl.toString(), { external: [authUrl.origin] });
 };

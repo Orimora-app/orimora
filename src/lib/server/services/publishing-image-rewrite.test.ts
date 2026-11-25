@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
+import { tiptapJsonToMarkdown } from '#lib/utils/markdown.ts';
 import { basename } from 'node:path';
 
 /**

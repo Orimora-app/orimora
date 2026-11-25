@@ -1,6 +1,5 @@
-import { json } from '@sveltejs/kit';
 import { sql } from 'drizzle-orm';
-import { getRedis } from '$lib/server/redis';
+import { getRedis } from '#lib/server/redis.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -34,7 +33,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	}
 
 	const ready = checks.database === 'ok' && checks.redis === 'ok';
-	return json(
+	return Response.json(
 		{
 			status: ready ? 'ready' : 'not_ready',
 			checks,

@@ -21,7 +21,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createMagicLink, verifyMagicLink } from './magic-link';
-import { magicLinkTokens } from '$lib/server/db/schema';
+import { magicLinkTokens } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, cleanupTeam, closeTestDb, getTestDb } from '../../../tests/helpers/db';
 
 describe('verifyMagicLink — F-01-009 race-condition regression', () => {

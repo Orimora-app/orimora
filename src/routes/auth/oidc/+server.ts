@@ -1,9 +1,9 @@
 import { redirect, type RequestHandler } from '@sveltejs/kit';
 import { CodeChallengeMethod, OAuth2Client, generateCodeVerifier, generateState } from 'arctic';
-import { config, isOidcOAuthConfigured } from '$lib/server/config';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { getOidcDiscovery } from '$lib/server/auth/oidc-discovery';
-import { resolveOidcLoginProvider } from '$lib/server/services/identity-providers';
+import { config, isOidcOAuthConfigured } from '#lib/server/config.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { getOidcDiscovery } from '#lib/server/auth/oidc-discovery.ts';
+import { resolveOidcLoginProvider } from '#lib/server/services/identity-providers.ts';
 import {
 	appBaseUrl,
 	isSafeOAuthRedirectPath,
@@ -13,7 +13,7 @@ import {
 	OIDC_OAUTH_TEAM_COOKIE,
 	OAUTH_NEXT_COOKIE,
 	oauthPkceCookieOptions,
-} from '$lib/server/auth/oauth-helpers';
+} from '#lib/server/auth/oauth-helpers.ts';
 
 export const GET: RequestHandler = async ({ url, cookies, getClientAddress, locals }) => {
 	const { allowed } = await checkRateLimit(`oauth:oidc:${getClientAddress()}`, {
@@ -89,5 +89,8 @@ export const GET: RequestHandler = async ({ url, cookies, getClientAddress, loca
 		cookies.set(OAUTH_NEXT_COOKIE, rawNext, pkce);
 	}
 
-	throw redirect(302, authUrl.toString());
+	// External by nature: the provider's authorization endpoint from discovery.
+	throw redirect(302, authUrl.toString(), {
+		external: [new URL(discovery.authorization_endpoint).origin],
+	});
 };

@@ -11,11 +11,11 @@
  * trashed pieces count as missing and are created again.
  */
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import { collections, documents } from '$lib/server/db/schema';
-import type { DbOrTx } from '$lib/server/db';
-import { markdownToTiptapJson } from '$lib/utils/markdown';
-import { de } from '$lib/server/workspace-templates/de';
-import { en } from '$lib/server/workspace-templates/en';
+import { collections, documents } from '#lib/server/db/schema/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
+import { de } from '#lib/server/workspace-templates/de.ts';
+import { en } from '#lib/server/workspace-templates/en.ts';
 import {
 	WORKSPACE_TEMPLATE_IDS,
 	WORKSPACE_TEMPLATE_LOCALES,
@@ -24,8 +24,8 @@ import {
 	type WorkspaceTemplateContent,
 	type WorkspaceTemplateId,
 	type WorkspaceTemplateLocale,
-} from '$lib/server/workspace-templates/types';
-import type { Capability } from '$lib/server/policies';
+} from '#lib/server/workspace-templates/types.ts';
+import type { Capability } from '#lib/server/policies/index.ts';
 import { AccessDeniedError, type ServiceActor } from './access-control';
 import { assertCollectionWritableFor } from './collection-write-guard';
 import { createCollection } from './collections';

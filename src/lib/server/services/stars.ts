@@ -1,7 +1,7 @@
 import { eq, and, asc, isNull } from 'drizzle-orm';
-import { stars, documents } from '$lib/server/db/schema';
+import { stars, documents } from '#lib/server/db/schema/index.ts';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import { canReadDocument, type ReadAccessContext } from './access-control';
 /**
  * Lists all starred documents for a user, newest star first.

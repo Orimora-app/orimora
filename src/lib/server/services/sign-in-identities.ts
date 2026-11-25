@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { userIdentities, users } from '$lib/server/db/schema';
-import { AuthzError } from '$lib/server/errors';
-import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { userIdentities, users } from '#lib/server/db/schema/index.ts';
+import { AuthzError } from '#lib/server/errors.ts';
+import { userIdentityRepository } from '#lib/server/repositories/userIdentityRepository.ts';
 import { logAuditEvent } from './audit';
 import { isProtectedOwner } from './member-protection';
 

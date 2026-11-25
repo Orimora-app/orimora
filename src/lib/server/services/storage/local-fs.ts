@@ -8,8 +8,8 @@ import {
 	stat as fsStat,
 } from 'node:fs/promises';
 import { join, dirname, relative, sep } from 'node:path';
-import { safeResolveInside } from '$lib/server/utils/path-containment';
-import { logger } from '$lib/server/logger';
+import { safeResolveInside } from '#lib/server/utils/path-containment.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { StorageAdapter } from './types';
 
 /** Root for served uploads — files land under `<cwd>/uploads/<key>`. */

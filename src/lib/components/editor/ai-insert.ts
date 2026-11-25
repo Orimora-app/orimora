@@ -11,7 +11,7 @@
  * - Passing a pre-parsed ProseMirror node bypasses the patch entirely.
  */
 
-import { AI_NOT_CONFIGURED } from '$lib/shared/ai-errors';
+import { AI_NOT_CONFIGURED } from '#lib/shared/ai-errors.ts';
 import MarkdownIt from 'markdown-it';
 // @ts-expect-error – markdown-it-task-lists ships no TypeScript declarations
 import taskLists from 'markdown-it-task-lists';

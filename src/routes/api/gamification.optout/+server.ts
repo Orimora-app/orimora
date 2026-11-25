@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { setUserGamificationOptOut } from '$lib/server/gamification/gamification-admin';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { setUserGamificationOptOut } from '#lib/server/gamification/gamification-admin.ts';
 
 const Schema = z.object({ optOut: z.boolean() });
 

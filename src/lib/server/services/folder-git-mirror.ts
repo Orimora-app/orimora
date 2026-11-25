@@ -1,14 +1,14 @@
 import { and, eq, gte, isNotNull, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
 	folderConnections,
 	gitMirrorDeliveries,
 	documents,
 	type FolderConnectionGitMirrorConfig,
-} from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import { encrypt, decrypt } from '#lib/server/crypto.ts';
+import { logger } from '#lib/server/logger.ts';
 import { assertResourceAccess, AccessDeniedError, type ServiceActor } from './access-control';
 import { auditBestEffort } from './audit';
 import {
@@ -215,7 +215,7 @@ export async function requestGitMirrorResync(
 		GATE
 	);
 
-	const { queueFolderGitMirror } = await import('$lib/server/queues');
+	const { queueFolderGitMirror } = await import('#lib/server/queues/index.ts');
 	await queueFolderGitMirror(
 		{ connectionId: conn.id, teamId: actor.teamId, trigger: 'manual', fullResync: true },
 		{ immediate: true }
@@ -246,7 +246,7 @@ async function fetchCollectionPublishedDocs(
 	teamId: string,
 	collectionId: string
 ): Promise<MirrorDocument[]> {
-	const { tiptapJsonToMarkdown } = await import('$lib/utils/markdown');
+	const { tiptapJsonToMarkdown } = await import('#lib/utils/markdown.ts');
 	const rows = await db
 		.select({ id: documents.id, title: documents.title, content: documents.content })
 		.from(documents)

@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok } from '$lib/server/api-helpers';
-import { cancelEmailChange } from '$lib/server/services/email-change';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireUser, ok } from '#lib/server/api-helpers.ts';
+import { cancelEmailChange } from '#lib/server/services/email-change.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user } = requireUser(event);

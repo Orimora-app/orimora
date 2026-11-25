@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { listAutoSendEndpointIds } from '$lib/server/services/push-endpoints';
+} from '#lib/server/api-helpers.ts';
+import { listAutoSendEndpointIds } from '#lib/server/services/push-endpoints.ts';
 
 /**
  * POST /api/push.autoSends.list — endpoint ids a document is opted into for

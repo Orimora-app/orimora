@@ -1,17 +1,17 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
-import { renderWelcomeEmail, renderInviteEmail } from '$lib/server/email';
-import { logger } from '$lib/server/logger';
-import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
-import { mapAppError } from '$lib/server/api-helpers';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { queueEmail } from '$lib/server/queues';
-import { createInvitation, buildInviteUrl } from '$lib/server/services/invitations';
-import { getTeamEmailBranding, updateTeam } from '$lib/server/services/teams';
-import { createCollection } from '$lib/server/services/collections';
-import { provisionTeamForOwner } from '$lib/server/services/provision-team';
-import { normalizeEmail } from '$lib/server/utils/normalize-email';
+import { renderWelcomeEmail, renderInviteEmail } from '#lib/server/email/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { pseudonymiseEmailForLogs } from '#lib/server/auth/log-pii.ts';
+import { mapAppError } from '#lib/server/api-helpers.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { createInvitation, buildInviteUrl } from '#lib/server/services/invitations.ts';
+import { getTeamEmailBranding, updateTeam } from '#lib/server/services/teams.ts';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { provisionTeamForOwner } from '#lib/server/services/provision-team.ts';
+import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user?.teamId) {

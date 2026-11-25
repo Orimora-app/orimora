@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CreateCollectionSchema } from '$lib/server/schemas/collections';
+import { CreateCollectionSchema } from '#lib/server/schemas/collections.ts';
 
 describe('CreateCollectionSchema', () => {
 	it('accepts minimal input (name only)', () => {

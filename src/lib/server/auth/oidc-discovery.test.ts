@@ -20,7 +20,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getOidcDiscovery, __resetOidcDiscoveryCacheForTests } from './oidc-discovery';
-import * as safeFetch from '$lib/server/utils/safe-outbound-fetch';
+import * as safeFetch from '#lib/server/utils/safe-outbound-fetch.ts';
 
 describe('getOidcDiscovery — shared Entra endpoints', () => {
 	it('should refuse a shared Microsoft Entra issuer before any request leaves', async () => {

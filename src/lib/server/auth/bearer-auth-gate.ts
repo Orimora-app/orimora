@@ -17,16 +17,16 @@
  * themselves covered in `rate-limit.test.ts`; this module covers their wiring.
  */
 import { and, eq } from 'drizzle-orm';
-import type { DbOrTx as Db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
-import { validateApiKey, type ValidatedApiKey } from '$lib/server/services/api-keys';
-import { validateScimToken, type ValidatedScimToken } from '$lib/server/services/scim-tokens';
-import { peekRateLimit, recordRateLimitHit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { pseudonymiseIpForLogs } from '$lib/server/auth/log-pii';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import type { SessionUser } from '$lib/server/auth/session';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema/index.ts';
+import { validateApiKey, type ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import { validateScimToken, type ValidatedScimToken } from '#lib/server/services/scim-tokens.ts';
+import { peekRateLimit, recordRateLimitHit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { pseudonymiseIpForLogs } from '#lib/server/auth/log-pii.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import type { SessionUser } from '#lib/server/auth/session.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 /**
  * After this many rejected validations within the window, the gate short-circuits

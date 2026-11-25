@@ -1,19 +1,19 @@
 import type { RequestHandler } from './$types';
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	listLlmConfigs,
 	createLlmConfig,
 	updateLlmConfig,
 	deleteLlmConfig,
-} from '$lib/server/services/llm-configs';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { testProviderConnection, listModels } from '$lib/server/ai';
-import { getLlmConfigForUse } from '$lib/server/services/llm-configs';
-import { AI_PROVIDERS } from '$lib/server/db/schema/llm-configs';
-import { assertSafeUnfurlUrl, UnfurlError } from '$lib/server/services/url-unfurl';
+} from '#lib/server/services/llm-configs.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { testProviderConnection, listModels } from '#lib/server/ai/index.ts';
+import { getLlmConfigForUse } from '#lib/server/services/llm-configs.ts';
+import { AI_PROVIDERS } from '#lib/server/db/schema/llm-configs.ts';
+import { assertSafeUnfurlUrl, UnfurlError } from '#lib/server/services/url-unfurl.ts';
 
 /**
  * Validates a custom base URL for SSRF safety.
@@ -72,7 +72,7 @@ export const GET: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);
 	const configs = await listLlmConfigs(event.locals.db, user.teamId);
 	const canManage = can(capabilityUser, 'settings.ai');
-	return json({
+	return Response.json({
 		configs: canManage ? configs : [],
 		configured: configs.length > 0,
 		canManage,
@@ -110,7 +110,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceId: parsed.data.id,
 			ipAddress: event.getClientAddress(),
 		}).catch(() => {});
-		return json({ ok: true });
+		return Response.json({ ok: true });
 	}
 
 	if (action === 'test') {
@@ -119,7 +119,7 @@ export const POST: RequestHandler = async (event) => {
 		const cfg = await getLlmConfigForUse(db, parsed.data.id, user.teamId);
 		if (!cfg) throw error(404, 'Config not found');
 		const result = await testProviderConnection(cfg);
-		return json(result);
+		return Response.json(result);
 	}
 
 	if (action === 'listModels') {
@@ -132,7 +132,7 @@ export const POST: RequestHandler = async (event) => {
 			baseUrl: parsed.data.baseUrl ?? null,
 			apiKey: parsed.data.apiKey ?? undefined,
 		});
-		return json(result);
+		return Response.json(result);
 	}
 
 	if (action === 'update') {
@@ -152,7 +152,7 @@ export const POST: RequestHandler = async (event) => {
 			metadata: { hasApiKeyChanged: !!rest.apiKey, model: rest.model ?? null },
 			ipAddress: event.getClientAddress(),
 		}).catch(() => {});
-		return json({ config: updated });
+		return Response.json({ config: updated });
 	}
 
 	const parsed = createSchema.safeParse(body);
@@ -172,5 +172,5 @@ export const POST: RequestHandler = async (event) => {
 		metadata: { provider: cfg.provider, model: cfg.model },
 		ipAddress: event.getClientAddress(),
 	}).catch(() => {});
-	return json({ config: cfg });
+	return Response.json({ config: cfg });
 };

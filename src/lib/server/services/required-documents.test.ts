@@ -18,9 +18,9 @@ import {
 	users,
 	groups,
 	groupMemberships,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 describe('completeRequiredDocument — F-03-032 cross-team isolation', () => {
 	const { getDb } = useTestTransaction();

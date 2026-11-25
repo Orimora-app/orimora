@@ -4,22 +4,22 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/auth/step-up', async (importActual) => ({
-	...(await importActual<typeof import('$lib/server/auth/step-up')>()),
+vi.mock('#lib/server/auth/step-up.ts', async (importActual) => ({
+	...(await importActual<typeof import('#lib/server/auth/step-up.ts')>()),
 	stepUpSatisfied: vi.fn(async () => true),
 }));
 
 import { actions } from './+page.server';
-import { stepUpSatisfied } from '$lib/server/auth/step-up';
+import { stepUpSatisfied } from '#lib/server/auth/step-up.ts';
 import { seedTestTeam, useTestTransaction } from '../../../../../tests/helpers/db';
 import {
 	createIdentityProvider,
 	getEnabledProviderById,
 	listIdentityProviders,
-} from '$lib/server/services/identity-providers';
-import { auditEvents } from '$lib/server/db/schema';
+} from '#lib/server/services/identity-providers.ts';
+import { auditEvents } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 let counter = 0;
 

@@ -1,8 +1,8 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { ValidatedScimToken } from '$lib/server/services/scim-tokens';
-import { logAuditEvent } from '$lib/server/services/audit';
-import type { AuditAction } from '$lib/server/services/audit-actions';
-import { logger } from '$lib/server/logger';
+import type { ValidatedScimToken } from '#lib/server/services/scim-tokens.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import type { AuditAction } from '#lib/server/services/audit-actions.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * Shared SCIM 2.0 HTTP helpers (E2.3): the `application/scim+json` content type,

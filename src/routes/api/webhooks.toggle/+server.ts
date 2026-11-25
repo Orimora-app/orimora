@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { toggleWebhook } from '$lib/server/services/webhooks';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { toggleWebhook } from '#lib/server/services/webhooks.ts';
 
 const Schema = z.object({
 	id: z.string().uuid(),

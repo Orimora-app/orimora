@@ -1,5 +1,5 @@
-import { m } from '$lib/paraglide/messages.js';
-import { formatShortcut } from '$lib/utils/platform';
+import { m } from '#lib/paraglide/messages.js';
+import { formatShortcut } from '#lib/utils/platform.ts';
 
 /**
  * Stops of the product tour. Each stop points at an element that carries

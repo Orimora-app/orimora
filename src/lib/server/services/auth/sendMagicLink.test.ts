@@ -1,6 +1,6 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { sendMagicLink } from './sendMagicLink';
-import { InfrastructureError } from '$lib/server/errors';
+import { InfrastructureError } from '#lib/server/errors.ts';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 
 describe('sendMagicLink use-case (M-3, H-1)', () => {

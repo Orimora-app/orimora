@@ -1,12 +1,12 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getBackupStatus } from '$lib/server/services/backup';
-import { getBackupEncryptionStatus } from '$lib/server/services/backup-encryption';
-import { getOffsiteStatus } from '$lib/server/services/backup-offsite';
-import { getUploadsBackupMode } from '$lib/server/services/backup-uploads-mode';
-import { isS3Storage } from '$lib/server/config';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
+import { getBackupStatus } from '#lib/server/services/backup.ts';
+import { getBackupEncryptionStatus } from '#lib/server/services/backup-encryption.ts';
+import { getOffsiteStatus } from '#lib/server/services/backup-offsite.ts';
+import { getUploadsBackupMode } from '#lib/server/services/backup-uploads-mode.ts';
+import { isS3Storage } from '#lib/server/config.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user?.teamId) redirect(303, '/onboarding');

@@ -1,15 +1,15 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
-import { isMcpOAuthEnabled } from '$lib/server/config';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { logAuditEvent } from '$lib/server/services/audit';
+
+import { isMcpOAuthEnabled } from '#lib/server/config.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import {
 	grantAuthorizationCode,
 	grantRefreshToken,
 	TokenError,
 	type TokenResult,
-} from '$lib/server/auth/oauth/token';
+} from '#lib/server/auth/oauth/token.ts';
 
 /**
  * POST /oauth/token — RFC 6749 §4.1.3 (authorization_code) + §6 (refresh_token).
@@ -18,7 +18,10 @@ import {
 const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' } as const;
 
 function tokenErrorResponse(code: string, description: string, status = 400): Response {
-	return json({ error: code, error_description: description }, { status, headers: NO_STORE });
+	return Response.json(
+		{ error: code, error_description: description },
+		{ status, headers: NO_STORE }
+	);
 }
 
 export const POST: RequestHandler = async (event) => {
@@ -33,7 +36,7 @@ export const POST: RequestHandler = async (event) => {
 		failClosed: true,
 	});
 	if (!allowed) {
-		return json(
+		return Response.json(
 			{ error: 'temporarily_unavailable', error_description: 'rate limit reached' },
 			{ status: 503, headers: NO_STORE }
 		);
@@ -91,7 +94,7 @@ export const POST: RequestHandler = async (event) => {
 			);
 		}
 
-		return json(
+		return Response.json(
 			{
 				access_token: result.accessToken,
 				token_type: 'Bearer',

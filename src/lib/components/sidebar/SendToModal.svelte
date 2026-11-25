@@ -8,7 +8,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface EndpointRow {
 		id: string;

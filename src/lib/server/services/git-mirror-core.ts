@@ -16,10 +16,10 @@ import { mkdtemp, rm, writeFile, mkdir, readdir, readFile, stat } from 'node:fs/
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { simpleGit, type SimpleGit } from 'simple-git';
-import { logger } from '$lib/server/logger';
-import { config } from '$lib/server/config';
-import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
-import { safeResolveInside } from '$lib/server/utils/path-containment';
+import { logger } from '#lib/server/logger.ts';
+import { config } from '#lib/server/config.ts';
+import { assertSafeOutboundUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
+import { safeResolveInside } from '#lib/server/utils/path-containment.ts';
 
 /** Absolute root directory for uploaded attachments (mirrors documents.export). */
 const UPLOADS_DIR = join(process.cwd(), 'uploads', 'attachments');

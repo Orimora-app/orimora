@@ -7,29 +7,29 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/config', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/server/config')>()),
+vi.mock('#lib/server/config.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/config.ts')>()),
 	isSmtpConfigured: vi.fn(() => true),
 }));
-vi.mock('$lib/server/email/delivery-status', () => ({
+vi.mock('#lib/server/email/delivery-status.ts', () => ({
 	getMailDeliveryStatus: vi.fn(async () => 'ok'),
 }));
-vi.mock('$lib/server/services/users', () => ({ hasAnyUser: vi.fn(async () => true) }));
+vi.mock('#lib/server/services/users.ts', () => ({ hasAnyUser: vi.fn(async () => true) }));
 // First start has its own test file; here the instance only counts as empty.
-vi.mock('$lib/server/auth/account-creation', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/server/auth/account-creation')>()),
+vi.mock('#lib/server/auth/account-creation.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/auth/account-creation.ts')>()),
 	getFirstAccountMode: vi.fn(async () => 'operator_only'),
 }));
-vi.mock('$lib/server/services/auth/sendMagicLink', () => ({ sendMagicLink: vi.fn() }));
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/services/auth/sendMagicLink.ts', () => ({ sendMagicLink: vi.fn() }));
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 99 })),
 }));
 
 import { actions, load } from './+page.server';
-import { isSmtpConfigured } from '$lib/server/config';
-import { getMailDeliveryStatus } from '$lib/server/email/delivery-status';
-import { hasAnyUser } from '$lib/server/services/users';
-import { sendMagicLink } from '$lib/server/services/auth/sendMagicLink';
+import { isSmtpConfigured } from '#lib/server/config.ts';
+import { getMailDeliveryStatus } from '#lib/server/email/delivery-status.ts';
+import { hasAnyUser } from '#lib/server/services/users.ts';
+import { sendMagicLink } from '#lib/server/services/auth/sendMagicLink.ts';
 
 /** Minimal stand-in for the one count query the load runs. */
 const db = { select: () => ({ from: () => ({ where: async () => [{ count: 0 }] }) }) };

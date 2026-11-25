@@ -7,7 +7,7 @@
  * with the correct platform after hydration).
  *
  * Usage:
- *   import { modKeyLabel, formatShortcut } from '$lib/utils/platform';
+ *   import { modKeyLabel, formatShortcut } from '#lib/utils/platform.ts';
  *
  *   <kbd>{modKeyLabel}</kbd>             // ⌘ on Mac, Ctrl elsewhere
  *   formatShortcut('mod', 'k')           // ⌘K | Ctrl+K

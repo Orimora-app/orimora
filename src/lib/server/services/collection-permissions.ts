@@ -1,8 +1,8 @@
 import { eq, and, or, inArray, isNull } from 'drizzle-orm';
-import { collections, collectionPermissions, users, groups } from '$lib/server/db/schema';
-import type { PermissionLevel } from '$lib/server/db/schema/permissions';
+import { collections, collectionPermissions, users, groups } from '#lib/server/db/schema/index.ts';
+import type { PermissionLevel } from '#lib/server/db/schema/permissions.ts';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 export interface CollectionPermissionEntry {
 	id: string;
 	collectionId: string;

@@ -1,18 +1,18 @@
 import { and, eq, ilike, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import type { DbOrTx as Db } from '$lib/server/db';
-import { users, groups, groupMemberships } from '$lib/server/db/schema';
-import { normalizeEmail } from '$lib/server/utils/normalize-email';
-import { createTeamAccount } from '$lib/server/auth/account-creation';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import { users, groups, groupMemberships } from '#lib/server/db/schema/index.ts';
+import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
+import { createTeamAccount } from '#lib/server/auth/account-creation.ts';
 import {
 	unsuspendUser,
 	revokeUserCredentials,
 	teamWouldLoseLastAdmin,
-} from '$lib/server/services/users';
-import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
+} from '#lib/server/services/users.ts';
+import { terminateUserCollabConnections } from '#lib/server/collaboration/connection-registry.ts';
 import { scimBaseUrl } from './discovery';
 import { SCIM_USER_SCHEMA, ScimError } from './http';
-import { userRepository } from '$lib/server/repositories/userRepository';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
 
 /**
  * SCIM User provisioning (E2.3 stage b), scoped to one team.

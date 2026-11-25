@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { createWebhook } from './webhooks';
 import { notify } from './notify';
-import { queueWebhookDelivery } from '$lib/server/queues';
-import { bus } from '$lib/server/event-bus';
-import { webhookSubscriber } from '$lib/server/subscribers/webhook.subscriber';
+import { queueWebhookDelivery } from '#lib/server/queues/index.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { webhookSubscriber } from '#lib/server/subscribers/webhook.subscriber.ts';
 
 /**
  * Bridge: notify() emits `notification.created` on the EventBus, the
@@ -13,7 +13,7 @@ import { webhookSubscriber } from '$lib/server/subscribers/webhook.subscriber';
  * the email queue, then verify the queueWebhookDelivery was called with
  * the expected payload shape.
  */
-vi.mock('$lib/server/queues', () => ({
+vi.mock('#lib/server/queues/index.ts', () => ({
 	queueWebhookDelivery: vi.fn().mockResolvedValue(undefined),
 	queueEmail: vi.fn().mockResolvedValue(undefined),
 }));
@@ -107,7 +107,7 @@ describe('notify() → webhook bridge (notification.created)', () => {
 
 		// EventBus is fire-and-forget; the dispatch chain is:
 		//   notify → bus.emit → Promise.allSettled → subscriber → dispatchWebhookEventSafe
-		//   → dispatchWebhookEvent → await import('$lib/server/queues') → queueWebhookDelivery.
+		//   → dispatchWebhookEvent → await import('#lib/server/queues/index.ts') → queueWebhookDelivery.
 		// Give the microtask + dynamic-import a comfortable window.
 		await new Promise((r) => setTimeout(r, 200));
 

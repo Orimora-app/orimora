@@ -1,20 +1,20 @@
 import { and, eq, asc } from 'drizzle-orm';
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import {
 	identityProviders,
 	teams,
 	type IdentityProvider,
 	type IdentityProviderType,
 	type ProvisionableGroup,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 import {
 	decryptConfig,
 	encryptConfig,
 	redactConfig,
 	type RedactedProviderConfig,
 } from './identity-provider-config';
-import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
-import { emailDomain, parseCsvDomains } from '$lib/server/utils/email-domains';
+import { userIdentityRepository } from '#lib/server/repositories/userIdentityRepository.ts';
+import { emailDomain, parseCsvDomains } from '#lib/server/utils/email-domains.ts';
 import type { ServiceActor } from './access-control';
 import {
 	assertEnabledProviderHasDomains,

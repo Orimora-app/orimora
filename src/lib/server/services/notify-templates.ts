@@ -37,7 +37,7 @@
  * the generic mail layout) so a future templating change to one set does
  * not silently affect the other.
  */
-import { emailT, type EmailTMode } from '$lib/server/email/translations';
+import { emailT, type EmailTMode } from '#lib/server/email/translations.ts';
 
 /**
  * Every notification event the pipeline can fan out.

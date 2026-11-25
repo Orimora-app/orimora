@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { eq, and } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { users, groups, groupMemberships, apiKeys } from '$lib/server/db/schema';
+import { users, groups, groupMemberships, apiKeys } from '#lib/server/db/schema/index.ts';
 import {
 	provisionUser,
 	listUsers,

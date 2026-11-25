@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
-import type { DbOrTx as Db } from '$lib/server/db';
-import { firstRowOrThrow } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
-import { userRepository } from '$lib/server/repositories/userRepository';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import { firstRowOrThrow } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema/index.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
 import { getStorage } from './storage';
 import { validateImageUpload } from './image-upload';
 import { assertCanUpload, recordUpload, forgetUpload } from './storage-quota';

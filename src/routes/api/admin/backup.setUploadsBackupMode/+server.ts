@@ -1,13 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, ok, fail, parseBody } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireCapabilityUser, ok, fail, parseBody } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import {
 	setUploadsBackupMode,
 	getUploadsBackupMode,
 	UPLOADS_BACKUP_MODES,
-} from '$lib/server/services/backup-uploads-mode';
+} from '#lib/server/services/backup-uploads-mode.ts';
 
 const BodySchema = z.object({ mode: z.enum(UPLOADS_BACKUP_MODES) });
 

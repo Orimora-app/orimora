@@ -1,23 +1,23 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { ok, fail, parseBody } from '$lib/server/api-helpers';
-import { verifyPasskeyAuthentication } from '$lib/server/services/webauthn';
+import { ok, fail, parseBody } from '#lib/server/api-helpers.ts';
+import { verifyPasskeyAuthentication } from '#lib/server/services/webauthn.ts';
 import {
 	consumeChallenge,
 	WebAuthnStoreUnavailable,
-} from '$lib/server/services/webauthn-challenge-store';
+} from '#lib/server/services/webauthn-challenge-store.ts';
 import {
 	createLoginSession,
 	SESSION_COOKIE,
 	SESSION_COOKIE_MAX_AGE_SEC,
-} from '$lib/server/auth/session';
-import { isProd } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { pseudonymiseIpForLogs } from '$lib/server/auth/log-pii';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { users } from '$lib/server/db/schema';
+} from '#lib/server/auth/session.ts';
+import { isProd } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { pseudonymiseIpForLogs } from '#lib/server/auth/log-pii.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { users } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
+import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
 
 const schema = z.object({
 	response: z.record(z.string(), z.unknown()),

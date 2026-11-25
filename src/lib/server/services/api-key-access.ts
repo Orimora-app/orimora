@@ -12,9 +12,9 @@ import {
 	apiKeyDocumentOverrides,
 	documents,
 	type ApiKeyAccessLevel,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 import type { ValidatedApiKey } from './api-keys';
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 
 /**
  * In-memory cache of collection scopes for a single API key.

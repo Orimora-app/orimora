@@ -40,7 +40,7 @@ import { deleteUserAccount } from './users';
 import { userIdentityRepository } from '../repositories/userIdentityRepository';
 import { userIdentities } from '../db/schema';
 import { createApiKey, validateApiKey } from './api-keys';
-import { sessions, users } from '$lib/server/db/schema';
+import { sessions, users } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 
 describe('account-deletion service (F-03-006)', () => {

@@ -8,10 +8,7 @@
 		"skipLibCheck": true,
 		"resolveJsonModule": true,
 		"paths": {
-			"$lib": ["./src/lib"],
-			"$lib/*": ["./src/lib/*"],
-			"$env/dynamic/private": ["./src/mcp-server/shims/env-dynamic-private.ts"],
-			"$env/static/private": ["./src/mcp-server/shims/env-dynamic-private.ts"]
+			"#lib/server/runtime-env.ts": ["./src/mcp-server/shims/runtime-env.ts"]
 		}
 	},
 	"include": ["src/mcp-server/**/*", "src/lib/**/*"]

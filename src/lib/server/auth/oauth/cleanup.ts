@@ -1,11 +1,11 @@
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { lt } from 'drizzle-orm';
 import {
 	oauthAuthorizationCodes,
 	oauthAccessTokens,
 	oauthRefreshTokens,
-} from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * Purge stale OAuth records. Retention is generous on refresh tokens because a

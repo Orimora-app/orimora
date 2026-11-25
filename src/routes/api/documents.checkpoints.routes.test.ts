@@ -10,8 +10,8 @@ import { POST as createCp } from './documents.checkpoint.create/+server';
 import { GET as listCps } from './documents.checkpoints/+server';
 import { POST as restore } from './documents.historyRestore/+server';
 import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
-import { createCollection } from '$lib/server/services/collections';
-import { createDocument } from '$lib/server/services/documents';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
 
 function postEvent(
 	path: string,

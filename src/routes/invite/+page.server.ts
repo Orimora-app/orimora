@@ -7,18 +7,18 @@ import {
 	acceptInvitation,
 	acceptInvitationBySignedLink,
 	InviteAccountConflictError,
-} from '$lib/server/services/invitations';
+} from '#lib/server/services/invitations.ts';
 import {
 	completeLogin,
 	mfaChallengePath,
 	type LoginOutcome,
-} from '$lib/server/auth/complete-login';
-import { FirstAccountRestrictedError } from '$lib/server/auth/account-creation';
-import { notify, notifyMany } from '$lib/server/services/notify';
-import { listTeamUserIdsExcluding, mergeUserPreferences } from '$lib/server/services/users';
+} from '#lib/server/auth/complete-login.ts';
+import { FirstAccountRestrictedError } from '#lib/server/auth/account-creation.ts';
+import { notify, notifyMany } from '#lib/server/services/notify.ts';
+import { listTeamUserIdsExcluding, mergeUserPreferences } from '#lib/server/services/users.ts';
 import { eq } from 'drizzle-orm';
-import { users } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
+import { users } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const uuidSchema = z.string().uuid();
 
@@ -31,10 +31,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		const details = await verifyInviteToken(locals.db, token);
 
 		if (!details) {
-			error(400, {
-				message: 'This invitation is invalid or has expired.',
-				code: 'INVALID_TOKEN',
-			});
+			error(400, 'This invitation is invalid or has expired.', { code: 'INVALID_TOKEN' });
 		}
 
 		const inviteEmail = details.email.toLowerCase();
@@ -57,16 +54,13 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	if (inviteIdRaw && inviteSig) {
 		const parsedId = uuidSchema.safeParse(inviteIdRaw);
 		if (!parsedId.success) {
-			error(400, { message: 'Invalid invitation link.', code: 'INVALID_INVITE_ID' });
+			error(400, 'Invalid invitation link.', { code: 'INVALID_INVITE_ID' });
 		}
 
 		const details = await verifyInviteSignedLink(locals.db, parsedId.data, inviteSig);
 
 		if (!details) {
-			error(400, {
-				message: 'This invitation is invalid or has expired.',
-				code: 'INVALID_TOKEN',
-			});
+			error(400, 'This invitation is invalid or has expired.', { code: 'INVALID_TOKEN' });
 		}
 
 		const inviteEmail = details.email.toLowerCase();
@@ -86,8 +80,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		};
 	}
 
-	error(400, {
-		message: 'Missing invitation link. Open the link from your email.',
+	error(400, 'Missing invitation link. Open the link from your email.', {
 		code: 'MISSING_TOKEN',
 	});
 };

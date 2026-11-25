@@ -8,12 +8,12 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 99 })),
 }));
 
-vi.mock('$lib/server/auth/magic-link', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('$lib/server/auth/magic-link')>();
+vi.mock('#lib/server/auth/magic-link.ts', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/server/auth/magic-link.ts')>();
 	return {
 		...actual,
 		verifyMagicLink: vi.fn(async () => ({

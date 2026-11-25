@@ -4,9 +4,9 @@ import {
 	ValidateInResponseTo,
 	type CacheProvider,
 } from '@node-saml/node-saml';
-import { config } from '$lib/server/config';
-import { appBaseUrl } from '$lib/server/auth/oauth-helpers';
-import type { SamlProviderConfig } from '$lib/server/services/identity-providers';
+import { config } from '#lib/server/config.ts';
+import { appBaseUrl } from '#lib/server/auth/oauth-helpers.ts';
+import type { SamlProviderConfig } from '#lib/server/services/identity-providers.ts';
 
 /**
  * SAML Service-Provider helpers (E2.2).

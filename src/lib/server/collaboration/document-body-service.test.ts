@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getEditorSchema } from '$lib/editor-schema';
+import { getEditorSchema } from '#lib/editor-schema.ts';
 import { ValidationError } from '../errors';
 import {
 	replaceContent,

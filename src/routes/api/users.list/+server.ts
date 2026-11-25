@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { ok, requireCapabilityUser } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { listTeamUsers } from '$lib/server/services/users';
+import { ok, requireCapabilityUser } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { listTeamUsers } from '#lib/server/services/users.ts';
 
 /**
  * Capabilities that grant visibility of team-member emails (F-03-034).

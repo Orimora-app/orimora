@@ -12,7 +12,10 @@
  * `?? true` anywhere else — every default lives in {@link DEFAULT_NOTIFICATION_MATRIX}.
  */
 
-import { notificationTypeEnum, type NotificationType } from '$lib/server/db/schema/notifications';
+import {
+	notificationTypeEnum,
+	type NotificationType,
+} from '#lib/server/db/schema/notifications.ts';
 
 /** The three delivery channels a notification type can fire on. */
 export type NotificationChannel = 'inApp' | 'email' | 'webPush';

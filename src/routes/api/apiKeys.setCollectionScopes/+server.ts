@@ -1,12 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { API_KEY_ACCESS_LEVELS, apiKeys, collections } from '$lib/server/db/schema';
-import { setCollectionScopes } from '$lib/server/services/api-key-access';
-import { clearMcpAccessMap } from '$lib/server/mcp/access-map-store';
-import { canAccessCollection } from '$lib/server/services/access-control';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { API_KEY_ACCESS_LEVELS, apiKeys, collections } from '#lib/server/db/schema/index.ts';
+import { setCollectionScopes } from '#lib/server/services/api-key-access.ts';
+import { clearMcpAccessMap } from '#lib/server/mcp/access-map-store.ts';
+import { canAccessCollection } from '#lib/server/services/access-control.ts';
 import { eq, and, inArray, isNull } from 'drizzle-orm';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const Schema = z.object({
 	keyId: z.string().uuid(),

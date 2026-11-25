@@ -101,8 +101,8 @@ describe('embed allowlist and CSP frame-src stay in sync', () => {
 	});
 
 	it('the CSP frame-src directive matches EMBED_FRAME_ORIGINS exactly', async () => {
-		const config = (await import('../../../svelte.config.js')).default;
-		const frameSrc = config.kit?.csp?.directives?.['frame-src'];
+		const { csp } = await import('../../csp.config.ts');
+		const frameSrc: readonly string[] = csp.directives['frame-src'];
 		// `'none'` here silently kills every embed in the app.
 		expect(frameSrc).not.toContain('none');
 		expect([...(frameSrc ?? [])].sort()).toEqual([...EMBED_FRAME_ORIGINS].sort());

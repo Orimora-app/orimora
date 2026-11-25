@@ -1,6 +1,5 @@
-import { json } from '@sveltejs/kit';
 import { sql } from 'drizzle-orm';
-import { getRedis } from '$lib/server/redis';
+import { getRedis } from '#lib/server/redis.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -41,7 +40,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	// state to 503.
 	const criticalOk = checks.database === 'ok';
 
-	return json(
+	return Response.json(
 		{
 			status: criticalOk ? (checks.redis === 'ok' ? 'ok' : 'degraded') : 'down',
 			checks,

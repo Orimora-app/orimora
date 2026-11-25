@@ -29,7 +29,7 @@
 	 * browser; leaving its field empty keeps the stored one.
 	 */
 	import { enhance } from '$app/forms';
-	import { m } from '$lib/paraglide/messages.js';
+	import { m } from '#lib/paraglide/messages.js';
 	import ProviderAccessFields from './ProviderAccessFields.svelte';
 
 	interface Props {

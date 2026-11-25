@@ -1,25 +1,29 @@
 import { redirect, error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals, toServiceActor, mapAppError } from '$lib/server/api-helpers';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals, toServiceActor, mapAppError } from '#lib/server/api-helpers.ts';
 import {
 	listIdentityProviders,
 	type OidcProviderConfig,
 	type SamlProviderConfig,
-} from '$lib/server/services/identity-providers';
-import { IdentityProviderError } from '$lib/server/services/identity-provider-validation';
+} from '#lib/server/services/identity-providers.ts';
+import { IdentityProviderError } from '#lib/server/services/identity-provider-validation.ts';
 import {
 	addIdentityProvider,
 	editIdentityProvider,
 	removeIdentityProvider,
 	setIdentityProviderEnabled,
 	type AdminContext,
-} from '$lib/server/services/identity-provider-admin';
-import { listScimTokens, createScimToken, revokeScimToken } from '$lib/server/services/scim-tokens';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { scimBaseUrl } from '$lib/server/scim/discovery';
-import { stepUpSatisfied } from '$lib/server/auth/step-up';
-import type { ProvisionableGroup } from '$lib/server/db/schema';
+} from '#lib/server/services/identity-provider-admin.ts';
+import {
+	listScimTokens,
+	createScimToken,
+	revokeScimToken,
+} from '#lib/server/services/scim-tokens.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { scimBaseUrl } from '#lib/server/scim/discovery.ts';
+import { stepUpSatisfied } from '#lib/server/auth/step-up.ts';
+import type { ProvisionableGroup } from '#lib/server/db/schema/index.ts';
 import type { RequestEvent } from './$types';
 
 /** E2.6: returns a form error when step-up is required, else null. */

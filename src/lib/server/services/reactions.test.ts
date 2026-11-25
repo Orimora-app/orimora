@@ -6,7 +6,7 @@ import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/help
 import { toggleReaction, listReactions } from './reactions';
 import { createDocument } from './documents';
 import { createCollection } from './collections';
-import { comments, reactions } from '$lib/server/db/schema';
+import { comments, reactions } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
 
 describe('reactions — toggleReaction (M-5)', () => {

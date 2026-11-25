@@ -6,7 +6,7 @@
  * create helper applies the real-title guard.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { bus, type AppEvent } from '$lib/server/event-bus';
+import { bus, type AppEvent } from '#lib/server/event-bus.ts';
 import { emitDocumentCreated, emitDocumentContentUpdated } from './document-events';
 
 const DB_STUB = {} as AppEvent['db'];

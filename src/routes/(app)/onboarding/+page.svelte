@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import type { ActionData } from './$types';
 
 	interface Props {
@@ -74,7 +74,7 @@
 					isSubmitting = true;
 					return async ({ result, update }) => {
 						await update();
-						if (result.type === 'success') await invalidateAll();
+						if (result.type === 'success') await refreshAll();
 					};
 				}}
 			>

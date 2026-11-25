@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { CreateTemplateSchema } from '$lib/server/schemas/templates';
-import { createDocumentTemplate } from '$lib/server/services/templates';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { CreateTemplateSchema } from '#lib/server/schemas/templates.ts';
+import { createDocumentTemplate } from '#lib/server/services/templates.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);

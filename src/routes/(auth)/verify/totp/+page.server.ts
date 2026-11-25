@@ -1,18 +1,22 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { users } from '$lib/server/db/schema';
-import { MFA_CODE_MAX_LENGTH, verifyForLogin } from '$lib/server/services/mfa';
-import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
-import { MFA_PENDING_COOKIE, readMfaPending, verifyMfaPending } from '$lib/server/auth/mfa-pending';
-import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { recordBackupCodeUse } from '$lib/server/services/mfa-recovery';
-import { recordAuthAttempt } from '$lib/server/observability/metrics';
-import { isProd } from '$lib/server/config';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
-import { logger } from '$lib/server/logger';
+import { users } from '#lib/server/db/schema/index.ts';
+import { MFA_CODE_MAX_LENGTH, verifyForLogin } from '#lib/server/services/mfa.ts';
+import { createLoginSession, SESSION_COOKIE } from '#lib/server/auth/session.ts';
+import {
+	MFA_PENDING_COOKIE,
+	readMfaPending,
+	verifyMfaPending,
+} from '#lib/server/auth/mfa-pending.ts';
+import { isSafeOAuthRedirectPath } from '#lib/server/auth/oauth-helpers.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { recordBackupCodeUse } from '#lib/server/services/mfa-recovery.ts';
+import { recordAuthAttempt } from '#lib/server/observability/metrics.ts';
+import { isProd } from '#lib/server/config.ts';
+import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;

@@ -1,13 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { MfaResetDeniedError, resetMemberMfa } from '$lib/server/services/mfa-recovery';
-import { hasStepUpFactor, requireStepUp } from '$lib/server/auth/step-up';
-import { renderMfaResetNotificationEmail } from '$lib/server/email/security-notices';
-import { queueEmail } from '$lib/server/queues';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { MfaResetDeniedError, resetMemberMfa } from '#lib/server/services/mfa-recovery.ts';
+import { hasStepUpFactor, requireStepUp } from '#lib/server/auth/step-up.ts';
+import { renderMfaResetNotificationEmail } from '#lib/server/email/security-notices.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const schema = z.object({ userId: z.string().uuid() });
 

@@ -1,15 +1,15 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseBody, ok, fail } from '$lib/server/api-helpers';
+import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import {
 	requestAccountDeletion,
 	buildAccountDeletionConfirmUrl,
-} from '$lib/server/services/account-deletion';
-import { teamWouldLoseLastAdmin } from '$lib/server/services/users';
-import { renderAccountDeletionConfirmEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/services/account-deletion.ts';
+import { teamWouldLoseLastAdmin } from '#lib/server/services/users.ts';
+import { renderAccountDeletionConfirmEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 /**

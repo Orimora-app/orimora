@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { awardPoints } from './gamification-engine';
 import { seedBadges } from './gamification-config';
 import { GAMIFICATION_ACTIONS } from './actions';
-import { pointEvents, userBadges, users } from '$lib/server/db/schema';
+import { pointEvents, userBadges, users } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 
 // PR-3: awardPoints now runs its cooldown/limit checks + writes in one

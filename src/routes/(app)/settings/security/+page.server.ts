@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { redirect } from '@sveltejs/kit';
-import { listUserPasskeys } from '$lib/server/services/webauthn';
-import { isMfaEnabled, countUnusedBackupCodes } from '$lib/server/services/mfa';
+import { listUserPasskeys } from '#lib/server/services/webauthn.ts';
+import { isMfaEnabled, countUnusedBackupCodes } from '#lib/server/services/mfa.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');

@@ -1,7 +1,7 @@
 import { extname } from 'node:path';
-import { logger } from '$lib/server/logger';
-import { verifyImageMagicBytes } from '$lib/server/utils/image-magic-bytes';
-import { ValidationError } from '$lib/server/errors';
+import { logger } from '#lib/server/logger.ts';
+import { verifyImageMagicBytes } from '#lib/server/utils/image-magic-bytes.ts';
+import { ValidationError } from '#lib/server/errors.ts';
 
 /**
  * Client-correctable image-upload validation failure, carrying the HTTP status

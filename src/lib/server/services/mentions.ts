@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { users } from '$lib/server/db/schema';
+import { users } from '#lib/server/db/schema/index.ts';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Prefix the editor's suggestion list puts on a user mention (`mentions-suggest.ts`). */
 const USER_MENTION_PREFIX = 'user:';

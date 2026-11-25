@@ -1,27 +1,27 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from '@sveltejs/kit';
-import { ok, fail } from '$lib/server/api-helpers';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { purgeExpiredTrash } from '$lib/server/services/document-cleanup';
+import { ok, fail } from '#lib/server/api-helpers.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { purgeExpiredTrash } from '#lib/server/services/document-cleanup.ts';
 import {
 	pruneOldNotifications,
 	pruneOrphanedNotifications,
-} from '$lib/server/services/notifications';
-import { purgeOrphanedAttachments } from '$lib/server/services/attachments';
-import { sweepDereferencedAttachments } from '$lib/server/services/attachment-gc';
-import { reconcileOrphanedStorage } from '$lib/server/services/storage/reconcile';
-import { purgeOldAuditEvents } from '$lib/server/services/audit';
-import { purgeExpiredOAuthRecords } from '$lib/server/auth/oauth/cleanup';
+} from '#lib/server/services/notifications.ts';
+import { purgeOrphanedAttachments } from '#lib/server/services/attachments.ts';
+import { sweepDereferencedAttachments } from '#lib/server/services/attachment-gc.ts';
+import { reconcileOrphanedStorage } from '#lib/server/services/storage/reconcile.ts';
+import { purgeOldAuditEvents } from '#lib/server/services/audit.ts';
+import { purgeExpiredOAuthRecords } from '#lib/server/auth/oauth/cleanup.ts';
 import {
 	listInvitationsNeedingReminder,
 	markInvitationReminderSent,
 	signInvitationId,
 	buildSignedInviteUrl,
-} from '$lib/server/services/invitations';
-import { renderInviteReminderEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
-import { logger } from '$lib/server/logger';
-import { config, isS3Storage } from '$lib/server/config';
+} from '#lib/server/services/invitations.ts';
+import { renderInviteReminderEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { config, isS3Storage } from '#lib/server/config.ts';
 
 /** One execution per 55 seconds — prevents invitation-reminder email spam if
  *  the cron fires multiple times in rapid succession (F-10-002). */

@@ -19,14 +19,14 @@ import {
 	users,
 	groups,
 	groupMemberships,
-} from '$lib/server/db/schema';
-import type { NewRequiredDocument } from '$lib/server/db/schema/required-documents';
-import { canReadDocument } from '$lib/server/services/access-control';
-import { logger } from '$lib/server/logger';
-import { InfrastructureError } from '$lib/server/errors';
+} from '#lib/server/db/schema/index.ts';
+import type { NewRequiredDocument } from '#lib/server/db/schema/required-documents.ts';
+import { canReadDocument } from '#lib/server/services/access-control.ts';
+import { logger } from '#lib/server/logger.ts';
+import { InfrastructureError } from '#lib/server/errors.ts';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { notificationRepository } from '$lib/server/repositories/notificationRepository';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { notificationRepository } from '#lib/server/repositories/notificationRepository.ts';
 
 // ─── Target-group helpers (Option A: scope='group' targets the join table) ────
 

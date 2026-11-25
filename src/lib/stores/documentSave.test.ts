@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$app/env', () => ({ browser: true }));
 vi.mock('$app/navigation', () => ({ invalidate: vi.fn(async () => {}) }));
-vi.mock('$lib/utils/api', () => ({ showGamificationToasts: vi.fn() }));
+vi.mock('#lib/utils/api.ts', () => ({ showGamificationToasts: vi.fn() }));
 
 // The vitest setup does not compile runes in `.svelte.ts`; this class only uses
 // `$state` as a plain field holder, so an identity stand-in is enough here.

@@ -2,16 +2,16 @@ import { and, isNull, lt, inArray } from 'drizzle-orm';
 import { ValidationError } from '../errors';
 import { extname } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { attachments } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
-import { getStorage } from '$lib/server/services/storage';
-import { verifyImageMagicBytes } from '$lib/server/utils/image-magic-bytes';
-import { sanitizeSvg } from '$lib/server/utils/svg-sanitize';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
-import { assertCanUpload, recordUpload, forgetUpload } from '$lib/server/services/storage-quota';
+import { attachments } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getStorage } from '#lib/server/services/storage/index.ts';
+import { verifyImageMagicBytes } from '#lib/server/utils/image-magic-bytes.ts';
+import { sanitizeSvg } from '#lib/server/utils/svg-sanitize.ts';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
+import { assertCanUpload, recordUpload, forgetUpload } from '#lib/server/services/storage-quota.ts';
 
-import { firstRowOrThrow } from '$lib/server/db';
-import type { DbOrTx as Db } from '$lib/server/db';
+import { firstRowOrThrow } from '#lib/server/db/index.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 /** Days after which an orphaned attachment (no documentId) is purged. */
 const ORPHAN_RETENTION_DAYS = 7;
 

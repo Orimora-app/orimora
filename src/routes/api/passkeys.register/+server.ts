@@ -1,14 +1,14 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { verifyAndSavePasskey } from '$lib/server/services/webauthn';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { verifyAndSavePasskey } from '#lib/server/services/webauthn.ts';
 import {
 	consumeChallenge,
 	WebAuthnStoreUnavailable,
-} from '$lib/server/services/webauthn-challenge-store';
-import { logger } from '$lib/server/logger';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/services/webauthn-challenge-store.ts';
+import { logger } from '#lib/server/logger.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const schema = z.object({
 	response: z.record(z.string(), z.unknown()),

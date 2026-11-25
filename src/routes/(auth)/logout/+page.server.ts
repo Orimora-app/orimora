@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { deleteSession, SESSION_COOKIE } from '$lib/server/auth/session';
-import { logger } from '$lib/server/logger';
+import { deleteSession, SESSION_COOKIE } from '#lib/server/auth/session.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {

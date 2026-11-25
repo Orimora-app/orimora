@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
-import type { DbOrTx } from '$lib/server/db';
-import { logger } from '$lib/server/logger';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * All domain events that flow through the EventBus.

@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { revokeInvitation } from '$lib/server/services/invitations';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { revokeInvitation } from '#lib/server/services/invitations.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const Schema = z.object({ id: z.string().uuid() });
 

@@ -1,18 +1,18 @@
 import type { PageServerLoad } from './$types';
-import { listDocuments } from '$lib/server/services/document-queries';
-import { getRecentDocuments } from '$lib/server/services/views';
-import { getUserXP } from '$lib/server/gamification/gamification-engine';
-import { calculateStreak } from '$lib/server/gamification/gamification-config';
-import { getUserBadges } from '$lib/server/gamification/gamification-queries';
-import { calculateKaizenScore, type KaizenScore } from '$lib/server/gamification/kaizen';
-import { getOpenRequiredDocuments } from '$lib/server/services/required-documents';
-import { requirePageUser } from '$lib/server/api-helpers';
-import { getGettingStartedSteps } from '$lib/server/services/getting-started';
-import { canApplyWorkspaceTemplates } from '$lib/server/services/workspace-templates';
-import { can } from '$lib/server/policies';
-import { listUserPasskeys } from '$lib/server/services/webauthn';
-import { getLowBackupCodeCount } from '$lib/server/services/mfa-recovery';
-import { teams, users } from '$lib/server/db/schema';
+import { listDocuments } from '#lib/server/services/document-queries.ts';
+import { getRecentDocuments } from '#lib/server/services/views.ts';
+import { getUserXP } from '#lib/server/gamification/gamification-engine.ts';
+import { calculateStreak } from '#lib/server/gamification/gamification-config.ts';
+import { getUserBadges } from '#lib/server/gamification/gamification-queries.ts';
+import { calculateKaizenScore, type KaizenScore } from '#lib/server/gamification/kaizen.ts';
+import { getOpenRequiredDocuments } from '#lib/server/services/required-documents.ts';
+import { requirePageUser } from '#lib/server/api-helpers.ts';
+import { getGettingStartedSteps } from '#lib/server/services/getting-started.ts';
+import { canApplyWorkspaceTemplates } from '#lib/server/services/workspace-templates.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { listUserPasskeys } from '#lib/server/services/webauthn.ts';
+import { getLowBackupCodeCount } from '#lib/server/services/mfa-recovery.ts';
+import { teams, users } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {

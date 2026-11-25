@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
-import { auditEvents } from '$lib/server/db/schema';
+import { auditEvents } from '#lib/server/db/schema/index.ts';
 import { logAuditFromEvent } from './api-helpers';
 
 describe('logAuditFromEvent (E1.2)', () => {

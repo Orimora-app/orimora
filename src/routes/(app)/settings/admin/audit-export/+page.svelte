@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
+	import { refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let { data }: { data: PageData } = $props();
 
@@ -30,7 +30,7 @@
 	}
 
 	async function refresh(): Promise<void> {
-		await invalidateAll();
+		await refreshAll();
 	}
 </script>
 

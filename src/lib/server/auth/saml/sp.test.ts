@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { getRedis } from '$lib/server/redis';
+import { getRedis } from '#lib/server/redis.ts';
 import {
 	generateSpMetadataXml,
 	samlAcsUrl,
@@ -8,7 +8,7 @@ import {
 	buildSamlInstance,
 } from './sp';
 import { redisSamlCache } from './cache';
-import type { SamlProviderConfig } from '$lib/server/services/identity-providers';
+import type { SamlProviderConfig } from '#lib/server/services/identity-providers.ts';
 
 /** Warm up the lazy ioredis connection (enableOfflineQueue=false races setup). */
 async function warmRedis(): Promise<void> {

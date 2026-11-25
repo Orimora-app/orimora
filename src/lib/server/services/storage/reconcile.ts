@@ -1,7 +1,7 @@
 import { isNotNull } from 'drizzle-orm';
-import type { DbOrTx as Db } from '$lib/server/db';
-import { attachments, users, teams } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import { attachments, users, teams } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
 import { getTeamPreferences } from '../teams';
 import { getStorage, storageKeyFromUrl } from './index';
 

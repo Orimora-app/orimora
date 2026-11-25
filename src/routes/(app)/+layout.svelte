@@ -1,24 +1,24 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
-	import { page } from '$app/stores';
+	import { browser } from '$app/env';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import type { LayoutData } from './$types';
-	import { m } from '$lib/paraglide/messages.js';
-	import Sidebar from '$lib/components/sidebar/Sidebar.svelte';
-	import Toasts from '$lib/components/ui/Toasts.svelte';
-	import StreakPill from '$lib/components/gamification/StreakPill.svelte';
-	import { theme } from '$lib/stores/theme.svelte';
-	import { zen } from '$lib/stores/zen.svelte';
-	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
-	import CommandPalette from '$lib/components/ui/CommandPalette.svelte';
-	import SearchTrigger from '$lib/components/ui/SearchTrigger.svelte';
-	import Tour from '$lib/components/tour/Tour.svelte';
-	import { tour } from '$lib/stores/tour.svelte';
-	import NotificationBell from '$lib/components/ui/NotificationBell.svelte';
-	import { parseTypographyPrefs, typographyPrefsToCSS } from '$lib/types/typography';
-	import { canClient } from '$lib/utils/can';
+	import { m } from '#lib/paraglide/messages.js';
+	import Sidebar from '#lib/components/sidebar/Sidebar.svelte';
+	import Toasts from '#lib/components/ui/Toasts.svelte';
+	import StreakPill from '#lib/components/gamification/StreakPill.svelte';
+	import { theme } from '#lib/stores/theme.svelte.ts';
+	import { zen } from '#lib/stores/zen.svelte.ts';
+	import { ResizablePanel } from '#lib/stores/resizablePanel.svelte.ts';
+	import CommandPalette from '#lib/components/ui/CommandPalette.svelte';
+	import SearchTrigger from '#lib/components/ui/SearchTrigger.svelte';
+	import Tour from '#lib/components/tour/Tour.svelte';
+	import { tour } from '#lib/stores/tour.svelte.ts';
+	import NotificationBell from '#lib/components/ui/NotificationBell.svelte';
+	import { parseTypographyPrefs, typographyPrefsToCSS } from '#lib/types/typography.ts';
+	import { canClient } from '#lib/utils/can.ts';
 
 	interface Props {
 		data: LayoutData;
@@ -61,7 +61,7 @@
 				: m.theme_dark_aria()
 	);
 
-	let currentDocumentId = $derived($page.params.id ?? undefined);
+	let currentDocumentId = $derived(page.params.id ?? undefined);
 	const canWrite = $derived(canClient(data.capabilities ?? [], 'document.create'));
 	const canShareFolder = $derived(canClient(data.capabilities ?? [], 'collection.share'));
 	const canSend = $derived(canClient(data.capabilities ?? [], 'document.send'));
@@ -106,7 +106,7 @@
 	});
 
 	$effect(() => {
-		const _ = $page.url.pathname;
+		const _ = page.url.pathname;
 		drawerOpen = false;
 		userMenuOpen = false;
 	});
@@ -114,6 +114,7 @@
 	/** Apply typography CSS custom properties to <html> from user preferences. */
 	$effect(() => {
 		if (!browser) return;
+
 		const prefs =
 			data.user?.preferences &&
 			typeof data.user.preferences === 'object' &&
@@ -172,6 +173,7 @@
 		let css = typographyPrefsToCSS(parseTypographyPrefs(prefs));
 		if (css && !css.trimEnd().endsWith(';')) css += ';';
 		const brand = data.teamBranding?.brandColor;
+
 		if (brand && /^#[0-9a-fA-F]{6}$/.test(brand)) {
 			css +=
 				`--color-accent:${brand};` +
@@ -310,7 +312,7 @@
 							stroke="currentColor"
 							stroke-width="1.75"
 							stroke-linecap="round"
-						/>
+						></line>
 						<line
 							x1="13"
 							y1="3"
@@ -319,20 +321,18 @@
 							stroke="currentColor"
 							stroke-width="1.75"
 							stroke-linecap="round"
-						/>
+						></line>
 					</svg>
 				{:else}
 					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-						<rect x="2" y="4" width="12" height="1.5" rx="0.75" fill="currentColor" />
-						<rect x="2" y="7.25" width="8" height="1.5" rx="0.75" fill="currentColor" />
-						<rect
-							x="2"
-							y="10.5"
-							width="10"
-							height="1.5"
-							rx="0.75"
-							fill="currentColor"
-						/>
+						<rect x="2" y="4" width="12" height="1.5" rx="0.75" fill="currentColor"
+						></rect>
+
+						<rect x="2" y="7.25" width="8" height="1.5" rx="0.75" fill="currentColor"
+						></rect>
+
+						<rect x="2" y="10.5" width="10" height="1.5" rx="0.75" fill="currentColor"
+						></rect>
 					</svg>
 				{/if}
 			</button>
@@ -348,13 +348,14 @@
 					/>
 				{:else}
 					<svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-						<rect width="32" height="32" rx="8" fill="var(--color-accent)" />
+						<rect width="32" height="32" rx="8" fill="var(--color-accent)"></rect>
+
 						<path
 							d="M8 10h16M8 16h10M8 22h13"
 							stroke="white"
 							stroke-width="2.5"
 							stroke-linecap="round"
-						/>
+						></path>
 					</svg>
 				{/if}
 				<span class="wordmark-text">Orimora</span>
@@ -391,9 +392,9 @@
 						stroke-linecap="round"
 						aria-hidden="true"
 					>
-						<rect x="2" y="4" width="20" height="12" rx="2" />
-						<line x1="8" y1="20" x2="16" y2="20" />
-						<line x1="12" y1="16" x2="12" y2="20" />
+						<rect x="2" y="4" width="20" height="12" rx="2"></rect>
+						<line x1="8" y1="20" x2="16" y2="20"></line>
+						<line x1="12" y1="16" x2="12" y2="20"></line>
 					</svg>
 				{:else if theme.mode === 'light'}
 					<svg
@@ -406,31 +407,31 @@
 						stroke-linecap="round"
 						aria-hidden="true"
 					>
-						<circle cx="12" cy="12" r="5" />
-						<line x1="12" y1="1" x2="12" y2="3" /><line
+						<circle cx="12" cy="12" r="5"></circle>
+						<line x1="12" y1="1" x2="12" y2="3"></line><line
 							x1="12"
 							y1="21"
 							x2="12"
 							y2="23"
-						/>
-						<line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line
+						></line>
+						<line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line
 							x1="18.36"
 							y1="18.36"
 							x2="19.78"
 							y2="19.78"
-						/>
-						<line x1="1" y1="12" x2="3" y2="12" /><line
+						></line>
+						<line x1="1" y1="12" x2="3" y2="12"></line><line
 							x1="21"
 							y1="12"
 							x2="23"
 							y2="12"
-						/>
-						<line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line
+						></line>
+						<line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line
 							x1="18.36"
 							y1="5.64"
 							x2="19.78"
 							y2="4.22"
-						/>
+						></line>
 					</svg>
 				{:else}
 					<svg
@@ -443,7 +444,7 @@
 						stroke-linecap="round"
 						aria-hidden="true"
 					>
-						<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+						<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
 					</svg>
 				{/if}
 			</button>
@@ -496,12 +497,14 @@
 								stroke="currentColor"
 								stroke-width="1.75"
 								aria-hidden="true"
-								><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle
+							>
+								<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"></path><circle
 									cx="12"
 									cy="7"
 									r="4"
-								/></svg
-							>
+								></circle>
+							</svg>
+
 							{m.nav_profile_settings()}
 						</a>
 						<button
@@ -521,10 +524,12 @@
 								stroke="currentColor"
 								stroke-width="1.75"
 								aria-hidden="true"
-								><polyline points="16 18 22 12 16 6" /><polyline
-									points="8 6 2 12 8 18"
-								/></svg
 							>
+								<polyline points="16 18 22 12 16 6"></polyline><polyline
+									points="8 6 2 12 8 18"
+								></polyline>
+							</svg>
+
 							{m.nav_keyboard_shortcuts()}
 							<kbd class="user-menu__kbd">⌘K</kbd>
 						</button>
@@ -545,10 +550,12 @@
 								stroke="currentColor"
 								stroke-width="1.75"
 								aria-hidden="true"
-								><circle cx="12" cy="12" r="10" /><polygon
-									points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"
-								/></svg
 							>
+								<circle cx="12" cy="12" r="10"></circle><polygon
+									points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"
+								></polygon>
+							</svg>
+
 							{m.tour_menu_item()}
 						</button>
 						<div class="user-menu__divider"></div>
@@ -566,10 +573,12 @@
 									stroke="currentColor"
 									stroke-width="1.75"
 									aria-hidden="true"
-									><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" /><polyline
-										points="16 17 21 12 16 7"
-									/><line x1="21" y1="12" x2="9" y2="12" /></svg
 								>
+									<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"></path><polyline
+										points="16 17 21 12 16 7"
+									></polyline><line x1="21" y1="12" x2="9" y2="12"></line>
+								</svg>
+
 								{m.nav_sign_out()}
 							</button>
 						</form>
@@ -601,7 +610,7 @@
 			<a
 				href="/home"
 				class="nav-item"
-				aria-current={$page.url.pathname === '/home' ? 'page' : undefined}
+				aria-current={page.url.pathname === '/home' ? 'page' : undefined}
 				onclick={closeDrawer}
 			>
 				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -610,7 +619,7 @@
 						stroke="currentColor"
 						stroke-width="1.25"
 						stroke-linejoin="round"
-					/>
+					></path>
 				</svg>
 				{m.nav_home()}
 			</a>
@@ -639,7 +648,7 @@
 			<a
 				href="/trash"
 				class="nav-item"
-				aria-current={$page.url.pathname === '/trash' ? 'page' : undefined}
+				aria-current={page.url.pathname === '/trash' ? 'page' : undefined}
 				onclick={closeDrawer}
 			>
 				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -648,19 +657,19 @@
 						stroke="currentColor"
 						stroke-width="1.25"
 						stroke-linecap="round"
-					/>
+					></polyline>
 					<path
 						d="M12.5 4L11.75 13a1 1 0 0 1-1 .93H5.25a1 1 0 0 1-1-.93L3.5 4"
 						stroke="currentColor"
 						stroke-width="1.25"
 						stroke-linecap="round"
 						stroke-linejoin="round"
-					/>
+					></path>
 					<path
 						d="M6 4V2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5V4"
 						stroke="currentColor"
 						stroke-width="1.25"
-					/>
+					></path>
 				</svg>
 				{m.nav_trash()}
 			</a>
@@ -687,14 +696,14 @@
 						stroke-linejoin="round"
 						aria-hidden="true"
 					>
-						<line x1="22" y1="12" x2="2" y2="12" /><path
+						<line x1="22" y1="12" x2="2" y2="12"></line><path
 							d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"
-						/><line x1="6" y1="16" x2="6.01" y2="16" /><line
+						></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line
 							x1="10"
 							y1="16"
 							x2="10.01"
 							y2="16"
-						/>
+						></line>
 					</svg>
 					<div class="sidebar-quota-badge__text">
 						<span class="sidebar-quota-badge__label">{m.nav_storage_label()}</span>

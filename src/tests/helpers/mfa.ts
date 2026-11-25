@@ -1,10 +1,10 @@
 import * as OTPAuth from 'otpauth';
 import { eq } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { mfaTotp } from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import { confirmEnrollment, startEnrollment } from '$lib/server/services/mfa';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { mfaTotp } from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import { confirmEnrollment, startEnrollment } from '#lib/server/services/mfa.ts';
 
 /** Enrolls and confirms TOTP for a user; returns the backup codes. */
 export async function enrollTotp(

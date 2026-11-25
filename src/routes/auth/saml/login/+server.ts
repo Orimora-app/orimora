@@ -1,11 +1,11 @@
 import { redirect, type RequestHandler } from '@sveltejs/kit';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { resolveSamlLoginProvider } from '$lib/server/services/identity-providers';
-import { buildSamlInstance, hasSamlSpKey } from '$lib/server/auth/saml/sp';
-import { redisSamlCache } from '$lib/server/auth/saml/cache';
-import { createSamlLoginContext } from '$lib/server/auth/saml/login-context';
-import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
-import { logger } from '$lib/server/logger';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { resolveSamlLoginProvider } from '#lib/server/services/identity-providers.ts';
+import { buildSamlInstance, hasSamlSpKey } from '#lib/server/auth/saml/sp.ts';
+import { redisSamlCache } from '#lib/server/auth/saml/cache.ts';
+import { createSamlLoginContext } from '#lib/server/auth/saml/login-context.ts';
+import { isSafeOAuthRedirectPath } from '#lib/server/auth/oauth-helpers.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * SAML SP-initiated login (E2.2 stage b).
@@ -44,7 +44,8 @@ export const GET: RequestHandler = async ({ url, getClientAddress, locals }) => 
 	try {
 		const saml = buildSamlInstance(provider.config, redisSamlCache());
 		const authUrl = await saml.getAuthorizeUrlAsync(relayState, undefined, {});
-		throw redirect(302, authUrl);
+		// External by nature: the identity provider's sign-on endpoint, and no other origin.
+		throw redirect(302, authUrl, { external: [new URL(provider.config.idpSsoUrl).origin] });
 	} catch (err) {
 		// Re-throw SvelteKit redirects; only genuine errors land here.
 		if (err && typeof err === 'object' && 'status' in err && 'location' in err) throw err;

@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { toggleReaction, toggleReactionSchema } from '$lib/server/services/reactions';
-import { canReadDocument } from '$lib/server/services/access-control';
-import { comments, documents } from '$lib/server/db/schema';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { toggleReaction, toggleReactionSchema } from '#lib/server/services/reactions.ts';
+import { canReadDocument } from '#lib/server/services/access-control.ts';
+import { comments, documents } from '#lib/server/db/schema/index.ts';
 import { and, eq } from 'drizzle-orm';
 
 export const POST: RequestHandler = async (event) => {

@@ -1,5 +1,5 @@
-import { toast } from '$lib/stores/toast.svelte';
-import * as m from '$lib/paraglide/messages.js';
+import { toast } from '#lib/stores/toast.svelte.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 interface ApiResponse<T = unknown> {
 	ok: boolean;

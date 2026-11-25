@@ -1,8 +1,8 @@
 import type { Cookies } from '@sveltejs/kit';
-import type { DbOrTx } from '$lib/server/db';
-import { isProd } from '$lib/server/config';
-import { isMfaEnabled } from '$lib/server/services/mfa';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { isProd } from '#lib/server/config.ts';
+import { isMfaEnabled } from '#lib/server/services/mfa.ts';
+import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
 import {
 	MFA_PENDING_COOKIE,
 	mfaPendingCookieOptions,

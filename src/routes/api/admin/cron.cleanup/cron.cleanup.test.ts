@@ -31,37 +31,37 @@ const {
 	listInvitationsNeedingReminder,
 } = m;
 
-vi.mock('$lib/server/services/document-cleanup', () => ({
+vi.mock('#lib/server/services/document-cleanup.ts', () => ({
 	purgeExpiredTrash: m.purgeExpiredTrash,
 }));
-vi.mock('$lib/server/services/notifications', () => ({
+vi.mock('#lib/server/services/notifications.ts', () => ({
 	pruneOldNotifications: m.pruneOldNotifications,
 	pruneOrphanedNotifications: m.pruneOrphanedNotifications,
 }));
-vi.mock('$lib/server/services/attachments', () => ({
+vi.mock('#lib/server/services/attachments.ts', () => ({
 	purgeOrphanedAttachments: m.purgeOrphanedAttachments,
 }));
-vi.mock('$lib/server/services/attachment-gc', () => ({
+vi.mock('#lib/server/services/attachment-gc.ts', () => ({
 	sweepDereferencedAttachments: m.sweepDereferencedAttachments,
 }));
-vi.mock('$lib/server/services/audit', () => ({ purgeOldAuditEvents: m.purgeOldAuditEvents }));
-vi.mock('$lib/server/auth/oauth/cleanup', () => ({
+vi.mock('#lib/server/services/audit.ts', () => ({ purgeOldAuditEvents: m.purgeOldAuditEvents }));
+vi.mock('#lib/server/auth/oauth/cleanup.ts', () => ({
 	purgeExpiredOAuthRecords: m.purgeExpiredOAuthRecords,
 }));
-vi.mock('$lib/server/services/invitations', () => ({
+vi.mock('#lib/server/services/invitations.ts', () => ({
 	listInvitationsNeedingReminder: m.listInvitationsNeedingReminder,
 	markInvitationReminderSent: vi.fn(),
 	signInvitationId: vi.fn(() => 'sig'),
 	buildSignedInviteUrl: vi.fn(() => 'https://app/invite'),
 }));
-vi.mock('$lib/server/email', () => ({
+vi.mock('#lib/server/email/index.ts', () => ({
 	renderInviteReminderEmail: vi.fn(() => ({ subject: 's', html: 'h', text: 't' })),
 }));
-vi.mock('$lib/server/queues', () => ({ queueEmail: vi.fn() }));
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/queues/index.ts', () => ({ queueEmail: vi.fn() }));
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock('$lib/server/config', () => ({
+vi.mock('#lib/server/config.ts', () => ({
 	config: { cronSecret: 'test-cron-secret', auditRetentionDays: 365 },
 	// Storage backend is local in tests → the storageReconciled step is skipped
 	// (S3 reconcile is covered by its own suite). Without this export the step
@@ -70,7 +70,7 @@ vi.mock('$lib/server/config', () => ({
 }));
 
 import { POST } from './+server';
-import { config } from '$lib/server/config';
+import { config } from '#lib/server/config.ts';
 
 function cronEvent() {
 	const request = new Request('http://localhost/api/admin/cron.cleanup', {

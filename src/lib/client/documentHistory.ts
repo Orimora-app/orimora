@@ -3,7 +3,7 @@
  * owns the URLs + the `{ ok, data, error }` envelope so the history UI stays DRY.
  * Each call returns the `data` payload or throws an `Error` with the server message.
  */
-import type { RevisionDiffLine, InlineDiffPart } from '$lib/server/services/revision-diff';
+import type { RevisionDiffLine, InlineDiffPart } from '#lib/server/services/revision-diff.ts';
 
 /** A blame/timeline entry (dates arrive as ISO strings over JSON). */
 export interface HistoryEntry {

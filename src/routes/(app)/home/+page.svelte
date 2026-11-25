@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
-	import { m } from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { showGamificationToasts } from '$lib/utils/api';
-	import HomeNotices from '$lib/components/home/HomeNotices.svelte';
-	import GettingStarted from '$lib/components/home/GettingStarted.svelte';
-	import HomeEmpty from '$lib/components/home/HomeEmpty.svelte';
-	import WelcomeOverlay from '$lib/components/ui/WelcomeOverlay.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { showGamificationToasts } from '#lib/utils/api.ts';
+	import HomeNotices from '#lib/components/home/HomeNotices.svelte';
+	import GettingStarted from '#lib/components/home/GettingStarted.svelte';
+	import HomeEmpty from '#lib/components/home/HomeEmpty.svelte';
+	import WelcomeOverlay from '#lib/components/ui/WelcomeOverlay.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

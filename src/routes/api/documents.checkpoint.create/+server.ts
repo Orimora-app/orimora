@@ -11,8 +11,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { createCheckpoint } from '$lib/server/services/document-checkpoints';
+} from '#lib/server/api-helpers.ts';
+import { createCheckpoint } from '#lib/server/services/document-checkpoints.ts';
 
 const Schema = z.object({ documentId: z.string().uuid(), label: z.string().min(1).max(200) });
 

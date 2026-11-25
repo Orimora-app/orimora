@@ -1,11 +1,11 @@
 import { Extension, type Editor } from '@tiptap/core';
 import Suggestion, { type SuggestionOptions } from '@tiptap/suggestion';
 import { insertEmbedIntoEditor } from './embed-insert';
-import { EMBED_PROVIDERS } from '$lib/utils/embed-url';
+import { EMBED_PROVIDERS } from '#lib/utils/embed-url.ts';
 import { openAiInlinePrompt } from './slash-ai';
 import { openImageGenerationPopup } from './slash-image';
-import * as m from '$lib/paraglide/messages.js';
-import { logger } from '$lib/logger';
+import * as m from '#lib/paraglide/messages.js';
+import { logger } from '#lib/logger.ts';
 
 export interface SlashCommand {
 	id: string;

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance, deserialize } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData, ActionData } from './$types';
-	import * as m from '$lib/paraglide/messages';
-	import { reverifyStepUp } from '$lib/client/step-up';
+	import * as m from '#lib/paraglide/messages.js';
+	import { reverifyStepUp } from '#lib/client/step-up.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -235,7 +235,7 @@
 			if (result.type === 'success') {
 				capsOriginal = [...capabilitiesDraft];
 				capsSaved = true;
-				await invalidateAll();
+				await refreshAll();
 			} else {
 				capsError =
 					(result.type === 'failure'
@@ -264,7 +264,7 @@
 			const result = deserialize(await res.text());
 			if (result.type === 'success') {
 				await loadDrawerData(drawerGroup.id);
-				await invalidateAll();
+				await refreshAll();
 			} else {
 				drawerError =
 					(result.type === 'failure'
@@ -302,7 +302,7 @@
 				addMemberSearch = '';
 				addMemberDropdownOpen = false;
 				await loadDrawerData(drawerGroup.id);
-				await invalidateAll();
+				await refreshAll();
 			} else {
 				const data = result.type === 'failure' ? (result.data as FailData) : undefined;
 				// E2.6 step-up: adding to a system group (Admins) needs re-verification.
@@ -483,7 +483,7 @@
 					if (result.type === 'success') {
 						groupModalOpen = false;
 						editingGroup = null;
-						await invalidateAll();
+						await refreshAll();
 					} else {
 						await update();
 					}
@@ -617,7 +617,7 @@
 						deleteDialogOpen = false;
 						if (drawerGroup?.id === groupToDelete?.id) closeDrawer();
 						deletingGroup = null;
-						await invalidateAll();
+						await refreshAll();
 					} else {
 						await update();
 					}

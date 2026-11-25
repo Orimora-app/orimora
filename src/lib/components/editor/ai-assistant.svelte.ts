@@ -9,14 +9,14 @@
 
 import type { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode, Fragment } from '@tiptap/pm/model';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import {
 	streamAiChat,
 	AiStreamError,
 	markdownToSafeHtml,
 	markdownToContentNode,
 } from './ai-insert';
-import { throttle } from '$lib/utils/throttle';
+import { throttle } from '#lib/utils/throttle.ts';
 import {
 	MAX_CHARS,
 	type PanelState,

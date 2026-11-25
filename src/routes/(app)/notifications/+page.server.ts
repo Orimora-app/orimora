@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { listNotifications, countUnread, markAllRead } from '$lib/server/services/notifications';
+import { listNotifications, countUnread, markAllRead } from '#lib/server/services/notifications.ts';
 import type { Actions } from './$types';
 import { redirect } from '@sveltejs/kit';
 

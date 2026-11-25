@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
-import { requireAuth, ok, fail, parseBody } from '$lib/server/api-helpers';
-import { mergeUserPreferences, preferencesPatchSchema } from '$lib/server/services/users';
+import { requireAuth, ok, fail, parseBody } from '#lib/server/api-helpers.ts';
+import { mergeUserPreferences, preferencesPatchSchema } from '#lib/server/services/users.ts';
 
 /**
  * PATCH/POST /api/users.preferences – merges allowed keys into users.preferences JSONB.

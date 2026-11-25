@@ -15,7 +15,7 @@
 	import { ContextMenu } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 	import type { Editor } from '@tiptap/core';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import MenuIcon from '../sidebar/MenuIcon.svelte';
 	import {
 		topLevelBlockAt,
@@ -27,13 +27,13 @@
 		copyTextToClipboard,
 		copyRichToClipboard,
 		readClipboardContent,
-	} from '$lib/browser/clipboard';
-	import { formatShortcut } from '$lib/utils/platform';
+	} from '#lib/browser/clipboard.ts';
+	import { formatShortcut } from '#lib/utils/platform.ts';
 	import DOMPurify from 'dompurify';
 	import { htmlToContentNode, markdownToContentNode } from './ai-insert';
 	import { looksLikeMarkdownBlock } from './markdown-paste';
 	import { normalizePastedText } from './paste-sanitizer';
-	import { toast } from '$lib/stores/toast.svelte';
+	import { toast } from '#lib/stores/toast.svelte.ts';
 
 	interface TriggerArgs {
 		props: Record<string, unknown>;

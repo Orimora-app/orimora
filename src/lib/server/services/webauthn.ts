@@ -8,13 +8,13 @@ import {
 } from '@simplewebauthn/server';
 import { and, eq } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
-import { normalizeEmail } from '$lib/server/utils/normalize-email';
+import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
 
 type AuthenticatorTransport =
 	'ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb';
-import { webauthnCredentials, users } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import type { DbOrTx } from '$lib/server/db';
+import { webauthnCredentials, users } from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 function getRpId(): string {
 	try {

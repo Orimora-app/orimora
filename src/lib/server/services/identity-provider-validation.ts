@@ -1,16 +1,19 @@
 import { AccessDeniedError, type ServiceActor } from './access-control';
-import { DomainError } from '$lib/server/errors';
+import { DomainError } from '#lib/server/errors.ts';
 import { eq, ne } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
 	IDENTITY_PROVIDER_TYPES,
 	identityProviders,
 	PROVISIONABLE_GROUPS,
 	teams,
-} from '$lib/server/db/schema';
-import { parseCsvDomains } from '$lib/server/utils/email-domains';
-import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
-import { isSharedTenantIssuer, SHARED_TENANT_ISSUER_MESSAGE } from '$lib/server/utils/oidc-issuer';
+} from '#lib/server/db/schema/index.ts';
+import { parseCsvDomains } from '#lib/server/utils/email-domains.ts';
+import { assertSafeOutboundUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
+import {
+	isSharedTenantIssuer,
+	SHARED_TENANT_ISSUER_MESSAGE,
+} from '#lib/server/utils/oidc-issuer.ts';
 import type {
 	IdentityProviderInput,
 	OidcProviderConfig,

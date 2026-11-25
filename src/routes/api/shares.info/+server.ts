@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { getShareForDocument } from '$lib/server/services/shares';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { getShareForDocument } from '#lib/server/services/shares.ts';
 import { z } from 'zod';
 
 const schema = z.object({ documentId: z.string().uuid() });

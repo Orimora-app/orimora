@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { tiptapJsonToMarkdown, markdownToTiptapJson } from '$lib/utils/markdown';
-import { getEditorSchema } from '$lib/editor-schema';
+import { tiptapJsonToMarkdown, markdownToTiptapJson } from '#lib/utils/markdown.ts';
+import { getEditorSchema } from '#lib/editor-schema.ts';
 import {
 	MARKDOWN_LOSSY_MARKS,
 	MARKDOWN_LOSSY_NODES,
 	analyzeMarkdownFidelity,
 	findLossyNodes,
 	isMarkdownLossless,
-} from '$lib/server/utils/markdown-fidelity';
+} from '#lib/server/utils/markdown-fidelity.ts';
 
 const para = (...content: unknown[]) => ({ type: 'paragraph', content });
 const text = (value: string, marks?: unknown[]) => ({

@@ -1,17 +1,17 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, ok, fail, parseBody } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireCapabilityUser, ok, fail, parseBody } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import {
 	offsiteConfigSchema,
 	setOffsiteConfig,
 	clearOffsiteConfig,
 	getOffsiteStatus,
 	type OffsiteConfigInput,
-} from '$lib/server/services/backup-offsite';
-import { SsrfError } from '$lib/server/utils/ssrf';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/services/backup-offsite.ts';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const BodySchema = z.union([z.object({ clear: z.literal(true) }), offsiteConfigSchema]);
 

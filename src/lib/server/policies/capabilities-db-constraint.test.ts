@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
 import { CAPABILITIES } from './capabilities';
-import { createGroup } from '$lib/server/services/groups';
-import { groupCapabilities } from '$lib/server/db/schema';
+import { createGroup } from '#lib/server/services/groups.ts';
+import { groupCapabilities } from '#lib/server/db/schema/index.ts';
 import { useTestTransaction, seedTestTeam } from '../../../tests/helpers/db';
 
 /**

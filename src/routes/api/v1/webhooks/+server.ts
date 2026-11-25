@@ -3,12 +3,12 @@
  * Supports API-key auth so n8n can verify webhook registration via webhookMethods.checkExists.
  */
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
-import { requireUser } from '$lib/server/api-helpers';
-import { listWebhooks } from '$lib/server/services/webhooks';
-import { hasScope } from '$lib/server/services/api-keys';
 
-const restError = (message: string, status = 400) => json({ error: message }, { status });
+import { requireUser } from '#lib/server/api-helpers.ts';
+import { listWebhooks } from '#lib/server/services/webhooks.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
+
+const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
@@ -16,5 +16,5 @@ export const GET: RequestHandler = async (event) => {
 	if (apiKey && !hasScope(apiKey, 'read')) return restError('API key lacks read scope', 403);
 
 	const webhooks = await listWebhooks(event.locals.db, user.teamId);
-	return json({ data: webhooks });
+	return Response.json({ data: webhooks });
 };

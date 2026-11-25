@@ -5,11 +5,11 @@ import { open } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import dgram from 'node:dgram';
 import net from 'node:net';
-import type { DbOrTx, DB } from '$lib/server/db';
-import { auditEvents, auditExportCursor, type AuditEvent } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
+import type { DbOrTx, DB } from '#lib/server/db/index.ts';
+import { auditEvents, auditExportCursor, type AuditEvent } from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
 
 /**
  * E3.2 — Audit SIEM export. Streams new audit events to the configured sinks with

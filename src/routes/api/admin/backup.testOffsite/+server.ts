@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, ok, fail, parseBody } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { offsiteConfigSchema, testOffsiteConfig } from '$lib/server/services/backup-offsite';
+import { requireCapabilityUser, ok, fail, parseBody } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { offsiteConfigSchema, testOffsiteConfig } from '#lib/server/services/backup-offsite.ts';
 
 /** DR-15: validate off-site connectivity for the just-entered (unsaved) config
  * by listing the remote. Lets the operator confirm before saving. */

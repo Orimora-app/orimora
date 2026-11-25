@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import * as m from '$lib/paraglide/messages.js';
-	import WebPushSection from '$lib/components/settings/WebPushSection.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import WebPushSection from '#lib/components/settings/WebPushSection.svelte';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

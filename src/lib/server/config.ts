@@ -1,14 +1,17 @@
-import { env } from '$env/dynamic/private';
-import { logger } from '$lib/server/logger';
-import { validateEncryptionKeys } from '$lib/server/config-encryption-check';
-import { isSharedTenantIssuer, SHARED_TENANT_ISSUER_MESSAGE } from '$lib/server/utils/oidc-issuer';
+import { env } from '#lib/server/runtime-env.ts';
+import { logger } from '#lib/server/logger.ts';
+import { validateEncryptionKeys } from '#lib/server/config-encryption-check.ts';
+import {
+	isSharedTenantIssuer,
+	SHARED_TENANT_ISSUER_MESSAGE,
+} from '#lib/server/utils/oidc-issuer.ts';
 
 let building = false;
 try {
-	const appEnv = await import('$app/environment');
+	const appEnv = await import('$app/env');
 	building = appEnv.building;
 } catch {
-	// In test environments $app/environment is unavailable
+	// In test environments $app/env is unavailable
 }
 
 const DEV_DATABASE_URL = 'postgresql://kb:kb_dev_password@localhost:5433/knowledgebase';

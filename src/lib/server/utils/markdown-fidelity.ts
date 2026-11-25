@@ -12,7 +12,7 @@
  * Extend the Markdown serialiser and the test tells you to shrink this list.
  */
 
-import { markdownToTiptapJson, tiptapJsonToMarkdown } from '$lib/utils/markdown';
+import { markdownToTiptapJson, tiptapJsonToMarkdown } from '#lib/utils/markdown.ts';
 
 /**
  * Block/inline nodes that do not survive `tiptapJsonToMarkdown` →

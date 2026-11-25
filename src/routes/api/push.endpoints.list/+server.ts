@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail, capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { listPushEndpoints } from '$lib/server/services/push-endpoints';
+import { requireUser, ok, fail, capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { listPushEndpoints } from '#lib/server/services/push-endpoints.ts';
 
 /**
  * POST /api/push.endpoints.list — list the team's push endpoints (no secrets).

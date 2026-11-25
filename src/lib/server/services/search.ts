@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import DOMPurify from 'isomorphic-dompurify';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import { resolveDocumentReadFilter, type ReadAccessContext } from './access-control';
 import { buildAllTagsPredicate, mergeTagFilters } from './tag-filter';
 

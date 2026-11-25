@@ -5,8 +5,8 @@
 	 * account at the provider. The server decides who may do this (step-up,
 	 * protected owner); this only asks for confirmation and explains a refusal.
 	 */
-	import { m } from '$lib/paraglide/messages.js';
-	import { fetchWithStepUp } from '$lib/client/step-up';
+	import { m } from '#lib/paraglide/messages.js';
+	import { fetchWithStepUp } from '#lib/client/step-up.ts';
 
 	interface Props {
 		userId: string;

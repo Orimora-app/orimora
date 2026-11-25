@@ -10,7 +10,7 @@
  */
 
 import { el } from './inline-popup-dom';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 const AI_SETTINGS_URL = '/settings/ai';
 

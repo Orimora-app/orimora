@@ -1,36 +1,36 @@
 import { OAuth2Client, OAuth2RequestError } from 'arctic';
 import { redirect, isRedirect, type RequestHandler } from '@sveltejs/kit';
-import { config, isOidcOAuthConfigured } from '$lib/server/config';
+import { config, isOidcOAuthConfigured } from '#lib/server/config.ts';
 import {
 	RegistrationDisabledError,
 	registrationErrorCode,
-} from '$lib/server/auth/account-creation';
+} from '#lib/server/auth/account-creation.ts';
 import {
 	CrossTenantAccountError,
 	emailTrust,
 	ExternalLoginError,
 	issuerKeys,
 	resolveExternalLogin,
-} from '$lib/server/services/auth/external-login';
+} from '#lib/server/services/auth/external-login.ts';
 import {
 	completeLogin,
 	mfaChallengePath,
 	type LoginOutcome,
-} from '$lib/server/auth/complete-login';
-import { getOidcDiscovery } from '$lib/server/auth/oidc-discovery';
+} from '#lib/server/auth/complete-login.ts';
+import { getOidcDiscovery } from '#lib/server/auth/oidc-discovery.ts';
 import {
 	IdTokenError,
 	identityFromClaims,
 	needsUserinfo,
 	verifyIdToken,
 	type ExternalIdentity,
-} from '$lib/server/auth/oidc-claims';
-import { oidcClaimsIndicateMfa } from '$lib/server/auth/mfa-signal';
-import { getEnabledProviderById } from '$lib/server/services/identity-providers';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
-import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+} from '#lib/server/auth/oidc-claims.ts';
+import { oidcClaimsIndicateMfa } from '#lib/server/auth/mfa-signal.ts';
+import { getEnabledProviderById } from '#lib/server/services/identity-providers.ts';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
+import { assertSafeOutboundUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import {
 	appBaseUrl,
 	isSafeOAuthRedirectPath,
@@ -39,7 +39,7 @@ import {
 	OIDC_OAUTH_NONCE_COOKIE,
 	OIDC_OAUTH_TEAM_COOKIE,
 	OAUTH_NEXT_COOKIE,
-} from '$lib/server/auth/oauth-helpers';
+} from '#lib/server/auth/oauth-helpers.ts';
 
 /**
  * Asks the userinfo endpoint, for a verified ID token that carries no address.

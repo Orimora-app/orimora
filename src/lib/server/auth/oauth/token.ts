@@ -1,11 +1,11 @@
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
 	oauthAccessTokens,
 	oauthRefreshTokens,
 	oauthAuthorizationCodes,
-} from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
+} from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
 import {
 	generateAccessToken,
 	generateRefreshToken,

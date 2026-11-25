@@ -5,38 +5,41 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { json } from '@sveltejs/kit';
+
 import {
 	requireUser,
 	requireApiOrCapability,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { deleteDocument, renameDocument, updateDocument } from '$lib/server/services/documents';
-import { findDocument } from '$lib/server/services/document-queries';
+} from '#lib/server/api-helpers.ts';
+import { deleteDocument, renameDocument, updateDocument } from '#lib/server/services/documents.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
 import {
 	canReadDocument,
 	assertResourceAccess,
 	serviceActorForApiKey,
-} from '$lib/server/services/access-control';
-import { setDocumentTagsByName, listTagNamesByDocument } from '$lib/server/services/tags';
-import { documentTextSchema, documentContentUnknownSchema } from '$lib/server/schemas/documents';
-import { buildDocumentModel } from '$lib/server/services/webhooks';
-import { bus } from '$lib/server/event-bus';
+} from '#lib/server/services/access-control.ts';
+import { setDocumentTagsByName, listTagNamesByDocument } from '#lib/server/services/tags.ts';
+import { documentTextSchema, documentContentUnknownSchema } from '#lib/server/schemas/documents.ts';
+import { buildDocumentModel } from '#lib/server/services/webhooks.ts';
+import { bus } from '#lib/server/event-bus.ts';
 import {
 	dispatchDocumentUpdatedNotifications,
 	dispatchDocumentPublishedNotifications,
-} from '$lib/server/services/notify';
-import { markdownToTiptapJson } from '$lib/utils/markdown';
-import { analyzeMarkdownFidelity } from '$lib/server/utils/markdown-fidelity';
-import { replaceDocumentBody, type DocJson } from '$lib/server/collaboration/document-body-service';
-import { hasScope } from '$lib/server/services/api-keys';
+} from '#lib/server/services/notify.ts';
+import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
+import { analyzeMarkdownFidelity } from '#lib/server/utils/markdown-fidelity.ts';
+import {
+	replaceDocumentBody,
+	type DocJson,
+} from '#lib/server/collaboration/document-body-service.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
 import {
 	loadAccessMap,
 	resolveDocumentAccess,
 	canRead,
 	canWrite,
-} from '$lib/server/services/api-key-access';
+} from '#lib/server/services/api-key-access.ts';
 
 const UpdateSchema = z.object({
 	title: z.string().max(255).optional(),
@@ -52,7 +55,7 @@ const UpdateSchema = z.object({
 	force: z.boolean().optional(),
 });
 
-const restError = (message: string, status = 400) => json({ error: message }, { status });
+const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
@@ -86,7 +89,7 @@ export const GET: RequestHandler = async (event) => {
 
 	const tagList =
 		(await listTagNamesByDocument(event.locals.db, user.teamId, [doc.id])).get(doc.id) ?? [];
-	return json({ data: { ...doc, tags: tagList } });
+	return Response.json({ data: { ...doc, tags: tagList } });
 };
 
 export const PATCH: RequestHandler = async (event) => {
@@ -146,7 +149,7 @@ export const PATCH: RequestHandler = async (event) => {
 	if (text !== undefined && content === undefined && force !== true) {
 		const fidelity = analyzeMarkdownFidelity(existing.content);
 		if (!fidelity.lossless) {
-			return json(
+			return Response.json(
 				{
 					error: 'Markdown replace would destroy content this document holds',
 					code: 'LOSSY_MARKDOWN_REPLACE',
@@ -269,7 +272,7 @@ export const PATCH: RequestHandler = async (event) => {
 
 	const tagList =
 		appliedTags ?? (await listTagNamesByDocument(db, user.teamId, [id])).get(id) ?? [];
-	return json({ data: { ...fresh, tags: tagList } });
+	return Response.json({ data: { ...fresh, tags: tagList } });
 };
 
 export const DELETE: RequestHandler = async (event) => {
@@ -312,5 +315,5 @@ export const DELETE: RequestHandler = async (event) => {
 			model: buildDocumentModel(docSnapshot),
 		});
 	}
-	return json({ id: event.params.id });
+	return Response.json({ id: event.params.id });
 };

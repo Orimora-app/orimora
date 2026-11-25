@@ -1,7 +1,7 @@
 import { sql, eq, and, gte, lt, isNull, count as drizzleCount } from 'drizzle-orm';
-import { documents, documentViews } from '$lib/server/db/schema';
+import { documents, documentViews } from '#lib/server/db/schema/index.ts';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 const THIRTY_DAYS_AGO = sql`now() - interval '30 days'`;
 const NINETY_DAYS_AGO = sql`now() - interval '90 days'`;
 

@@ -284,7 +284,7 @@ describe('extractLinkedIds (via updateDocumentLinks)', () => {
 
 		// Set the emoji directly
 		const { eq } = await import('drizzle-orm');
-		const { documents } = await import('$lib/server/db/schema');
+		const { documents } = await import('#lib/server/db/schema/index.ts');
 		await db.update(documents).set({ emoji: '🔥' }).where(eq(documents.id, source.id));
 
 		await updateDocumentLinks(db, source.id, teamId, `/doc/${target.id}`);
@@ -443,7 +443,7 @@ describe('soft-deleted documents must not leak through backlinks (P0-1/P0-2)', (
 	it('does not return soft-deleted source documents in backlinks (P0-1)', async () => {
 		const db = getDb();
 		const { eq } = await import('drizzle-orm');
-		const { documents } = await import('$lib/server/db/schema');
+		const { documents } = await import('#lib/server/db/schema/index.ts');
 
 		const target = await createDocument(db, {
 			teamId,
@@ -477,7 +477,7 @@ describe('soft-deleted documents must not leak through backlinks (P0-1/P0-2)', (
 	it('does not create links to soft-deleted target documents (P0-2)', async () => {
 		const db = getDb();
 		const { eq, and } = await import('drizzle-orm');
-		const { documents, documentLinks } = await import('$lib/server/db/schema');
+		const { documents, documentLinks } = await import('#lib/server/db/schema/index.ts');
 
 		const target = await createDocument(db, {
 			teamId,

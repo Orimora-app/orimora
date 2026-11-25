@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { deleteStar } from '$lib/server/services/stars';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { deleteStar } from '#lib/server/services/stars.ts';
 
 const Schema = z.object({ documentId: z.string().uuid() });
 

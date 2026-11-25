@@ -8,32 +8,39 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-import type { DbOrTx } from '$lib/server/db';
-import { hasScope, type ValidatedApiKey } from '$lib/server/services/api-keys';
-import { searchDocuments } from '$lib/server/services/search';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { hasScope, type ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import { searchDocuments } from '#lib/server/services/search.ts';
 import {
 	createDocument,
 	updateDocument,
 	deleteDocument,
 	restoreDocument,
-} from '$lib/server/services/documents';
-import { listDocuments, findDocument, countDocuments } from '$lib/server/services/document-queries';
-import { moveDocument } from '$lib/server/services/document-tree';
-import { copyDocument } from '$lib/server/services/document-copy';
-import { getDocumentBreadcrumb } from '$lib/server/services/document-breadcrumb';
-import { createGuardedLegacyBodyService, type McpBodyService } from '$lib/server/mcp/body-service';
+} from '#lib/server/services/documents.ts';
+import {
+	listDocuments,
+	findDocument,
+	countDocuments,
+} from '#lib/server/services/document-queries.ts';
+import { moveDocument } from '#lib/server/services/document-tree.ts';
+import { copyDocument } from '#lib/server/services/document-copy.ts';
+import { getDocumentBreadcrumb } from '#lib/server/services/document-breadcrumb.ts';
+import {
+	createGuardedLegacyBodyService,
+	type McpBodyService,
+} from '#lib/server/mcp/body-service.ts';
 import {
 	emitDocumentCreated,
 	emitDocumentContentUpdated,
-} from '$lib/server/services/document-events';
-import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
-import type { ServiceActor } from '$lib/server/services/access-control';
+} from '#lib/server/services/document-events.ts';
+import { dispatchDocumentUpdatedForActor } from '#lib/server/services/notify.ts';
+import type { ServiceActor } from '#lib/server/services/access-control.ts';
 import {
 	canReadDocument,
 	canAccessCollection,
 	serviceActorForApiKey,
-} from '$lib/server/services/access-control';
-import { listCollections, findCollection } from '$lib/server/services/collections';
+} from '#lib/server/services/access-control.ts';
+import { listCollections, findCollection } from '#lib/server/services/collections.ts';
 import {
 	listVisibleTags,
 	listDocumentTags,
@@ -41,12 +48,12 @@ import {
 	addTagToDocument,
 	removeTagFromDocument,
 	createTag,
-} from '$lib/server/services/tags';
+} from '#lib/server/services/tags.ts';
 import {
 	quickCapture as brainQuickCapture,
 	journalAppend as brainJournalAppend,
 	recentActivity as brainRecentActivity,
-} from '$lib/server/mcp/brain-tools';
+} from '#lib/server/mcp/brain-tools.ts';
 import {
 	loadAccessMap,
 	resolveCollectionAccess,
@@ -56,9 +63,12 @@ import {
 	canRead,
 	canWrite,
 	type AccessMap,
-} from '$lib/server/services/api-key-access';
-import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
-import { analyzeMarkdownFidelity, lossyReplaceMessage } from '$lib/server/utils/markdown-fidelity';
+} from '#lib/server/services/api-key-access.ts';
+import { tiptapJsonToMarkdown } from '#lib/utils/markdown.ts';
+import {
+	analyzeMarkdownFidelity,
+	lossyReplaceMessage,
+} from '#lib/server/utils/markdown-fidelity.ts';
 import {
 	jsonText,
 	toolError,
@@ -75,9 +85,9 @@ import {
 	fetchImageBytes,
 	AttachmentValidationError,
 	type StoreImageAttachmentResult,
-} from '$lib/server/services/attachments';
-import { QuotaExceededError } from '$lib/server/services/storage-quota';
-import { SsrfError } from '$lib/server/utils/ssrf';
+} from '#lib/server/services/attachments.ts';
+import { QuotaExceededError } from '#lib/server/services/storage-quota.ts';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
 
 export interface McpServerContext {
 	server: McpServer;

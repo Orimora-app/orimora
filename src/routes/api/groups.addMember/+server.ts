@@ -5,15 +5,15 @@ import {
 	ok,
 	fail,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	findGroup,
 	addGroupMember,
 	groupCarriesPrivilegedCapability,
-} from '$lib/server/services/groups';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { users } from '$lib/server/db/schema';
+} from '#lib/server/services/groups.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { users } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
 

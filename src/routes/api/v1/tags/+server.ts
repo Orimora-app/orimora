@@ -4,17 +4,17 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { json } from '@sveltejs/kit';
+
 import {
 	requireUser,
 	requireApiOrCapability,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { listVisibleTags, createTag } from '$lib/server/services/tags';
-import { hasScope } from '$lib/server/services/api-keys';
+} from '#lib/server/api-helpers.ts';
+import { listVisibleTags, createTag } from '#lib/server/services/tags.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
 
-const restError = (message: string, status = 400) => json({ error: message }, { status });
+const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const GET: RequestHandler = async (event) => {
 	requireUser(event);
@@ -25,7 +25,7 @@ export const GET: RequestHandler = async (event) => {
 	// against the API-key owner's capabilities — restricted tags the caller
 	// cannot see are not leaked.
 	const tags = await listVisibleTags(event.locals.db, toServiceActor(event));
-	return json({
+	return Response.json({
 		data: tags.map((t) => ({
 			id: t.id,
 			name: t.name,
@@ -60,7 +60,10 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		// create-or-reuse: returns the existing tag when the (normalized) name exists.
 		const tag = await createTag(event.locals.db, actor, parsed.data.name, parsed.data.color);
-		return json({ data: { id: tag.id, name: tag.name, color: tag.color } }, { status: 201 });
+		return Response.json(
+			{ data: { id: tag.id, name: tag.name, color: tag.color } },
+			{ status: 201 }
+		);
 	} catch (err) {
 		const denied = mapAppError(err, event);
 		if (denied) return restError(denied.message, denied.status);

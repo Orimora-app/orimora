@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { eq, sql } from 'drizzle-orm';
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { config, isProd } from '$lib/server/config';
-import { isMfaEnabled } from '$lib/server/services/mfa';
-import { webauthnCredentials, teams } from '$lib/server/db/schema';
-import type { DbOrTx as Db } from '$lib/server/db';
+import { config, isProd } from '#lib/server/config.ts';
+import { isMfaEnabled } from '#lib/server/services/mfa.ts';
+import { webauthnCredentials, teams } from '#lib/server/db/schema/index.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 
 /**
  * Step-up authentication (E2.6).
@@ -134,12 +134,11 @@ export async function requireStepUp(event: RequestEvent): Promise<void> {
 	const disposition = await stepUpDisposition(event.locals.db, user.id, user.teamId);
 	if (disposition === 'pass') return; // soft gate (enforce-MFA off)
 	if (disposition === 'block') {
-		throw error(403, {
-			message: 'A second factor is required for this action. Please enrol one first.',
+		throw error(403, 'A second factor is required for this action. Please enrol one first.', {
 			code: 'step_up_factor_required',
 		});
 	}
 	if (!verifyStepUp(event.cookies.get(STEP_UP_COOKIE), session.id)) {
-		throw error(403, { message: 'Re-verification required', code: 'step_up_required' });
+		throw error(403, 'Re-verification required', { code: 'step_up_required' });
 	}
 }

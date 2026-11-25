@@ -1,9 +1,9 @@
 import type { RequestHandler } from './$types';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import { z } from 'zod';
-import { deleteRequiredDocument } from '$lib/server/services/required-documents';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { deleteRequiredDocument } from '#lib/server/services/required-documents.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const DeleteSchema = z.object({
 	id: z.string().uuid(),

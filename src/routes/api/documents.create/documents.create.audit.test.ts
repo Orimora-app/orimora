@@ -7,9 +7,9 @@ import { describe, it, expect } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { createApiRequestEvent } from '../../../tests/helpers/mock-api-event';
-import { createCollection } from '$lib/server/services/collections';
-import { auditEvents } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { auditEvents } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 import { POST } from './+server';
 
 describe('documents.create — audit metadata is IDs-only (A3-M-21)', () => {

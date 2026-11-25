@@ -7,12 +7,12 @@ import {
 	toServiceActor,
 	mapAppError,
 	buildGamificationMeta,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { addTagToDocument } from '$lib/server/services/tags';
-import { AddDocumentTagSchema } from '$lib/server/schemas/tags';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { addTagToDocument } from '#lib/server/services/tags.ts';
+import { AddDocumentTagSchema } from '#lib/server/schemas/tags.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
 
 /**
  * Tag-Welle migration: the tag-ACL + document-write checks now live in the

@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { ok } from '$lib/server/api-helpers';
-import { config, isWebPushConfigured } from '$lib/server/config';
+import { ok } from '#lib/server/api-helpers.ts';
+import { config, isWebPushConfigured } from '#lib/server/config.ts';
 
 /**
  * Returns the VAPID public key the browser needs to create a Push

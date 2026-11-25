@@ -13,21 +13,21 @@ import {
 	webPushSubscriptions,
 	notifications,
 	documentViews,
-} from '$lib/server/db/schema';
-import { SYSTEM_GROUP_NAMES, type SystemGroupName } from '$lib/server/policies/capabilities';
-import { deleteAllSessionsForUser } from '$lib/server/auth/session';
-import { terminateUserCollabConnections } from '$lib/server/collaboration/connection-registry';
+} from '#lib/server/db/schema/index.ts';
+import { SYSTEM_GROUP_NAMES, type SystemGroupName } from '#lib/server/policies/capabilities.ts';
+import { deleteAllSessionsForUser } from '#lib/server/auth/session.ts';
+import { terminateUserCollabConnections } from '#lib/server/collaboration/connection-registry.ts';
 import { countTeamAdmins } from './groups';
 import { assertNotProtectedOwner } from './member-protection';
 import { userRepository } from '../repositories/userRepository';
-import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
+import { userIdentityRepository } from '#lib/server/repositories/userIdentityRepository.ts';
 import { preferencesPatchSchema } from './user-preferences-schema';
 
 export { preferencesPatchSchema };
 import { apiKeyRepository } from '../repositories/apiKeyRepository';
 import { notificationRepository } from '../repositories/notificationRepository';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 
 /**
  * A3-M-10: thrown when suspending/deactivating a user would leave the team with

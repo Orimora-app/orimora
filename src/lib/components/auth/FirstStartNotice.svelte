@@ -4,7 +4,7 @@
 	 * account is created instead of leaving the operator at a dead end.
 	 * The address from INITIAL_ADMIN_EMAIL is never passed in, only the mode.
 	 */
-	import { m } from '$lib/paraglide/messages.js';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props {
 		mode: 'operator_only' | 'named_address';

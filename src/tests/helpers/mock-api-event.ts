@@ -1,9 +1,9 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { User } from '$lib/server/db/schema';
-import type { DbOrTx } from '$lib/server/db';
-import type { Capability } from '$lib/server/policies/capabilities';
-import { validateApiKey, type ValidatedApiKey } from '$lib/server/services/api-keys';
-import { loadUserCapabilities } from '$lib/server/services/capabilities';
+import type { User } from '#lib/server/db/schema/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import { validateApiKey, type ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import { loadUserCapabilities } from '#lib/server/services/capabilities.ts';
 
 type Db = DbOrTx;
 
@@ -13,6 +13,7 @@ const noopCookies = {
 	set: () => {},
 	delete: () => {},
 	serialize: () => '',
+	parse: () => ({ name: '', value: '' }),
 };
 
 /**

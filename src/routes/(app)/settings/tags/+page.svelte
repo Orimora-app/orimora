@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
-	import { TAG_COLOR_PRESETS } from '$lib/utils/tag-presets';
-	import { canClient } from '$lib/utils/can';
+	import { refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import { TAG_COLOR_PRESETS } from '#lib/utils/tag-presets.ts';
+	import { canClient } from '#lib/utils/can.ts';
 	import type { PageData, ActionData } from './$types';
 
 	type Tag = {
@@ -463,7 +463,7 @@
 				return async ({ result, update }) => {
 					if (result.type === 'success' && result.data?.success) {
 						closeCreateModal();
-						await invalidateAll();
+						await refreshAll();
 					} else if (result.type === 'success' && result.data?.error) {
 						formError = result.data.error as string;
 					} else {
@@ -585,7 +585,7 @@
 				return async ({ result, update }) => {
 					if (result.type === 'success' && result.data?.success) {
 						closeDeleteModal();
-						await invalidateAll();
+						await refreshAll();
 					} else if (result.type === 'success' && result.data?.error) {
 						formError = result.data.error as string;
 					} else {

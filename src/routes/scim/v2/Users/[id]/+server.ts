@@ -5,7 +5,7 @@ import {
 	scimJson,
 	ifMatchMismatch,
 	logScimMutation,
-} from '$lib/server/scim/http';
+} from '#lib/server/scim/http.ts';
 import {
 	getUser,
 	serializeUser,
@@ -16,8 +16,8 @@ import {
 	mapName,
 	type ScimUserInput,
 	type ScimPatchOp,
-} from '$lib/server/scim/users';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/scim/users.ts';
+import { logger } from '#lib/server/logger.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const auth = getScimAuth(event);

@@ -17,9 +17,9 @@ import {
 	issueLoginLink,
 } from '../../scripts/login-link.mjs';
 import { cleanupTeam, getSharedTestDb, seedTestTeam } from './helpers/db';
-import { magicLinkTokens, users } from '$lib/server/db/schema';
-import { verifyMagicLink } from '$lib/server/auth/magic-link';
-import { config } from '$lib/server/config';
+import { magicLinkTokens, users } from '#lib/server/db/schema/index.ts';
+import { verifyMagicLink } from '#lib/server/auth/magic-link.ts';
+import { config } from '#lib/server/config.ts';
 
 type Row = Record<string, unknown>;
 

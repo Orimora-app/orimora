@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
-import { requireAuth, ok } from '$lib/server/api-helpers';
-import { getOpenRequiredDocuments } from '$lib/server/services/required-documents';
+import { requireAuth, ok } from '#lib/server/api-helpers.ts';
+import { getOpenRequiredDocuments } from '#lib/server/services/required-documents.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);

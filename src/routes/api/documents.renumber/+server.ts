@@ -1,10 +1,10 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { eq, and, isNull } from 'drizzle-orm';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { renumberSiblings } from '$lib/server/services/document-tree';
-import { documents } from '$lib/server/db/schema/documents';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { renumberSiblings } from '#lib/server/services/document-tree.ts';
+import { documents } from '#lib/server/db/schema/documents.ts';
 
 /**
  * Re-numbers all siblings at a given level so sortOrder values are evenly

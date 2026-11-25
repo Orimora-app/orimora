@@ -2,7 +2,7 @@ import { basename, join } from 'path';
 import { readFile } from 'fs/promises';
 import { eq } from 'drizzle-orm';
 import JSZip from 'jszip';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
 	users,
 	documents,
@@ -17,9 +17,9 @@ import {
 	notifications,
 	documentUpdates,
 	documentCheckpoints,
-} from '$lib/server/db/schema';
-import { safeResolveInside } from '$lib/server/utils/path-containment';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/db/schema/index.ts';
+import { safeResolveInside } from '#lib/server/utils/path-containment.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * GDPR self-service data export (E1.5).

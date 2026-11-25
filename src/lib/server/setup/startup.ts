@@ -3,11 +3,11 @@
  * `hooks.server.ts`. Each is fire-and-forget: a failure is logged and must not
  * keep the server from taking traffic.
  */
-import type { DbOrTx } from '$lib/server/db';
-import { reportMailDeliveryAtStartup } from '$lib/server/email/delivery-status';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { reportMailDeliveryAtStartup } from '#lib/server/email/delivery-status.ts';
 import { reportFirstAccountAtStartup } from './firstAccountNotice';
-import { logger } from '$lib/server/logger';
-import { seedBadges } from '$lib/server/gamification/gamification-config';
+import { logger } from '#lib/server/logger.ts';
+import { seedBadges } from '#lib/server/gamification/gamification-config.ts';
 import { bootstrapSystemGroups } from './bootstrapSystemGroups';
 
 export function runStartupTasks(db: DbOrTx): void {

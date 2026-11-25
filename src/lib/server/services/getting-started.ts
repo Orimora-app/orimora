@@ -19,8 +19,8 @@ import {
 	teamLlmConfigs,
 	users,
 	webauthnCredentials,
-} from '$lib/server/db/schema';
-import type { DbOrTx } from '$lib/server/db';
+} from '#lib/server/db/schema/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 export const GETTING_STARTED_STEP_IDS = [
 	'structure',

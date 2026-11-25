@@ -4,21 +4,21 @@
  * Import this instead of createNotification directly.
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { users, notifications, notificationPreferences } from '$lib/server/db/schema';
+import { users, notifications, notificationPreferences } from '#lib/server/db/schema/index.ts';
 import { getResolvedPreferences, markEmailSent } from './notifications';
 import { resolvePreferences } from './notification-defaults';
-import { getRedis } from '$lib/server/redis';
-import { renderNotificationEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
-import { logger } from '$lib/server/logger';
-import { config, isWebPushConfigured } from '$lib/server/config';
+import { getRedis } from '#lib/server/redis.ts';
+import { renderNotificationEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { config, isWebPushConfigured } from '#lib/server/config.ts';
 import { listTeamUserIdsExcluding } from './users';
 import { listDocumentReaderIds } from './access-control';
-import { comments, documents } from '$lib/server/db/schema';
-import { notificationRepository } from '$lib/server/repositories/notificationRepository';
+import { comments, documents } from '#lib/server/db/schema/index.ts';
+import { notificationRepository } from '#lib/server/repositories/notificationRepository.ts';
 import { sendPush } from './web-push';
-import { bus } from '$lib/server/event-bus';
-import type { DbOrTx as Db } from '$lib/server/db';
+import { bus } from '#lib/server/event-bus.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import { renderNotifyTemplate, notificationTypeFor, type NotifyTemplate } from './notify-templates';
 
 /** Turns `/path` or full URL into an absolute URL for emails. */

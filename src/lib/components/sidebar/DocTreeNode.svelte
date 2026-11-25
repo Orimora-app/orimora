@@ -13,8 +13,8 @@
 	 */
 	import { SvelteSet } from 'svelte/reactivity';
 	import { invalidate } from '$app/navigation';
-	import { toast } from '$lib/stores/toast.svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import * as m from '#lib/paraglide/messages.js';
 	import {
 		draggable,
 		dropTargetForElements,

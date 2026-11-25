@@ -1,12 +1,12 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, ok, fail, buildGamificationMeta } from '$lib/server/api-helpers';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { createDocument } from '$lib/server/services/documents';
-import { markdownToTiptapJson } from '$lib/utils/markdown';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+import { requireAuth, ok, fail, buildGamificationMeta } from '#lib/server/api-helpers.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 // F-03-011 — markdown imports parse + tiptap-convert + DB insert per call.

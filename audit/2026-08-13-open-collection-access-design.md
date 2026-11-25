@@ -250,7 +250,7 @@ vorbestehender Befund — er wird hier festgehalten, aber nicht still mitgebünd
 
 ## 8. Testplan
 
-Pflicht (Unit/Integration, `$lib/server` ≥80 % Coverage-Regel):
+Pflicht (Unit/Integration, `#lib/server` ≥80 % Coverage-Regel):
 
 1. Offene Sammlung, Mitglied ohne ACL-Eintrag → `assertResourceAccess('read')` **und**
    `('write')` erfolgreich; `canReadDocument` liefert identisch `true`.

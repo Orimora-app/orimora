@@ -1,4 +1,4 @@
-import type { SystemGroupName } from '$lib/server/policies/capabilities';
+import type { SystemGroupName } from '#lib/server/policies/capabilities.ts';
 
 export type LegacyRole = 'admin' | 'member' | 'viewer';
 

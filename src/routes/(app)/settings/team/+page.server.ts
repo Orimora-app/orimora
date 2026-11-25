@@ -10,16 +10,16 @@ import {
 	MIN_HISTORY_VERSIONS_KEPT,
 	MAX_HISTORY_VERSIONS_KEPT,
 	deleteTeam,
-} from '$lib/server/services/teams';
-import { listCollections } from '$lib/server/services/collections';
-import { listTeamUsers } from '$lib/server/services/users';
-import { getTeamOwnerId } from '$lib/server/services/member-protection';
+} from '#lib/server/services/teams.ts';
+import { listCollections } from '#lib/server/services/collections.ts';
+import { listTeamUsers } from '#lib/server/services/users.ts';
+import { getTeamOwnerId } from '#lib/server/services/member-protection.ts';
 import { z } from 'zod';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { hasStepUpFactor, stepUpSatisfied } from '$lib/server/auth/step-up';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { logger } from '$lib/server/logger';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { hasStepUpFactor, stepUpSatisfied } from '#lib/server/auth/step-up.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const UpdateTeamSchema = z.object({
 	name: z.string().min(1, 'Team name is required').max(255),
@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-import { teams } from '$lib/server/db/schema';
+import { teams } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 
 const UpdatePreferencesSchema = z.object({

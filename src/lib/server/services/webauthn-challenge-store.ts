@@ -51,9 +51,9 @@
  * window unnecessarily.
  */
 
-import { getRedis } from '$lib/server/redis';
-import { logger } from '$lib/server/logger';
-import { InfrastructureError } from '$lib/server/errors';
+import { getRedis } from '#lib/server/redis.ts';
+import { logger } from '#lib/server/logger.ts';
+import { InfrastructureError } from '#lib/server/errors.ts';
 
 const CHALLENGE_TTL_SECONDS = 5 * 60;
 const KEY_PREFIX = 'webauthn:';

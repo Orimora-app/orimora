@@ -7,8 +7,8 @@
 
 - TipTap als Wrapper um ProseMirror (reduziert Boilerplate).
 - Extensions **einzeln** importieren – nie das volle `StarterKit` blind nehmen.
-- Svelte-Wrapper-Komponente: `$lib/editor/Editor.svelte`; Extensions in
-  `$lib/editor/extensions/`.
+- Svelte-Wrapper-Komponente: `#lib/editor/Editor.svelte`; Extensions in
+  `#lib/editor/extensions/`.
 
 ## Extension-Struktur
 

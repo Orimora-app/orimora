@@ -14,7 +14,7 @@ import type { Editor } from '@tiptap/core';
 import { AiNotConfiguredError, markdownToContentNode, streamAiChat } from './ai-insert';
 import { createAiSetupNotice, loadAiSetupState, showAiSetupNotice } from './ai-setup';
 import { el, createInlinePopup } from './inline-popup-dom';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 interface QuickAction {
 	label: () => string;

@@ -8,12 +8,12 @@
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { DbOrTx } from '$lib/server/db';
-import type { ValidatedApiKey } from '$lib/server/services/api-keys';
-import type { ServiceActor } from '$lib/server/services/access-control';
-import { findDocument } from '$lib/server/services/document-queries';
-import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
-import { emitDocumentContentUpdated } from '$lib/server/services/document-events';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import type { ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import type { ServiceActor } from '#lib/server/services/access-control.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { dispatchDocumentUpdatedForActor } from '#lib/server/services/notify.ts';
+import { emitDocumentContentUpdated } from '#lib/server/services/document-events.ts';
 import type { McpBodyService } from '../body-service';
 import { logMcpMutation } from '../audit-mcp';
 import {

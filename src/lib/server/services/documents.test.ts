@@ -30,7 +30,7 @@ import {
 } from './document-tree';
 import { createCollection } from './collections';
 import { setPermission } from './permissions';
-import { documents, users, collections } from '$lib/server/db/schema';
+import { documents, users, collections } from '#lib/server/db/schema/index.ts';
 import { TEMPLATE_NOT_FOUND } from './templates';
 import {
 	seedTestTeam,
@@ -38,7 +38,7 @@ import {
 	makeTestActor,
 	takeFirst,
 } from '../../../tests/helpers/db';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 describe('Documents Service (Integration)', () => {
 	const { getDb } = useTestTransaction();

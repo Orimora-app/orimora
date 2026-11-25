@@ -1,15 +1,15 @@
 import { createHmac, randomBytes } from 'crypto';
 import { and, eq, isNull, inArray } from 'drizzle-orm';
-import { apiKeys, users, type ApiKeyScope, API_KEY_SCOPES } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
-import { config } from '$lib/server/config';
+import { apiKeys, users, type ApiKeyScope, API_KEY_SCOPES } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { config } from '#lib/server/config.ts';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { apiKeyRepository } from '$lib/server/repositories/apiKeyRepository';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { apiKeyRepository } from '#lib/server/repositories/apiKeyRepository.ts';
 import {
 	shouldRecordLastUsed,
 	__resetLastUsedThrottleForTests,
-} from '$lib/server/auth/throttle-last-used';
+} from '#lib/server/auth/throttle-last-used.ts';
 /** Token format: "kb_<64 hex chars>" */
 const TOKEN_PREFIX = 'kb_';
 const DEFAULT_SCOPES: ApiKeyScope[] = ['read', 'write'];

@@ -26,8 +26,8 @@ import {
 	deleteAllSessionsForUser,
 	validateSession,
 } from './session';
-import { sessions, users } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
+import { sessions, users } from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 
 describe('Session helpers — F-01-004 regression (Session-Rotation bei Login)', () => {

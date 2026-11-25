@@ -8,11 +8,11 @@
  * in their name does not go unnoticed.
  */
 import { eq } from 'drizzle-orm';
-import { users } from '$lib/server/db/schema';
-import type { DbOrTx } from '$lib/server/db';
-import { logger } from '$lib/server/logger';
-import { auditBestEffort } from '$lib/server/services/audit';
-import { mergeUserPreferences } from '$lib/server/services/users';
+import { users } from '#lib/server/db/schema/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
+import { mergeUserPreferences } from '#lib/server/services/users.ts';
 
 export async function recordOperatorLinkUse(
 	db: DbOrTx,

@@ -20,7 +20,7 @@ import { getEffectiveTagPermission, setTagPermission, assertTagAccess } from './
 import { createTag } from './tags';
 import { addGroupMember } from './groups';
 import { AccessDeniedError } from './access-control';
-import { groups, groupMemberships, users } from '$lib/server/db/schema';
+import { groups, groupMemberships, users } from '#lib/server/db/schema/index.ts';
 import {
 	seedTestTeam,
 	useTestTransaction,

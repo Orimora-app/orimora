@@ -6,12 +6,12 @@ import {
 	ok,
 	fail,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { createWebhook } from '$lib/server/services/webhooks';
-import { WEBHOOK_EVENTS } from '$lib/server/db/schema';
-import { hasScope } from '$lib/server/services/api-keys';
-import { SsrfError } from '$lib/server/utils/ssrf';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { createWebhook } from '#lib/server/services/webhooks.ts';
+import { WEBHOOK_EVENTS } from '#lib/server/db/schema/index.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
 
 const Schema = z.object({
 	name: z.string().min(1).max(100),

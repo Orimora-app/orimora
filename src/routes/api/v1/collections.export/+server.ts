@@ -1,17 +1,16 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseQuery, toServiceActor, mapAppError } from '$lib/server/api-helpers';
+import { requireUser, parseQuery, toServiceActor, mapAppError } from '#lib/server/api-helpers.ts';
 import {
 	buildCollectionMarkdownZip,
 	buildCollectionHtmlZip,
-} from '$lib/server/services/collection-zip';
-import { hasScope } from '$lib/server/services/api-keys';
+} from '#lib/server/services/collection-zip.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
 import {
 	loadAccessMap,
 	resolveCollectionAccess,
 	canRead,
-} from '$lib/server/services/api-key-access';
-import { checkRateLimit } from '$lib/server/rate-limit';
+} from '#lib/server/services/api-key-access.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { z } from 'zod';
 
 const querySchema = z.object({
@@ -26,7 +25,8 @@ const querySchema = z.object({
 const EXPORT_RATE_LIMIT_MAX = 10;
 const EXPORT_RATE_LIMIT_WINDOW_SEC = 60;
 
-const restError = (message: string, status: number) => json({ error: message }, { status });
+const restError = (message: string, status: number) =>
+	Response.json({ error: message }, { status });
 
 /**
  * Public-API v1 collection export (F-04-008 primary fix).

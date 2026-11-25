@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok, fail, parseQuery } from '$lib/server/api-helpers';
-import { searchDocuments } from '$lib/server/services/search';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+import { requireAuth, ok, fail, parseQuery } from '#lib/server/api-helpers.ts';
+import { searchDocuments } from '#lib/server/services/search.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import { z } from 'zod';
 
 const SEARCH_RESULTS_LIMIT = 10;

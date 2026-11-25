@@ -1,5 +1,5 @@
-import type { DbOrTx } from '$lib/server/db';
-import { hasStepUpFactor } from '$lib/server/auth/step-up';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { hasStepUpFactor } from '#lib/server/auth/step-up.ts';
 
 /**
  * Team-enforced MFA (hard gate) — the single "is the gate blocking this user"

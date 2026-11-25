@@ -9,9 +9,9 @@
 	 * The "New subdocument" button creates a child and navigates to it immediately.
 	 */
 	import { goto, invalidate } from '$app/navigation';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { formatRelativeTime } from '$lib/utils/date';
-	import * as m from '$lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { formatRelativeTime } from '#lib/utils/date.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	type ChildDocument = {
 		id: string;

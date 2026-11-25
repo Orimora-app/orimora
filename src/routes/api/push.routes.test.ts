@@ -6,25 +6,26 @@
  */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 
-vi.mock('$lib/server/utils/ssrf', async () => {
-	const actual =
-		await vi.importActual<typeof import('$lib/server/utils/ssrf')>('$lib/server/utils/ssrf');
+vi.mock('#lib/server/utils/ssrf.ts', async () => {
+	const actual = await vi.importActual<typeof import('#lib/server/utils/ssrf.ts')>(
+		'#lib/server/utils/ssrf.ts'
+	);
 	return { ...actual, validateWebhookUrl: vi.fn().mockResolvedValue(undefined) };
 });
 const queuePushDelivery = vi.fn().mockResolvedValue(undefined);
-vi.mock('$lib/server/queues', () => ({ queuePushDelivery }));
+vi.mock('#lib/server/queues/index.ts', () => ({ queuePushDelivery }));
 
 import { POST as createRoute } from './push.endpoints.create/+server';
 import { POST as listRoute } from './push.endpoints.list/+server';
 import { POST as sendRoute } from './push.send/+server';
-import { createPushEndpoint } from '$lib/server/services/push-endpoints';
-import { createCollection } from '$lib/server/services/collections';
-import { createDocument } from '$lib/server/services/documents';
+import { createPushEndpoint } from '#lib/server/services/push-endpoints.ts';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
 import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
 import { createApiRequestEvent } from '../../tests/helpers/mock-api-event';
-import type { User } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
-import type { DbOrTx } from '$lib/server/db';
+import type { User } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 describe('Push routes (Integration)', () => {
 	const { getDb } = useTestTransaction();

@@ -1,15 +1,15 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
 	folderConnections,
 	apiKeys,
 	collections,
 	type FolderConnectionServiceType,
 	FOLDER_CONNECTION_SERVICE_TYPES,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 import { assertResourceAccess, AccessDeniedError, type ServiceActor } from './access-control';
 import { createApiKey } from './api-keys';
-import { apiKeyRepository } from '$lib/server/repositories/apiKeyRepository';
+import { apiKeyRepository } from '#lib/server/repositories/apiKeyRepository.ts';
 import { setCollectionScopes } from './api-key-access';
 import { logAuditEvent } from './audit';
 

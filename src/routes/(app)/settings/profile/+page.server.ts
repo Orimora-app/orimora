@@ -1,16 +1,16 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { mergeUserPreferences, updateUser } from '$lib/server/services/users';
-import { setUserGamificationOptOut } from '$lib/server/gamification/gamification-admin';
-import { users } from '$lib/server/db/schema';
+import { mergeUserPreferences, updateUser } from '#lib/server/services/users.ts';
+import { setUserGamificationOptOut } from '#lib/server/gamification/gamification-admin.ts';
+import { users } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { SUPPORTED_LOCALES, LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
+import { SUPPORTED_LOCALES, LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
 import {
 	getUserStorageStatus,
 	getTeamStorageStatus,
 	formatBytes,
-} from '$lib/server/services/storage-quota';
+} from '#lib/server/services/storage-quota.ts';
 
 const UpdateProfileSchema = z.object({
 	name: z.string().min(1, 'Name is required').max(255),

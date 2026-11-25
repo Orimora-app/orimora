@@ -6,13 +6,13 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { assertResourceAccess } from '$lib/server/services/access-control';
-import { UpdateCollectionSchema } from '$lib/server/schemas/collections';
-import { updateCollection } from '$lib/server/services/collections';
-import { setCollectionTags } from '$lib/server/services/tags';
-import { bus } from '$lib/server/event-bus';
-import { dispatchCollectionUpdatedNotifications } from '$lib/server/services/notify';
+} from '#lib/server/api-helpers.ts';
+import { assertResourceAccess } from '#lib/server/services/access-control.ts';
+import { UpdateCollectionSchema } from '#lib/server/schemas/collections.ts';
+import { updateCollection } from '#lib/server/services/collections.ts';
+import { setCollectionTags } from '#lib/server/services/tags.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { dispatchCollectionUpdatedNotifications } from '#lib/server/services/notify.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user } = requireCapabilityUser(event);

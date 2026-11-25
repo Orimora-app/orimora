@@ -16,12 +16,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 // not usable in the vitest process (the ioredis client is not connected, so it
 // fail-closes to 429). Stub the seam so this test exercises the action's H-1
 // decision, not the rate limiter (which has its own tests).
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 99 })),
 }));
 
 import { actions } from './+page.server';
-import { checkRateLimit } from '$lib/server/rate-limit';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
 
 const TRACKER_KEY = Symbol.for('orimora.observability.errorTracker');
 

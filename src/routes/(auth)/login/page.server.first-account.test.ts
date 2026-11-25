@@ -8,20 +8,20 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/config', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/server/config')>()),
+vi.mock('#lib/server/config.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/config.ts')>()),
 	isSmtpConfigured: vi.fn(() => true),
 }));
-vi.mock('$lib/server/email/delivery-status', () => ({
+vi.mock('#lib/server/email/delivery-status.ts', () => ({
 	getMailDeliveryStatus: vi.fn(async () => 'ok'),
 }));
-vi.mock('$lib/server/services/users', () => ({ hasAnyUser: vi.fn(async () => false) }));
-vi.mock('$lib/server/auth/account-creation', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/server/auth/account-creation')>()),
+vi.mock('#lib/server/services/users.ts', () => ({ hasAnyUser: vi.fn(async () => false) }));
+vi.mock('#lib/server/auth/account-creation.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/auth/account-creation.ts')>()),
 	getFirstAccountMode: vi.fn(),
 }));
-vi.mock('$lib/server/services/auth/sendMagicLink', () => ({ sendMagicLink: vi.fn() }));
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/services/auth/sendMagicLink.ts', () => ({ sendMagicLink: vi.fn() }));
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 99 })),
 }));
 
@@ -29,9 +29,9 @@ import { actions, load } from './+page.server';
 import {
 	FirstAccountRestrictedError,
 	getFirstAccountMode,
-} from '$lib/server/auth/account-creation';
-import { hasAnyUser } from '$lib/server/services/users';
-import { sendMagicLink } from '$lib/server/services/auth/sendMagicLink';
+} from '#lib/server/auth/account-creation.ts';
+import { hasAnyUser } from '#lib/server/services/users.ts';
+import { sendMagicLink } from '#lib/server/services/auth/sendMagicLink.ts';
 
 const NAMED = 'owner@example.com';
 /** Minimal stand-in for the one count query the load runs. */

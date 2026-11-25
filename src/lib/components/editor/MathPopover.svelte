@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import katex from 'katex';
 	import { ensureKatexCss } from './katex-css';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		/** Current LaTeX source of the math node being edited */

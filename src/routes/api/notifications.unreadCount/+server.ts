@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok } from '$lib/server/api-helpers';
-import { countUnread } from '$lib/server/services/notifications';
+import { requireAuth, ok } from '#lib/server/api-helpers.ts';
+import { countUnread } from '#lib/server/services/notifications.ts';
 
 /**
  * Returns the current unread notification count for the authenticated user.

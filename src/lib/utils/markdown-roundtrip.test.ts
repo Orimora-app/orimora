@@ -12,7 +12,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { tiptapJsonToMarkdown, markdownToTiptapJson } from './markdown';
-import { CALLOUT_TYPE_NAMES } from '$lib/components/editor/callout';
+import { CALLOUT_TYPE_NAMES } from '#lib/components/editor/callout.ts';
 
 const p = (...content: unknown[]) => ({ type: 'paragraph', content });
 const t = (text: string, marks?: unknown[]) => ({

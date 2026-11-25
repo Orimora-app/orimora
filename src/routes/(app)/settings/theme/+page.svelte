@@ -1,10 +1,10 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { untrack } from 'svelte';
-	import { theme } from '$lib/stores/theme.svelte';
-	import { PALETTE_META, readableTextFor, type Palette } from '$lib/types/theme-palette';
-	import { toast } from '$lib/stores/toast.svelte';
-	import type { ThemeMode as Mode } from '$lib/stores/theme.svelte';
+	import { theme } from '#lib/stores/theme.svelte.ts';
+	import { PALETTE_META, readableTextFor, type Palette } from '#lib/types/theme-palette.ts';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import type { ThemeMode as Mode } from '#lib/stores/theme.svelte.ts';
 	import type { PageData } from './$types';
 
 	interface Props {

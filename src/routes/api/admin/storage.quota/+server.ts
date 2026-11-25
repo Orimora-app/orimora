@@ -1,12 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail, capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireUser, ok, fail, capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	setTeamQuota,
 	setUserSoftLimit,
 	resetUserNotice,
-} from '$lib/server/services/storage-quota';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/services/storage-quota.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const GiByte = 1024 * 1024 * 1024;

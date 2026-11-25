@@ -6,12 +6,12 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { assertResourceAccess } from '$lib/server/services/access-control';
+} from '#lib/server/api-helpers.ts';
+import { assertResourceAccess } from '#lib/server/services/access-control.ts';
 import { z } from 'zod';
-import { archiveCollection, unarchiveCollection } from '$lib/server/services/collections';
-import { bus } from '$lib/server/event-bus';
-import { dispatchCollectionArchivedNotifications } from '$lib/server/services/notify';
+import { archiveCollection, unarchiveCollection } from '#lib/server/services/collections.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { dispatchCollectionArchivedNotifications } from '#lib/server/services/notify.ts';
 
 const Schema = z.object({
 	id: z.string().uuid(),

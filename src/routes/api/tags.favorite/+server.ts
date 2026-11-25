@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { toggleTagFavorite } from '$lib/server/services/tags';
-import { ToggleTagFavoriteSchema } from '$lib/server/schemas/tags';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { toggleTagFavorite } from '#lib/server/services/tags.ts';
+import { ToggleTagFavoriteSchema } from '#lib/server/schemas/tags.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);

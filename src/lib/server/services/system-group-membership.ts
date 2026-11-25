@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { groupMemberships, groups } from '$lib/server/db/schema';
-import type { SystemGroupName } from '$lib/server/policies/capabilities';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { groupMemberships, groups } from '#lib/server/db/schema/index.ts';
+import type { SystemGroupName } from '#lib/server/policies/capabilities.ts';
 
 /**
  * Puts a team member who is in no group of the team into a system group.

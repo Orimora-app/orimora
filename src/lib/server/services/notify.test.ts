@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
-import { users } from '$lib/server/db/schema';
+import { users } from '#lib/server/db/schema/index.ts';
 import { notifyTeamExcept, notifyMany, dispatchCommentNotifications } from './notify';
 import { listNotifications, updatePreferences, markAllRead } from './notifications';
 import { createDocument } from './documents';
@@ -188,7 +188,7 @@ describe('dispatchCommentNotifications — soft-deleted documents do not notify 
 	async function dispatchFor(title: string, opts: { trashed: boolean }) {
 		const db = getDb();
 		const { eq } = await import('drizzle-orm');
-		const { documents } = await import('$lib/server/db/schema');
+		const { documents } = await import('#lib/server/db/schema/index.ts');
 		const doc = await createDocument(db, {
 			teamId,
 			createdById: ownerId,

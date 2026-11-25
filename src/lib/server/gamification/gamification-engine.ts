@@ -6,14 +6,14 @@
  * notification dispatch. Depends only on gamification-config (acyclic).
  */
 import { eq, and, desc, count, sum, sql, gte, isNull } from 'drizzle-orm';
-import { pointEvents, userBadges, badges, users, teams } from '$lib/server/db/schema';
+import { pointEvents, userBadges, badges, users, teams } from '#lib/server/db/schema/index.ts';
 import { STREAK_BONUS_TIERS } from './badges';
 import type { GamificationAction } from './actions';
-import { xpToLevel, isStreakMilestone } from '$lib/shared/gamification-levels';
-import { notify } from '$lib/server/services/notify';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { type DbOrTx as Db } from '$lib/server/db';
+import { xpToLevel, isStreakMilestone } from '#lib/shared/gamification-levels.ts';
+import { notify } from '#lib/server/services/notify.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { type DbOrTx as Db } from '#lib/server/db/index.ts';
 import {
 	getCachedRule,
 	getTeamConfig,

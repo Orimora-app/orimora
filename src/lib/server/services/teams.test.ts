@@ -11,7 +11,7 @@ import {
 	MAX_HISTORY_VERSIONS_KEPT,
 } from './teams';
 import { createCollection } from './collections';
-import { attachments, collections, sessions, teams, users } from '$lib/server/db/schema';
+import { attachments, collections, sessions, teams, users } from '#lib/server/db/schema/index.ts';
 import * as storageModule from './storage';
 import type { StorageAdapter } from './storage';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';

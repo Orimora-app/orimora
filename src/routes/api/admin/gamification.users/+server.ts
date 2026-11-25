@@ -1,12 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	getGamificationStats,
 	getLeaderboard,
-} from '$lib/server/gamification/gamification-queries';
-import { resetUserPoints, adminAwardPoints } from '$lib/server/gamification/gamification-admin';
+} from '#lib/server/gamification/gamification-queries.ts';
+import { resetUserPoints, adminAwardPoints } from '#lib/server/gamification/gamification-admin.ts';
 
 const ResetSchema = z.object({ userId: z.string().uuid() });
 

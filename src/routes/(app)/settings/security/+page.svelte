@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
-	import PasskeyBackupHint from '$lib/components/settings/PasskeyBackupHint.svelte';
+	import PasskeyBackupHint from '#lib/components/settings/PasskeyBackupHint.svelte';
 
 	interface Props {
 		data: PageData;

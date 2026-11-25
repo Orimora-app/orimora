@@ -1,6 +1,6 @@
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import type { IdentityProviderType } from '$lib/server/db/schema';
+import { encrypt, decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import type { IdentityProviderType } from '#lib/server/db/schema/index.ts';
 import type {
 	IdentityProviderConfig,
 	OidcProviderConfig,

@@ -11,7 +11,7 @@
  * pinned by `markdown-roundtrip.test.ts`.
  */
 
-import { CALLOUT_TYPE_NAMES } from '$lib/components/editor/callout';
+import { CALLOUT_TYPE_NAMES } from '#lib/components/editor/callout.ts';
 import { resolveEmbedUrl } from './embed-url';
 
 /** Link target prefix that identifies a serialised mention (MD-5). */

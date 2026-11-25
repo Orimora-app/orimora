@@ -1,9 +1,9 @@
 import { eq, desc, and, lt } from 'drizzle-orm';
 import type { DbOrTx } from '../db';
 import { auditEvents, type AuditOutcome, type AuditSeverity } from '../db/schema';
-import { getCorrelationId } from '$lib/server/observability/request-context';
-import { recordAuditMetric } from '$lib/server/observability/metrics';
-import { logger } from '$lib/server/logger';
+import { getCorrelationId } from '#lib/server/observability/request-context.ts';
+import { recordAuditMetric } from '#lib/server/observability/metrics.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { AuditAction } from './audit-actions';
 
 export interface LogEventParams {

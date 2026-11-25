@@ -8,7 +8,7 @@ import {
 	AiNotConfiguredError,
 	aiErrorFromResponse,
 } from './ai-insert';
-import { AI_NOT_CONFIGURED } from '$lib/shared/ai-errors';
+import { AI_NOT_CONFIGURED } from '#lib/shared/ai-errors.ts';
 
 describe('ai-insert — stripWrappingCodeBlock', () => {
 	it('unwraps a whole-response ```html fence', () => {

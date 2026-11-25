@@ -1,5 +1,5 @@
-import { logger } from '$lib/server/logger';
-import { isStrong32ByteHexKey } from '$lib/server/crypto';
+import { logger } from '#lib/server/logger.ts';
+import { isStrong32ByteHexKey } from '#lib/server/crypto.ts';
 
 /**
  * M-1 — surface weak at-rest encryption keys.

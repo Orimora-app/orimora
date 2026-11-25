@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { toggleAutoSend } from '$lib/server/services/push-endpoints';
+} from '#lib/server/api-helpers.ts';
+import { toggleAutoSend } from '#lib/server/services/push-endpoints.ts';
 
 /**
  * POST /api/push.toggleAutoSend — opt a document in/out of auto-on-publish for an

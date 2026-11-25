@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
 	import { onDestroy } from 'svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { AiAssistant } from './ai-assistant.svelte';
 	import { MAX_CHARS } from './ai-assistant';
 

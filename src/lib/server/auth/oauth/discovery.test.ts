@@ -4,7 +4,7 @@ import {
 	authorizationServerMetadata,
 	protectedResourceMetadataUrl,
 } from './discovery';
-import { oauthIssuer } from '$lib/server/config';
+import { oauthIssuer } from '#lib/server/config.ts';
 
 describe('oauth/discovery', () => {
 	const issuer = oauthIssuer();

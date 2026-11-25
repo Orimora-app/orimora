@@ -1,9 +1,9 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { copyTextToClipboard } from '$lib/browser/clipboard';
-	import { acceptTransfer, cancelTransfer } from '$lib/client/apiKeyTransfers';
-	import type { OwnershipTransferView } from '$lib/server/services/api-key-ownership';
+	import * as m from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { copyTextToClipboard } from '#lib/browser/clipboard.ts';
+	import { acceptTransfer, cancelTransfer } from '#lib/client/apiKeyTransfers.ts';
+	import type { OwnershipTransferView } from '#lib/server/services/api-key-ownership.ts';
 
 	let { incoming, onChanged }: { incoming: OwnershipTransferView[]; onChanged: () => void } =
 		$props();

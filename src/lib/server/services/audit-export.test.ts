@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { auditEvents, type AuditEvent } from '$lib/server/db/schema';
+import { auditEvents, type AuditEvent } from '#lib/server/db/schema/index.ts';
 import {
 	getCursor,
 	bumpCursor,

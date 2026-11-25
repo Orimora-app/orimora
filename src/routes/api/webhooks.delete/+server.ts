@@ -6,10 +6,10 @@ import {
 	ok,
 	fail,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { deleteWebhook } from '$lib/server/services/webhooks';
-import { hasScope } from '$lib/server/services/api-keys';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { deleteWebhook } from '#lib/server/services/webhooks.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
 
 const Schema = z.object({ id: z.string().uuid() });
 

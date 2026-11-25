@@ -1,4 +1,4 @@
-import { appBaseUrl } from '$lib/server/auth/oauth-helpers';
+import { appBaseUrl } from '#lib/server/auth/oauth-helpers.ts';
 import { SCIM_USER_SCHEMA, SCIM_GROUP_SCHEMA } from './http';
 
 /** SCIM base URL, e.g. `https://app.example.com/scim/v2`. */

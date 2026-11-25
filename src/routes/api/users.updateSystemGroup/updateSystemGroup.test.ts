@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { eq, and } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 import { createApiRequestEvent } from '../../../tests/helpers/mock-api-event';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 import {
 	groups as groupsTable,
 	groupCapabilities,
 	groupMemberships,
 	users,
 	type User,
-} from '$lib/server/db/schema';
-import { addGroupMember } from '$lib/server/services/groups';
+} from '#lib/server/db/schema/index.ts';
+import { addGroupMember } from '#lib/server/services/groups.ts';
 import { POST } from './+server';
 
 /**

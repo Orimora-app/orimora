@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
+	import { refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData, ActionData } from './$types';
-	import { systemGroupToLegacyRole } from '$lib/utils/legacy-role';
-	import MemberSecurityActions from '$lib/components/settings/MemberSecurityActions.svelte';
+	import { systemGroupToLegacyRole } from '#lib/utils/legacy-role.ts';
+	import MemberSecurityActions from '#lib/components/settings/MemberSecurityActions.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -14,8 +14,8 @@
 		viewer: () => m.settings_members_role_viewer(),
 	};
 
-	import { canClient } from '$lib/utils/can';
-	import { fetchWithStepUp } from '$lib/client/step-up';
+	import { canClient } from '#lib/utils/can.ts';
+	import { fetchWithStepUp } from '#lib/client/step-up.ts';
 	const isAdmin = $derived(canClient(data.capabilities ?? [], 'member.invite'));
 
 	function roleColor(role: string | null | undefined): string {
@@ -80,7 +80,7 @@
 			const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
 			if (!res.ok || !json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
 			recoverMsg = { type: 'success', text: m.settings_members_recover_email_done() };
-			await invalidateAll();
+			await refreshAll();
 		} catch (err) {
 			recoverMsg = {
 				type: 'error',
@@ -106,7 +106,7 @@
 			});
 			const json = await res.json();
 			if (!json.ok) groupError = json.error;
-			else await invalidateAll();
+			else await refreshAll();
 		} catch {
 			groupError = 'Failed to update group membership';
 		} finally {

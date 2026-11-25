@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 import { createApiRequestEvent } from '../../../../tests/helpers/mock-api-event';
-import type { Capability } from '$lib/server/policies/capabilities';
-import type { User } from '$lib/server/db/schema';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import type { User } from '#lib/server/db/schema/index.ts';
 import { GET } from './+server';
 
 /**

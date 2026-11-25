@@ -1,13 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { ok, fail, parseBody } from '$lib/server/api-helpers';
-import { generatePasskeyAuthenticationOptions } from '$lib/server/services/webauthn';
+import { ok, fail, parseBody } from '#lib/server/api-helpers.ts';
+import { generatePasskeyAuthenticationOptions } from '#lib/server/services/webauthn.ts';
 import {
 	setChallenge,
 	WebAuthnStoreUnavailable,
-} from '$lib/server/services/webauthn-challenge-store';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { pseudonymiseIpForLogs } from '$lib/server/auth/log-pii';
+} from '#lib/server/services/webauthn-challenge-store.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { pseudonymiseIpForLogs } from '#lib/server/auth/log-pii.ts';
 import { z } from 'zod';
 
 const schema = z.object({

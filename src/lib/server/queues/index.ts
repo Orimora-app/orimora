@@ -8,7 +8,7 @@ import { getErrorTracker } from '../observability/error-tracker';
 import { sendEmail } from '../email';
 import { escapeHtml } from '../email/translations';
 import { getDb } from '../db';
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import { pushDeliveries, gitMirrorDeliveries, webhookDeliveries, webhooks } from '../db/schema';
 import type { WebhookPayload } from '../services/webhooks';
 

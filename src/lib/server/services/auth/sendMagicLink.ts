@@ -1,12 +1,12 @@
-import { createMagicLink, buildMagicLinkUrl } from '$lib/server/auth/magic-link';
-import { renderMagicLinkEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
+import { createMagicLink, buildMagicLinkUrl } from '#lib/server/auth/magic-link.ts';
+import { renderMagicLinkEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
 import {
 	assertFirstAccountAllowed,
 	FirstAccountRestrictedError,
-} from '$lib/server/auth/account-creation';
-import { InfrastructureError } from '$lib/server/errors';
-import type { DbOrTx } from '$lib/server/db';
+} from '#lib/server/auth/account-creation.ts';
+import { InfrastructureError } from '#lib/server/errors.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 export interface SendMagicLinkDeps {
 	db: DbOrTx;

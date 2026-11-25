@@ -13,10 +13,10 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../tests/helpers/db';
 import { createApiRequestEvent } from '../../tests/helpers/mock-api-event';
-import { createCollection } from '$lib/server/services/collections';
-import { createDocument } from '$lib/server/services/documents';
-import { collections, users, type User } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { collections, users, type User } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 import { GET as exportGet } from './documents.export/+server';
 import { POST as convertToTemplatePost } from './documents.convertToTemplate/+server';

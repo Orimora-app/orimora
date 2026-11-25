@@ -87,7 +87,7 @@ Gate-2 + Testing-Abschnitt ehrlich gemacht (Ratchet erzwungen, 80/60 = Ziel).
 (2) `hooks.server.ts` aus dem Exclude genommen — wird jetzt mitgemessen (0%, da
 unit-seitig nicht importiert). (3) Nach dem TA-13-Fix misst die Coverage wieder
 echt; die Thresholds sind auf den real gemessenen Floor (~2pp unter Ist)
-re-gepinnt: global L54/S54/F54/B50, `$lib/server` L63/S62/F61/B55. Volle Suite
+re-gepinnt: global L54/S54/F54/B50, `#lib/server` L63/S62/F61/B55. Volle Suite
 grün (exit 0). Damit fängt das Gate ab jetzt echte Regressionen — und das Projekt
 hat real ~57% global / ~66% Server-Lines, deutlich besser als die alte „44%"-Fiktion.
 
@@ -108,7 +108,7 @@ ungetestet — thin route nach ADR 0003, aus Coverage ausgeschlossen.
 
 **Status: BEHOBEN (2026-06-21).** Die Primitive waren schon abgedeckt; die
 **Verdrahtung** saß ungetestet in der `Handle`. Beide Bearer-Gates (API-Key +
-SCIM-Token) sind jetzt in `$lib/server/auth/bearer-auth-gate.ts`
+SCIM-Token) sind jetzt in `#lib/server/auth/bearer-auth-gate.ts`
 (`resolveApiKeyAuth` / `resolveScimTokenAuth`) extrahiert — `hooks.server.ts` ruft
 sie nur noch auf (verhaltensgleich, volle Suite grün). Neue
 `bearer-auth-gate.test.ts` (echtes Redis + Test-DB) pinnt: gültiges Token

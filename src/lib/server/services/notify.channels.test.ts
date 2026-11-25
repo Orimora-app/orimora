@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
-import { users } from '$lib/server/db/schema';
+import { users } from '#lib/server/db/schema/index.ts';
 
 /**
  * F-21-009 — per-channel decoupling. Each notification channel (in-app bell,
@@ -11,21 +11,21 @@ import { users } from '$lib/server/db/schema';
  *  - web-push: spy on sendPush(), and force isWebPushConfigured() → true.
  *  - email:    spy on queueEmail() (the BullMQ enqueue).
  */
-vi.mock('$lib/server/queues', () => ({
+vi.mock('#lib/server/queues/index.ts', () => ({
 	queueEmail: vi.fn().mockResolvedValue(undefined),
 	queueWebhookDelivery: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('./web-push', () => ({
 	sendPush: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('$lib/server/config', async (importActual) => {
-	const actual = await importActual<typeof import('$lib/server/config')>();
+vi.mock('#lib/server/config.ts', async (importActual) => {
+	const actual = await importActual<typeof import('#lib/server/config.ts')>();
 	return { ...actual, isWebPushConfigured: () => true };
 });
 
 import { notify, notifyMany } from './notify';
 import { updatePreferences, listNotifications } from './notifications';
-import { queueEmail } from '$lib/server/queues';
+import { queueEmail } from '#lib/server/queues/index.ts';
 import { sendPush } from './web-push';
 
 const TEMPLATE = {

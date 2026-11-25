@@ -10,10 +10,10 @@
  * `$state` the inputs bind to also stay in the page — this class only owns the
  * debounced body/title write path and the pending-content buffer.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { invalidate } from '$app/navigation';
-import { showGamificationToasts } from '$lib/utils/api';
-import { debounce, type Debounced } from '$lib/utils/debounce';
+import { showGamificationToasts } from '#lib/utils/api.ts';
+import { debounce, type Debounced } from '#lib/utils/debounce.ts';
 
 const TITLE_DEBOUNCE_MS = 500;
 const CONTENT_DEBOUNCE_MS = 1000;

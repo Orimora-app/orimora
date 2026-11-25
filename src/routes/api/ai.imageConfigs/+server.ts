@@ -1,19 +1,19 @@
 import type { RequestHandler } from './$types';
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, requireCapabilityUser } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireAuth, requireCapabilityUser } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	listImageConfigs,
 	createImageConfig,
 	updateImageConfig,
 	deleteLlmConfig,
 	getImageConfigForUse,
-} from '$lib/server/services/llm-configs';
-import { IMAGE_PROVIDERS } from '$lib/server/db/schema/llm-configs';
-import { assertSafeUnfurlUrl, UnfurlError } from '$lib/server/services/url-unfurl';
-import { testImageProviderConnection } from '$lib/server/ai';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/services/llm-configs.ts';
+import { IMAGE_PROVIDERS } from '#lib/server/db/schema/llm-configs.ts';
+import { assertSafeUnfurlUrl, UnfurlError } from '#lib/server/services/url-unfurl.ts';
+import { testImageProviderConnection } from '#lib/server/ai/index.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 /**
  * Validates a custom base URL for SSRF safety. Mirrors `/api/ai.configs`.
@@ -54,7 +54,7 @@ const testSchema = z.object({ id: z.string().uuid() });
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);
 	const configs = await listImageConfigs(event.locals.db, user.teamId);
-	return json({ configs });
+	return Response.json({ configs });
 };
 
 /**
@@ -87,7 +87,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceId: parsed.data.id,
 			ipAddress: event.getClientAddress(),
 		}).catch(() => {});
-		return json({ ok: true });
+		return Response.json({ ok: true });
 	}
 
 	if (action === 'test') {
@@ -96,13 +96,13 @@ export const POST: RequestHandler = async (event) => {
 		const cfg = await getImageConfigForUse(db, parsed.data.id, user.teamId);
 		if (!cfg) throw error(404, 'Image config not found');
 		if (!cfg.apiKey)
-			return json({ ok: false, error: 'No API key configured for this provider.' });
+			return Response.json({ ok: false, error: 'No API key configured for this provider.' });
 		const result = await testImageProviderConnection({
 			provider: cfg.provider,
 			apiKey: cfg.apiKey,
 			baseUrl: cfg.baseUrl,
 		});
-		return json(result);
+		return Response.json(result);
 	}
 
 	if (action === 'update') {
@@ -121,7 +121,7 @@ export const POST: RequestHandler = async (event) => {
 			metadata: { hasApiKeyChanged: !!rest.apiKey, model: rest.model ?? null },
 			ipAddress: event.getClientAddress(),
 		}).catch(() => {});
-		return json({ config: updated });
+		return Response.json({ config: updated });
 	}
 
 	const parsed = createSchema.safeParse(body);
@@ -140,5 +140,5 @@ export const POST: RequestHandler = async (event) => {
 		metadata: { provider: cfg.provider, model: cfg.model },
 		ipAddress: event.getClientAddress(),
 	}).catch(() => {});
-	return json({ config: cfg });
+	return Response.json({ config: cfg });
 };

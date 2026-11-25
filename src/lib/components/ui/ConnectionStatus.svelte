@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { COLLAB_LOAD_FAILED_REASON } from '$lib/shared/collab-reasons';
+	import * as m from '#lib/paraglide/messages.js';
+	import { COLLAB_LOAD_FAILED_REASON } from '#lib/shared/collab-reasons.ts';
 
 	type ConnectionState = 'connected' | 'connecting' | 'disconnected' | 'denied' | 'load_failed';
 

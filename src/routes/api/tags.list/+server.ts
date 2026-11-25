@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { ok, parseQuery, requireCapabilityUser, toServiceActor } from '$lib/server/api-helpers';
-import { listVisibleTags, listDocumentTags } from '$lib/server/services/tags';
+import { ok, parseQuery, requireCapabilityUser, toServiceActor } from '#lib/server/api-helpers.ts';
+import { listVisibleTags, listDocumentTags } from '#lib/server/services/tags.ts';
 import { z } from 'zod';
 
 const querySchema = z.object({ documentId: z.string().uuid().optional() });

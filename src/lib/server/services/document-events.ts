@@ -13,8 +13,8 @@
  *   window (matches the internal app route; avoids a webhook storm on frequent
  *   programmatic edits such as MCP append/journal/quick-capture).
  */
-import { bus } from '$lib/server/event-bus';
-import type { DbOrTx } from '$lib/server/db';
+import { bus } from '#lib/server/event-bus.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { buildDocumentModel } from './webhooks';
 
 type DocumentRow = Parameters<typeof buildDocumentModel>[0];

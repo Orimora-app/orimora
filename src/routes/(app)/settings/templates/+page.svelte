@@ -1,8 +1,8 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { invalidate, goto } from '$app/navigation';
-	import { toast } from '$lib/stores/toast.svelte';
-	import EmojiPicker from '$lib/components/ui/EmojiPicker.svelte';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import EmojiPicker from '#lib/components/ui/EmojiPicker.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

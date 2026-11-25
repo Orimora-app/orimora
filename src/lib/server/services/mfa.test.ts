@@ -3,9 +3,9 @@ import { createHmac } from 'crypto';
 import * as OTPAuth from 'otpauth';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { mfaBackupCodes, mfaTotp } from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
+import { mfaBackupCodes, mfaTotp } from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
 import {
 	generateTotpEnrollment,
 	verifyTotpCode,

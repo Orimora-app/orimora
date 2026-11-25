@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { listGitMirrorConnections } from '$lib/server/services/folder-git-mirror';
+} from '#lib/server/api-helpers.ts';
+import { listGitMirrorConnections } from '#lib/server/services/folder-git-mirror.ts';
 
 /**
  * POST /api/folderConnections.gitMirror.list — a collection's git-mirror

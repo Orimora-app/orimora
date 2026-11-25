@@ -3,7 +3,7 @@ import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { createApiKey, validateApiKey } from './api-keys';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
-import { apiKeys } from '$lib/server/db/schema';
+import { apiKeys } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 import {
 	loadAccessMap,

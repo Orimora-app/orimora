@@ -10,7 +10,10 @@ import { seedTestTeam, useTestTransaction, makeTestActor } from '../../../tests/
 import { makeTestCollabServer } from '../../../tests/helpers/collab';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
-import { replaceDocumentBody, type DocJson } from '$lib/server/collaboration/document-body-service';
+import {
+	replaceDocumentBody,
+	type DocJson,
+} from '#lib/server/collaboration/document-body-service.ts';
 import { reconstructDocumentAt, listDocumentUpdates } from './document-history';
 import {
 	createCheckpoint,
@@ -20,9 +23,9 @@ import {
 	restoreDocumentToSeq,
 } from './document-checkpoints';
 import { AccessDeniedError } from './access-control';
-import { AuthzError, DomainError } from '$lib/server/errors';
-import { documents } from '$lib/server/db/schema';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { AuthzError, DomainError } from '#lib/server/errors.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 const doc = (text: string): DocJson => ({
 	type: 'doc',

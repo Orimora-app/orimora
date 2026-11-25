@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import type { Queue } from 'bullmq';
-import { ok, fail, requireCapabilityUser } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+import { ok, fail, requireCapabilityUser } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import {
 	backupQueue,
 	emailQueue,
@@ -11,7 +11,7 @@ import {
 	pushQueue,
 	webhookCleanupQueue,
 	webhookQueue,
-} from '$lib/server/queues';
+} from '#lib/server/queues/index.ts';
 
 type JobCounts = Awaited<ReturnType<Queue['getJobCounts']>>;
 
@@ -22,7 +22,7 @@ type JobCounts = Awaited<ReturnType<Queue['getJobCounts']>>;
  * git-mirror, push) so stuck backup, delivery, or cleanup jobs can be
  * detected. Operators previously had no visibility on the cleanup queues —
  * keep this list in sync whenever a new queue is added in
- * `$lib/server/queues`.
+ * `#lib/server/queues/index.ts`.
  *
  * Requires the `settings.backup` capability (F-10-005: was incorrectly
  * gated on `settings.team_edit` — queue health is an operator concern,

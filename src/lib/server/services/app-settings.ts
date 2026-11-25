@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { appSettings } from '$lib/server/db/schema';
-import type { DbOrTx } from '$lib/server/db';
+import { appSettings } from '#lib/server/db/schema/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 /**
  * Read a global (instance-wide) setting. Returns `null` when unset.

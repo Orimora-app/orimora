@@ -1,8 +1,8 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { zen } from '$lib/stores/zen.svelte';
-	import EmojiPicker from '$lib/components/ui/EmojiPicker.svelte';
-	import type { PanelView } from '$lib/stores/docPanel.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import { zen } from '#lib/stores/zen.svelte.ts';
+	import EmojiPicker from '#lib/components/ui/EmojiPicker.svelte';
+	import type { PanelView } from '#lib/stores/docPanel.svelte.ts';
 	import type { Snippet } from 'svelte';
 
 	interface Props {

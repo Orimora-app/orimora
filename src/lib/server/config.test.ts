@@ -17,12 +17,12 @@ const PROD_SECRETS = {
 
 async function loadConfig(env: Record<string, string>): Promise<unknown> {
 	vi.resetModules();
-	vi.doMock('$env/dynamic/private', () => ({ env }));
+	vi.doMock('#lib/server/runtime-env.ts', () => ({ env }));
 	return (await import('./config')).config;
 }
 
 afterEach(() => {
-	vi.doUnmock('$env/dynamic/private');
+	vi.doUnmock('#lib/server/runtime-env.ts');
 	vi.resetModules();
 });
 

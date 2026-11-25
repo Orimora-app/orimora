@@ -1,6 +1,6 @@
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { config } from '$lib/server/config';
-import { OAUTH_SCOPES, type OAuthScope } from '$lib/server/db/schema';
+import { config } from '#lib/server/config.ts';
+import { OAUTH_SCOPES, type OAuthScope } from '#lib/server/db/schema/index.ts';
 
 /**
  * Shared crypto + scope helpers for the MCP OAuth authorization server.

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
-	import { embedUrlDialog } from '$lib/stores/embed-url-dialog.svelte';
-	import { linkUrlDialog } from '$lib/stores/link-url-dialog.svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import { browser } from '$app/env';
+	import { embedUrlDialog } from '#lib/stores/embed-url-dialog.svelte.ts';
+	import { linkUrlDialog } from '#lib/stores/link-url-dialog.svelte.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let embedDlgEl: HTMLDialogElement | undefined = $state();
 	let embedField = $state('');
@@ -94,6 +94,7 @@
 						siteName: string | null;
 					};
 				};
+
 				if (cancelled) return;
 				if (j.ok && j.data) {
 					linkUnfurl = {

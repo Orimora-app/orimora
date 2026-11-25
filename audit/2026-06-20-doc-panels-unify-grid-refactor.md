@@ -107,7 +107,7 @@ Reihenfolge nach Risiko (niedrig → hoch), jeweils eigener Commit + Test:
    isoliert. **Vorsicht:** setzt heute `editorInstance = null` — Remount-Verhalten exakt erhalten.
 4. **Required-Reading** → `<RequiredReadingManager>` (Banner + Modal + POST). ~240 Z, Admin-Silo.
 5. **Save-Manager** → `useDocumentSave.svelte.ts` (Debounce title/content, `sendBeacon` on pagehide).
-6. **Doc-Actions** → Util/Store (`apiPost` ggf. nach `$lib/utils/api.ts`; archive/duplicate/move).
+6. **Doc-Actions** → Util/Store (`apiPost` ggf. nach `#lib/utils/api.ts`; archive/duplicate/move).
 7. **Panel-/AI-State** → `src/lib/stores/docPanel.svelte.ts` — **vereint `panelView` + `aiOpen` +
    künftigen `open`-State**; bereitet E4 vor (KI ist nur ein weiterer Tab-Wert).
 8. **Meta-Bar** → `<DocMetaBar>` (Status/View/Emoji/Panels/Actions). ~885 Z (Template+Style),

@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { transferTeamOwnership } from '$lib/server/services/team-ownership';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { transferTeamOwnership } from '#lib/server/services/team-ownership.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({ newOwnerUserId: z.string().uuid() });

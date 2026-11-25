@@ -13,18 +13,18 @@ import * as OTPAuth from 'otpauth';
 import { and, eq } from 'drizzle-orm';
 import { ResetMfaError, resetMfa } from '../../scripts/reset-mfa.mjs';
 import { cleanupTeam, getSharedTestDb, seedTestTeam } from './helpers/db';
-import { auditEvents, mfaTotp, users, webauthnCredentials } from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
+import { auditEvents, mfaTotp, users, webauthnCredentials } from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
 import {
 	confirmEnrollment,
 	countUnusedBackupCodes,
 	isMfaEnabled,
 	startEnrollment,
 	verifyForLogin,
-} from '$lib/server/services/mfa';
-import { recordOperatorMfaReset } from '$lib/server/services/mfa-recovery';
-import { validateSession, createSession } from '$lib/server/auth/session';
+} from '#lib/server/services/mfa.ts';
+import { recordOperatorMfaReset } from '#lib/server/services/mfa-recovery.ts';
+import { validateSession, createSession } from '#lib/server/auth/session.ts';
 
 type Row = Record<string, unknown>;
 

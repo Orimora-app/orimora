@@ -12,7 +12,7 @@ import type { Editor } from '@tiptap/core';
 import { AiNotConfiguredError, insertMarkdownAtPos, streamAiChat } from './ai-insert';
 import { createAiSetupNotice, loadAiSetupState, showAiSetupNotice } from './ai-setup';
 import { el, createInlinePopup } from './inline-popup-dom';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 export interface AiInlinePromptOptions {
 	/** Pre-fill the prompt textarea (user can still edit before sending). */

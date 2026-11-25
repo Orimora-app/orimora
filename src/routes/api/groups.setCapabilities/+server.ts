@@ -1,11 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { findGroup } from '$lib/server/services/groups';
-import { setGroupCapabilities, AdminsGroupProtected } from '$lib/server/services/capabilities';
-import { CAPABILITIES } from '$lib/server/policies/capabilities';
-import type { Capability } from '$lib/server/policies/capabilities';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { findGroup } from '#lib/server/services/groups.ts';
+import { setGroupCapabilities, AdminsGroupProtected } from '#lib/server/services/capabilities.ts';
+import { CAPABILITIES } from '#lib/server/policies/capabilities.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({

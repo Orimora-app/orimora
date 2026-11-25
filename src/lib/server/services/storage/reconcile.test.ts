@@ -25,7 +25,7 @@ vi.mock('./index', () => ({
 
 import { reconcileOrphanedStorage } from './reconcile';
 import { useTestTransaction, seedTestTeam } from '../../../../tests/helpers/db';
-import { attachments } from '$lib/server/db/schema';
+import { attachments } from '#lib/server/db/schema/index.ts';
 
 const NOW = 1_700_000_000_000;
 const HOUR = 60 * 60 * 1000;

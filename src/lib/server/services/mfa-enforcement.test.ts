@@ -1,12 +1,12 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as OTPAuth from 'otpauth';
-import { getRedis } from '$lib/server/redis';
+import { getRedis } from '#lib/server/redis.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { webauthnCredentials, mfaTotp } from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import { startEnrollment, confirmEnrollment } from '$lib/server/services/mfa';
+import { webauthnCredentials, mfaTotp } from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import { startEnrollment, confirmEnrollment } from '#lib/server/services/mfa.ts';
 import { isMfaGateBlocking } from './mfa-enforcement';
 
 /** Warm up the lazy ioredis connection (enableOfflineQueue=false races setup). */

@@ -4,8 +4,8 @@
  * re-exports the schema, so importers are unaffected.
  */
 import { z } from 'zod';
-import { FONT_PRESETS } from '$lib/types/typography';
-import { PALETTES } from '$lib/types/theme-palette';
+import { FONT_PRESETS } from '#lib/types/typography.ts';
+import { PALETTES } from '#lib/types/theme-palette.ts';
 
 const TYPE_SCALES = [1.125, 1.2, 1.25, 1.333, 1.414] as const;
 

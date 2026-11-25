@@ -1,10 +1,10 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { listApiKeys } from '$lib/server/services/api-keys';
-import { listCollections } from '$lib/server/services/collections';
-import { apiKeys } from '$lib/server/db/schema';
+import { listApiKeys } from '#lib/server/services/api-keys.ts';
+import { listCollections } from '#lib/server/services/collections.ts';
+import { apiKeys } from '#lib/server/db/schema/index.ts';
 import { eq, and, isNull } from 'drizzle-orm';
-import { getCollectionScopes, getDocumentOverrides } from '$lib/server/services/api-key-access';
+import { getCollectionScopes, getDocumentOverrides } from '#lib/server/services/api-key-access.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user?.teamId) redirect(303, '/onboarding');

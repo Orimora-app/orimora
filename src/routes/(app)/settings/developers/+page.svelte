@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
-	import { copyTextToClipboard } from '$lib/browser/clipboard';
-	import { toast } from '$lib/stores/toast.svelte';
-	import ApiKeyTransferControl from '$lib/components/settings/ApiKeyTransferControl.svelte';
-	import IncomingApiKeyTransfers from '$lib/components/settings/IncomingApiKeyTransfers.svelte';
+	import { refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import { copyTextToClipboard } from '#lib/browser/clipboard.ts';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import ApiKeyTransferControl from '#lib/components/settings/ApiKeyTransferControl.svelte';
+	import IncomingApiKeyTransfers from '#lib/components/settings/IncomingApiKeyTransfers.svelte';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	import { canClient } from '$lib/utils/can';
-	import { passkeyStepUp } from '$lib/client/step-up';
+	import { canClient } from '#lib/utils/can.ts';
+	import { passkeyStepUp } from '#lib/client/step-up.ts';
 	const isAdmin = $derived(canClient(data.capabilities ?? [], 'developer.webhook'));
 
 	// E7: pending outgoing transfer per key (drives "transfer pending" + cancel).
@@ -273,7 +273,7 @@
 								keyId={key.id}
 								members={data.teamMembers}
 								pendingOutgoing={outgoingByKey.get(key.id) ?? null}
-								onChanged={invalidateAll}
+								onChanged={refreshAll}
 							/>
 							<form method="POST" action="?/revokeApiKey" use:enhance>
 								<input type="hidden" name="id" value={key.id} />
@@ -291,7 +291,7 @@
 	</section>
 
 	<!-- ── Incoming API-key ownership transfers (E7) ── -->
-	<IncomingApiKeyTransfers incoming={data.incomingTransfers} onChanged={invalidateAll} />
+	<IncomingApiKeyTransfers incoming={data.incomingTransfers} onChanged={refreshAll} />
 
 	<!-- ── MCP Server (admin) ── -->
 	{#if isAdmin}

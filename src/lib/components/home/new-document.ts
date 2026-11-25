@@ -1,7 +1,7 @@
 import { goto, invalidate } from '$app/navigation';
-import { apiPostOrThrow } from '$lib/utils/api';
-import { toast } from '$lib/stores/toast.svelte';
-import * as m from '$lib/paraglide/messages.js';
+import { apiPostOrThrow } from '#lib/utils/api.ts';
+import { toast } from '#lib/stores/toast.svelte.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 /**
  * Creates an empty document in the given collection and opens it. Used by the

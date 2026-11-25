@@ -6,9 +6,9 @@
  * sign-in mail that is never sent, so the log says what to do. The address in
  * INITIAL_ADMIN_EMAIL is personal data and stays out of the log.
  */
-import type { DbOrTx } from '$lib/server/db';
-import { getFirstAccountMode, type FirstAccountMode } from '$lib/server/auth/account-creation';
-import { logger } from '$lib/server/logger';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { getFirstAccountMode, type FirstAccountMode } from '#lib/server/auth/account-creation.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

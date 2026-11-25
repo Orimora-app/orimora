@@ -1,8 +1,8 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { listPushEndpoints, listPushDeliveries } from '$lib/server/services/push-endpoints';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { listPushEndpoints, listPushDeliveries } from '#lib/server/services/push-endpoints.ts';
 
 /**
  * "Senden an" endpoint management. Gated on `publishing.manage` (admin) — the

@@ -1,13 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import {
 	generateAgeKeypair,
 	setBackupPublicKey,
 	getBackupEncryptionStatus,
-} from '$lib/server/services/backup-encryption';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/services/backup-encryption.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * DR-8: generate the backup-encryption keypair. The PRIVATE key is returned to

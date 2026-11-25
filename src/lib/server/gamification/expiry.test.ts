@@ -12,7 +12,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { useTestTransaction, seedTestTeam, takeFirst } from '../../../tests/helpers/db';
-import { pointEvents, userBadges, teams, users, badges } from '$lib/server/db/schema';
+import { pointEvents, userBadges, teams, users, badges } from '#lib/server/db/schema/index.ts';
 import { getUserXP } from './gamification-engine';
 import { getLeaderboard, getGamificationStats, getBadgeProgress } from './gamification-queries';
 import { setTeamGamificationPointsExpiry } from './gamification-admin';

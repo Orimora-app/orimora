@@ -65,5 +65,5 @@ const { permission, isOwner } = await assertResourceAccess(
 - **Events:** nach schreibenden Operationen Event in den Bus/Queue (siehe `routes/CLAUDE.md`,
   `queues/CLAUDE.md`) — innerhalb derselben Transaktion wo Konsistenz nötig ist.
 - **Tests:** mutierende und compliance-kritische Services sind Pflicht-Test (Audit M-6),
-  inkl. der ACL-Verweigerungspfade. Coverage `$lib/server/` ≥80 %.
+  inkl. der ACL-Verweigerungspfade. Coverage `#lib/server/` ≥80 %.
 - **Kein Loggen von PII/Secrets** aus Services (Root-Datenschutz, `observability/CLAUDE.md`).

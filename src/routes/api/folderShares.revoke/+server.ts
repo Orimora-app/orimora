@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { revokeFolderShare } from '$lib/server/services/folder-connections';
+} from '#lib/server/api-helpers.ts';
+import { revokeFolderShare } from '#lib/server/services/folder-connections.ts';
 
 /**
  * POST /api/folderShares.revoke — revoke a folder share (kills the backing key +

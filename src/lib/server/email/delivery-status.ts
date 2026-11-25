@@ -7,8 +7,8 @@
  * page and the startup log can say what is wrong instead of claiming a link
  * was sent.
  */
-import { isSmtpConfigured } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
+import { isSmtpConfigured } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
 import { verifySmtpConnection } from './index';
 
 export type MailDeliveryStatus = 'ok' | 'unconfigured' | 'unreachable';

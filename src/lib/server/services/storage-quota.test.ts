@@ -9,7 +9,7 @@
  * a separate file once E2E coverage is added in a later phase.
  */
 import { describe, it, expect, vi } from 'vitest';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 // Each test below builds its own Drizzle-call-chain stub inline because
 // individual cases need different return values per query in a fixed order

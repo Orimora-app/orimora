@@ -3,11 +3,11 @@ import type { PageServerLoad, Actions } from './$types';
 import {
 	getResolvedPreferences,
 	updateChannelPreferences,
-} from '$lib/server/services/notifications';
+} from '#lib/server/services/notifications.ts';
 import {
 	ALL_NOTIFICATION_TYPES,
 	type NotificationMatrix,
-} from '$lib/server/services/notification-defaults';
+} from '#lib/server/services/notification-defaults.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user?.teamId) redirect(303, '/onboarding');

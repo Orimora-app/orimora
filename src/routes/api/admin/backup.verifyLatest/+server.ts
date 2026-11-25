@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { getBackupStatus, verifyDumpReadable } from '$lib/server/services/backup';
-import { safeResolveInside } from '$lib/server/utils/path-containment';
-import { config } from '$lib/server/config';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { getBackupStatus, verifyDumpReadable } from '#lib/server/services/backup.ts';
+import { safeResolveInside } from '#lib/server/utils/path-containment.ts';
+import { config } from '#lib/server/config.ts';
 import { stat } from 'node:fs/promises';
 
 /**

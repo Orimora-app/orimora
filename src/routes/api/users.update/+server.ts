@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { updateUser } from '$lib/server/services/users';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { updateUser } from '#lib/server/services/users.ts';
 
 const Schema = z.object({
 	name: z.string().min(1).max(255).optional(),

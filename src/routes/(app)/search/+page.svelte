@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
-	import EmptyState from '$lib/components/ui/EmptyState.svelte';
-	import VirtualList from '$lib/components/ui/VirtualList.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import VirtualList from '#lib/components/ui/VirtualList.svelte';
 	import type { PageData } from './$types';
 
 	/** Threshold above which virtual scrolling is activated */

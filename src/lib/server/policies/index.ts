@@ -1,5 +1,5 @@
-import type { SessionUser } from '$lib/server/auth/session';
-import type { PermissionLevel } from '$lib/server/db/schema';
+import type { SessionUser } from '#lib/server/auth/session.ts';
+import type { PermissionLevel } from '#lib/server/db/schema/index.ts';
 import type { Capability } from './capabilities';
 
 export type { Capability };

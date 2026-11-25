@@ -1,8 +1,8 @@
-import type { DB } from '$lib/server/db';
-import type { SessionUser } from '$lib/server/auth/session';
-import type { ValidatedApiKey } from '$lib/server/services/api-keys';
-import type { ValidatedScimToken } from '$lib/server/services/scim-tokens';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { DB } from '#lib/server/db/index.ts';
+import type { SessionUser } from '#lib/server/auth/session.ts';
+import type { ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import type { ValidatedScimToken } from '#lib/server/services/scim-tokens.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 declare global {
 	namespace App {

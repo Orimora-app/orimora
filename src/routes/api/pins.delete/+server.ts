@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, ok, fail, parseBody } from '$lib/server/api-helpers';
-import { deletePin } from '$lib/server/services/pins';
+import { requireAuth, ok, fail, parseBody } from '#lib/server/api-helpers.ts';
+import { deletePin } from '#lib/server/services/pins.ts';
 
 const pinBodySchema = z
 	.object({

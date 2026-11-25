@@ -14,10 +14,10 @@ import {
 	toServiceActor,
 	capabilityUserFromLocals,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { initiateOwnershipTransfer } from '$lib/server/services/api-key-ownership';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { initiateOwnershipTransfer } from '#lib/server/services/api-key-ownership.ts';
 
 const Schema = z.object({
 	keyId: z.string().uuid(),

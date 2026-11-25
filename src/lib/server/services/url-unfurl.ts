@@ -2,7 +2,7 @@
  * Server-side link preview (Open Graph / basic meta) with SSRF protections.
  *
  * URL validation is delegated to the central `assertSafeOutboundUrl` /
- * `validateUnfurlUrl` in `$lib/server/utils/ssrf`. Outbound fetches go through
+ * `validateUnfurlUrl` in `#lib/server/utils/ssrf.ts`. Outbound fetches go through
  * `safeOutboundFetch` which adds DNS-rebinding protection by pinning the TCP
  * connection to a pre-validated IP set (Strang 2 Phase 2 / F-03-005).
  *
@@ -13,8 +13,8 @@
  * private intranet on the second hop after passing the first allow-check.
  */
 
-import { validateUnfurlUrl, SsrfError } from '$lib/server/utils/ssrf';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
+import { validateUnfurlUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
 
 const MAX_RESPONSE_BYTES = 900_000;
 const MAX_REDIRECTS = 4;

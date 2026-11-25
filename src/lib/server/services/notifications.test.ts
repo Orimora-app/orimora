@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { notifications, documents } from '$lib/server/db/schema';
+import { notifications, documents } from '#lib/server/db/schema/index.ts';
 import {
 	createNotification,
 	listNotifications,

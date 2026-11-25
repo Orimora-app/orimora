@@ -17,7 +17,7 @@ import type { ReadAccessContext } from './access-control';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
-import { collections, documents, shares, users } from '$lib/server/db/schema';
+import { collections, documents, shares, users } from '#lib/server/db/schema/index.ts';
 
 describe('shares — cross-team protection (F-03-009)', () => {
 	const { getDb } = useTestTransaction();

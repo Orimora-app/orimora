@@ -1,8 +1,8 @@
 import { redirect, error } from '@sveltejs/kit';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { getTeamStorageStatus, formatBytes } from '$lib/server/services/storage-quota';
-import { config } from '$lib/server/config';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { getTeamStorageStatus, formatBytes } from '#lib/server/services/storage-quota.ts';
+import { config } from '#lib/server/config.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

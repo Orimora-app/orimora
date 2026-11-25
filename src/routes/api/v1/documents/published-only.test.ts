@@ -6,10 +6,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { seedTestTeam, useTestTransaction, makeTestActor } from '../../../../tests/helpers/db';
 import { createApiRequestEventAsync } from '../../../../tests/helpers/mock-api-event';
-import { createDocument, togglePublish } from '$lib/server/services/documents';
-import { createCollection } from '$lib/server/services/collections';
-import { createFolderShare } from '$lib/server/services/folder-connections';
-import type { User } from '$lib/server/db/schema';
+import { createDocument, togglePublish } from '#lib/server/services/documents.ts';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { createFolderShare } from '#lib/server/services/folder-connections.ts';
+import type { User } from '#lib/server/db/schema/index.ts';
 import { GET as getDocuments } from './+server';
 import { GET as getDocument } from './[id]/+server';
 

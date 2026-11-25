@@ -1,4 +1,4 @@
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { getAppSetting, setAppSetting } from './app-settings';
 
 export const UPLOADS_BACKUP_MODES = ['provider', 'replicate'] as const;

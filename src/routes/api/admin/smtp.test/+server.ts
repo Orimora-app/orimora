@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { verifySmtpConnection } from '$lib/server/email';
-import { isSmtpConfigured } from '$lib/server/config';
-import { checkRateLimit } from '$lib/server/rate-limit';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { verifySmtpConnection } from '#lib/server/email/index.ts';
+import { isSmtpConfigured } from '#lib/server/config.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
 
 /**
  * EC-4: live SMTP connectivity test. Instance-level outbound action — gated on

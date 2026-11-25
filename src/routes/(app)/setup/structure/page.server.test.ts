@@ -5,10 +5,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/services/users', () => ({ mergeUserPreferences: vi.fn(async () => ({})) }));
-vi.mock('$lib/server/services/workspace-templates', async (importOriginal) => {
+vi.mock('#lib/server/services/users.ts', () => ({ mergeUserPreferences: vi.fn(async () => ({})) }));
+vi.mock('#lib/server/services/workspace-templates.ts', async (importOriginal) => {
 	const actual =
-		await importOriginal<typeof import('$lib/server/services/workspace-templates')>();
+		await importOriginal<typeof import('#lib/server/services/workspace-templates.ts')>();
 	return {
 		...actual,
 		canApplyWorkspaceTemplates: vi.fn(() => true),
@@ -21,12 +21,12 @@ vi.mock('$lib/server/services/workspace-templates', async (importOriginal) => {
 });
 
 import { actions, load } from './+page.server';
-import { mergeUserPreferences } from '$lib/server/services/users';
+import { mergeUserPreferences } from '#lib/server/services/users.ts';
 import {
 	applyWorkspaceTemplates,
 	canApplyWorkspaceTemplates,
-} from '$lib/server/services/workspace-templates';
-import { AccessDeniedError } from '$lib/server/services/access-control';
+} from '#lib/server/services/workspace-templates.ts';
+import { AccessDeniedError } from '#lib/server/services/access-control.ts';
 
 const user = { id: 'user-1', teamId: 'team-1', isSystemAdmin: false };
 const capabilities = new Set(['settings.team_edit']);

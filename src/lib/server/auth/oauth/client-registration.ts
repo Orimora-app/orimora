@@ -1,7 +1,11 @@
-import type { DbOrTx } from '$lib/server/db';
-import { oauthClients, OAUTH_DEFAULT_SCOPE, type OAuthClient } from '$lib/server/db/schema';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import {
+	oauthClients,
+	OAUTH_DEFAULT_SCOPE,
+	type OAuthClient,
+} from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
-import { config } from '$lib/server/config';
+import { config } from '#lib/server/config.ts';
 import { generateClientId, canonicalScope } from './crypto';
 
 /**

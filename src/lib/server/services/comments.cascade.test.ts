@@ -24,14 +24,14 @@ import {
 import { createDocument } from './documents';
 import { createCollection } from './collections';
 import { setPermission } from './permissions';
-import { comments } from '$lib/server/db/schema';
+import { comments } from '#lib/server/db/schema/index.ts';
 import {
 	seedTestTeam,
 	useTestTransaction,
 	makeTestActor,
 	takeFirst,
 } from '../../../tests/helpers/db';
-import { users } from '$lib/server/db/schema';
+import { users } from '#lib/server/db/schema/index.ts';
 import { AccessDeniedError } from './access-control';
 
 describe('Comments — F-05-003 tombstone-instead-of-cascade', () => {

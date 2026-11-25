@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { listAuditEvents } from '$lib/server/services/audit';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
+import { listAuditEvents } from '#lib/server/services/audit.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const cu = capabilityUserFromLocals(locals);

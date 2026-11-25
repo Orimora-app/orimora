@@ -5,32 +5,32 @@ import {
 	listApiKeys,
 	revokeApiKey,
 	validateScopes,
-} from '$lib/server/services/api-keys';
+} from '#lib/server/services/api-keys.ts';
 import {
 	createWebhook,
 	updateWebhook,
 	listWebhooks,
 	deleteWebhook,
 	toggleWebhook,
-} from '$lib/server/services/webhooks';
-import { SsrfError } from '$lib/server/utils/ssrf';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/services/webhooks.ts';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import {
 	isMcpEnabled,
 	setMcpEnabled,
 	getBrainCollections,
 	setBrainCollections,
-} from '$lib/server/services/teams';
-import { listCollections } from '$lib/server/services/collections';
-import { listTeamUsers } from '$lib/server/services/users';
-import { listOwnershipTransfers } from '$lib/server/services/api-key-ownership';
-import { listAuthorizedApps, revokeAuthorizedApp } from '$lib/server/auth/oauth/consents-admin';
-import { isMcpOAuthEnabled } from '$lib/server/config';
-import { WEBHOOK_EVENTS, API_KEY_SCOPES, type ApiKeyScope } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { stepUpSatisfied } from '$lib/server/auth/step-up';
+} from '#lib/server/services/teams.ts';
+import { listCollections } from '#lib/server/services/collections.ts';
+import { listTeamUsers } from '#lib/server/services/users.ts';
+import { listOwnershipTransfers } from '#lib/server/services/api-key-ownership.ts';
+import { listAuthorizedApps, revokeAuthorizedApp } from '#lib/server/auth/oauth/consents-admin.ts';
+import { isMcpOAuthEnabled } from '#lib/server/config.ts';
+import { WEBHOOK_EVENTS, API_KEY_SCOPES, type ApiKeyScope } from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { stepUpSatisfied } from '#lib/server/auth/step-up.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user?.teamId) redirect(303, '/onboarding');

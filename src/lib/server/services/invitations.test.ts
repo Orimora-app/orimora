@@ -15,7 +15,7 @@ import {
 } from './invitations';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 import { bootstrapTeamGroups } from '../setup/bootstrapSystemGroups';
-import { teams } from '$lib/server/db/schema';
+import { teams } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 
 // ── Unit Tests: buildInviteUrl ────────────────────────────────────────────────
@@ -112,7 +112,7 @@ describe('Invitations Service (Integration)', () => {
 		it('throws an error when the email is already a member', async () => {
 			const db = getDb();
 			// userId belongs to teamId → already a member
-			const { users } = await import('$lib/server/db/schema');
+			const { users } = await import('#lib/server/db/schema/index.ts');
 			const { eq } = await import('drizzle-orm');
 			const member = takeFirst(
 				await db.select({ email: users.email }).from(users).where(eq(users.id, userId)),
@@ -183,7 +183,7 @@ describe('Invitations Service (Integration)', () => {
 			expect(newUserId).toBeTruthy();
 
 			// The user now exists with the correct team
-			const { users } = await import('$lib/server/db/schema');
+			const { users } = await import('#lib/server/db/schema/index.ts');
 			const { eq } = await import('drizzle-orm');
 			const u = takeFirst(
 				await db.select().from(users).where(eq(users.id, newUserId!)),
@@ -202,7 +202,7 @@ describe('Invitations Service (Integration)', () => {
 			// Accepting must refuse (not silently move the account across tenants).
 			await expect(acceptInvitation(db, token)).rejects.toThrow(InviteAccountConflictError);
 			// The victim still belongs to their original team.
-			const { users } = await import('$lib/server/db/schema');
+			const { users } = await import('#lib/server/db/schema/index.ts');
 			const { eq } = await import('drizzle-orm');
 			const u = takeFirst(
 				await db.select().from(users).where(eq(users.id, other.user.id)),
@@ -243,7 +243,8 @@ describe('Invitations Service (Integration)', () => {
 			const newUserId = await acceptInvitation(db, token);
 			expect(newUserId).toBeTruthy();
 
-			const { users, groups, groupMemberships } = await import('$lib/server/db/schema');
+			const { users, groups, groupMemberships } =
+				await import('#lib/server/db/schema/index.ts');
 			const { eq, and } = await import('drizzle-orm');
 
 			const u = takeFirst(
@@ -270,7 +271,8 @@ describe('Invitations Service (Integration)', () => {
 			const newUserId = await acceptInvitation(db, token);
 			expect(newUserId).toBeTruthy();
 
-			const { users, groups, groupMemberships } = await import('$lib/server/db/schema');
+			const { users, groups, groupMemberships } =
+				await import('#lib/server/db/schema/index.ts');
 			const { eq, and } = await import('drizzle-orm');
 
 			const u = takeFirst(
@@ -300,7 +302,7 @@ describe('Invitations Service (Integration)', () => {
 			const newUserId = await acceptInvitationBySignedLink(db, id, sig);
 			expect(newUserId).toBeTruthy();
 
-			const { users } = await import('$lib/server/db/schema');
+			const { users } = await import('#lib/server/db/schema/index.ts');
 			const { eq } = await import('drizzle-orm');
 			const u = takeFirst(
 				await db.select().from(users).where(eq(users.id, newUserId!)),

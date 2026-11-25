@@ -20,7 +20,7 @@
  * same private-IP list and DNS-resolve check.
  */
 import { lookup } from 'node:dns/promises';
-import { config } from '$lib/server/config';
+import { config } from '#lib/server/config.ts';
 
 /**
  * Cloud-provider metadata endpoints that must never be reached even if a

@@ -4,21 +4,21 @@ import {
 	findOrCreateUser,
 	FirstAccountRestrictedError,
 	RegistrationDisabledError,
-} from '$lib/server/auth/magic-link';
-import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
-import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
-import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
-import { recordOperatorLinkUse } from '$lib/server/services/auth/operatorLoginLink';
-import { isMfaEnabled } from '$lib/server/services/mfa';
+} from '#lib/server/auth/magic-link.ts';
+import { pseudonymiseEmailForLogs } from '#lib/server/auth/log-pii.ts';
+import { isSafeOAuthRedirectPath } from '#lib/server/auth/oauth-helpers.ts';
+import { createLoginSession, SESSION_COOKIE } from '#lib/server/auth/session.ts';
+import { recordOperatorLinkUse } from '#lib/server/services/auth/operatorLoginLink.ts';
+import { isMfaEnabled } from '#lib/server/services/mfa.ts';
 import {
 	MFA_PENDING_COOKIE,
 	signMfaPending,
 	mfaPendingCookieOptions,
-} from '$lib/server/auth/mfa-pending';
-import { isProd } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
+} from '#lib/server/auth/mfa-pending.ts';
+import { isProd } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
 import type { PageServerLoad } from './$types';
 
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -27,7 +27,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 	const token = url.searchParams.get('token');
 
 	if (!token) {
-		error(400, { message: 'Missing token', code: 'MISSING_TOKEN' });
+		error(400, 'Missing token', { code: 'MISSING_TOKEN' });
 	}
 
 	// Closes F-01-013 (P1) — Defense-in-Depth IP rate-limit on /verify:
@@ -49,8 +49,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 	});
 	if (!rateAllowed) {
 		logger.warn('Magic-link verify rate-limit exceeded', { clientIp });
-		error(429, {
-			message: 'Too many verification attempts. Please wait a moment and try again.',
+		error(429, 'Too many verification attempts. Please wait a moment and try again.', {
 			code: 'RATE_LIMITED',
 		});
 	}
@@ -58,8 +57,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 	const result = await verifyMagicLink(locals.db, token);
 
 	if (!result) {
-		error(400, {
-			message: 'This sign-in link is invalid or has already been used.',
+		error(400, 'This sign-in link is invalid or has already been used.', {
 			code: 'INVALID_TOKEN',
 		});
 	}
@@ -120,7 +118,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 			redirect(303, '/login?error=registration_disabled');
 		}
 		logger.error('Failed to create session after magic link verification', { error: err });
-		error(500, { message: 'Sign-in failed. Please try again.', code: 'SESSION_ERROR' });
+		error(500, 'Sign-in failed. Please try again.', { code: 'SESSION_ERROR' });
 	}
 
 	// Resume the deep link the user was headed to before signing in (e.g. the

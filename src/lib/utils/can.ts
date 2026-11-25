@@ -1,4 +1,4 @@
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 /**
  * Client-side capability check for UI visibility.

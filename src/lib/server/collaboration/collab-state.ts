@@ -15,8 +15,8 @@
  * machine-readable error instead of losing data quietly.
  */
 import { eq } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { yjsDocuments } from '$lib/server/db/schema';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { yjsDocuments } from '#lib/server/db/schema/index.ts';
 
 /** Machine-readable error code returned by every guarded external write path. */
 export const DOCUMENT_IS_COLLABORATIVE = 'DOCUMENT_IS_COLLABORATIVE';

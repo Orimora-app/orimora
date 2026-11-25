@@ -25,7 +25,7 @@ import { buildTeamExportZip } from './collection-zip';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
-import { collections, users } from '$lib/server/db/schema';
+import { collections, users } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 
 describe('buildTeamExportZip — per-collection ACL filter (F-03-027b)', () => {

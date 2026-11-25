@@ -20,13 +20,13 @@ import {
 	isFirstAccountAllowed,
 } from './account-creation';
 import { findOrCreateUser } from './magic-link';
-import { config } from '$lib/server/config';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { resolveExternalLogin } from '$lib/server/services/auth/external-login';
-import { sendMagicLink } from '$lib/server/services/auth/sendMagicLink';
-import { acceptInvitation, createInvitation } from '$lib/server/services/invitations';
-import { provisionUser } from '$lib/server/scim/users';
-import { magicLinkTokens, users } from '$lib/server/db/schema';
+import { config } from '#lib/server/config.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { resolveExternalLogin } from '#lib/server/services/auth/external-login.ts';
+import { sendMagicLink } from '#lib/server/services/auth/sendMagicLink.ts';
+import { acceptInvitation, createInvitation } from '#lib/server/services/invitations.ts';
+import { provisionUser } from '#lib/server/scim/users.ts';
+import { magicLinkTokens, users } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 
 const mutableConfig = config as { initialAdminEmail: string; allowRegistration: boolean };

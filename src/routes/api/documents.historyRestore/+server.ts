@@ -16,11 +16,11 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
+} from '#lib/server/api-helpers.ts';
 import {
 	restoreToCheckpoint,
 	restoreDocumentToSeq,
-} from '$lib/server/services/document-checkpoints';
+} from '#lib/server/services/document-checkpoints.ts';
 
 const Schema = z.union([
 	z.object({ checkpointId: z.string().uuid() }),

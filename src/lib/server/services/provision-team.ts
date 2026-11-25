@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { teams, users } from '$lib/server/db/schema';
-import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
-import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
+import { teams, users } from '#lib/server/db/schema/index.ts';
+import { firstRowOrThrow, type DbOrTx } from '#lib/server/db/index.ts';
+import { bootstrapTeamGroups } from '#lib/server/setup/bootstrapSystemGroups.ts';
 import { updateUserSystemGroup } from './groups';
-import { logger } from '$lib/server/logger';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { teamRepository } from '$lib/server/repositories/teamRepository';
+import { logger } from '#lib/server/logger.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { teamRepository } from '#lib/server/repositories/teamRepository.ts';
 
 function slugify(name: string): string {
 	return name

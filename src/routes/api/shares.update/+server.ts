@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { updateShare, updateShareSchema } from '$lib/server/services/shares';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { updateShare, updateShareSchema } from '#lib/server/services/shares.ts';
 
 export const POST: RequestHandler = async (event) => {
 	// F-03-009 — symmetric capability gate to `shares.create`. Pre-fix this

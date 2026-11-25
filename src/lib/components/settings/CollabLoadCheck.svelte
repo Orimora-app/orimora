@@ -5,7 +5,7 @@
 	 * converts every document that was never opened, which takes a moment on a
 	 * large workspace.
 	 */
-	import { m } from '$lib/paraglide/messages.js';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Report {
 		checked: number;

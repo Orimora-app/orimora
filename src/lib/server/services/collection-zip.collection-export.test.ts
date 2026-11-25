@@ -37,7 +37,7 @@ import { AccessDeniedError, makeSystemActor } from './access-control';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
-import { users, documents, collections } from '$lib/server/db/schema';
+import { users, documents, collections } from '#lib/server/db/schema/index.ts';
 
 describe('buildCollection*Zip — per-collection ACL gate (F-04-008)', () => {
 	const { getDb } = useTestTransaction();

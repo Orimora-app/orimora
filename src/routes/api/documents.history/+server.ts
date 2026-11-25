@@ -12,8 +12,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { getDocumentTimeline } from '$lib/server/services/document-history';
+} from '#lib/server/api-helpers.ts';
+import { getDocumentTimeline } from '#lib/server/services/document-history.ts';
 
 const querySchema = z.object({ id: z.string().uuid() });
 

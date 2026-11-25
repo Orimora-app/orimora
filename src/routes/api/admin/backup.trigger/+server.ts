@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { backupQueue } from '$lib/server/queues';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { backupQueue } from '#lib/server/queues/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { capabilityUser } = requireCapabilityUser(event);

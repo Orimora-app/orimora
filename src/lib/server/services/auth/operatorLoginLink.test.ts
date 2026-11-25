@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import { auditEvents, users } from '$lib/server/db/schema';
-import type { User } from '$lib/server/db/schema';
+import { auditEvents, users } from '#lib/server/db/schema/index.ts';
+import type { User } from '#lib/server/db/schema/index.ts';
 import { recordOperatorLinkUse } from './operatorLoginLink';
 
 describe('operatorLoginLink — recordOperatorLinkUse (Integration)', () => {

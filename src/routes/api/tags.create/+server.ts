@@ -6,10 +6,10 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { createTag } from '$lib/server/services/tags';
-import { CreateTagSchema } from '$lib/server/schemas/tags';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { createTag } from '#lib/server/services/tags.ts';
+import { CreateTagSchema } from '#lib/server/schemas/tags.ts';
 
 /**
  * Closes the create-half of F-03-029 (P1): Viewer could spam tags via

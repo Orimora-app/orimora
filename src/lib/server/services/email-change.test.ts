@@ -23,7 +23,7 @@ import {
 	cancelEmailChangeByToken,
 	adminSetUserEmail,
 } from './email-change';
-import { users } from '$lib/server/db/schema';
+import { users } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 
 describe('email-change — dual confirmation (EC-1)', () => {

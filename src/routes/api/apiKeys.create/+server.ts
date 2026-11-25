@@ -6,12 +6,12 @@ import {
 	ok,
 	fail,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { createApiKey } from '$lib/server/services/api-keys';
-import { API_KEY_SCOPES } from '$lib/server/db/schema';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { requireStepUp } from '$lib/server/auth/step-up';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { createApiKey } from '#lib/server/services/api-keys.ts';
+import { API_KEY_SCOPES } from '#lib/server/db/schema/index.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
 
 const Schema = z.object({
 	name: z.string().min(1).max(100),

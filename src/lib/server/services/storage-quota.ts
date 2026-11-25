@@ -1,12 +1,12 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { storageObjects, users, teams } from '$lib/server/db/schema';
-import { firstRowOrThrow } from '$lib/server/db';
-import { config } from '$lib/server/config';
-import { DomainError } from '$lib/server/errors';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { teamRepository } from '$lib/server/repositories/teamRepository';
-import type { DbOrTx as Db } from '$lib/server/db';
-import type { StorageObjectKind } from '$lib/server/db/schema/storage-objects';
+import { storageObjects, users, teams } from '#lib/server/db/schema/index.ts';
+import { firstRowOrThrow } from '#lib/server/db/index.ts';
+import { config } from '#lib/server/config.ts';
+import { DomainError } from '#lib/server/errors.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { teamRepository } from '#lib/server/repositories/teamRepository.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import type { StorageObjectKind } from '#lib/server/db/schema/storage-objects.ts';
 
 /**
  * F-03-021: per-team / per-user storage quota service.

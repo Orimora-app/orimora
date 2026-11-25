@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import { oauthAccessTokens } from '$lib/server/db/schema';
+import { oauthAccessTokens } from '#lib/server/db/schema/index.ts';
 import { registerClient } from './client-registration';
 import { issueAuthorizationCode } from './authorize';
 import { grantAuthorizationCode, revokeToken } from './token';

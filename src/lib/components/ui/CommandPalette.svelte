@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
 	import { tick } from 'svelte';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { showGamificationToasts } from '$lib/utils/api';
-	import * as m from '$lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { showGamificationToasts } from '#lib/utils/api.ts';
+	import * as m from '#lib/paraglide/messages.js';
 	import { buildPaletteNav, type PaletteNavItem as NavItem } from './command-palette-nav';
 
 	interface Collection {

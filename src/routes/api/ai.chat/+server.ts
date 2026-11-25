@@ -1,15 +1,15 @@
-import { AI_NOT_CONFIGURED } from '$lib/shared/ai-errors';
+import { AI_NOT_CONFIGURED } from '#lib/shared/ai-errors.ts';
 import type { RequestHandler } from './$types';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { getDefaultLlmConfig, getLlmConfigForUse } from '$lib/server/services/llm-configs';
-import { createProvider } from '$lib/server/ai';
-import type { StopReason } from '$lib/server/ai';
-import { logger } from '$lib/server/logger';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireCapabilityUser } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { getDefaultLlmConfig, getLlmConfigForUse } from '#lib/server/services/llm-configs.ts';
+import { createProvider } from '#lib/server/ai/index.ts';
+import type { StopReason } from '#lib/server/ai/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const AI_RATE_LIMIT_MAX = 20;
 const AI_RATE_LIMIT_WINDOW_SEC = 60;
@@ -128,8 +128,7 @@ export const POST: RequestHandler = async (event) => {
 		: await getDefaultLlmConfig(db, user.teamId);
 
 	if (!cfg) {
-		throw error(422, {
-			message: 'No AI provider configured. Add one in Settings → AI.',
+		throw error(422, 'No AI provider configured. Add one in Settings → AI.', {
 			code: AI_NOT_CONFIGURED,
 		});
 	}

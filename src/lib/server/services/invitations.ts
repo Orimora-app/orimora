@@ -1,16 +1,22 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { and, eq, gt, isNull, lt } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { invitations, users, teams, groups, groupMemberships } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { pseudonymiseEmailForLogs } from '$lib/server/auth/log-pii';
-import { createTeamAccount } from '$lib/server/auth/account-creation';
-import { normalizeEmail } from '$lib/server/utils/normalize-email';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { DomainError } from '$lib/server/errors';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import {
+	invitations,
+	users,
+	teams,
+	groups,
+	groupMemberships,
+} from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { pseudonymiseEmailForLogs } from '#lib/server/auth/log-pii.ts';
+import { createTeamAccount } from '#lib/server/auth/account-creation.ts';
+import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { DomainError } from '#lib/server/errors.ts';
 import { getTeamPreferences } from './teams';
-import { emailDomainAllowed } from '$lib/server/utils/email-domains';
+import { emailDomainAllowed } from '#lib/server/utils/email-domains.ts';
 
 /** Raised when an invite targets an email outside the team's allowed domains. */
 export class InvitationDomainError extends DomainError {

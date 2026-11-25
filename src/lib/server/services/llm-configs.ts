@@ -1,11 +1,11 @@
 import { eq, and, desc } from 'drizzle-orm';
-import { teamLlmConfigs } from '$lib/server/db/schema';
-import type { AiProvider, LlmConfigKind } from '$lib/server/db/schema/llm-configs';
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
+import { teamLlmConfigs } from '#lib/server/db/schema/index.ts';
+import type { AiProvider, LlmConfigKind } from '#lib/server/db/schema/llm-configs.ts';
+import { encrypt, decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
 export interface LlmConfigPublic {
 	id: string;
 	label: string;

@@ -4,24 +4,28 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { json } from '@sveltejs/kit';
-import { requireUser, requireApiOrCapability, mapAppError } from '$lib/server/api-helpers';
-import { createDocument, togglePublish } from '$lib/server/services/documents';
-import { listDocuments, countDocuments, findDocument } from '$lib/server/services/document-queries';
-import { buildDocumentModel } from '$lib/server/services/webhooks';
-import { bus } from '$lib/server/event-bus';
-import { markdownToTiptapJson, tiptapJsonToMarkdown } from '$lib/utils/markdown';
-import { slugify } from '$lib/utils/slug';
-import { hasScope } from '$lib/server/services/api-keys';
-import { documentTextSchema, documentContentUnknownSchema } from '$lib/server/schemas/documents';
+
+import { requireUser, requireApiOrCapability, mapAppError } from '#lib/server/api-helpers.ts';
+import { createDocument, togglePublish } from '#lib/server/services/documents.ts';
+import {
+	listDocuments,
+	countDocuments,
+	findDocument,
+} from '#lib/server/services/document-queries.ts';
+import { buildDocumentModel } from '#lib/server/services/webhooks.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { markdownToTiptapJson, tiptapJsonToMarkdown } from '#lib/utils/markdown.ts';
+import { slugify } from '#lib/utils/slug.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
+import { documentTextSchema, documentContentUnknownSchema } from '#lib/server/schemas/documents.ts';
 import {
 	loadAccessMap,
 	resolveCollectionAccess,
 	filterDocuments,
 	canRead,
 	canWrite,
-} from '$lib/server/services/api-key-access';
-import { setDocumentTagsByName, listTagNamesByDocument } from '$lib/server/services/tags';
+} from '#lib/server/services/api-key-access.ts';
+import { setDocumentTagsByName, listTagNamesByDocument } from '#lib/server/services/tags.ts';
 
 const CreateSchema = z.object({
 	title: z.string().max(255).optional(),
@@ -34,7 +38,7 @@ const CreateSchema = z.object({
 	tags: z.array(z.string()).max(100).optional(),
 });
 
-const restError = (message: string, status = 400) => json({ error: message }, { status });
+const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
@@ -148,7 +152,7 @@ export const GET: RequestHandler = async (event) => {
 				: {}),
 		}));
 
-		return json({ data, updatedSince: updatedSince!.toISOString() });
+		return Response.json({ data, updatedSince: updatedSince!.toISOString() });
 	}
 
 	const [total, docs] = await Promise.all([
@@ -205,7 +209,7 @@ export const GET: RequestHandler = async (event) => {
 			: {}),
 	}));
 
-	return json({ data: withTags, total: adjustedTotal, limit, offset });
+	return Response.json({ data: withTags, total: adjustedTotal, limit, offset });
 };
 
 export const POST: RequestHandler = async (event) => {
@@ -295,5 +299,5 @@ export const POST: RequestHandler = async (event) => {
 		appliedTags ??
 		(await listTagNamesByDocument(event.locals.db, user.teamId, [doc.id])).get(doc.id) ??
 		[];
-	return json({ data: { ...created, tags: tagList } }, { status: 201 });
+	return Response.json({ data: { ...created, tags: tagList } }, { status: 201 });
 };

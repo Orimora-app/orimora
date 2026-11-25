@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import { oauthClients, oauthAccessTokens, oauthRefreshTokens } from '$lib/server/db/schema';
-import type { DbOrTx } from '$lib/server/db';
+import {
+	oauthClients,
+	oauthAccessTokens,
+	oauthRefreshTokens,
+} from '#lib/server/db/schema/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 describe('OAuth data layer (Integration)', () => {
 	const { getDb } = useTestTransaction();

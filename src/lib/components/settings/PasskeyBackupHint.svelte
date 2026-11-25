@@ -4,7 +4,7 @@
 	 * no passkey. A passkey signs in on its own, so it is the way back in when
 	 * the app and the backup codes are lost. A hint, not a requirement.
 	 */
-	import { m } from '$lib/paraglide/messages.js';
+	import { m } from '#lib/paraglide/messages.js';
 </script>
 
 <aside class="hint" data-testid="passkey-backup-hint">

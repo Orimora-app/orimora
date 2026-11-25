@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages.js';
-	import { apiPost } from '$lib/utils/api';
-	import { tour } from '$lib/stores/tour.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import { apiPost } from '#lib/utils/api.ts';
+	import { tour } from '#lib/stores/tour.svelte.ts';
 	import { createDocumentAndOpen } from './new-document';
 	import type {
 		GettingStartedStep,
 		GettingStartedStepId,
-	} from '$lib/server/services/getting-started';
+	} from '#lib/server/services/getting-started.ts';
 
 	interface Props {
 		steps: GettingStartedStep[];

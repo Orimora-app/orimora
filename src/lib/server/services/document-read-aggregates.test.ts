@@ -14,7 +14,7 @@ import { getDocumentBreadcrumb } from './document-breadcrumb';
 import { listChildDocuments } from './document-queries';
 import { getBacklinks } from './backlinks';
 import { suggestMentionItems } from './mentions-suggest';
-import { collections, documentLinks, users, type User } from '$lib/server/db/schema';
+import { collections, documentLinks, users, type User } from '#lib/server/db/schema/index.ts';
 import type { ReadAccessContext } from './access-control';
 
 describe('Restricted-collection read gate — document-loader aggregates', () => {

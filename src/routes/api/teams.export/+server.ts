@@ -1,7 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, toServiceActor, fail, parseQuery } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { buildTeamExportZip } from '$lib/server/services/collection-zip';
+import {
+	requireCapabilityUser,
+	toServiceActor,
+	fail,
+	parseQuery,
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { buildTeamExportZip } from '#lib/server/services/collection-zip.ts';
 import { z } from 'zod';
 
 const querySchema = z.object({ format: z.enum(['md', 'html']).default('md') });

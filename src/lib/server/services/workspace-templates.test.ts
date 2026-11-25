@@ -1,13 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { makeTestActor, seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { collections, documents } from '$lib/server/db/schema';
-import type { User } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies';
+import { collections, documents } from '#lib/server/db/schema/index.ts';
+import type { User } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/index.ts';
 import { AccessDeniedError } from './access-control';
-import { WORKSPACE_TEMPLATE_IDS } from '$lib/server/workspace-templates/types';
-import { de } from '$lib/server/workspace-templates/de';
-import { en } from '$lib/server/workspace-templates/en';
+import { WORKSPACE_TEMPLATE_IDS } from '#lib/server/workspace-templates/types.ts';
+import { de } from '#lib/server/workspace-templates/de.ts';
+import { en } from '#lib/server/workspace-templates/en.ts';
 import {
 	applyWorkspaceTemplates,
 	isWorkspaceTemplateId,

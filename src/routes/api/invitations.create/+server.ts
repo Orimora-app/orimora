@@ -6,20 +6,20 @@ import {
 	ok,
 	fail,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { normalizeEmail } from '$lib/server/utils/normalize-email';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
 import {
 	createInvitation,
 	buildInviteUrl,
 	InvitationDomainError,
-} from '$lib/server/services/invitations';
-import { renderInviteEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { getTeamEmailBranding } from '$lib/server/services/teams';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/services/invitations.ts';
+import { renderInviteEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getTeamEmailBranding } from '#lib/server/services/teams.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const Schema = z.object({
 	email: z.string().email(),

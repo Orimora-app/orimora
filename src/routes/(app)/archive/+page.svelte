@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import * as m from '$lib/paraglide/messages.js';
-	import EmptyState from '$lib/components/ui/EmptyState.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import type { PageData } from './$types';
 
 	interface Props {

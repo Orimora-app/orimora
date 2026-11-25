@@ -1,10 +1,10 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail, capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { setTeamLogo, removeTeamLogo } from '$lib/server/services/team-logos';
-import { ImageUploadError } from '$lib/server/services/image-upload';
-import { QuotaExceededError } from '$lib/server/services/storage-quota';
+import { requireUser, ok, fail, capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { setTeamLogo, removeTeamLogo } from '#lib/server/services/team-logos.ts';
+import { ImageUploadError } from '#lib/server/services/image-upload.ts';
+import { QuotaExceededError } from '#lib/server/services/storage-quota.ts';
 
 export const config = { bodySizeLimit: 4 * 1024 * 1024 };
 

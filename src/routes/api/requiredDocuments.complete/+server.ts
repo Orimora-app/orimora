@@ -1,9 +1,9 @@
 import type { RequestHandler } from './$types';
-import { requireAuth, ok, fail, buildGamificationMeta } from '$lib/server/api-helpers';
+import { requireAuth, ok, fail, buildGamificationMeta } from '#lib/server/api-helpers.ts';
 import { z } from 'zod';
-import { completeRequiredDocument } from '$lib/server/services/required-documents';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+import { completeRequiredDocument } from '#lib/server/services/required-documents.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
 
 const CompleteSchema = z.object({
 	requiredDocumentId: z.string().uuid(),

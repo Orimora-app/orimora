@@ -7,9 +7,9 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { createFolderShare } from '$lib/server/services/folder-connections';
-import { FOLDER_CONNECTION_SERVICE_TYPES } from '$lib/server/db/schema';
+} from '#lib/server/api-helpers.ts';
+import { createFolderShare } from '#lib/server/services/folder-connections.ts';
+import { FOLDER_CONNECTION_SERVICE_TYPES } from '#lib/server/db/schema/index.ts';
 
 /**
  * POST /api/folderShares.create — create a folder share (mints a read-only,

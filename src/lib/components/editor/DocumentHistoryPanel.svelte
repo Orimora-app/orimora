@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
 	import {
 		getHistory,
 		listCheckpoints,
@@ -10,7 +10,7 @@
 		restoreToCheckpoint,
 		type HistoryEntry,
 		type HistoryCheckpoint,
-	} from '$lib/client/documentHistory';
+	} from '#lib/client/documentHistory.ts';
 
 	interface Props {
 		documentId: string;

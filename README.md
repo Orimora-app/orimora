@@ -36,7 +36,7 @@ Current version: **`0.1.0-beta`** (see [`CHANGELOG.md`](CHANGELOG.md)). The open
 
 ## 🚀 Quick start (local, Docker)
 
-You only need **Docker Desktop** (or Docker Engine + Compose) and **Node.js 22+ / Yarn**.
+You only need **Docker Desktop** (or Docker Engine + Compose) and **Node.js 22.17+ / Yarn**.
 
 ```bash
 git clone https://github.com/orimora-app/orimora.git

@@ -6,9 +6,9 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { RestoreDocumentSchema } from '$lib/server/schemas/documents';
-import { restoreDocument } from '$lib/server/services/documents';
+} from '#lib/server/api-helpers.ts';
+import { RestoreDocumentSchema } from '#lib/server/schemas/documents.ts';
+import { restoreDocument } from '#lib/server/services/documents.ts';
 
 export const POST: RequestHandler = async (event) => {
 	// ADR 0003 § 7 — `restoreDocument` enforces capability + ACL + delete_any

@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { unfurlUrl, UnfurlError } from '$lib/server/services/url-unfurl';
-import { checkRateLimit } from '$lib/server/rate-limit';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { unfurlUrl, UnfurlError } from '#lib/server/services/url-unfurl.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { z } from 'zod';
 
 const bodySchema = z.object({

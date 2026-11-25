@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { isMfaEnabled, countUnusedBackupCodes } from '$lib/server/services/mfa';
+import { isMfaEnabled, countUnusedBackupCodes } from '#lib/server/services/mfa.ts';
 import { POST as enrollStart } from './+server';
 import { POST as enrollConfirm } from '../mfa.enrollConfirm/+server';
 import { POST as mfaDisable } from '../mfa.disable/+server';

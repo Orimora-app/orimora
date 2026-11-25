@@ -1,14 +1,14 @@
 import { error, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, ok } from '$lib/server/api-helpers';
-import { isWebPushConfigured } from '$lib/server/config';
+import { requireAuth, ok } from '#lib/server/api-helpers.ts';
+import { isWebPushConfigured } from '#lib/server/config.ts';
 import {
 	registerSubscription,
 	countSubscriptions,
 	MAX_SUBSCRIPTIONS_PER_USER,
-} from '$lib/server/services/web-push';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/services/web-push.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const SubscribeSchema = z.object({
 	endpoint: z.string().url().max(2000),
@@ -64,7 +64,7 @@ const SUBSCRIBE_RATE_LIMIT_WINDOW_SEC = 60;
  */
 export const POST: RequestHandler = async (event) => {
 	if (!isWebPushConfigured()) {
-		throw error(503, { message: 'Web Push is not configured on this server' });
+		throw error(503, 'Web Push is not configured on this server');
 	}
 
 	const { user } = requireAuth(event);
@@ -75,13 +75,13 @@ export const POST: RequestHandler = async (event) => {
 		failClosed: true,
 	});
 	if (!rl.allowed) {
-		throw error(429, { message: 'Too many subscription attempts. Please wait a moment.' });
+		throw error(429, 'Too many subscription attempts. Please wait a moment.');
 	}
 
 	const json = await event.request.json().catch(() => null);
 	const parsed = SubscribeSchema.safeParse(json);
 	if (!parsed.success) {
-		throw error(400, { message: 'Invalid subscription payload' });
+		throw error(400, 'Invalid subscription payload');
 	}
 
 	// Endpoint allow-list check (after Zod so we get a valid URL).
@@ -89,21 +89,19 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		endpointHost = new URL(parsed.data.endpoint).hostname;
 	} catch {
-		throw error(400, { message: 'Invalid endpoint URL' });
+		throw error(400, 'Invalid endpoint URL');
 	}
 	if (!ALLOWED_PUSH_HOSTS.has(endpointHost)) {
 		logger.warn('web-push subscribe: rejected endpoint from non-allowlisted host', {
 			userId: user.id,
 			endpointHost,
 		});
-		throw error(400, { message: 'Unsupported push service' });
+		throw error(400, 'Unsupported push service');
 	}
 
 	const existing = await countSubscriptions(event.locals.db, user.id);
 	if (existing >= MAX_SUBSCRIPTIONS_PER_USER) {
-		throw error(409, {
-			message: 'Maximum push subscriptions reached. Disable one device first.',
-		});
+		throw error(409, 'Maximum push subscriptions reached. Disable one device first.');
 	}
 
 	// F-21-006: truncate hostile UA-Headers (up to 8 KB by Node default).

@@ -3,8 +3,8 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { toast } from '$lib/stores/toast.svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import * as m from '#lib/paraglide/messages.js';
 	import SidebarPinnedSection from './SidebarPinnedSection.svelte';
 	import SidebarStarredSection from './SidebarStarredSection.svelte';
 	import SidebarTagsSection from './SidebarTagsSection.svelte';

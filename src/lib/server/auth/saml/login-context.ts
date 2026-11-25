@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { getRedis } from '$lib/server/redis';
+import { getRedis } from '#lib/server/redis.ts';
 
 /**
  * Server-side login context for the SAML round trip (E2.2).

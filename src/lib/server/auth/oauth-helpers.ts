@@ -1,4 +1,4 @@
-import { config, isProd } from '$lib/server/config';
+import { config, isProd } from '#lib/server/config.ts';
 
 /** PKCE state / verifier cookies (seconds). */
 export const OAUTH_PKCE_COOKIE_MAX_AGE = 600;

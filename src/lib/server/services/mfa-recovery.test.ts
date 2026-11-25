@@ -15,9 +15,9 @@ import {
 	teams,
 	users,
 	webauthnCredentials,
-} from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
+} from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
 import {
 	confirmEnrollment,
 	countUnusedBackupCodes,

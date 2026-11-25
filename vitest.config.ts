@@ -15,14 +15,14 @@ export default defineConfig({
 		/**
 		 * Coverage configuration (F-12-005). Thresholds enforce the workspace
 		 * quality-gate (Gate 2):
-		 *   - $lib/server/ (DB, auth, services) → ≥80% statements
-		 *   - $lib/ overall → ≥60% statements
+		 *   - #lib/server/ (DB, auth, services) → ≥80% statements
+		 *   - #lib/ overall → ≥60% statements
 		 *
 		 * The two-tier setup uses `thresholds` for the global floor and
 		 * `thresholds.perFile` is intentionally NOT enabled — a single
 		 * uncovered helper would block CI without signal. Per-directory
 		 * thresholds are not natively supported by v8 reporter; we enforce
-		 * the stricter 80% bar via path-glob in the `$lib/server/**` block
+		 * the stricter 80% bar via path-glob in the `#lib/server/**` block
 		 * below using `thresholds[<glob>]`.
 		 *
 		 * Excluded from coverage:
@@ -59,13 +59,13 @@ export default defineConfig({
 				'src/app.d.ts',
 				// Server entrypoints are integration-level (E2E covers the cookie/CSRF
 				// path); their behaviour is verified end-to-end and including them
-				// drowns out unit-level signal for $lib/server/**.
+				// drowns out unit-level signal for #lib/server/**.
 				// TA-02: hooks.server.ts is NO LONGER excluded — its security-critical
 				// logic (the Bearer brute-force gate) was extracted to a measured,
-				// tested module ($lib/server/auth/bearer-auth-gate.ts), and measuring
+				// tested module (#lib/server/auth/bearer-auth-gate.ts), and measuring
 				// the remaining middleware honestly is the point of the gate.
 				'src/hooks.client.ts',
-				'src/service-worker.ts',
+				'src/service-worker/**',
 				'src/server.ts',
 				// MCP server is its own integration suite (mcp-server/*.integration.test.ts)
 				// and runs against a live DB; not in scope for line-coverage thresholds.
@@ -94,7 +94,7 @@ export default defineConfig({
 				 * FICTION — a negation in `test.include` zeroed v8 coverage under
 				 * vitest 4, so the gate read 0% and was never enforced. REAL now:
 				 *   global       lines 56.90, statements 56.06, funcs 56.02, branches 52.60
-				 *   $lib/server  lines 66.01, statements 64.78, funcs 63.50, branches 58.18
+				 *   #lib/server  lines 66.01, statements 64.78, funcs 63.50, branches 58.18
 				 *
 				 * A3-M-39 ratchet (2026-06): the audit-round-3 remediation sprint
 				 * added ~20 server/route test files (auth/MFA, ACL, atomicity,
@@ -105,7 +105,7 @@ export default defineConfig({
 				 *
 				 * TODO(coverage): every quality-sprint raise floor by ≥2pp
 				 * until workspace target reached (80/80/80/80 globally,
-				 * stricter for $lib/server/**). See quality-gates.mdc Gate 2.
+				 * stricter for #lib/server/**). See quality-gates.mdc Gate 2.
 				 */
 				lines: 54,
 				statements: 54,
@@ -123,10 +123,9 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			// SvelteKit virtuelle Module
-			'$env/dynamic/private': resolve('./src/tests/mocks/env-dynamic-private.ts'),
-			'$env/static/private': resolve('./src/tests/mocks/env-dynamic-private.ts'),
-			// SvelteKit Pfad-Alias
-			$lib: resolve('./src/lib'),
+			// The private environment: outside SvelteKit there is no `$app/env/private`,
+			// so the module that gathers it is replaced by a stand-in.
+			'#lib/server/runtime-env.ts': resolve('./src/tests/mocks/runtime-env.ts'),
 			'$app/navigation': resolve('./src/tests/mocks/app-navigation.ts'),
 			'$app/stores': resolve('./src/tests/mocks/app-stores.ts'),
 			'$app/state': resolve('./src/tests/mocks/app-state.ts'),

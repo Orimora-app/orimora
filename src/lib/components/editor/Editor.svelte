@@ -2,10 +2,10 @@
 	import { onMount } from 'svelte';
 	import { Editor, type JSONContent } from '@tiptap/core';
 	import { ensureKatexCss } from './katex-css';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import BubbleMenu from '@tiptap/extension-bubble-menu';
-	import { embedUrlDialog } from '$lib/stores/embed-url-dialog.svelte';
-	import { linkUrlDialog } from '$lib/stores/link-url-dialog.svelte';
+	import { embedUrlDialog } from '#lib/stores/embed-url-dialog.svelte.ts';
+	import { linkUrlDialog } from '#lib/stores/link-url-dialog.svelte.ts';
 	import { buildEditorExtensions } from './extensions';
 	import { insertEmbedIntoEditor } from './embed-insert';
 	import { applyLinkDialogResult } from './link-edit';
@@ -22,9 +22,9 @@
 		setEditorEditable,
 		tableBubbleMenuOptions,
 	} from './editor-menus';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
-	import { logger } from '$lib/logger';
+	import { logger } from '#lib/logger.ts';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import EditorBubbleMenu from './EditorBubbleMenu.svelte';
 	import EditorContextMenu from './EditorContextMenu.svelte';
@@ -385,9 +385,9 @@
 					aria-hidden="true"
 				>
 					{#if toolbarVisible}
-						<polyline points="18 15 12 9 6 15" />
+						<polyline points="18 15 12 9 6 15"></polyline>
 					{:else}
-						<polyline points="6 9 12 15 18 9" />
+						<polyline points="6 9 12 15 18 9"></polyline>
 					{/if}
 				</svg>
 			</button>

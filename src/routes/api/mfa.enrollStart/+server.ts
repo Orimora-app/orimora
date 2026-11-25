@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import QRCode from 'qrcode';
-import { requireAuth, ok, fail } from '$lib/server/api-helpers';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { startEnrollment, MfaError } from '$lib/server/services/mfa';
+import { requireAuth, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { startEnrollment, MfaError } from '#lib/server/services/mfa.ts';
 
 /**
  * Begins TOTP enrollment (E2.5): stores an unconfirmed secret and returns the

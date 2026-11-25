@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { config } from '$lib/server/config';
-import { normalizeEmail } from '$lib/server/utils/normalize-email';
+import { config } from '#lib/server/config.ts';
+import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
 
 /**
  * Pseudonymise an email address for structured logs.

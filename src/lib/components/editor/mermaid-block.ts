@@ -1,7 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import DOMPurify from 'dompurify';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import { openDiagramFullscreen } from './mermaid-fullscreen';
 import { currentMermaidThemeVariables, currentThemeKey, onThemeChange } from './mermaid-theme';
 

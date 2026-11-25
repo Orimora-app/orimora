@@ -6,8 +6,8 @@
  * no coupling to the write-path engine.
  */
 import { eq, and, desc, count, sum, sql } from 'drizzle-orm';
-import { pointEvents, userBadges, badges, users } from '$lib/server/db/schema';
-import { type DbOrTx as Db } from '$lib/server/db';
+import { pointEvents, userBadges, badges, users } from '#lib/server/db/schema/index.ts';
+import { type DbOrTx as Db } from '#lib/server/db/index.ts';
 import { getTeamConfig, pointsExpiryWhere, calculateStreak } from './gamification-config';
 
 export async function getTeamPointsExpiryDays(db: Db, teamId: string): Promise<number | null> {

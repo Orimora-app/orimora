@@ -5,7 +5,7 @@
 
 ## Schema-Definition
 
-- Alle Tabellen in `$lib/server/db/schema/`, eine Datei pro Domäne (`documents.ts`,
+- Alle Tabellen in `#lib/server/db/schema/`, eine Datei pro Domäne (`documents.ts`,
   `tags.ts`, `gamification.ts`).
 - Tabellennamen `snake_case`, Plural (`documents`, `user_tags`); Spalten `snake_case`
   (`created_at`, `team_id`).

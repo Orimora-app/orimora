@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { markRead } from '$lib/server/services/notifications';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { markRead } from '#lib/server/services/notifications.ts';
 
 const Schema = z.object({ id: z.string().uuid() });
 

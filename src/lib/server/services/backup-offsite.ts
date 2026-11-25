@@ -19,7 +19,7 @@ import { config } from '../config';
 import { logger } from '../logger';
 import { assertSafeOutboundUrl, SsrfError } from '../utils/ssrf';
 import { getAppSetting, setAppSetting } from './app-settings';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 const execFileAsync = promisify(execFile);
 const OFFSITE_SETTING = 'backup_offsite_config';

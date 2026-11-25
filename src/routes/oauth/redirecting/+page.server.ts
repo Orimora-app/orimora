@@ -1,12 +1,12 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { isMcpOAuthEnabled } from '$lib/server/config';
+import { isMcpOAuthEnabled } from '#lib/server/config.ts';
 import {
 	resolveTrustedRedirect,
 	buildSuccessRedirect,
 	buildErrorRedirect,
 	type AuthorizeErrorCode,
-} from '$lib/server/auth/oauth/authorize';
+} from '#lib/server/auth/oauth/authorize.ts';
 
 const ERROR_CODES: readonly AuthorizeErrorCode[] = [
 	'invalid_request',

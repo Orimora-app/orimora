@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages.js';
-	import EmptyState from '$lib/components/ui/EmptyState.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import { createDocumentAndOpen } from './new-document';
 
 	interface Props {

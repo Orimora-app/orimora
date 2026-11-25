@@ -10,12 +10,12 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { POST as createRoute } from './folderShares.create/+server';
 import { POST as listRoute } from './folderShares.list/+server';
 import { POST as revokeRoute } from './folderShares.revoke/+server';
-import { createCollection } from '$lib/server/services/collections';
+import { createCollection } from '#lib/server/services/collections.ts';
 import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
 import { createApiRequestEvent } from '../../tests/helpers/mock-api-event';
-import type { User } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
-import type { DbOrTx } from '$lib/server/db';
+import type { User } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 describe('Folder-share API routes (Integration)', () => {
 	const { getDb } = useTestTransaction();

@@ -1,7 +1,7 @@
 import { invalidate } from '$app/navigation';
 import { goto } from '$app/navigation';
-import { toast } from '$lib/stores/toast.svelte';
-import * as m from '$lib/paraglide/messages.js';
+import { toast } from '#lib/stores/toast.svelte.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 async function postJson(url: string, body: Record<string, unknown>): Promise<Response> {
 	return fetch(url, {
@@ -27,7 +27,7 @@ export async function archiveDocument(id: string): Promise<void> {
  *
  * When `descendantCount` > 0 the dialog warns the user that *all* sub-documents
  * will be trashed alongside the parent. The actual cascade happens server-side
- * (deleteDocument in `$lib/server/services/documents`) — passing the count here
+ * (deleteDocument in `#lib/server/services/documents.ts`) — passing the count here
  * is purely for UX so the user can't be surprised.
  */
 export async function trashDocument(

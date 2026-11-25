@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok } from '$lib/server/api-helpers';
-import { getLeaderboard } from '$lib/server/gamification/gamification-queries';
+import { requireAuth, ok } from '#lib/server/api-helpers.ts';
+import { getLeaderboard } from '#lib/server/gamification/gamification-queries.ts';
 
 const LEADERBOARD_PAGE_SIZE = 20;
 

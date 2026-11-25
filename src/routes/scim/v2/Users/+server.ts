@@ -1,4 +1,4 @@
-import { FirstAccountRestrictedError } from '$lib/server/auth/account-creation';
+import { FirstAccountRestrictedError } from '#lib/server/auth/account-creation.ts';
 import type { RequestHandler } from './$types';
 import {
 	getScimAuth,
@@ -7,7 +7,7 @@ import {
 	scimJson,
 	parseScimPaging,
 	logScimMutation,
-} from '$lib/server/scim/http';
+} from '#lib/server/scim/http.ts';
 import {
 	listUsers,
 	serializeUser,
@@ -15,9 +15,9 @@ import {
 	userVersion,
 	ScimFilterError,
 	type ScimUserInput,
-} from '$lib/server/scim/users';
-import { scimBaseUrl } from '$lib/server/scim/discovery';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/scim/users.ts';
+import { scimBaseUrl } from '#lib/server/scim/discovery.ts';
+import { logger } from '#lib/server/logger.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const auth = getScimAuth(event);

@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { documents, yjsDocuments } from '$lib/server/db/schema';
-import { getEditorSchema } from '$lib/editor-schema';
-import { COLLAB_LOAD_FAILED_REASON } from '$lib/shared/collab-reasons';
-import { DomainError, InfrastructureError } from '$lib/server/errors';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { documents, yjsDocuments } from '#lib/server/db/schema/index.ts';
+import { getEditorSchema } from '#lib/editor-schema.ts';
+import { COLLAB_LOAD_FAILED_REASON } from '#lib/shared/collab-reasons.ts';
+import { DomainError, InfrastructureError } from '#lib/server/errors.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 
 /**
  * The stored body of a document could not be turned into a Yjs state. Thrown

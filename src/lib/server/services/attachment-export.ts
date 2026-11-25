@@ -1,8 +1,8 @@
 import { basename, dirname, join, relative } from 'path';
 import { readFile } from 'fs/promises';
 import type JSZip from 'jszip';
-import { logger } from '$lib/server/logger';
-import { safeResolveInside } from '$lib/server/utils/path-containment';
+import { logger } from '#lib/server/logger.ts';
+import { safeResolveInside } from '#lib/server/utils/path-containment.ts';
 
 /**
  * Shared attachment-export helpers used by all three export pathways:

@@ -1,13 +1,13 @@
 import { and, eq, ilike, sql } from 'drizzle-orm';
-import type { DbOrTx as Db } from '$lib/server/db';
-import { groups } from '$lib/server/db/schema';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import { groups } from '#lib/server/db/schema/index.ts';
 import {
 	addGroupMember,
 	removeGroupMember,
 	deleteGroup,
 	listGroupMembers,
 	groupCarriesPrivilegedCapability,
-} from '$lib/server/services/groups';
+} from '#lib/server/services/groups.ts';
 import { scimBaseUrl } from './discovery';
 import { SCIM_GROUP_SCHEMA, ScimError } from './http';
 

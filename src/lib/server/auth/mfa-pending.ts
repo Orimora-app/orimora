@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
-import { config, isProd } from '$lib/server/config';
+import { config, isProd } from '#lib/server/config.ts';
 import type { AuthMethod } from './session';
 
 /**

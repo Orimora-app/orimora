@@ -1,6 +1,6 @@
 import { LocalFsStorage } from './local-fs';
 import { S3Storage } from './s3';
-import { isS3Storage } from '$lib/server/config';
+import { isS3Storage } from '#lib/server/config.ts';
 import type { StorageAdapter } from './types';
 
 let _storage: StorageAdapter | null = null;

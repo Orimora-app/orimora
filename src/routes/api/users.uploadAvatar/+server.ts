@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail } from '$lib/server/api-helpers';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { setUserAvatar, removeUserAvatar } from '$lib/server/services/avatars';
-import { ImageUploadError } from '$lib/server/services/image-upload';
-import { QuotaExceededError } from '$lib/server/services/storage-quota';
+import { requireUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { setUserAvatar, removeUserAvatar } from '#lib/server/services/avatars.ts';
+import { ImageUploadError } from '#lib/server/services/image-upload.ts';
+import { QuotaExceededError } from '#lib/server/services/storage-quota.ts';
 
 export const config = { bodySizeLimit: 4 * 1024 * 1024 };
 

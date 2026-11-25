@@ -10,7 +10,7 @@
  * preference *after* hydration — avoiding a markup mismatch at the cost of a
  * possible single-frame toolbar flicker when the stored choice differs.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import {
 	VIEW_MODE_STORAGE_PREFIX,
 	parseStoredViewMode,

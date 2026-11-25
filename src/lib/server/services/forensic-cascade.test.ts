@@ -20,7 +20,7 @@ import {
 	webhookDeliveries,
 	webhooks,
 	users as usersTable,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 import { logAuditEvent } from './audit';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 

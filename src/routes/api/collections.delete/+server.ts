@@ -6,10 +6,10 @@ import {
 	ok,
 	fail,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { deleteCollection } from '$lib/server/services/collections';
-import { bus } from '$lib/server/event-bus';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { deleteCollection } from '#lib/server/services/collections.ts';
+import { bus } from '#lib/server/event-bus.ts';
 
 const DeleteCollectionSchema = z.object({
 	id: z.string().uuid(),

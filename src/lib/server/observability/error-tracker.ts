@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { logger } from '$lib/server/logger';
-import { config } from '$lib/server/config';
+import { logger } from '#lib/server/logger.ts';
+import { config } from '#lib/server/config.ts';
 
 /**
  * Error tracking (E4.4) — a tiny, dependency-free client that speaks the Sentry

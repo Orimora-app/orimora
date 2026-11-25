@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import { z } from 'zod';
-import { reorderCollections, listCollections } from '$lib/server/services/collections';
-import { getUserGroupIds } from '$lib/server/services/groups';
+import { reorderCollections, listCollections } from '#lib/server/services/collections.ts';
+import { getUserGroupIds } from '#lib/server/services/groups.ts';
 
 const Schema = z.object({
 	items: z

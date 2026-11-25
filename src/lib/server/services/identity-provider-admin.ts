@@ -1,11 +1,11 @@
 import { and, eq } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
 	identityProviders,
 	type IdentityProviderType,
 	type ProvisionableGroup,
-} from '$lib/server/db/schema';
-import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
+} from '#lib/server/db/schema/index.ts';
+import { userIdentityRepository } from '#lib/server/repositories/userIdentityRepository.ts';
 import type { ServiceActor } from './access-control';
 import { logAuditEvent } from './audit';
 import { issuerKeys } from './auth/external-login';

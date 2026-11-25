@@ -5,7 +5,7 @@
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
 	"engines": {
-		"node": ">=22.0.0"
+		"node": ">=22.17.0"
 	},
 	"packageManager": "yarn@1.22.22",
 	"scripts": {
@@ -67,8 +67,8 @@
 		"@internationalized/date": "^3.12.1",
 		"@playwright/test": "^1.60.0",
 		"@simplewebauthn/browser": "^14.0.0",
-		"@sveltejs/adapter-node": "^5.2.9",
-		"@sveltejs/kit": "^2.60.1",
+		"@sveltejs/adapter-node": "^6.0.0",
+		"@sveltejs/kit": "^3.0.0",
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"@tiptap/extension-floating-menu": "^3.23.4",
 		"@tiptap/extension-table-cell": "^3.23.4",
@@ -92,8 +92,8 @@
 		"oxlint": "^1.65.0",
 		"prettier": "^3.8.3",
 		"prettier-plugin-svelte": "^3.3.0",
-		"svelte": "^5.55.7",
-		"svelte-check": "^4.4.8",
+		"svelte": "^5.57.2",
+		"svelte-check": "^4.7.5",
 		"tsx": "^4.21.0",
 		"typescript": "^6.0.3",
 		"vite": "^8.0.16",
@@ -178,8 +178,6 @@
 		]
 	},
 	"resolutions": {
-		"cookie": "^0.7.0",
-		"devalue": "^5.8.1",
 		"dompurify": "^3.4.7",
 		"esbuild": "^0.28.1",
 		"fast-uri": "^3.1.6",
@@ -196,5 +194,9 @@
 		"katex": "^0.19.1",
 		"license-checker-rseidelsohn/**/glob": "^14.0.2",
 		"license-checker-rseidelsohn/**/minimatch": "^11.0.1"
+	},
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
 	}
 }

@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, ok, fail } from '$lib/server/api-helpers';
-import { getTemplateForTeam } from '$lib/server/services/templates';
+import { requireAuth, ok, fail } from '#lib/server/api-helpers.ts';
+import { getTemplateForTeam } from '#lib/server/services/templates.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);

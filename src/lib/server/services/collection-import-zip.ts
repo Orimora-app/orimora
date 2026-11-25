@@ -1,8 +1,8 @@
 import JSZip from 'jszip';
-import { markdownToTiptapJson, tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { markdownToTiptapJson, tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 import { createDocument } from './documents';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 const MAX_ZIP_BYTES = 18 * 1024 * 1024;
 const MAX_FILES = 120;
 

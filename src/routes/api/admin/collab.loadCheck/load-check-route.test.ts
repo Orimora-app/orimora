@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { POST } from './+server';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import { createCollection } from '$lib/server/services/collections';
-import { createDocument } from '$lib/server/services/documents';
-import { documents } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 describe('POST /api/admin/collab.loadCheck', () => {
 	const { getDb } = useTestTransaction();

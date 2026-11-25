@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { sendDocumentToEndpoint } from '$lib/server/services/push-endpoints';
+} from '#lib/server/api-helpers.ts';
+import { sendDocumentToEndpoint } from '#lib/server/services/push-endpoints.ts';
 
 /**
  * POST /api/push.send — manually send a document to a push endpoint. Two-level

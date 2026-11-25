@@ -1,11 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	updateTeamPreferences,
 	MIN_HISTORY_VERSIONS_KEPT,
 	MAX_HISTORY_VERSIONS_KEPT,
-} from '$lib/server/services/teams';
+} from '#lib/server/services/teams.ts';
 import { z } from 'zod';
 
 const schema = z

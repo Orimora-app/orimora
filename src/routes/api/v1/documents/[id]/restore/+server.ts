@@ -4,19 +4,19 @@
  * The inverse of DELETE. List the trash via `GET /api/v1/documents?deleted=true`.
  */
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
-import { requireApiOrCapability, mapAppError } from '$lib/server/api-helpers';
-import { restoreDocument } from '$lib/server/services/documents';
-import { findDocument } from '$lib/server/services/document-queries';
-import { buildDocumentModel } from '$lib/server/services/webhooks';
-import { bus } from '$lib/server/event-bus';
+
+import { requireApiOrCapability, mapAppError } from '#lib/server/api-helpers.ts';
+import { restoreDocument } from '#lib/server/services/documents.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { buildDocumentModel } from '#lib/server/services/webhooks.ts';
+import { bus } from '#lib/server/event-bus.ts';
 import {
 	loadAccessMap,
 	resolveDocumentAccess,
 	canWrite,
-} from '$lib/server/services/api-key-access';
+} from '#lib/server/services/api-key-access.ts';
 
-const restError = (message: string, status = 400) => json({ error: message }, { status });
+const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const POST: RequestHandler = async (event) => {
 	// Restore is destructive-class (un-trash): same gate as DELETE
@@ -63,5 +63,5 @@ export const POST: RequestHandler = async (event) => {
 		});
 	}
 
-	return json({ data: { id: restored.id, status: 'restored' } });
+	return Response.json({ data: { id: restored.id, status: 'restored' } });
 };

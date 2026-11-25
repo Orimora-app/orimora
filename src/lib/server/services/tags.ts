@@ -1,8 +1,14 @@
 import { eq, and, asc, sql, inArray, notExists, exists, or, isNull } from 'drizzle-orm';
-import { tags, documentTags, collectionTags, users, tagPermissions } from '$lib/server/db/schema';
+import {
+	tags,
+	documentTags,
+	collectionTags,
+	users,
+	tagPermissions,
+} from '#lib/server/db/schema/index.ts';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { userRepository } from '$lib/server/repositories/userRepository';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
 import { AccessDeniedError, assertResourceAccess, type ServiceActor } from './access-control';
 import { assertTagAccess } from './tag-permissions';
 import { getUserGroupIds } from './groups';

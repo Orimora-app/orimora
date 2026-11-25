@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { convertDocumentToTemplate } from '$lib/server/services/templates';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { convertDocumentToTemplate } from '#lib/server/services/templates.ts';
 import { z } from 'zod';
 
 const schema = z.object({ documentId: z.string().uuid() });

@@ -14,13 +14,13 @@
 
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 
-import { getDb } from '$lib/server/db';
-import { validateApiKey } from '$lib/server/services/api-keys';
-import { createMcpServer } from '$lib/server/mcp/server';
+import { getDb } from '#lib/server/db/index.ts';
+import { validateApiKey } from '#lib/server/services/api-keys.ts';
+import { createMcpServer } from '#lib/server/mcp/server.ts';
 import {
 	createGuardedLegacyBodyService,
 	createRemoteBodyService,
-} from '$lib/server/mcp/body-service';
+} from '#lib/server/mcp/body-service.ts';
 
 const ORIMORA_API_KEY = process.env.ORIMORA_API_KEY;
 if (!ORIMORA_API_KEY) {

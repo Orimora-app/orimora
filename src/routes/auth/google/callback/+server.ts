@@ -1,29 +1,29 @@
 import { Google, OAuth2RequestError } from 'arctic';
 import { redirect, type RequestHandler } from '@sveltejs/kit';
-import { config, isGoogleOAuthConfigured } from '$lib/server/config';
+import { config, isGoogleOAuthConfigured } from '#lib/server/config.ts';
 import {
 	emailTrust,
 	ExternalLoginError,
 	issuerKeys,
 	resolveExternalLogin,
-} from '$lib/server/services/auth/external-login';
+} from '#lib/server/services/auth/external-login.ts';
 import {
 	RegistrationDisabledError,
 	registrationErrorCode,
-} from '$lib/server/auth/account-creation';
+} from '#lib/server/auth/account-creation.ts';
 import {
 	completeLogin,
 	mfaChallengePath,
 	type LoginOutcome,
-} from '$lib/server/auth/complete-login';
+} from '#lib/server/auth/complete-login.ts';
 import {
 	IdTokenError,
 	identityFromClaims,
 	verifyIdToken,
 	type ExternalIdentity,
-} from '$lib/server/auth/oidc-claims';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+} from '#lib/server/auth/oidc-claims.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import {
 	appBaseUrl,
 	GOOGLE_OAUTH_STATE_COOKIE,
@@ -31,7 +31,7 @@ import {
 	GOOGLE_OAUTH_NONCE_COOKIE,
 	isSafeOAuthRedirectPath,
 	OAUTH_NEXT_COOKIE,
-} from '$lib/server/auth/oauth-helpers';
+} from '#lib/server/auth/oauth-helpers.ts';
 
 /** Both forms appear in Google's ID tokens. */
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];

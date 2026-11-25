@@ -7,12 +7,12 @@ import {
 	toServiceActor,
 	mapAppError,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { CreateCollectionSchema } from '$lib/server/schemas/collections';
-import { createCollection } from '$lib/server/services/collections';
-import { setCollectionTags } from '$lib/server/services/tags';
-import { bus } from '$lib/server/event-bus';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { CreateCollectionSchema } from '#lib/server/schemas/collections.ts';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { setCollectionTags } from '#lib/server/services/tags.ts';
+import { bus } from '#lib/server/event-bus.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);

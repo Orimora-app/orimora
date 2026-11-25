@@ -1,45 +1,45 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { invalidate, goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { apiPost, apiPostOrThrow } from '$lib/utils/api';
-	import Editor from '$lib/components/editor/Editor.svelte';
-	import TableOfContents from '$lib/components/editor/TableOfContents.svelte';
-	import DocumentHistoryPanel from '$lib/components/editor/DocumentHistoryPanel.svelte';
-	import DocumentHistoryDiff from '$lib/components/editor/DocumentHistoryDiff.svelte';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { apiPost, apiPostOrThrow } from '#lib/utils/api.ts';
+	import Editor from '#lib/components/editor/Editor.svelte';
+	import TableOfContents from '#lib/components/editor/TableOfContents.svelte';
+	import DocumentHistoryPanel from '#lib/components/editor/DocumentHistoryPanel.svelte';
+	import DocumentHistoryDiff from '#lib/components/editor/DocumentHistoryDiff.svelte';
 	import {
 		getHistoryDiff,
 		type HistoryEntry,
 		type HistoryDiff,
-	} from '$lib/client/documentHistory';
-	import DocSidePanel from '$lib/components/ui/DocSidePanel.svelte';
-	import TagPicker from '$lib/components/ui/TagPicker.svelte';
-	import EmojiPicker from '$lib/components/ui/EmojiPicker.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import PresenceAvatars from '$lib/components/editor/PresenceAvatars.svelte';
-	import ConnectionStatus from '$lib/components/ui/ConnectionStatus.svelte';
-	import AiPanel from '$lib/components/editor/AiPanel.svelte';
-	import CommentPanel from '$lib/components/editor/CommentPanel.svelte';
-	import NestedDocuments from '$lib/components/doc/NestedDocuments.svelte';
-	import RequiredReadingManager from '$lib/components/doc/RequiredReadingManager.svelte';
-	import DocMetaBar from '$lib/components/doc/DocMetaBar.svelte';
+	} from '#lib/client/documentHistory.ts';
+	import DocSidePanel from '#lib/components/ui/DocSidePanel.svelte';
+	import TagPicker from '#lib/components/ui/TagPicker.svelte';
+	import EmojiPicker from '#lib/components/ui/EmojiPicker.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import PresenceAvatars from '#lib/components/editor/PresenceAvatars.svelte';
+	import ConnectionStatus from '#lib/components/ui/ConnectionStatus.svelte';
+	import AiPanel from '#lib/components/editor/AiPanel.svelte';
+	import CommentPanel from '#lib/components/editor/CommentPanel.svelte';
+	import NestedDocuments from '#lib/components/doc/NestedDocuments.svelte';
+	import RequiredReadingManager from '#lib/components/doc/RequiredReadingManager.svelte';
+	import DocMetaBar from '#lib/components/doc/DocMetaBar.svelte';
 	import type { Editor as TipTapEditor } from '@tiptap/core';
-	import type { CollaborationConnection } from '$lib/components/editor/collaboration-provider';
+	import type { CollaborationConnection } from '#lib/components/editor/collaboration-provider.ts';
 	import type { PageData } from './$types';
-	import { DEFAULT_READING_WPM, estimateReadingMinutes } from '$lib/utils/reading-time';
-	import { classifyRelativeUpdate } from '$lib/utils/date';
-	import { isTextEntryTarget, rovingIndex } from '$lib/utils/keyboard';
-	import { zen } from '$lib/stores/zen.svelte';
-	import { DocViewMode } from '$lib/stores/viewMode.svelte';
-	import { DocumentSave } from '$lib/stores/documentSave.svelte';
-	import { DocPanel, type PanelView } from '$lib/stores/docPanel.svelte';
-	import { resolveInitialPanelTab, isPanelView } from '$lib/stores/docPanel';
-	import { ResizablePanel } from '$lib/stores/resizablePanel.svelte';
-	import { debounce } from '$lib/utils/debounce';
-	import { canClient } from '$lib/utils/can';
-	import * as m from '$lib/paraglide/messages.js';
+	import { DEFAULT_READING_WPM, estimateReadingMinutes } from '#lib/utils/reading-time.ts';
+	import { classifyRelativeUpdate } from '#lib/utils/date.ts';
+	import { isTextEntryTarget, rovingIndex } from '#lib/utils/keyboard.ts';
+	import { zen } from '#lib/stores/zen.svelte.ts';
+	import { DocViewMode } from '#lib/stores/viewMode.svelte.ts';
+	import { DocumentSave } from '#lib/stores/documentSave.svelte.ts';
+	import { DocPanel, type PanelView } from '#lib/stores/docPanel.svelte.ts';
+	import { resolveInitialPanelTab, isPanelView } from '#lib/stores/docPanel.ts';
+	import { ResizablePanel } from '#lib/stores/resizablePanel.svelte.ts';
+	import { debounce } from '#lib/utils/debounce.ts';
+	import { canClient } from '#lib/utils/can.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	onDestroy(() => zen.exit());
 
@@ -294,7 +294,7 @@
 	let publishedAt = $state<Date | string | null>(data.document.publishedAt);
 	let moveCollectionId = $state<string>(data.document.collectionId ?? '');
 	let fullWidthOverride = $state<boolean | null>(null);
-	// View mode (read/edit), persisted per-document — see $lib/stores/viewMode.
+	// View mode (read/edit), persisted per-document — see #lib/stores/viewMode.
 	// Reactive wrapper, instantiated per document and re-bound on navigation
 	// (syncTo). The stored preference is applied browser-side in onMount (hydrate)
 	// to keep SSR markup deterministic.
@@ -342,7 +342,6 @@
 	const isFullWidth = $derived(
 		fullWidthOverride !== null ? fullWidthOverride : (data.document.fullWidth ?? false)
 	);
-
 	const isPublished = $derived(!!publishedAt);
 
 	const starred = $derived(starredOverride !== null ? starredOverride : data.starred);
@@ -656,8 +655,8 @@
 						stroke-linecap="round"
 						aria-hidden="true"
 					>
-						<line x1="18" y1="6" x2="6" y2="18" />
-						<line x1="6" y1="6" x2="18" y2="18" />
+						<line x1="18" y1="6" x2="6" y2="18"></line>
+						<line x1="6" y1="6" x2="18" y2="18"></line>
 					</svg>
 				</button>
 			</div>
@@ -769,10 +768,10 @@
 										stroke-linejoin="round"
 										aria-hidden="true"
 									>
-										<circle cx="12" cy="12" r="10" />
-										<path d="M8 14s1.5 2 4 2 4-2 4-2" />
-										<line x1="9" y1="9" x2="9.01" y2="9" />
-										<line x1="15" y1="9" x2="15.01" y2="9" />
+										<circle cx="12" cy="12" r="10"></circle>
+										<path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+										<line x1="9" y1="9" x2="9.01" y2="9"></line>
+										<line x1="15" y1="9" x2="15.01" y2="9"></line>
 									</svg>
 								</button>
 							{/snippet}
@@ -933,9 +932,9 @@
 						stroke-linecap="round"
 						aria-hidden="true"
 					>
-						<line x1="3" y1="6" x2="21" y2="6" />
-						<line x1="8" y1="12" x2="21" y2="12" />
-						<line x1="8" y1="18" x2="21" y2="18" />
+						<line x1="3" y1="6" x2="21" y2="6"></line>
+						<line x1="8" y1="12" x2="21" y2="12"></line>
+						<line x1="8" y1="18" x2="21" y2="18"></line>
 					</svg>
 				{:else if view === 'history'}
 					<svg
@@ -947,9 +946,9 @@
 						stroke-linejoin="round"
 						aria-hidden="true"
 					>
-						<path d="M3 3v5h5" />
-						<path d="M3.05 13A9 9 0 1 0 6 5.3L3 8" />
-						<path d="M12 7v5l4 2" />
+						<path d="M3 3v5h5"></path>
+						<path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"></path>
+						<path d="M12 7v5l4 2"></path>
 					</svg>
 				{:else if view === 'backlinks'}
 					<svg
@@ -960,8 +959,11 @@
 						stroke-linecap="round"
 						aria-hidden="true"
 					>
-						<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-						<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+						<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
+						></path>
+
+						<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+						></path>
 					</svg>
 				{:else if view === 'comments'}
 					<svg
@@ -973,7 +975,8 @@
 						stroke-linejoin="round"
 						aria-hidden="true"
 					>
-						<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+						<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+						></path>
 					</svg>
 				{:else}
 					<svg
@@ -985,8 +988,9 @@
 						stroke-linejoin="round"
 						aria-hidden="true"
 					>
-						<path d="M9 3l1.5 4.5L15 9l-4.5 1.5L9 15l-1.5-4.5L3 9z" />
-						<path d="M17.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" />
+						<path d="M9 3l1.5 4.5L15 9l-4.5 1.5L9 15l-1.5-4.5L3 9z"></path>
+
+						<path d="M17.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"></path>
 					</svg>
 				{/if}
 			{/snippet}
@@ -1106,6 +1110,7 @@
 >
 	{#snippet actions()}
 		<button class="btn-cancel" onclick={() => (showDeleteConfirm = false)}>{m.cancel()}</button>
+
 		<form method="POST" action="?/delete" use:enhance>
 			<button type="submit" class="btn-delete">{m.doc_delete()}</button>
 		</form>
@@ -1131,6 +1136,7 @@
 	{/snippet}
 	{#snippet actions()}
 		<button class="btn-cancel" onclick={() => (showMoveModal = false)}>{m.cancel()}</button>
+
 		<button class="btn-confirm" onclick={handleMove}>{m.doc_move_action()}</button>
 	{/snippet}
 </Modal>
@@ -1151,10 +1157,9 @@
 		<button
 			class="btn-cancel"
 			disabled={publishSubmitting}
-			onclick={() => (publishConfirm = null)}
+			onclick={() => (publishConfirm = null)}>{m.cancel()}</button
 		>
-			{m.cancel()}
-		</button>
+
 		<button
 			class="btn-confirm"
 			class:btn-confirm--danger={publishConfirm?.target === false}

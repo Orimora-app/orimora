@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { getBackupStatus } from '$lib/server/services/backup';
-import { getBackupEncryptionStatus } from '$lib/server/services/backup-encryption';
-import { getOffsiteStatus } from '$lib/server/services/backup-offsite';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { getBackupStatus } from '#lib/server/services/backup.ts';
+import { getBackupEncryptionStatus } from '#lib/server/services/backup-encryption.ts';
+import { getOffsiteStatus } from '#lib/server/services/backup-offsite.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const { capabilityUser } = requireCapabilityUser(event);

@@ -22,15 +22,15 @@ import {
 import { createDocument, deleteDocument } from './documents';
 import { createCollection } from './collections';
 import { setPermission } from './permissions';
-import { comments, collections } from '$lib/server/db/schema';
+import { comments, collections } from '#lib/server/db/schema/index.ts';
 import {
 	seedTestTeam,
 	useTestTransaction,
 	makeTestActor,
 	takeFirst,
 } from '../../../tests/helpers/db';
-import { users } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
+import { users } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 const writeCaps: Capability[] = ['document.create'];
 const writeAndCommentDelete: Capability[] = ['document.create', 'comment.delete_any'];

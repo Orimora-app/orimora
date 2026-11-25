@@ -2,7 +2,7 @@ import { Extension } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { logger } from '$lib/logger';
+import { logger } from '#lib/logger.ts';
 import { markdownToContentNode } from './ai-insert';
 import { normalizePastedText } from './paste-sanitizer';
 

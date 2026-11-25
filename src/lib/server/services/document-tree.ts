@@ -13,8 +13,8 @@
  * concerns. All raw SQL uses bound parameters (no injection surface).
  */
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { type DbOrTx as Db } from '$lib/server/db';
-import { documents, collections } from '$lib/server/db/schema';
+import { type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { documents, collections } from '#lib/server/db/schema/index.ts';
 import { assertResourceAccess, canAccessCollection, type ServiceActor } from './access-control';
 
 export interface MoveDocumentInput {

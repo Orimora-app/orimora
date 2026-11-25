@@ -13,7 +13,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { queueEmail, emailQueue } from './index';
 import { decrypt } from '../crypto';
-import { config } from '$lib/server/config';
+import { config } from '#lib/server/config.ts';
 
 describe('A3-H-16 — email job payload encryption', () => {
 	afterEach(() => {

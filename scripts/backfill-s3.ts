@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable no-console -- a command-line script: the console is its output */
 /**
  * Migrate existing LOCAL uploads into the configured S3 bucket — run this BEFORE
  * flipping STORAGE_DRIVER to `s3` on a populated instance, or existing
@@ -20,10 +21,10 @@
  * Run via tsx with the $env shim (see package.json): the bucket + credentials
  * come from `.env`.
  */
-import { config } from '$lib/server/config';
-import { LocalFsStorage } from '$lib/server/services/storage/local-fs';
-import { S3Storage } from '$lib/server/services/storage/s3';
-import { backfillStorage } from '$lib/server/services/storage/backfill';
+import { config } from '#lib/server/config.ts';
+import { LocalFsStorage } from '#lib/server/services/storage/local-fs.ts';
+import { S3Storage } from '#lib/server/services/storage/s3.ts';
+import { backfillStorage } from '#lib/server/services/storage/backfill.ts';
 
 const APPLY = process.argv.includes('--apply');
 

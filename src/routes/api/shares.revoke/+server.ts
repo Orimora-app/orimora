@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { revokeShare } from '$lib/server/services/shares';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { revokeShare } from '#lib/server/services/shares.ts';
 import { z } from 'zod';
 
 const schema = z.object({ id: z.string().uuid() });

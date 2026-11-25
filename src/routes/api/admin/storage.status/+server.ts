@@ -1,14 +1,14 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail, capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireUser, ok, fail, capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	getTeamStorageStatus,
 	getUserStorageStatus,
 	formatBytes,
-} from '$lib/server/services/storage-quota';
-import { users } from '$lib/server/db/schema';
+} from '#lib/server/services/storage-quota.ts';
+import { users } from '#lib/server/db/schema/index.ts';
 import { eq, asc } from 'drizzle-orm';
-import { config } from '$lib/server/config';
+import { config } from '#lib/server/config.ts';
 
 /**
  * GET /api/admin/storage.status

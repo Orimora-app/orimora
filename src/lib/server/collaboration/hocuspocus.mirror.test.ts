@@ -4,7 +4,7 @@ import { mirrorYStateToDocumentContent } from './hocuspocus';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
 import { documents } from '../db/schema';
-import { getEditorSchema } from '$lib/editor-schema';
+import { getEditorSchema } from '#lib/editor-schema.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import type { Doc as YDoc } from 'yjs';
 

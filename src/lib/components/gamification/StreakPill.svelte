@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { xpToLevel } from '$lib/shared/gamification-levels';
+	import * as m from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { xpToLevel } from '#lib/shared/gamification-levels.ts';
 
 	interface Props {
 		xp: number;

@@ -6,14 +6,14 @@ import {
 	fail,
 	buildGamificationMeta,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { CreateDocumentSchema } from '$lib/server/schemas/documents';
-import { createDocument } from '$lib/server/services/documents';
-import { TEMPLATE_NOT_FOUND } from '$lib/server/services/templates';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
-import { emitDocumentCreated } from '$lib/server/services/document-events';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { CreateDocumentSchema } from '#lib/server/schemas/documents.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { TEMPLATE_NOT_FOUND } from '#lib/server/services/templates.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
+import { emitDocumentCreated } from '#lib/server/services/document-events.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);

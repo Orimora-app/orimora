@@ -1,4 +1,4 @@
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import type { MenuEntry } from './menu-types';
 
 export interface CollectionMenuActions {

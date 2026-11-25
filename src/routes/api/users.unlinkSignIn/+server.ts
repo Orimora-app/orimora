@@ -1,12 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { requireStepUp } from '$lib/server/auth/step-up';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import {
 	SignInUnlinkDeniedError,
 	unlinkMemberSignIn,
-} from '$lib/server/services/sign-in-identities';
+} from '#lib/server/services/sign-in-identities.ts';
 
 const schema = z.object({ userId: z.string().uuid() });
 

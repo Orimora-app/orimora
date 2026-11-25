@@ -15,12 +15,12 @@
  * their own and often the way back in.
  */
 import { and, eq, isNotNull } from 'drizzle-orm';
-import { users } from '$lib/server/db/schema';
-import type { DbOrTx } from '$lib/server/db';
-import { AuthzError } from '$lib/server/errors';
-import { logger } from '$lib/server/logger';
-import { hasStepUpFactor } from '$lib/server/auth/step-up';
-import { userRepository } from '$lib/server/repositories/userRepository';
+import { users } from '#lib/server/db/schema/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { AuthzError } from '#lib/server/errors.ts';
+import { logger } from '#lib/server/logger.ts';
+import { hasStepUpFactor } from '#lib/server/auth/step-up.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
 import { auditBestEffort, logAuditEvent } from './audit';
 import { isProtectedOwner } from './member-protection';
 import { adminResetMfa, countUnusedBackupCodes, isMfaEnabled } from './mfa';

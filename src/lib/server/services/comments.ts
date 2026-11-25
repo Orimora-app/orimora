@@ -1,6 +1,6 @@
 import { eq, and, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
+import { firstRowOrThrow, type DbOrTx } from '#lib/server/db/index.ts';
 import { comments, documents, users } from '../db/schema';
 import {
 	assertResourceAccess,

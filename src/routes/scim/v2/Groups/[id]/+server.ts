@@ -6,7 +6,7 @@ import {
 	scimJson,
 	ifMatchMismatch,
 	logScimMutation,
-} from '$lib/server/scim/http';
+} from '#lib/server/scim/http.ts';
 import {
 	getGroupRow,
 	serializeGroup,
@@ -15,8 +15,8 @@ import {
 	renameGroupScim,
 	deleteGroupScim,
 	type ScimGroupInput,
-} from '$lib/server/scim/groups';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/scim/groups.ts';
+import { logger } from '#lib/server/logger.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const auth = getScimAuth(event);

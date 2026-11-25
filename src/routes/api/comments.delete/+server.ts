@@ -7,8 +7,8 @@ import {
 	toServiceActor,
 	mapAppError,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { deleteComment } from '$lib/server/services/comments';
+} from '#lib/server/api-helpers.ts';
+import { deleteComment } from '#lib/server/services/comments.ts';
 import { z } from 'zod';
 
 const schema = z.object({ id: z.string().uuid() });

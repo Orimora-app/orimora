@@ -6,9 +6,9 @@ import {
 	ok,
 	fail,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { listPushDeliveries } from '$lib/server/services/push-endpoints';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { listPushDeliveries } from '#lib/server/services/push-endpoints.ts';
 
 /** POST /api/push.deliveries — recent delivery history (publishing.manage). */
 const Schema = z.object({ endpointId: z.string().uuid().optional() });

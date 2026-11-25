@@ -1,9 +1,9 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { listVisibleTags, createTag, updateTag, deleteTag } from '$lib/server/services/tags';
-import { mapAppError, toServiceActor } from '$lib/server/api-helpers';
+import { listVisibleTags, createTag, updateTag, deleteTag } from '#lib/server/services/tags.ts';
+import { mapAppError, toServiceActor } from '#lib/server/api-helpers.ts';
 import { z } from 'zod';
-import { TAG_COLOR_PRESETS } from '$lib/utils/tag-presets';
+import { TAG_COLOR_PRESETS } from '#lib/utils/tag-presets.ts';
 
 const tagHexColor = z
 	.string()

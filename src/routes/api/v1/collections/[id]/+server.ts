@@ -11,17 +11,17 @@
  *     access map (404 instead of 403 to avoid leaking existence)
  */
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
-import { requireUser } from '$lib/server/api-helpers';
-import { findCollection } from '$lib/server/services/collections';
-import { hasScope } from '$lib/server/services/api-keys';
+
+import { requireUser } from '#lib/server/api-helpers.ts';
+import { findCollection } from '#lib/server/services/collections.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
 import {
 	canRead,
 	loadAccessMap,
 	resolveCollectionAccess,
-} from '$lib/server/services/api-key-access';
+} from '#lib/server/services/api-key-access.ts';
 
-const restError = (message: string, status = 400) => json({ error: message }, { status });
+const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
@@ -43,5 +43,5 @@ export const GET: RequestHandler = async (event) => {
 		}
 	}
 
-	return json({ data: collection });
+	return Response.json({ data: collection });
 };

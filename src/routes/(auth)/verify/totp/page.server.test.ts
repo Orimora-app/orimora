@@ -9,21 +9,21 @@ import { describe, expect, it, vi } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { and, eq } from 'drizzle-orm';
 
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 99 })),
 }));
 
 import { actions } from './+page.server';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import { auditEvents, mfaTotp, sessions, users } from '$lib/server/db/schema';
-import { decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
-import { confirmEnrollment, startEnrollment } from '$lib/server/services/mfa';
+import { auditEvents, mfaTotp, sessions, users } from '#lib/server/db/schema/index.ts';
+import { decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
+import { confirmEnrollment, startEnrollment } from '#lib/server/services/mfa.ts';
 import {
 	MFA_PENDING_COOKIE,
 	signMfaPending,
 	type PendingAuthMethod,
-} from '$lib/server/auth/mfa-pending';
+} from '#lib/server/auth/mfa-pending.ts';
 
 describe('/verify/totp — backup code', () => {
 	const { getDb } = useTestTransaction();

@@ -3,7 +3,7 @@ import { vi, describe, it, expect, beforeAll } from 'vitest';
 // In-memory storage backend so the service can be exercised without touching the
 // real uploads directory.
 const { mockStore } = vi.hoisted(() => ({ mockStore: new Map<string, Buffer>() }));
-vi.mock('$lib/server/services/storage', () => ({
+vi.mock('#lib/server/services/storage/index.ts', () => ({
 	getStorage: () => ({
 		put: async (key: string, bytes: Buffer) => {
 			mockStore.set(key, bytes);
@@ -19,7 +19,7 @@ vi.mock('$lib/server/services/storage', () => ({
 import { eq } from 'drizzle-orm';
 import { setUserAvatar, removeUserAvatar } from './avatars';
 import { useTestTransaction, seedTestTeam } from '../../../tests/helpers/db';
-import { users } from '$lib/server/db/schema';
+import { users } from '#lib/server/db/schema/index.ts';
 
 const PNG_1x1 = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC',

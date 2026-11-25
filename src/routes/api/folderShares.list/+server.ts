@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { listFolderShares } from '$lib/server/services/folder-connections';
+} from '#lib/server/api-helpers.ts';
+import { listFolderShares } from '#lib/server/services/folder-connections.ts';
 
 /**
  * POST /api/folderShares.list — list a collection's active folder shares

@@ -20,12 +20,12 @@ import {
 	makeTestActor,
 	takeFirst,
 } from '../../../tests/helpers/db';
-import { collections, documents, teams, users } from '$lib/server/db/schema';
-import type { ValidatedApiKey } from '$lib/server/services/api-keys';
-import { loadAccessMap } from '$lib/server/services/api-key-access';
-import { setBrainCollections } from '$lib/server/services/teams';
-import { createDocument } from '$lib/server/services/documents';
-import { bus, type AppEvent } from '$lib/server/event-bus';
+import { collections, documents, teams, users } from '#lib/server/db/schema/index.ts';
+import type { ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import { loadAccessMap } from '#lib/server/services/api-key-access.ts';
+import { setBrainCollections } from '#lib/server/services/teams.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { bus, type AppEvent } from '#lib/server/event-bus.ts';
 import {
 	quickCapture,
 	journalAppend,

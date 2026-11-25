@@ -10,8 +10,8 @@
  * public IP, closing that window. The project's SSRF module mandates exactly
  * this pattern ("Never pair the validator with a bare `fetch()`").
  */
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
-import { SsrfError } from '$lib/server/utils/ssrf';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
 
 /** Absolute cap for a streaming chat generation (not idle-based). */
 export const AI_STREAM_TIMEOUT_MS = 10 * 60_000;

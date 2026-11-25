@@ -1,16 +1,17 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { createWebhook, dispatchWebhookEvent, toggleWebhook } from './webhooks';
-import { queueWebhookDelivery } from '$lib/server/queues';
+import { queueWebhookDelivery } from '#lib/server/queues/index.ts';
 
-vi.mock('$lib/server/queues', () => ({
+vi.mock('#lib/server/queues/index.ts', () => ({
 	queueWebhookDelivery: vi.fn().mockResolvedValue(undefined),
 }));
 
 // SSRF guard performs real DNS lookups; stub for synthetic test URLs.
-vi.mock('$lib/server/utils/ssrf', async () => {
-	const actual =
-		await vi.importActual<typeof import('$lib/server/utils/ssrf')>('$lib/server/utils/ssrf');
+vi.mock('#lib/server/utils/ssrf.ts', async () => {
+	const actual = await vi.importActual<typeof import('#lib/server/utils/ssrf.ts')>(
+		'#lib/server/utils/ssrf.ts'
+	);
 	return {
 		...actual,
 		validateWebhookUrl: vi.fn().mockResolvedValue(undefined),

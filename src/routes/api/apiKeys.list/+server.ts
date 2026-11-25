@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok } from '$lib/server/api-helpers';
-import { listApiKeys } from '$lib/server/services/api-keys';
+import { requireAuth, ok } from '#lib/server/api-helpers.ts';
+import { listApiKeys } from '#lib/server/services/api-keys.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);

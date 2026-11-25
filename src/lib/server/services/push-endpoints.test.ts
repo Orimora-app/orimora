@@ -9,15 +9,16 @@ import { eq } from 'drizzle-orm';
 
 // SSRF guard does real DNS — stub it so synthetic *.example.com URLs validate,
 // and so we can assert rejection deterministically.
-vi.mock('$lib/server/utils/ssrf', async () => {
-	const actual =
-		await vi.importActual<typeof import('$lib/server/utils/ssrf')>('$lib/server/utils/ssrf');
+vi.mock('#lib/server/utils/ssrf.ts', async () => {
+	const actual = await vi.importActual<typeof import('#lib/server/utils/ssrf.ts')>(
+		'#lib/server/utils/ssrf.ts'
+	);
 	return { ...actual, validateWebhookUrl: vi.fn().mockResolvedValue(undefined) };
 });
 
 // Don't enqueue to Redis in unit tests — assert the producer was called instead.
 const queuePushDelivery = vi.fn().mockResolvedValue(undefined);
-vi.mock('$lib/server/queues', () => ({ queuePushDelivery }));
+vi.mock('#lib/server/queues/index.ts', () => ({ queuePushDelivery }));
 
 import {
 	createPushEndpoint,
@@ -28,12 +29,12 @@ import {
 	listAutoSendEndpointIds,
 	updatePushEndpoint,
 } from './push-endpoints';
-import { validateWebhookUrl, SsrfError } from '$lib/server/utils/ssrf';
+import { validateWebhookUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
 import { AccessDeniedError } from './access-control';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { seedTestTeam, useTestTransaction, makeTestActor } from '../../../tests/helpers/db';
-import { pushEndpoints, pushAutoSends } from '$lib/server/db/schema';
+import { pushEndpoints, pushAutoSends } from '#lib/server/db/schema/index.ts';
 import type { ServiceActor } from './access-control';
 
 describe('Push endpoints / "Senden an" (Integration)', () => {
@@ -66,14 +67,14 @@ describe('Push endpoints / "Senden an" (Integration)', () => {
 		return createPushEndpoint(getDb(), teamId, userId, {
 			label,
 			url: 'https://hooks.example.com/x',
-			secret: 'a-very-long-shared-secret-1234567890',
+			secret: 'test-very-long-shared-secret-1234567890',
 		});
 	}
 
 	it('stores the secret encrypted, returns it once, and never lists it', async () => {
 		const db = getDb();
 		const { endpoint, secret } = await makeEndpoint('store-test');
-		expect(secret).toBe('a-very-long-shared-secret-1234567890');
+		expect(secret).toBe('test-very-long-shared-secret-1234567890');
 		expect(endpoint).not.toHaveProperty('secretEncrypted');
 		expect(endpoint).not.toHaveProperty('secret');
 

@@ -7,8 +7,8 @@
  * query shape is testable and reusable.
  */
 import { and, count, eq, gt, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { users, documents, collections, sessions } from '$lib/server/db/schema';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { users, documents, collections, sessions } from '#lib/server/db/schema/index.ts';
 
 export interface TeamDashboardStats {
 	users: number;

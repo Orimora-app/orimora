@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { error } from '@sveltejs/kit';
-import { requireAuth, ok, fail } from '$lib/server/api-helpers';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { suggestMentionItems } from '$lib/server/services/mentions-suggest';
+import { requireAuth, ok, fail } from '#lib/server/api-helpers.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { suggestMentionItems } from '#lib/server/services/mentions-suggest.ts';
 import { z } from 'zod';
 
 const querySchema = z.object({

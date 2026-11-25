@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import { oauthAuthorizationCodes, oauthConsents } from '$lib/server/db/schema';
+import { oauthAuthorizationCodes, oauthConsents } from '#lib/server/db/schema/index.ts';
 import { registerClient } from './client-registration';
 import { issueAuthorizationCode } from './authorize';
 import { grantAuthorizationCode, grantRefreshToken, revokeToken, TokenError } from './token';

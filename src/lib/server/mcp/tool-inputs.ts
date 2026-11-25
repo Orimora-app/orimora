@@ -2,7 +2,7 @@
  * Input resolvers for the MCP write tools. Pure — extracted from server.ts to
  * keep the tool bodies (and the monolith budget) in check.
  */
-import { markdownToTiptapJson, tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { markdownToTiptapJson, tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 /**
  * Resolves Markdown (preferred) or plain-text input into the two storage columns

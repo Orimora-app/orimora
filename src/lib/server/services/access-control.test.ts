@@ -18,7 +18,7 @@ import { createCollection } from './collections';
 import { createDocument } from './documents';
 import { setPermission } from './permissions';
 import { createGroup, addGroupMember } from './groups';
-import { documents, collections } from '$lib/server/db/schema';
+import { documents, collections } from '#lib/server/db/schema/index.ts';
 
 /**
  * Integration tests for the Strang-1 Foundation helper (ADR 0003).
@@ -317,7 +317,7 @@ describe('assertResourceAccess (Strang 1 Foundation)', () => {
 			const db = getDb();
 			const u = takeFirst(
 				await db
-					.insert((await import('$lib/server/db/schema')).users)
+					.insert((await import('#lib/server/db/schema/index.ts')).users)
 					.values({
 						email: `access-2nd-${Date.now()}@example.com`,
 						name: 'Second User',

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { documentViews, documents, collections } from '$lib/server/db/schema';
+import { documentViews, documents, collections } from '#lib/server/db/schema/index.ts';
 import { eq, and, desc } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { resolveDocumentReadFilter, type ReadAccessContext } from './access-control';
 
 /**

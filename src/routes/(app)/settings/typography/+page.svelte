@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { untrack } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import type { PageData } from './$types';
 	import {
 		FONT_PRESETS,
@@ -10,8 +10,8 @@
 		typographyPrefsToCSS,
 		type TypographyPrefs,
 		type FontPreset,
-	} from '$lib/types/typography';
-	import { toast } from '$lib/stores/toast.svelte';
+	} from '#lib/types/typography.ts';
+	import { toast } from '#lib/stores/toast.svelte.ts';
 
 	interface Props {
 		data: PageData;
@@ -75,7 +75,7 @@
 			// Invalidate layout data so data.user.preferences reflects the saved values.
 			// Without this the layout $effect would reset the CSS vars to the old values
 			// on the next navigation (it reads from data.user.preferences).
-			await invalidateAll();
+			await refreshAll();
 			toast.success(m.settings_typography_toast_saved());
 		} catch {
 			toast.error(m.settings_typography_toast_failed());

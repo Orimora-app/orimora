@@ -1,3 +1,7 @@
+/* oxlint-disable no-console -- dev-server plugin: there is no app logger at config time */
+import { csp } from './src/csp.config.ts';
+import adapter from '@sveltejs/adapter-node';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
@@ -106,7 +110,12 @@ export default defineConfig({
 				{ match: '/collab/:path(.*)?', exclude: true },
 			],
 		}),
-		sveltekit(),
+
+		sveltekit({
+			preprocess: vitePreprocess(),
+			adapter: adapter({ out: 'build' }),
+			csp,
+		}),
 		collabWebSocket(),
 	],
 	ssr: {

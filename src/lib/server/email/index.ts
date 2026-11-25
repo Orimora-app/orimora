@@ -4,7 +4,10 @@ import { logger } from '../logger';
 import { pseudonymiseEmailForLogs } from '../auth/log-pii';
 import { emailT, escapeHtml } from './translations';
 import { wrapEmailLayout, emailButton } from './layout';
-import { renderNotifyTemplate, type NotifyTemplate } from '$lib/server/services/notify-templates';
+import {
+	renderNotifyTemplate,
+	type NotifyTemplate,
+} from '#lib/server/services/notify-templates.ts';
 
 let _transporter: Transporter | null = null;
 

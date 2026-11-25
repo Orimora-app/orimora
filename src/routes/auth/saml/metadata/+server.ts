@@ -1,5 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { generateSpMetadataXml } from '$lib/server/auth/saml/sp';
+import { generateSpMetadataXml } from '#lib/server/auth/saml/sp.ts';
 
 /**
  * Public SP metadata endpoint (E2.2). IdP administrators point their tooling

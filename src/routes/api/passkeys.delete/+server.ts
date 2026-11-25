@@ -1,9 +1,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { deletePasskey } from '$lib/server/services/webauthn';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { deletePasskey } from '#lib/server/services/webauthn.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const schema = z.object({ id: z.string().uuid() });
 

@@ -4,7 +4,7 @@
 	 * happens to people Orimora does not know yet. Shared by the OIDC and the
 	 * SAML form; the field names are what the page's form actions read.
 	 */
-	import { m } from '$lib/paraglide/messages.js';
+	import { m } from '#lib/paraglide/messages.js';
 
 	const GROUPS = [
 		{ value: 'Viewers', label: () => m.identity_default_group_viewers() },

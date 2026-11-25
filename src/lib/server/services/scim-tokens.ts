@@ -1,10 +1,10 @@
 import { createHmac, randomBytes } from 'crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { scimTokens } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { shouldRecordLastUsed } from '$lib/server/auth/throttle-last-used';
+import { scimTokens } from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { shouldRecordLastUsed } from '#lib/server/auth/throttle-last-used.ts';
 
 /**
  * Per-team SCIM provisioning tokens (E2.3).

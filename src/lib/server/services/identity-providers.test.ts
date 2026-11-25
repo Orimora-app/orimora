@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { identityProviders, teams } from '$lib/server/db/schema';
+import { identityProviders, teams } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 import type { ServiceActor } from './access-control';
 import { AccessDeniedError } from './access-control';

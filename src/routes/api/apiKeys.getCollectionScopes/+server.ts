@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok, fail, parseQuery } from '$lib/server/api-helpers';
-import { apiKeys } from '$lib/server/db/schema';
-import { getCollectionScopes, getDocumentOverrides } from '$lib/server/services/api-key-access';
+import { requireAuth, ok, fail, parseQuery } from '#lib/server/api-helpers.ts';
+import { apiKeys } from '#lib/server/db/schema/index.ts';
+import { getCollectionScopes, getDocumentOverrides } from '#lib/server/services/api-key-access.ts';
 import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
 

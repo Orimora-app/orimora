@@ -6,8 +6,8 @@
 	 * after signing in by mail. Each is shown until dismissed.
 	 */
 	import { untrack } from 'svelte';
-	import { m } from '$lib/paraglide/messages.js';
-	import { apiPost } from '$lib/utils/api';
+	import { m } from '#lib/paraglide/messages.js';
+	import { apiPost } from '#lib/utils/api.ts';
 
 	interface Props {
 		operatorLogin: boolean;

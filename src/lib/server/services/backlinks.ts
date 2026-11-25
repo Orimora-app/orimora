@@ -1,7 +1,7 @@
 import { eq, and, ne, isNull } from 'drizzle-orm';
-import { documentLinks, documents } from '$lib/server/db/schema';
+import { documentLinks, documents } from '#lib/server/db/schema/index.ts';
 
-import type { DbOrTx as Db } from '$lib/server/db';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import { resolveDocumentReadFilter, type ReadAccessContext } from './access-control';
 /**
  * Matches internal document references inside serialised document content, in

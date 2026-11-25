@@ -20,8 +20,8 @@ import {
 	expireStalePendingTransfers,
 } from './api-key-ownership';
 import { createApiKey, validateApiKey } from './api-keys';
-import { AuthzError, DomainError } from '$lib/server/errors';
-import { apiKeys, apiKeyOwnershipTransfers, users } from '$lib/server/db/schema';
+import { AuthzError, DomainError } from '#lib/server/errors.ts';
+import { apiKeys, apiKeyOwnershipTransfers, users } from '#lib/server/db/schema/index.ts';
 
 describe('api-key-ownership (E7)', () => {
 	const { getDb } = useTestTransaction();

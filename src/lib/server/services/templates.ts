@@ -1,9 +1,9 @@
 import { eq, and, asc, isNull } from 'drizzle-orm';
-import { documentTemplates, collections, documents } from '$lib/server/db/schema';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { documentTemplates, collections, documents } from '#lib/server/db/schema/index.ts';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 import { canReadDocument, type ReadAccessContext } from './access-control';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
 export const EMPTY_TIPTAP_DOCUMENT: Record<string, unknown> = { type: 'doc', content: [] };
 
 export const TEMPLATE_NOT_FOUND = 'TEMPLATE_NOT_FOUND';

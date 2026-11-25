@@ -1,7 +1,7 @@
 import { error, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, ok } from '$lib/server/api-helpers';
-import { unregisterSubscription } from '$lib/server/services/web-push';
+import { requireAuth, ok } from '#lib/server/api-helpers.ts';
+import { unregisterSubscription } from '#lib/server/services/web-push.ts';
 
 const UnsubscribeSchema = z.object({
 	endpoint: z.string().url().max(2000),
@@ -18,7 +18,7 @@ export const POST: RequestHandler = async (event) => {
 	const json = await event.request.json().catch(() => null);
 	const parsed = UnsubscribeSchema.safeParse(json);
 	if (!parsed.success) {
-		throw error(400, { message: 'Invalid endpoint' });
+		throw error(400, 'Invalid endpoint');
 	}
 
 	await unregisterSubscription(event.locals.db, user.id, parsed.data.endpoint);

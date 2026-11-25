@@ -11,10 +11,10 @@
 import { Server } from '@hocuspocus/server';
 import type { fetchPayload, storePayload } from '@hocuspocus/server';
 import { Database } from '@hocuspocus/extension-database';
-import type { DbOrTx } from '$lib/server/db';
-import { loadCollabInitialState } from '$lib/server/collaboration/collab-load';
-import { mirrorYStateToDocumentContent } from '$lib/server/collaboration/hocuspocus';
-import { persistYState } from '$lib/server/collaboration/body-projection';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { loadCollabInitialState } from '#lib/server/collaboration/collab-load.ts';
+import { mirrorYStateToDocumentContent } from '#lib/server/collaboration/hocuspocus.ts';
+import { persistYState } from '#lib/server/collaboration/body-projection.ts';
 
 /** Builds a no-listen Hocuspocus server whose persistence uses `db`. */
 export function makeTestCollabServer(db: DbOrTx): Server {

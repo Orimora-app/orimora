@@ -2,33 +2,33 @@ import { redirect, isRedirect, type RequestHandler } from '@sveltejs/kit';
 import {
 	RegistrationDisabledError,
 	registrationErrorCode,
-} from '$lib/server/auth/account-creation';
+} from '#lib/server/auth/account-creation.ts';
 import {
 	CrossTenantAccountError,
 	ExternalLoginError,
 	issuerKeys,
 	resolveExternalLogin,
-} from '$lib/server/services/auth/external-login';
+} from '#lib/server/services/auth/external-login.ts';
 import {
 	completeLogin,
 	mfaChallengePath,
 	type LoginOutcome,
-} from '$lib/server/auth/complete-login';
+} from '#lib/server/auth/complete-login.ts';
 import {
 	getEnabledProviderById,
 	type SamlProviderConfig,
-} from '$lib/server/services/identity-providers';
-import { buildSamlInstance } from '$lib/server/auth/saml/sp';
+} from '#lib/server/services/identity-providers.ts';
+import { buildSamlInstance } from '#lib/server/auth/saml/sp.ts';
 import {
 	samlAuthnContextIndicatesMfa,
 	extractSamlAuthnContextClassRef,
-} from '$lib/server/auth/mfa-signal';
-import { redisSamlCache } from '$lib/server/auth/saml/cache';
-import { consumeSamlLoginContext } from '$lib/server/auth/saml/login-context';
-import { extractSamlEmail, extractSamlName } from '$lib/server/auth/saml/profile';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
+} from '#lib/server/auth/mfa-signal.ts';
+import { redisSamlCache } from '#lib/server/auth/saml/cache.ts';
+import { consumeSamlLoginContext } from '#lib/server/auth/saml/login-context.ts';
+import { extractSamlEmail, extractSamlName } from '#lib/server/auth/saml/profile.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { isSafeOAuthRedirectPath } from '#lib/server/auth/oauth-helpers.ts';
 
 /**
  * SAML Assertion Consumer Service (E2.2 stage c).

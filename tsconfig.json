@@ -1,16 +1,11 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
+	"extends": "$app/tsconfig",
 	"compilerOptions": {
-		"allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true,
 		"sourceMap": true,
 		"strict": true,
 		"noUncheckedIndexedAccess": true,
-		"moduleResolution": "bundler",
 		"target": "ES2022"
-	}
+	},
+	"include": ["src", "vite.config.ts", "drizzle.config.ts", "playwright.config.ts"],
+	"exclude": ["src/service-worker"]
 }

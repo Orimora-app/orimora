@@ -1,6 +1,6 @@
-import { pins, documents } from '$lib/server/db/schema';
+import { pins, documents } from '#lib/server/db/schema/index.ts';
 import { eq, and, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { canReadDocument, type ReadAccessContext } from './access-control';
 
 export interface PinnedDocument {

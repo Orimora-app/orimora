@@ -1,7 +1,7 @@
 import { eq, and, isNull, isNotNull, desc, sql, count, inArray } from 'drizzle-orm';
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { documents, collections } from '$lib/server/db/schema';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { documents, collections } from '#lib/server/db/schema/index.ts';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 import {
 	assertResourceAccess,
 	requireDestructiveCapability,

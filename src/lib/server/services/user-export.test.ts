@@ -2,7 +2,12 @@ import { userIdentityRepository } from '../repositories/userIdentityRepository';
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { documents, comments, documentUpdates, documentCheckpoints } from '$lib/server/db/schema';
+import {
+	documents,
+	comments,
+	documentUpdates,
+	documentCheckpoints,
+} from '#lib/server/db/schema/index.ts';
 import { logAuditEvent } from './audit';
 import { collectUserExport, buildUserExportZip } from './user-export';
 

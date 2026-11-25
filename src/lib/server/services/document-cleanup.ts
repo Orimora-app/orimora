@@ -12,14 +12,14 @@
  * can never be hard-deleted through this path even with a hand-crafted request.
  */
 import { and, eq, isNotNull, lt } from 'drizzle-orm';
-import { type DbOrTx as Db } from '$lib/server/db';
-import { documents } from '$lib/server/db/schema';
+import { type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
 import {
 	assertResourceAccess,
 	requireDestructiveCapability,
 	type ServiceActor,
 } from './access-control';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * Permanently deletes a TRASHED document. Irreversible.

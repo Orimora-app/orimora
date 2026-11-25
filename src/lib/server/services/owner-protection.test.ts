@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { users, teams } from '$lib/server/db/schema';
+import { users, teams } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 import { bootstrapTeamGroups } from '../setup/bootstrapSystemGroups';
 import {

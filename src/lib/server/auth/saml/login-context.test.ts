@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { getRedis } from '$lib/server/redis';
+import { getRedis } from '#lib/server/redis.ts';
 import { createSamlLoginContext, consumeSamlLoginContext } from './login-context';
 
 /** Warm up the lazy ioredis connection (enableOfflineQueue=false races setup). */

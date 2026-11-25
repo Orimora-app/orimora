@@ -20,20 +20,20 @@ import type * as YProsemirror from 'y-prosemirror';
 import type { Server } from '@hocuspocus/server';
 import { and, eq } from 'drizzle-orm';
 import type { Schema } from 'prosemirror-model';
-import type { DbOrTx } from '$lib/server/db';
-import { documents } from '$lib/server/db/schema';
-import { getEditorSchema } from '$lib/editor-schema';
-import { markdownToTiptapJson } from '$lib/utils/markdown';
-import { assertResourceAccess, type ServiceActor } from '$lib/server/services/access-control';
-import { persistContent, recordContentUpdate } from '$lib/server/services/documents';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
+import { getEditorSchema } from '#lib/editor-schema.ts';
+import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
+import { assertResourceAccess, type ServiceActor } from '#lib/server/services/access-control.ts';
+import { persistContent, recordContentUpdate } from '#lib/server/services/documents.ts';
 import {
 	appendDocumentUpdate,
 	getLoggedStateVector,
 	maybeCreateSnapshot,
-} from '$lib/server/services/document-history';
-import { logger } from '$lib/server/logger';
-import type { DocumentUpdateOrigin } from '$lib/server/db/schema';
-import { ValidationError } from '$lib/server/errors';
+} from '#lib/server/services/document-history.ts';
+import { logger } from '#lib/server/logger.ts';
+import type { DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
+import { ValidationError } from '#lib/server/errors.ts';
 import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, persistYState, type ProjectedBody } from './body-projection';

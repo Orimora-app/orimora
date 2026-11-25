@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
-import { collections, users } from '$lib/server/db/schema';
+import { collections, users } from '#lib/server/db/schema/index.ts';
 import { createDocument } from './documents';
 import { createPin } from './pins';
 import { createStar } from './stars';

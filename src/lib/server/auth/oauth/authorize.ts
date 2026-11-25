@@ -1,7 +1,11 @@
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { and, eq, isNull } from 'drizzle-orm';
-import { oauthAuthorizationCodes, oauthConsents, type OAuthClient } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
+import {
+	oauthAuthorizationCodes,
+	oauthConsents,
+	type OAuthClient,
+} from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
 import { getClientById } from './client-registration';
 import {
 	canonicalScope,

@@ -5,11 +5,11 @@ import {
 	ok,
 	fail,
 	logAuditFromEvent,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { updateUserSystemGroup } from '$lib/server/services/groups';
-import { SYSTEM_GROUP_NAMES } from '$lib/server/policies/capabilities';
-import { requireStepUp } from '$lib/server/auth/step-up';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { updateUserSystemGroup } from '#lib/server/services/groups.ts';
+import { SYSTEM_GROUP_NAMES } from '#lib/server/policies/capabilities.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import { z } from 'zod';
 
 /**

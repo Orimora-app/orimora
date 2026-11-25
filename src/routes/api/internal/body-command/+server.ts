@@ -17,25 +17,26 @@
  * envelope; only auth/validation failures use 4xx.
  */
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
+
 import { z } from 'zod';
-import { requireUser, mapAppError } from '$lib/server/api-helpers';
-import { isMcpEnabled } from '$lib/server/services/teams';
-import { hasScope } from '$lib/server/services/api-keys';
-import { findDocument } from '$lib/server/services/document-queries';
-import { serviceActorForApiKey } from '$lib/server/services/access-control';
+import { requireUser, mapAppError } from '#lib/server/api-helpers.ts';
+import { isMcpEnabled } from '#lib/server/services/teams.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { serviceActorForApiKey } from '#lib/server/services/access-control.ts';
 import {
 	loadAccessMap,
 	resolveDocumentAccess,
 	canWrite,
-} from '$lib/server/services/api-key-access';
-import { createInProcessBodyService, type BodyWriteOutcome } from '$lib/server/mcp/body-service';
-import type { DocJson } from '$lib/server/collaboration/document-body-service';
-import { emitDocumentContentUpdated } from '$lib/server/services/document-events';
-import { dispatchDocumentUpdatedForActor } from '$lib/server/services/notify';
-import { documentContentUnknownSchema } from '$lib/server/schemas/documents';
+} from '#lib/server/services/api-key-access.ts';
+import { createInProcessBodyService, type BodyWriteOutcome } from '#lib/server/mcp/body-service.ts';
+import type { DocJson } from '#lib/server/collaboration/document-body-service.ts';
+import { emitDocumentContentUpdated } from '#lib/server/services/document-events.ts';
+import { dispatchDocumentUpdatedForActor } from '#lib/server/services/notify.ts';
+import { documentContentUnknownSchema } from '#lib/server/schemas/documents.ts';
 
-const jsonError = (status: number, message: string) => json({ error: message }, { status });
+const jsonError = (status: number, message: string) =>
+	Response.json({ error: message }, { status });
 
 const CommandSchema = z.object({
 	op: z.enum(['replace', 'append', 'prepend', 'insert_after_heading', 'patch']),
@@ -74,7 +75,7 @@ export const POST: RequestHandler = async (event) => {
 
 	// Per-resource accessMap gate (the key's collection restriction).
 	const existing = await findDocument(db, documentId, user.teamId);
-	if (!existing || existing.deletedAt) return json({ status: 'not_found' });
+	if (!existing || existing.deletedAt) return Response.json({ status: 'not_found' });
 	if (
 		!canWrite(
 			resolveDocumentAccess(
@@ -140,7 +141,7 @@ export const POST: RequestHandler = async (event) => {
 		}
 		// The whole outcome, not just the status: MCP-B's anchor failures carry
 		// `matches` / `reason` that the remote transport surfaces to the caller.
-		return json(outcome);
+		return Response.json(outcome);
 	} catch (err) {
 		const denied = mapAppError(err, event);
 		if (denied) return jsonError(denied.status, denied.message);

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { validateWebhookUrl, SsrfError } from '$lib/server/utils/ssrf';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
+import { validateWebhookUrl, SsrfError } from '#lib/server/utils/ssrf.ts';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
 import {
 	createWebhook,
 	listWebhooks,
@@ -15,9 +15,10 @@ import {
 // SSRF guard performs real DNS lookups. Tests use synthetic *.example.com URLs
 // that do not resolve, so we stub the validator to a no-op by default and
 // override per-test where the SSRF behaviour itself is under test.
-vi.mock('$lib/server/utils/ssrf', async () => {
-	const actual =
-		await vi.importActual<typeof import('$lib/server/utils/ssrf')>('$lib/server/utils/ssrf');
+vi.mock('#lib/server/utils/ssrf.ts', async () => {
+	const actual = await vi.importActual<typeof import('#lib/server/utils/ssrf.ts')>(
+		'#lib/server/utils/ssrf.ts'
+	);
 	return {
 		...actual,
 		validateWebhookUrl: vi.fn().mockResolvedValue(undefined),
@@ -27,7 +28,7 @@ vi.mock('$lib/server/utils/ssrf', async () => {
 // `safeOutboundFetch` is the new outbound wrapper used by `deliverWebhook`.
 // It would otherwise try real DNS + undici TCP for every test URL. Mock here
 // so each `deliverWebhook` test can pre-program a Response or rejection.
-vi.mock('$lib/server/utils/safe-outbound-fetch', () => ({
+vi.mock('#lib/server/utils/safe-outbound-fetch.ts', () => ({
 	safeOutboundFetch: vi.fn(),
 }));
 

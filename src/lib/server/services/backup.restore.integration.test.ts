@@ -21,8 +21,8 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';
-import * as schema from '$lib/server/db/schema';
-import { collections, documents, users, teams } from '$lib/server/db/schema';
+import * as schema from '#lib/server/db/schema/index.ts';
+import { collections, documents, users, teams } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, takeFirst } from '../../../tests/helpers/db';
 import { runDatabaseBackup } from './backup';
 

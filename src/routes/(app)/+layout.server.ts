@@ -1,26 +1,29 @@
 import { redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import type { LayoutServerLoad } from './$types';
-import { teams } from '$lib/server/db/schema';
-import { countUnread } from '$lib/server/services/notifications';
-import { listCollections } from '$lib/server/services/collections';
-import { getUserGroupIds } from '$lib/server/services/groups';
-import { listSidebarDocuments, type SidebarDocument } from '$lib/server/services/document-queries';
-import { listVisibleTags, listAllCollectionTagsForTeam } from '$lib/server/services/tags';
-import { listStars } from '$lib/server/services/stars';
-import { listPins } from '$lib/server/services/pins';
-import { getUserXP } from '$lib/server/gamification/gamification-engine';
-import { calculateStreak } from '$lib/server/gamification/gamification-config';
-import { getUserBadges } from '$lib/server/gamification/gamification-queries';
-import { getTeamGamificationEnabled } from '$lib/server/gamification/gamification-admin';
-import { listTemplatesForTeam } from '$lib/server/services/templates';
-import { getTeamPreferences } from '$lib/server/services/teams';
-import { isSmtpConfigured } from '$lib/server/config';
+import { teams } from '#lib/server/db/schema/index.ts';
+import { countUnread } from '#lib/server/services/notifications.ts';
+import { listCollections } from '#lib/server/services/collections.ts';
+import { getUserGroupIds } from '#lib/server/services/groups.ts';
+import {
+	listSidebarDocuments,
+	type SidebarDocument,
+} from '#lib/server/services/document-queries.ts';
+import { listVisibleTags, listAllCollectionTagsForTeam } from '#lib/server/services/tags.ts';
+import { listStars } from '#lib/server/services/stars.ts';
+import { listPins } from '#lib/server/services/pins.ts';
+import { getUserXP } from '#lib/server/gamification/gamification-engine.ts';
+import { calculateStreak } from '#lib/server/gamification/gamification-config.ts';
+import { getUserBadges } from '#lib/server/gamification/gamification-queries.ts';
+import { getTeamGamificationEnabled } from '#lib/server/gamification/gamification-admin.ts';
+import { listTemplatesForTeam } from '#lib/server/services/templates.ts';
+import { getTeamPreferences } from '#lib/server/services/teams.ts';
+import { isSmtpConfigured } from '#lib/server/config.ts';
 import {
 	getUserStorageStatus,
 	getTeamStorageStatus,
 	formatBytes,
-} from '$lib/server/services/storage-quota';
+} from '#lib/server/services/storage-quota.ts';
 type RawDoc = SidebarDocument;
 
 interface DocNode extends RawDoc {

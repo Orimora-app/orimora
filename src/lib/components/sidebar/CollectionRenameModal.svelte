@@ -6,7 +6,7 @@
 	 * (SendToModal / FolderShareModal): overlay, focus trap, mobile bottom sheet.
 	 */
 	import { onMount } from 'svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { renameCollection } from './sidebar-actions';
 
 	interface Props {

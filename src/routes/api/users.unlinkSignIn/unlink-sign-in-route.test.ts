@@ -13,11 +13,11 @@ import {
 	userIdentities,
 	users,
 	webauthnCredentials,
-} from '$lib/server/db/schema';
-import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
-import { listTeamUserIdsWithSignInLink } from '$lib/server/services/sign-in-identities';
-import { STEP_UP_COOKIE, signStepUp } from '$lib/server/auth/step-up';
-import type { Capability } from '$lib/server/policies/capabilities';
+} from '#lib/server/db/schema/index.ts';
+import { userIdentityRepository } from '#lib/server/repositories/userIdentityRepository.ts';
+import { listTeamUserIdsWithSignInLink } from '#lib/server/services/sign-in-identities.ts';
+import { STEP_UP_COOKIE, signStepUp } from '#lib/server/auth/step-up.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 type Db = ReturnType<ReturnType<typeof useTestTransaction>['getDb']>;
 const SESSION_ID = 'sess-unlink-sign-in';

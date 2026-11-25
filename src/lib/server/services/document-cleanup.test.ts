@@ -4,14 +4,14 @@ import { createDocument } from './documents';
 import { permanentlyDeleteDocument, emptyTrash } from './document-cleanup';
 import { setPermission } from './permissions';
 import { createCollection } from './collections';
-import { documents, users } from '$lib/server/db/schema';
+import { documents, users } from '#lib/server/db/schema/index.ts';
 import {
 	seedTestTeam,
 	useTestTransaction,
 	makeTestActor,
 	takeFirst,
 } from '../../../tests/helpers/db';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 // H-1 (audit/2026-06-29-documents-decomposition-audit.md): the hard-delete path
 // must require the SAME authority as the soft-delete (write + document.delete_any

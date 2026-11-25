@@ -10,9 +10,9 @@ import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
 import { patchDocumentBody } from './document-body-service';
 import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 import { documents, yjsDocuments } from '../db/schema';
-import { getEditorSchema } from '$lib/editor-schema';
+import { getEditorSchema } from '#lib/editor-schema.ts';
 import {
 	seedTestTeam,
 	useTestTransaction,

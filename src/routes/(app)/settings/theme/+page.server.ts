@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { requireAuth } from '$lib/server/api-helpers';
-import { parsePalette, parseCustomColors } from '$lib/types/theme-palette';
+import { requireAuth } from '#lib/server/api-helpers.ts';
+import { parsePalette, parseCustomColors } from '#lib/types/theme-palette.ts';
 
 export const load: PageServerLoad = async (event) => {
 	const { user } = requireAuth(event);

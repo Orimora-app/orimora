@@ -8,10 +8,10 @@
  * not the other way round.
  */
 import type { Doc as YDoc } from 'yjs';
-import type { DbOrTx } from '$lib/server/db';
-import { yjsDocuments } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { yjsDocuments } from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 import { checkYjsStateSize, type YjsStateSizeCheck } from './yjs-state-size-guard';
 
 /** The two projected columns kept in sync with the CRDT body. */

@@ -1,4 +1,4 @@
-import { logger } from '$lib/logger';
+import { logger } from '#lib/logger.ts';
 
 /**
  * Copies text to the system clipboard.

@@ -33,7 +33,7 @@ import {
 	documentPermissions,
 	documents,
 	users,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 
 describe('Permissions Service — Defense-in-Depth (F-02-009)', () => {
 	const { getDb } = useTestTransaction();

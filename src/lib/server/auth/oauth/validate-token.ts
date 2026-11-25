@@ -1,8 +1,8 @@
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { eq } from 'drizzle-orm';
-import { oauthAccessTokens, users } from '$lib/server/db/schema';
-import type { ValidatedApiKey } from '$lib/server/services/api-keys';
-import { logger } from '$lib/server/logger';
+import { oauthAccessTokens, users } from '#lib/server/db/schema/index.ts';
+import type { ValidatedApiKey } from '#lib/server/services/api-keys.ts';
+import { logger } from '#lib/server/logger.ts';
 import { hashOAuthSecret, oauthScopesToApiScopes, ACCESS_TOKEN_PREFIX } from './crypto';
 import { shouldRecordLastUsed } from '../throttle-last-used';
 

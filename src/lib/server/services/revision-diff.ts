@@ -1,5 +1,5 @@
 import { diffLines, diffWordsWithSpace } from 'diff';
-import { tiptapJsonToMarkdown, tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { tiptapJsonToMarkdown, tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 /**
  * Single string used for revision diffs: stored title (often not in JSON body) + body text.

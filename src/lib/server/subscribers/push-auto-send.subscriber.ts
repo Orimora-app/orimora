@@ -1,7 +1,7 @@
-import type { Subscriber } from '$lib/server/event-bus';
+import type { Subscriber } from '#lib/server/event-bus.ts';
 import { and, eq } from 'drizzle-orm';
-import { pushAutoSends } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
+import { pushAutoSends } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * "Senden an" (Mechanik B) auto-on-publish: on every `document.published` event,
@@ -24,7 +24,7 @@ export const pushAutoSendSubscriber: Subscriber = (event) => {
 				);
 			if (optIns.length === 0) return;
 
-			const { queuePushDelivery } = await import('$lib/server/queues');
+			const { queuePushDelivery } = await import('#lib/server/queues/index.ts');
 			for (const { endpointId } of optIns) {
 				await queuePushDelivery({
 					endpointId,

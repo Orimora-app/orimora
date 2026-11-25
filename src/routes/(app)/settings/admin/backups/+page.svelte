@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import * as m from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { invalidateAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { refreshAll } from '$app/navigation';
 
 	interface Props {
 		data: PageData;
@@ -48,7 +48,7 @@
 			const json = await res.json();
 			if (res.ok && json.ok) {
 				toast.success(m.backup_uploads_mode_saved());
-				await invalidateAll();
+				await refreshAll();
 			} else {
 				toast.error(json.error ?? m.backup_offsite_save_fail());
 			}
@@ -93,7 +93,7 @@
 		recoveryCode = null;
 		recoveryFingerprint = null;
 		ackStored = false;
-		invalidateAll();
+		refreshAll();
 	}
 
 	async function downloadBackup(artifact: 'db' | 'uploads') {
@@ -193,7 +193,7 @@
 				showOffsiteForm = false;
 				offFields = {};
 				offTestResult = null;
-				await invalidateAll();
+				await refreshAll();
 			} else {
 				toast.error(json.error ?? m.backup_offsite_save_fail());
 			}
@@ -214,7 +214,7 @@
 			});
 			if (res.ok) {
 				toast.success(m.backup_offsite_cleared());
-				await invalidateAll();
+				await refreshAll();
 			} else {
 				toast.error(m.backup_offsite_save_fail());
 			}
@@ -245,12 +245,12 @@
 				if (run && run.at !== before) {
 					if (run.success) toast.success(m.backup_run_success());
 					else toast.error(m.backup_run_failed());
-					await invalidateAll();
+					await refreshAll();
 					return;
 				}
 			}
 			// Timed out waiting — refresh anyway so any partial state shows.
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			toast.error(m.backup_run_error());
 		} finally {

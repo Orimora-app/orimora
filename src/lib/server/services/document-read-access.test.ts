@@ -26,7 +26,7 @@ import { listDocuments, countDocuments } from './document-queries';
 import { moveDocument } from './document-tree';
 import { trackDocumentView, getRecentDocuments } from './views';
 import { setPermission } from './permissions';
-import { collections, collectionPermissions, users } from '$lib/server/db/schema';
+import { collections, collectionPermissions, users } from '#lib/server/db/schema/index.ts';
 
 describe('Document read access — restricted collections (H-1/H-2)', () => {
 	const { getDb } = useTestTransaction();

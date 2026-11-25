@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { load } from './+page.server';
-import { createDocumentTemplate } from '$lib/server/services/templates';
+import { createDocumentTemplate } from '#lib/server/services/templates.ts';
 import { seedTestTeam, useTestTransaction } from '../../../../../../tests/helpers/db';
-import type { DbOrTx } from '$lib/server/db';
-import type { Capability } from '$lib/server/policies/capabilities';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 type LoadEvent = Parameters<typeof load>[0];
 

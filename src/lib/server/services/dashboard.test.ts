@@ -3,7 +3,7 @@ import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { getTeamDashboardStats } from './dashboard';
 import { createDocument } from './documents';
 import { createCollection } from './collections';
-import { documents } from '$lib/server/db/schema';
+import { documents } from '#lib/server/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
 
 describe('getTeamDashboardStats (A3-M-38)', () => {

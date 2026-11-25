@@ -1,13 +1,13 @@
 # Logging, Metriken & Error-Tracking
 
 > Gilt für `src/lib/server/observability/**` und für **jede** Logging-Stelle im Code.
-> Quelle: `$lib/logger.ts`, `server/logger.ts`, `observability/{metrics,error-tracker,
+> Quelle: `#lib/logger.ts`, `server/logger.ts`, `observability/{metrics,error-tracker,
 request-context}.ts`. Setzt die Projektregel „kein `console.*`, strukturiertes Logging" um.
 
 ## Logger
 
 - **Nie** `console.log`/`console.error` in Produktionscode (F-07-010). Immer `logger` aus
-  `$lib/server/logger` (Server) bzw. `$lib/logger` (isomorph, auch Client).
+  `#lib/server/logger` (Server) bzw. `#lib/logger` (isomorph, auch Client).
 - Strukturiert: `logger.info('Message', { key: value })`. `Error`-Objekte im Context werden
   korrekt serialisiert (`name`/`message`/`stack`/`cause`) — Fehler **als** `error`-Feld
   übergeben, nicht in den Message-String interpolieren.

@@ -1,5 +1,5 @@
 import { Node, mergeAttributes } from '@tiptap/core';
-import { resolveEmbedUrl } from '$lib/utils/embed-url';
+import { resolveEmbedUrl } from '#lib/utils/embed-url.ts';
 
 declare module '@tiptap/core' {
 	interface Commands<ReturnType> {

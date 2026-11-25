@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { documents, tags, tagPermissions, documentTags } from '$lib/server/db/schema';
+import { documents, tags, tagPermissions, documentTags } from '#lib/server/db/schema/index.ts';
 import { setDocumentTagsByName, listTagNamesByDocument } from './tags';
 
 describe('setDocumentTagsByName (Integration)', () => {

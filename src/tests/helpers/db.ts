@@ -31,11 +31,11 @@ import { beforeAll, afterAll } from 'vitest';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { eq, inArray } from 'drizzle-orm';
-import * as schema from '$lib/server/db/schema';
-import { firstRowOrThrow } from '$lib/server/db';
-import type { DbOrTx } from '$lib/server/db';
-import type { Capability } from '$lib/server/policies/capabilities';
-import type { ServiceActor } from '$lib/server/services/access-control';
+import * as schema from '#lib/server/db/schema/index.ts';
+import { firstRowOrThrow } from '#lib/server/db/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import type { ServiceActor } from '#lib/server/services/access-control.ts';
 
 // ── Shared pool (Mode B) ──────────────────────────────────────────────────────
 

@@ -2,12 +2,12 @@
  * Isomorphic structured logger — runs in both server and client contexts.
  *
  * Closes F-07-010 (no `console.error` in production code). Client-side code
- * (Svelte components, browser utilities) cannot import `$lib/server/logger`
+ * (Svelte components, browser utilities) cannot import `#lib/server/logger.ts`
  * because that pulls in `$env/dynamic/private` and breaks the bundle. This
  * module provides the same public API but uses `import.meta.env.DEV` (Vite
  * built-in, available everywhere) instead of the server-only `isDev` flag.
  *
- * `$lib/server/logger.ts` re-exports from here so we don't drift between
+ * `#lib/server/logger.ts` re-exports from here so we don't drift between
  * two near-identical implementations.
  */
 
@@ -51,7 +51,7 @@ const IS_DEV = import.meta.env?.DEV ?? false;
 
 /**
  * Ambient context provider (E4.3). The server wires this (in
- * `$lib/server/logger.ts`) to read the per-request correlation ID from
+ * `#lib/server/logger.ts`) to read the per-request correlation ID from
  * AsyncLocalStorage. Kept as an injected function so this isomorphic module
  * never imports `node:async_hooks` (which would break the client bundle).
  * Per-call context wins over ambient fields.

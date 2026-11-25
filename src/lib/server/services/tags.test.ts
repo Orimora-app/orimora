@@ -16,12 +16,12 @@ import { addGroupMember, createGroup } from './groups';
 
 /** Hilfsfunktion: erstellt Tags by name + setzt sie für ein Dokument (ersetzt alte) */
 async function setDocumentTagsByName(
-	db: import('$lib/server/db').DbOrTx,
+	db: import('#lib/server/db/index.ts').DbOrTx,
 	actor: import('./access-control').ServiceActor,
 	docId: string,
 	names: string[]
 ) {
-	const { documentTags } = await import('$lib/server/db/schema');
+	const { documentTags } = await import('#lib/server/db/schema/index.ts');
 	const { eq } = await import('drizzle-orm');
 	await db.delete(documentTags).where(eq(documentTags.documentId, docId));
 	for (const name of names) {
@@ -37,8 +37,8 @@ import {
 	makeTestActor,
 	takeFirst,
 } from '../../../tests/helpers/db';
-import { users, collections } from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
+import { users, collections } from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 const FULL_TAG_CAPS: Capability[] = [
 	'tag.create',
@@ -100,7 +100,7 @@ describe('Tags Service (Integration)', () => {
 			// All callers see the same tag id, and only one row exists.
 			expect(new Set(ok.map((r) => r.value.id)).size).toBe(1);
 
-			const { tags } = await import('$lib/server/db/schema');
+			const { tags } = await import('#lib/server/db/schema/index.ts');
 			const { eq, and } = await import('drizzle-orm');
 			const rows = await db
 				.select({ id: tags.id })
@@ -741,7 +741,7 @@ describe('Tags Service (Integration)', () => {
 				'tags:colDetachStranger'
 			);
 			// Grant collection write to the stranger via direct ACL.
-			const { collectionPermissions } = await import('$lib/server/db/schema');
+			const { collectionPermissions } = await import('#lib/server/db/schema/index.ts');
 			await db.insert(collectionPermissions).values({
 				collectionId: sharedCol.id,
 				teamId,

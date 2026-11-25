@@ -7,10 +7,10 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { removeTagFromDocument } from '$lib/server/services/tags';
-import { RemoveDocumentTagSchema } from '$lib/server/schemas/tags';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { removeTagFromDocument } from '#lib/server/services/tags.ts';
+import { RemoveDocumentTagSchema } from '#lib/server/schemas/tags.ts';
 
 /**
  * Closes the previously-undetected route gap (Tag-Welle, F-03-031): pre-fix

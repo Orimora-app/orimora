@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { provisionTeamForOwner } from './provision-team';
-import { users, teams } from '$lib/server/db/schema';
+import { users, teams } from '#lib/server/db/schema/index.ts';
 import { useTestTransaction } from '../../../tests/helpers/db';
 
 /**

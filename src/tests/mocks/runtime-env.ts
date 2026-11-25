@@ -1,5 +1,5 @@
 /**
- * Mock for SvelteKit's $env/dynamic/private – wired in as an alias in vitest.config.ts.
+ * Stand-in for `#lib/server/runtime-env.ts` (the private environment) – wired in as an alias in vitest.config.ts.
  * Reads from process.env (via .env.test or real environment variables).
  */
 export const env: Record<string, string> = {

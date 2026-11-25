@@ -19,12 +19,12 @@ import {
 	users,
 	type ApiKeyOwnershipTransfer,
 	type ApiKeyScope,
-} from '$lib/server/db/schema';
-import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
-import { AuthzError, DomainError } from '$lib/server/errors';
+} from '#lib/server/db/schema/index.ts';
+import { firstRowOrThrow, type DbOrTx } from '#lib/server/db/index.ts';
+import { AuthzError, DomainError } from '#lib/server/errors.ts';
 import type { ServiceActor } from './access-control';
-import { apiKeyRepository } from '$lib/server/repositories/apiKeyRepository';
-import { apiKeyOwnershipTransferRepository } from '$lib/server/repositories/apiKeyOwnershipTransferRepository';
+import { apiKeyRepository } from '#lib/server/repositories/apiKeyRepository.ts';
+import { apiKeyOwnershipTransferRepository } from '#lib/server/repositories/apiKeyOwnershipTransferRepository.ts';
 import { rotateApiKeyToken } from './api-keys';
 import { logAuditEvent } from './audit';
 

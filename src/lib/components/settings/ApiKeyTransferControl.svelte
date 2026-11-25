@@ -1,8 +1,8 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { initiateTransfer, cancelTransfer } from '$lib/client/apiKeyTransfers';
-	import type { OwnershipTransferView } from '$lib/server/services/api-key-ownership';
+	import * as m from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { initiateTransfer, cancelTransfer } from '#lib/client/apiKeyTransfers.ts';
+	import type { OwnershipTransferView } from '#lib/server/services/api-key-ownership.ts';
 
 	interface Member {
 		id: string;

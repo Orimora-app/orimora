@@ -7,9 +7,9 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { createGitMirrorConnection } from '$lib/server/services/folder-git-mirror';
-import { GitMirrorError } from '$lib/server/services/git-mirror-core';
+} from '#lib/server/api-helpers.ts';
+import { createGitMirrorConnection } from '#lib/server/services/folder-git-mirror.ts';
+import { GitMirrorError } from '#lib/server/services/git-mirror-core.ts';
 
 /**
  * POST /api/folderConnections.gitMirror.create — connect a folder to a Git repo

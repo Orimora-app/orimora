@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { isMcpOAuthEnabled } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { revokeToken } from '$lib/server/auth/oauth/token';
+import { isMcpOAuthEnabled } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { revokeToken } from '#lib/server/auth/oauth/token.ts';
 
 /**
  * POST /oauth/revoke — RFC 7009. Body is application/x-www-form-urlencoded with

@@ -8,7 +8,7 @@
 	 * sheet on mobile); data flows through the `/api/folderShares.*` routes.
 	 */
 	import { onMount } from 'svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	type ServiceType = 'static_site' | 'cms';
 	type PickType = ServiceType | 'git_mirror';

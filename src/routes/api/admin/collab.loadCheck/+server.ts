@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, fail, capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { findUnloadableDocuments } from '$lib/server/collaboration/collab-load-check';
+import { requireUser, ok, fail, capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { findUnloadableDocuments } from '#lib/server/collaboration/collab-load-check.ts';
 
 /**
  * POST /api/admin/collab.loadCheck

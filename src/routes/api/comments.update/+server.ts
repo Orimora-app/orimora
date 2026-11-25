@@ -6,8 +6,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { updateComment, updateCommentSchema } from '$lib/server/services/comments';
+} from '#lib/server/api-helpers.ts';
+import { updateComment, updateCommentSchema } from '#lib/server/services/comments.ts';
 
 export const POST: RequestHandler = async (event) => {
 	requireAuth(event);

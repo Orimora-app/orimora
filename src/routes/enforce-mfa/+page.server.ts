@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { teams } from '$lib/server/db/schema';
-import { isMfaGateBlocking } from '$lib/server/services/mfa-enforcement';
+import { teams } from '#lib/server/db/schema/index.ts';
+import { isMfaGateBlocking } from '#lib/server/services/mfa-enforcement.ts';
 import type { PageServerLoad } from './$types';
 
 /**

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { toast } from '$lib/stores/toast.svelte';
-	import Editor from '$lib/components/editor/Editor.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import Editor from '#lib/components/editor/Editor.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

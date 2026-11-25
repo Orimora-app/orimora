@@ -1,22 +1,22 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail, logAuditFromEvent } from '$lib/server/api-helpers';
-import { MFA_CODE_MAX_LENGTH, verifyForLogin } from '$lib/server/services/mfa';
-import { recordBackupCodeUse } from '$lib/server/services/mfa-recovery';
-import { verifyPasskeyAuthentication } from '$lib/server/services/webauthn';
+import { requireAuth, parseBody, ok, fail, logAuditFromEvent } from '#lib/server/api-helpers.ts';
+import { MFA_CODE_MAX_LENGTH, verifyForLogin } from '#lib/server/services/mfa.ts';
+import { recordBackupCodeUse } from '#lib/server/services/mfa-recovery.ts';
+import { verifyPasskeyAuthentication } from '#lib/server/services/webauthn.ts';
 import {
 	consumeChallenge,
 	WebAuthnStoreUnavailable,
-} from '$lib/server/services/webauthn-challenge-store';
+} from '#lib/server/services/webauthn-challenge-store.ts';
 import {
 	STEP_UP_COOKIE,
 	signStepUp,
 	stepUpCookieOptions,
 	type StepUpFactor,
-} from '$lib/server/auth/step-up';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { recordAuthAttempt } from '$lib/server/observability/metrics';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/auth/step-up.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { recordAuthAttempt } from '#lib/server/observability/metrics.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const codeSchema = z.object({ code: z.string().min(1).max(MFA_CODE_MAX_LENGTH) });
 const passkeySchema = z.object({

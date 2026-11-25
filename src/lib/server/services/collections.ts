@@ -1,7 +1,7 @@
 import { eq, and, isNull, isNotNull, asc, sql, or, inArray } from 'drizzle-orm';
-import { collections, collectionPermissions } from '$lib/server/db/schema';
+import { collections, collectionPermissions } from '#lib/server/db/schema/index.ts';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
 export interface ListCollectionsOptions {
 	/** Current user's ID — used to filter restricted collections. */
 	userId?: string;

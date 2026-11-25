@@ -1,12 +1,12 @@
 import type { RequestHandler } from './$types';
-import { requireCapabilityUser, ok, fail, parseQuery } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, ok, fail, parseQuery } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import { z } from 'zod';
 import {
 	getAdminRequiredDocuments,
 	getRequiredDocUserStatus,
 	getAdminUserProgress,
-} from '$lib/server/services/required-documents';
+} from '#lib/server/services/required-documents.ts';
 
 const QuerySchema = z.object({
 	/** Drill-down: per-user status for a single required document. */

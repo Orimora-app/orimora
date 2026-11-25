@@ -8,10 +8,10 @@ import {
 	buildGamificationMeta,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { duplicateDocument } from '$lib/server/services/document-copy';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+} from '#lib/server/api-helpers.ts';
+import { duplicateDocument } from '#lib/server/services/document-copy.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
 
 const Schema = z.object({ id: z.string().uuid() });
 

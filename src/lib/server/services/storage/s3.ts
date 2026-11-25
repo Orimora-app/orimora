@@ -7,8 +7,8 @@ import {
 	ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { StorageAdapter } from './types';
 
 /**

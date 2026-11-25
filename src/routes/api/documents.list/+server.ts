@@ -1,17 +1,17 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok, fail, parseQuery } from '$lib/server/api-helpers';
+import { requireAuth, ok, fail, parseQuery } from '#lib/server/api-helpers.ts';
 import {
 	listDocumentsPaginated,
 	listDeletedDocuments,
 	type DocumentListCursor,
-} from '$lib/server/services/document-queries';
+} from '#lib/server/services/document-queries.ts';
 import {
 	paginationQueryShape,
 	decodeCursor,
 	buildPage,
 	MalformedCursorError,
 	MAX_LIMIT,
-} from '$lib/server/utils/cursor-pagination';
+} from '#lib/server/utils/cursor-pagination.ts';
 import { z } from 'zod';
 
 /**

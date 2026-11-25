@@ -10,7 +10,7 @@ import {
 	takeFirst,
 } from '../../../tests/helpers/db';
 import { eq } from 'drizzle-orm';
-import { documents, collections, users } from '$lib/server/db/schema';
+import { documents, collections, users } from '#lib/server/db/schema/index.ts';
 
 describe('Search Service (Integration)', () => {
 	let teamId: string;

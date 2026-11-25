@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
+	import { refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -40,7 +40,7 @@
 			label = '';
 			url = '';
 			secret = '';
-			await invalidateAll();
+			await refreshAll();
 		} catch (err) {
 			error = err instanceof Error ? err.message : m.send_to_error();
 		} finally {
@@ -59,7 +59,7 @@
 			});
 			const json = (await res.json()) as { ok: boolean };
 			if (!json.ok) throw new Error('delete');
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			error = m.send_to_error();
 		}

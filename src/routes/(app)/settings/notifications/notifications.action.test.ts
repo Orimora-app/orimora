@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { actions } from './+page.server';
-import { getResolvedPreferences } from '$lib/server/services/notifications';
+import { getResolvedPreferences } from '#lib/server/services/notifications.ts';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 
 /**
  * Pins the matrix form-contract the action relies on (phase 3): checkbox-only,

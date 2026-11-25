@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { enhance, deserialize } from '$app/forms';
-	import { invalidate, invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
-	import { reverifyStepUp, fetchWithStepUp } from '$lib/client/step-up';
+	import { invalidate, refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import { reverifyStepUp, fetchWithStepUp } from '#lib/client/step-up.ts';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -25,7 +25,7 @@
 			const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
 			if (!res.ok || !json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
 			transferMsg = { type: 'success', text: m.settings_team_transfer_done() };
-			await invalidateAll();
+			await refreshAll();
 		} catch (err) {
 			transferMsg = {
 				type: 'error',

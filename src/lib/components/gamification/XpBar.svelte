@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { LEVEL_THRESHOLDS, xpToLevel } from '$lib/shared/gamification-levels';
+	import * as m from '#lib/paraglide/messages.js';
+	import { LEVEL_THRESHOLDS, xpToLevel } from '#lib/shared/gamification-levels.ts';
 
 	// Pure display: renders level + XP progress. The level-up toast lives in the
 	// persistent StreakPill (topbar), so this bar can be mounted anywhere

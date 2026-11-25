@@ -1,15 +1,15 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
-	import { invalidate, invalidateAll } from '$app/navigation';
+	import { invalidate, refreshAll } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
-	import { theme } from '$lib/stores/theme.svelte';
+	import { theme } from '#lib/stores/theme.svelte.ts';
 	import {
 		getEditorBlockFocusHighlight,
 		getNestedDocsPosition,
 		type NestedDocsPosition,
-	} from '$lib/utils/editor-preferences';
+	} from '#lib/utils/editor-preferences.ts';
 	import type { PageProps } from './$types';
 
 	const TIMEZONES = [
@@ -30,7 +30,7 @@
 		'Pacific/Auckland',
 	] as const;
 
-	import { LOCALE_OPTIONS, SUPPORTED_LOCALES, type AppLocale } from '$lib/i18n-config';
+	import { LOCALE_OPTIONS, SUPPORTED_LOCALES, type AppLocale } from '#lib/i18n-config.ts';
 
 	const ROLE_LABELS: Record<string, () => string> = {
 		admin: () => m.settings_profile_role_admin(),
@@ -506,7 +506,7 @@
 					await update({ reset: false });
 					if (result.type === 'success') {
 						theme.set(themePref);
-						await invalidateAll();
+						await refreshAll();
 					}
 				}}
 		>
@@ -545,7 +545,7 @@
 				async ({ result, update }) => {
 					await update({ reset: false });
 					if (result.type === 'success') {
-						await invalidateAll();
+						await refreshAll();
 					}
 				}}
 		>
@@ -597,7 +597,7 @@
 				async ({ result, update }) => {
 					await update({ reset: false });
 					if (result.type === 'success') {
-						await invalidateAll();
+						await refreshAll();
 					}
 				}}
 		>

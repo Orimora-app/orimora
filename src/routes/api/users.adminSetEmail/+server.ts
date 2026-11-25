@@ -1,12 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { adminSetUserEmail } from '$lib/server/services/email-change';
-import { renderEmailChangedNotificationEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { adminSetUserEmail } from '#lib/server/services/email-change.ts';
+import { renderEmailChangedNotificationEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({

@@ -8,12 +8,12 @@ import {
 	mapAppError,
 	logAuditFromEvent,
 	buildGamificationMeta,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { createComment, createCommentSchema } from '$lib/server/services/comments';
-import { dispatchCommentNotifications } from '$lib/server/services/notify';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { createComment, createCommentSchema } from '#lib/server/services/comments.ts';
+import { dispatchCommentNotifications } from '#lib/server/services/notify.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
 
 /**
  * Route-level cap check stays as defense-in-depth (ADR 0003 § 7) — the

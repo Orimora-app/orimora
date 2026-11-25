@@ -1,5 +1,5 @@
-import { oauthIssuer } from '$lib/server/config';
-import { OAUTH_SCOPES } from '$lib/server/db/schema';
+import { oauthIssuer } from '#lib/server/config.ts';
+import { OAUTH_SCOPES } from '#lib/server/db/schema/index.ts';
 
 /**
  * OAuth discovery metadata (RFC 9728 + RFC 8414). Pure builders so the hook

@@ -6,10 +6,10 @@ import {
 	takeFirst,
 } from '../../../tests/helpers/db';
 import { createApiRequestEventAsync } from '../../../tests/helpers/mock-api-event';
-import { createApiKey } from '$lib/server/services/api-keys';
-import { createDocument, togglePublish } from '$lib/server/services/documents';
-import { collections } from '$lib/server/db/schema';
-import type { User } from '$lib/server/db/schema';
+import { createApiKey } from '#lib/server/services/api-keys.ts';
+import { createDocument, togglePublish } from '#lib/server/services/documents.ts';
+import { collections } from '#lib/server/db/schema/index.ts';
+import type { User } from '#lib/server/db/schema/index.ts';
 import { GET as getCollections } from './collections/+server';
 import { GET as getDocuments, POST as postDocuments } from './documents/+server';
 import {

@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, isNotNull, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { documents, yjsDocuments } from '$lib/server/db/schema';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { documents, yjsDocuments } from '#lib/server/db/schema/index.ts';
 import { contentToYState } from './collab-load';
 
 /** How many documents are read per round trip. */

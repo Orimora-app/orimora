@@ -77,7 +77,7 @@ describe('SCIM /Users route (E2.3 stage b)', () => {
 	it('A3-M-11: provisioning writes an audit event with actor=null + scimTokenId', async () => {
 		const db = getDb();
 		const { eq, and } = await import('drizzle-orm');
-		const { auditEvents } = await import('$lib/server/db/schema');
+		const { auditEvents } = await import('#lib/server/db/schema/index.ts');
 		const { team } = await seedTestTeam('scim-audit', db);
 
 		const created = await POST(

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Redis } from 'ioredis';
-import { __setRedisForTests } from '$lib/server/redis';
+import { __setRedisForTests } from '#lib/server/redis.ts';
 import { GET as readyGet } from './+server';
 import { GET as liveGet } from '../live/+server';
 

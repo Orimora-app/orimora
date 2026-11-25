@@ -7,16 +7,16 @@ import {
 	scimJson,
 	parseScimPaging,
 	logScimMutation,
-} from '$lib/server/scim/http';
+} from '#lib/server/scim/http.ts';
 import {
 	listGroupsScim,
 	serializeGroup,
 	createGroupScim,
 	groupVersion,
 	type ScimGroupInput,
-} from '$lib/server/scim/groups';
-import { scimBaseUrl } from '$lib/server/scim/discovery';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/scim/groups.ts';
+import { scimBaseUrl } from '#lib/server/scim/discovery.ts';
+import { logger } from '#lib/server/logger.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const auth = getScimAuth(event);

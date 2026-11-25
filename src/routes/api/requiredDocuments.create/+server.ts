@@ -1,14 +1,14 @@
 import type { RequestHandler } from './$types';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import { z } from 'zod';
 import {
 	createRequiredDocument,
 	notifyAffectedUsers,
-} from '$lib/server/services/required-documents';
-import { documents, groups } from '$lib/server/db/schema';
+} from '#lib/server/services/required-documents.ts';
+import { documents, groups } from '#lib/server/db/schema/index.ts';
 import { and, eq, isNull, inArray } from 'drizzle-orm';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const CreateSchema = z
 	.object({

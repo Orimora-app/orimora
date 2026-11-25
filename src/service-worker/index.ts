@@ -20,12 +20,19 @@
  * forwards it to the system notification UI. Click handler tries to
  * focus an existing tab and falls back to opening a new one.
  */
-import { build, files, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets, immutable } from '$app/manifest';
+import { asset } from '$app/paths';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
 const CACHE = `orimora-cache-${version}`;
-const ASSETS = [...build, ...files];
+// `immutable` paths are meant for `cache.add` as they are; static files go
+// through `asset()` so a configured base path is applied.
+const ASSETS = [
+	...immutable.map((entry) => entry.path),
+	...assets.map((entry) => asset(entry.path)),
+];
 
 // ── Install: pre-cache shell ─────────────────────────────────────────────────
 sw.addEventListener('install', (event) => {

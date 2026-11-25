@@ -26,22 +26,22 @@ vi.mock('arctic', async (importActual) => ({
 		}
 	},
 }));
-vi.mock('$lib/server/auth/oidc-discovery', () => ({
+vi.mock('#lib/server/auth/oidc-discovery.ts', () => ({
 	getOidcDiscovery: vi.fn(async () => ({
 		authorization_endpoint: 'https://idp.test/authorize',
 		token_endpoint: 'https://idp.test/token',
 		userinfo_endpoint: 'https://idp.test/userinfo',
 	})),
 }));
-vi.mock('$lib/server/utils/ssrf', async (importActual) => ({
-	...(await importActual<typeof import('$lib/server/utils/ssrf')>()),
+vi.mock('#lib/server/utils/ssrf.ts', async (importActual) => ({
+	...(await importActual<typeof import('#lib/server/utils/ssrf.ts')>()),
 	assertSafeOutboundUrl: vi.fn(async () => {}),
 }));
-vi.mock('$lib/server/utils/safe-outbound-fetch', () => ({
+vi.mock('#lib/server/utils/safe-outbound-fetch.ts', () => ({
 	safeOutboundFetch: userinfo.fetch,
 }));
-vi.mock('$lib/server/config', async (importActual) => {
-	const actual = await importActual<typeof import('$lib/server/config')>();
+vi.mock('#lib/server/config.ts', async (importActual) => {
+	const actual = await importActual<typeof import('#lib/server/config.ts')>();
 	return {
 		...actual,
 		config: {
@@ -58,15 +58,15 @@ vi.mock('$lib/server/config', async (importActual) => {
 import { GET } from './+server';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 import { makeIdToken } from '../../../../tests/helpers/id-token';
-import { groupMemberships, groups, sessions, users } from '$lib/server/db/schema';
+import { groupMemberships, groups, sessions, users } from '#lib/server/db/schema/index.ts';
 import {
 	OIDC_OAUTH_NONCE_COOKIE,
 	OIDC_OAUTH_STATE_COOKIE,
 	OIDC_OAUTH_TEAM_COOKIE,
 	OIDC_OAUTH_VERIFIER_COOKIE,
-} from '$lib/server/auth/oauth-helpers';
-import { createIdentityProvider } from '$lib/server/services/identity-providers';
-import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
+} from '#lib/server/auth/oauth-helpers.ts';
+import { createIdentityProvider } from '#lib/server/services/identity-providers.ts';
+import { bootstrapTeamGroups } from '#lib/server/setup/bootstrapSystemGroups.ts';
 
 describe('/auth/oidc/callback', () => {
 	const { getDb } = useTestTransaction();

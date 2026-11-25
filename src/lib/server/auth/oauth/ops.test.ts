@@ -6,7 +6,7 @@ import {
 	oauthAuthorizationCodes,
 	oauthAccessTokens,
 	oauthRefreshTokens,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 import { registerClient } from './client-registration';
 import { issueAuthorizationCode } from './authorize';
 import { grantAuthorizationCode } from './token';

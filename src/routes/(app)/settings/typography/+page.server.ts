@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { requireAuth } from '$lib/server/api-helpers';
-import { parseTypographyPrefs } from '$lib/types/typography';
+import { requireAuth } from '#lib/server/api-helpers.ts';
+import { parseTypographyPrefs } from '#lib/types/typography.ts';
 
 export const load: PageServerLoad = async (event) => {
 	const { user } = requireAuth(event);

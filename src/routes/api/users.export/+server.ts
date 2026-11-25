@@ -1,10 +1,10 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, fail } from '$lib/server/api-helpers';
-import { requireStepUp } from '$lib/server/auth/step-up';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { buildUserExportZip } from '$lib/server/services/user-export';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { logger } from '$lib/server/logger';
+import { requireUser, fail } from '#lib/server/api-helpers.ts';
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { buildUserExportZip } from '#lib/server/services/user-export.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * GDPR self-service data export (E1.5).

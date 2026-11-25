@@ -134,7 +134,7 @@ export const FootnoteExtension = Node.create({
 
 				parse: {
 					// Server-side Markdown → footnote-node parsing (the path MCP and
-					// import use) is handled in `$lib/utils/markdown.ts` via
+					// import use) is handled in `#lib/utils/markdown.ts` via
 					// `markdown-it-footnote` + `normalizeFootnotesInDom`, which reshapes
 					// the rendered `<sup>`/`<section>` HTML into this node's
 					// `span[data-type="footnote"]` shape. The in-editor tiptap-markdown

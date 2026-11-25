@@ -1,9 +1,9 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { invalidate } from '$app/navigation';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { showGamificationToasts } from '$lib/utils/api';
-	import Modal from '$lib/components/ui/Modal.svelte';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { showGamificationToasts } from '#lib/utils/api.ts';
+	import Modal from '#lib/components/ui/Modal.svelte';
 
 	// Shapes mirror the loader payload (data.requiredDocStatus / .requiredDocAssignment).
 	interface RequiredDocStatus {

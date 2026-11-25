@@ -23,7 +23,7 @@
  */
 
 import { and, eq, ne, or, inArray, isNull, isNotNull, sql, type SQL } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
 	collections,
 	collectionPermissions,
@@ -32,10 +32,10 @@ import {
 	users,
 	groupMemberships,
 	type PermissionLevel,
-} from '$lib/server/db/schema';
-import type { Capability } from '$lib/server/policies/capabilities';
-import { loadUserCapabilities } from '$lib/server/services/capabilities';
-import { AuthzError } from '$lib/server/errors';
+} from '#lib/server/db/schema/index.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
+import { loadUserCapabilities } from '#lib/server/services/capabilities.ts';
+import { AuthzError } from '#lib/server/errors.ts';
 import {
 	getEffectiveCollectionPermission,
 	getEffectiveCollectionPermissionsBulk,

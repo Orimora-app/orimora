@@ -1,7 +1,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail, logAuditFromEvent } from '$lib/server/api-helpers';
-import { confirmEnrollment, MfaError } from '$lib/server/services/mfa';
+import { requireAuth, parseBody, ok, fail, logAuditFromEvent } from '#lib/server/api-helpers.ts';
+import { confirmEnrollment, MfaError } from '#lib/server/services/mfa.ts';
 
 const schema = z.object({ code: z.string().min(1).max(20) });
 

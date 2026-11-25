@@ -17,7 +17,7 @@ import {
 	collections,
 	folderConnections,
 	users,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema/index.ts';
 import type { ServiceActor } from './access-control';
 
 describe('Folder shares (Integration)', () => {

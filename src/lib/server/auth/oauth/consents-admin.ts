@@ -1,6 +1,6 @@
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { and, eq, isNull, desc, max } from 'drizzle-orm';
-import { oauthConsents, oauthClients, oauthAccessTokens } from '$lib/server/db/schema';
+import { oauthConsents, oauthClients, oauthAccessTokens } from '#lib/server/db/schema/index.ts';
 import { revokeAllForUserClient } from './token';
 
 /**

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
+	import { goto, refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
-	import type { ApiKeyAccessLevel } from '$lib/server/db/schema/api-keys';
+	import type { ApiKeyAccessLevel } from '#lib/server/db/schema/api-keys.ts';
 
 	let { data }: { data: PageData } = $props();
 

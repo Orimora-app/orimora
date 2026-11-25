@@ -3,9 +3,9 @@ import type { Actions, PageServerLoad } from './$types';
 import {
 	confirmAccountDeletion,
 	peekAccountDeletionToken,
-} from '$lib/server/services/account-deletion';
-import { logger } from '$lib/server/logger';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/services/account-deletion.ts';
+import { logger } from '#lib/server/logger.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 /**
  * Confirm-page for the F-03-006 two-step account-deletion flow.

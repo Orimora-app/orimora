@@ -1,20 +1,20 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { requirePageUser, logAuditFromEvent, toServiceActor } from '$lib/server/api-helpers';
-import { bus } from '$lib/server/event-bus';
-import { AccessDeniedError } from '$lib/server/services/access-control';
-import { emitDocumentCreated } from '$lib/server/services/document-events';
-import { mergeUserPreferences } from '$lib/server/services/users';
+import { requirePageUser, logAuditFromEvent, toServiceActor } from '#lib/server/api-helpers.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { AccessDeniedError } from '#lib/server/services/access-control.ts';
+import { emitDocumentCreated } from '#lib/server/services/document-events.ts';
+import { mergeUserPreferences } from '#lib/server/services/users.ts';
 import {
 	applyWorkspaceTemplates,
 	canApplyWorkspaceTemplates,
 	isWorkspaceTemplateId,
 	planWorkspaceTemplates,
 	resolveTemplateLocale,
-} from '$lib/server/services/workspace-templates';
+} from '#lib/server/services/workspace-templates.ts';
 import {
 	WORKSPACE_TEMPLATE_IDS,
 	WORKSPACE_TEMPLATE_LOCALES,
-} from '$lib/server/workspace-templates/types';
+} from '#lib/server/workspace-templates/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {

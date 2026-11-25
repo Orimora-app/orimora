@@ -15,10 +15,10 @@
  */
 import webpush from 'web-push';
 import { eq, and } from 'drizzle-orm';
-import { webPushSubscriptions } from '$lib/server/db/schema';
-import { config, isWebPushConfigured } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import type { DbOrTx as Db } from '$lib/server/db';
+import { webPushSubscriptions } from '#lib/server/db/schema/index.ts';
+import { config, isWebPushConfigured } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 
 let vapidConfigured = false;
 

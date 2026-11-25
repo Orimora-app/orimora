@@ -5,11 +5,11 @@ import {
 	documents,
 	comments,
 	type NotificationType,
-} from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
 
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { notificationRepository } from '$lib/server/repositories/notificationRepository';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { notificationRepository } from '#lib/server/repositories/notificationRepository.ts';
 import {
 	resolvePreferences,
 	resolvedToLegacy,

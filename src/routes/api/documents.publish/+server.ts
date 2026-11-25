@@ -8,14 +8,14 @@ import {
 	buildGamificationMeta,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { togglePublish } from '$lib/server/services/documents';
-import { findDocument } from '$lib/server/services/document-queries';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
-import { buildDocumentModel } from '$lib/server/services/webhooks';
-import { bus } from '$lib/server/event-bus';
-import { dispatchDocumentPublishedNotifications } from '$lib/server/services/notify';
+} from '#lib/server/api-helpers.ts';
+import { togglePublish } from '#lib/server/services/documents.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
+import { buildDocumentModel } from '#lib/server/services/webhooks.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { dispatchDocumentPublishedNotifications } from '#lib/server/services/notify.ts';
 
 const Schema = z.object({ id: z.string().uuid() });
 

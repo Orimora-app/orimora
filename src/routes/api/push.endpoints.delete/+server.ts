@@ -6,9 +6,9 @@ import {
 	ok,
 	fail,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { deletePushEndpoint } from '$lib/server/services/push-endpoints';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { deletePushEndpoint } from '#lib/server/services/push-endpoints.ts';
 
 /** POST /api/push.endpoints.delete — delete a push endpoint (publishing.manage). */
 const Schema = z.object({ id: z.string().uuid() });

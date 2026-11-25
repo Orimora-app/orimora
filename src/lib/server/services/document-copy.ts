@@ -12,8 +12,8 @@
  * copied body carries the source's links, so the copy needs its own index entry.
  */
 import { and, eq, isNull, asc, desc } from 'drizzle-orm';
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { documents, collections } from '$lib/server/db/schema';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { documents, collections } from '#lib/server/db/schema/index.ts';
 import { assertResourceAccess, canAccessCollection, type ServiceActor } from './access-control';
 import { isAncestor } from './document-tree';
 import { updateDocumentLinks } from './backlinks';

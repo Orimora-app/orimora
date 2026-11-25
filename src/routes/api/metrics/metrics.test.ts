@@ -11,11 +11,11 @@ const m = vi.hoisted(() => ({
 	renderMetrics: vi.fn(),
 }));
 
-vi.mock('$lib/server/observability/metrics', () => ({ renderMetrics: m.renderMetrics }));
-vi.mock('$lib/server/config', () => ({ config: { metricsToken: 'secret-token' } }));
+vi.mock('#lib/server/observability/metrics.ts', () => ({ renderMetrics: m.renderMetrics }));
+vi.mock('#lib/server/config.ts', () => ({ config: { metricsToken: 'secret-token' } }));
 
 import { GET } from './+server';
-import { config } from '$lib/server/config';
+import { config } from '#lib/server/config.ts';
 
 // config is typed readonly; the test mock is a plain object, so cast to mutate it.
 function setMetricsToken(value: string) {

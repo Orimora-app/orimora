@@ -8,10 +8,10 @@ import {
 	resolveExternalLogin,
 	type TeamSignInContext,
 } from './external-login';
-import { groupMemberships, groups, userIdentities, users } from '$lib/server/db/schema';
-import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
-import { config } from '$lib/server/config';
-import { RegistrationDisabledError } from '$lib/server/auth/account-creation';
+import { groupMemberships, groups, userIdentities, users } from '#lib/server/db/schema/index.ts';
+import { bootstrapTeamGroups } from '#lib/server/setup/bootstrapSystemGroups.ts';
+import { config } from '#lib/server/config.ts';
+import { RegistrationDisabledError } from '#lib/server/auth/account-creation.ts';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 
 let sequence = 0;

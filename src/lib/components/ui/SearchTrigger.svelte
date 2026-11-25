@@ -8,8 +8,8 @@
 	 * Below 480px it collapses to the magnifier, and the shortcut badge shows
 	 * from 768px up, where a keyboard is likely.
 	 */
-	import { modKeyLabel, formatShortcut } from '$lib/utils/platform';
-	import * as m from '$lib/paraglide/messages.js';
+	import { modKeyLabel, formatShortcut } from '#lib/utils/platform.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		onclick: () => void;

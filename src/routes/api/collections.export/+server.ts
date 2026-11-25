@@ -5,11 +5,11 @@ import {
 	toServiceActor,
 	mapAppError,
 	fail,
-} from '$lib/server/api-helpers';
+} from '#lib/server/api-helpers.ts';
 import {
 	buildCollectionMarkdownZip,
 	buildCollectionHtmlZip,
-} from '$lib/server/services/collection-zip';
+} from '#lib/server/services/collection-zip.ts';
 import { z } from 'zod';
 
 const querySchema = z.object({

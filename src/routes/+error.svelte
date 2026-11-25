@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { m } from '$lib/paraglide/messages.js';
+	import { page } from '$app/state';
+	import { m } from '#lib/paraglide/messages.js';
 
 	const statusMessages: Record<number, { title: () => string; description: () => string }> = {
 		400: { title: () => m.error_400_title(), description: () => m.error_400_description() },
@@ -11,33 +11,34 @@
 		500: { title: () => m.error_500_title(), description: () => m.error_500_description() },
 	};
 
-	const entry = $derived(statusMessages[$page.status]);
+	const entry = $derived(statusMessages[page.status]);
 	const info = $derived({
 		title: entry ? entry.title() : m.error_fallback_title(),
 		description: entry
 			? entry.description()
-			: ($page.error?.message ?? m.error_fallback_description()),
+			: (page.error?.message ?? m.error_fallback_description()),
 	});
 </script>
 
 <svelte:head>
-	<title>{m.error_page_title({ code: String($page.status) })}</title>
+	<title>{m.error_page_title({ code: String(page.status) })}</title>
 </svelte:head>
 
 <div class="error-page">
 	<div class="error-content">
 		<a href="/" class="error-logo" aria-label="Home">
 			<svg width="40" height="40" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-				<rect width="32" height="32" rx="8" fill="var(--color-accent)" />
+				<rect width="32" height="32" rx="8" fill="var(--color-accent)"></rect>
+
 				<path
 					d="M8 10h16M8 16h10M8 22h13"
 					stroke="white"
 					stroke-width="2.5"
 					stroke-linecap="round"
-				/>
+				></path>
 			</svg>
 		</a>
-		<p class="status-code" aria-hidden="true">{$page.status}</p>
+		<p class="status-code" aria-hidden="true">{page.status}</p>
 		<h1>{info.title}</h1>
 		<p class="description">{info.description}</p>
 

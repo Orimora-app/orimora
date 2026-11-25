@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { SignedXml } from 'xml-crypto';
 import type { CacheProvider } from '@node-saml/node-saml';
 import { buildSamlInstance } from './sp';
-import type { SamlProviderConfig } from '$lib/server/services/identity-providers';
+import type { SamlProviderConfig } from '#lib/server/services/identity-providers.ts';
 
 /**
  * End-to-end validation of the SAML SP against a REAL signed assertion (E2.2).

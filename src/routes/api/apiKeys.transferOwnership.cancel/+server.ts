@@ -13,8 +13,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { cancelOwnershipTransfer } from '$lib/server/services/api-key-ownership';
+} from '#lib/server/api-helpers.ts';
+import { cancelOwnershipTransfer } from '#lib/server/services/api-key-ownership.ts';
 
 const Schema = z.object({ transferId: z.string().uuid() });
 

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { m } from '$lib/paraglide/messages.js';
-	import type { WorkspaceTemplateId } from '$lib/server/workspace-templates/types';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { WorkspaceTemplateId } from '#lib/server/workspace-templates/types.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

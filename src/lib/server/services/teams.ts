@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { attachments, collections, sessions, teams, users } from '$lib/server/db/schema';
+import { attachments, collections, sessions, teams, users } from '#lib/server/db/schema/index.ts';
 
-import type { DbOrTx as Db } from '$lib/server/db';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { teamRepository } from '$lib/server/repositories/teamRepository';
-import { getStorage, storageKeyFromUrl } from '$lib/server/services/storage';
-import { logger } from '$lib/server/logger';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { teamRepository } from '#lib/server/repositories/teamRepository.ts';
+import { getStorage, storageKeyFromUrl } from '#lib/server/services/storage/index.ts';
+import { logger } from '#lib/server/logger.ts';
 export interface UpdateTeamInput {
 	name?: string;
 	allowedDomains?: string | null;

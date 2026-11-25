@@ -1,8 +1,8 @@
 import type { Editor } from '@tiptap/core';
-import { toast } from '$lib/stores/toast.svelte';
-import { embedUrlDialog } from '$lib/stores/embed-url-dialog.svelte';
-import { resolveEmbedUrl, toHttpsUrl } from '$lib/utils/embed-url';
-import { logger } from '$lib/logger';
+import { toast } from '#lib/stores/toast.svelte.ts';
+import { embedUrlDialog } from '#lib/stores/embed-url-dialog.svelte.ts';
+import { resolveEmbedUrl, toHttpsUrl } from '#lib/utils/embed-url.ts';
+import { logger } from '#lib/logger.ts';
 
 /**
  * A meta description is usually around 160 characters, but nothing stops a page

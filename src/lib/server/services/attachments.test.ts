@@ -2,14 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { readFile, stat, unlink, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { useTestTransaction, seedTestTeam } from '../../../tests/helpers/db';
-import { attachments, storageObjects, documentHistoryImageRefs } from '$lib/server/db/schema';
+import {
+	attachments,
+	storageObjects,
+	documentHistoryImageRefs,
+} from '#lib/server/db/schema/index.ts';
 
 // The image-by-URL path delegates to the SSRF-protected fetch; mock it so we can
 // drive `fetchImageBytes` with crafted responses without real network access.
 const safeOutboundFetchMock = vi.hoisted(() => vi.fn());
-vi.mock('$lib/server/utils/safe-outbound-fetch', () => ({
+vi.mock('#lib/server/utils/safe-outbound-fetch.ts', () => ({
 	safeOutboundFetch: safeOutboundFetchMock,
 }));
 
@@ -25,7 +29,7 @@ import {
 import { sweepDereferencedAttachments, recordHistoryImageRefs } from './attachment-gc';
 import { createDocument, persistContent } from './documents';
 import { createCollection } from './collections';
-import { documents } from '$lib/server/db/schema';
+import { documents } from '#lib/server/db/schema/index.ts';
 import * as storageModule from './storage';
 import type { StorageAdapter } from './storage';
 

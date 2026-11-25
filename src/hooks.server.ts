@@ -1,44 +1,46 @@
-import type { Handle, HandleServerError } from '@sveltejs/kit';
-import { redirect, json } from '@sveltejs/kit';
-import { teams } from '$lib/server/db/schema';
-import { isMfaGateBlocking } from '$lib/server/services/mfa-enforcement';
+import { redirect } from '@sveltejs/kit';
+import { teams } from '#lib/server/db/schema/index.ts';
+import { isMfaGateBlocking } from '#lib/server/services/mfa-enforcement.ts';
 import { randomUUID } from 'node:crypto';
-import { sequence } from '@sveltejs/kit/hooks';
-import { building } from '$app/environment';
-import { env } from '$env/dynamic/private';
-import { paraglideMiddleware } from '$lib/paraglide/server.js';
-import { getDb } from '$lib/server/db';
-import { validateSession, SESSION_COOKIE } from '$lib/server/auth/session';
-import { traceOperatorMfaReset } from '$lib/server/auth/operator-mfa-reset';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { resolveApiKeyAuth, resolveScimTokenAuth } from '$lib/server/auth/bearer-auth-gate';
-import { startWorkers, stopWorkers } from '$lib/server/queues';
-import { warmRedis } from '$lib/server/redis';
-import { closeTransporter } from '$lib/server/email';
-import { bus } from '$lib/server/event-bus';
-import { webhookSubscriber } from '$lib/server/subscribers/webhook.subscriber';
-import { pushAutoSendSubscriber } from '$lib/server/subscribers/push-auto-send.subscriber';
-import { gitMirrorFolderSubscriber } from '$lib/server/subscribers/git-mirror-folder.subscriber';
-import { handleCollabUpgrade } from '$lib/server/collaboration/hocuspocus';
-import { logger } from '$lib/server/logger';
-import { isProd, config, isMcpOAuthEnabled } from '$lib/server/config';
+import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
+import { building } from '$app/env';
+import { env } from '#lib/server/runtime-env.ts';
+import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { getDb } from '#lib/server/db/index.ts';
+import { validateSession, SESSION_COOKIE } from '#lib/server/auth/session.ts';
+import { traceOperatorMfaReset } from '#lib/server/auth/operator-mfa-reset.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { resolveApiKeyAuth, resolveScimTokenAuth } from '#lib/server/auth/bearer-auth-gate.ts';
+import { startWorkers, stopWorkers } from '#lib/server/queues/index.ts';
+import { warmRedis } from '#lib/server/redis.ts';
+import { closeTransporter } from '#lib/server/email/index.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { webhookSubscriber } from '#lib/server/subscribers/webhook.subscriber.ts';
+import { pushAutoSendSubscriber } from '#lib/server/subscribers/push-auto-send.subscriber.ts';
+import { gitMirrorFolderSubscriber } from '#lib/server/subscribers/git-mirror-folder.subscriber.ts';
+import { handleCollabUpgrade } from '#lib/server/collaboration/hocuspocus.ts';
+import { logger } from '#lib/server/logger.ts';
+import { isProd, config, isMcpOAuthEnabled } from '#lib/server/config.ts';
 import {
 	protectedResourceMetadata,
 	authorizationServerMetadata,
-} from '$lib/server/auth/oauth/discovery';
-import { awardPoints } from '$lib/server/gamification/gamification-engine';
-import { runStartupTasks } from '$lib/server/setup/startup';
-import { GAMIFICATION_ACTIONS } from '$lib/server/gamification/actions';
+} from '#lib/server/auth/oauth/discovery.ts';
+import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
+import { runStartupTasks } from '#lib/server/setup/startup.ts';
+import { GAMIFICATION_ACTIONS } from '#lib/server/gamification/actions.ts';
 import { eq } from 'drizzle-orm';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
-import { runWithRequestContext, getCorrelationId } from '$lib/server/observability/request-context';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
+import {
+	runWithRequestContext,
+	getCorrelationId,
+} from '#lib/server/observability/request-context.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import {
 	httpRequestsTotal,
 	httpRequestDuration,
 	recordRateLimitBlock,
-} from '$lib/server/observability/metrics';
-import type { Capability } from '$lib/server/policies/capabilities';
+} from '#lib/server/observability/metrics.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 // L-2: in-process throttle for the daily_active award. Without it, every page
 // navigation opens a gamification transaction (advisory lock + cooldown query)
@@ -210,7 +212,7 @@ const API_RATE_LIMIT_MAX = 100;
 const API_RATE_LIMIT_WINDOW_SEC = 60;
 
 // The Bearer-token brute-force gate (F-01-012) now lives in
-// `$lib/server/auth/bearer-auth-gate` (resolveApiKeyAuth / resolveScimTokenAuth)
+// `#lib/server/auth/bearer-auth-gate.ts` (resolveApiKeyAuth / resolveScimTokenAuth)
 // so its branches are unit-testable; the hook just calls it (TA-04).
 
 const dbHandle: Handle = async ({ event, resolve }) => {
@@ -230,6 +232,7 @@ const correlationIdHandle: Handle = async ({ event, resolve }) => {
 	const inbound = event.request.headers.get('x-request-id');
 	const correlationId =
 		inbound && /^[A-Za-z0-9._-]{8,128}$/.test(inbound) ? inbound : randomUUID();
+
 	return runWithRequestContext({ correlationId }, async () => {
 		const response = await resolve(event);
 		response.headers.set('X-Request-Id', correlationId);
@@ -581,6 +584,7 @@ const mfaEnforcementHandle: Handle = async ({ event, resolve }) => {
 			.from(teams)
 			.where(eq(teams.id, user.teamId))
 			.limit(1);
+
 		if (
 			team?.enforceMfa &&
 			(await isMfaGateBlocking(db, {
@@ -590,7 +594,7 @@ const mfaEnforcementHandle: Handle = async ({ event, resolve }) => {
 			}))
 		) {
 			if (path.startsWith('/api/')) {
-				return json(
+				return Response.json(
 					{
 						ok: false,
 						error: 'Two-factor enrollment required.',
@@ -624,12 +628,18 @@ export const handle = sequence(
  * Unexpected (non-HttpError) throws are logged in full server-side with a
  * correlation id + route/method, while the client receives only a generic
  * message and that id — never a stack trace or internal detail, regardless of
- * adapter/dev-flag configuration. Expected `error(4xx, …)` throws are handled by
- * SvelteKit before reaching here and keep their author-provided message.
+ * adapter/dev-flag configuration. Expected errors (`error(4xx, …)`, a 404, a
+ * validation error) pass through with their own message.
  */
-export const handleError: HandleServerError = ({ error, event, status, message }) => {
-	// 404 and other expected client errors: pass through without noise.
-	if (status === 404) return { message };
+export const handleError: HandleServerError = (input) => {
+	// SvelteKit 3 runs every error through this hook. Expected ones keep what
+	// their author or the framework decided: the body passed to `error(...)`, the
+	// safe message of a framework error (a 404), the issues of a validation
+	// error. Returning nothing keeps those defaults. Only an unknown throw is
+	// logged, reported and redacted.
+	if (input.kind !== 'unknown') return;
+	const { error, event } = input;
+	const status = 500;
 
 	// Reuse the request's correlation ID so the error ties back to its log trail.
 	const errorId = getCorrelationId() ?? randomUUID();

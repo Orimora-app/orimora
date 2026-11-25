@@ -6,10 +6,10 @@ import {
 	ok,
 	fail,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { updatePushEndpoint } from '$lib/server/services/push-endpoints';
-import { SsrfError } from '$lib/server/utils/ssrf';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { updatePushEndpoint } from '#lib/server/services/push-endpoints.ts';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
 
 /** POST /api/push.endpoints.update — update a push endpoint (publishing.manage). */
 const Schema = z.object({

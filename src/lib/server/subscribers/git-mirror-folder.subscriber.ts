@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
-import type { Subscriber } from '$lib/server/event-bus';
-import { documents } from '$lib/server/db/schema';
-import { listGitMirrorConnectionIdsForCollection } from '$lib/server/services/folder-git-mirror';
-import { logger } from '$lib/server/logger';
+import type { Subscriber } from '#lib/server/event-bus.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
+import { listGitMirrorConnectionIdsForCollection } from '#lib/server/services/folder-git-mirror.ts';
+import { logger } from '#lib/server/logger.ts';
 
 /**
  * Auto-mirror on publish: when a document is published, enqueue a (debounced)
@@ -29,7 +29,7 @@ export const gitMirrorFolderSubscriber: Subscriber = (event) => {
 			);
 			if (connectionIds.length === 0) return;
 
-			const { queueFolderGitMirror } = await import('$lib/server/queues');
+			const { queueFolderGitMirror } = await import('#lib/server/queues/index.ts');
 			for (const connectionId of connectionIds) {
 				await queueFolderGitMirror({
 					connectionId,

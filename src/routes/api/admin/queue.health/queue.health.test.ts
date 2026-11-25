@@ -6,7 +6,7 @@ import {
 	backupQueue,
 	gitMirrorQueue,
 	pushQueue,
-} from '$lib/server/queues';
+} from '#lib/server/queues/index.ts';
 
 /**
  * Health-endpoint blindness regression test (F-09-001 + F-09-002 + F-22-005).
@@ -23,7 +23,7 @@ import {
  *
  * Rather than re-importing the QUEUES constant from the route handler
  * (which is local-scoped), we re-derive the expected list here. If a
- * developer adds a new queue to `$lib/server/queues` they will hit a
+ * developer adds a new queue to `#lib/server/queues/index.ts` they will hit a
  * type/import error here BEFORE the test even runs — that is the
  * intended forcing function. The actual list assertion then guarantees
  * the operator dashboard cannot silently miss a queue.

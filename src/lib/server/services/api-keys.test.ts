@@ -10,8 +10,8 @@ import {
 	hasScope,
 	__resetApiKeyThrottleForTests,
 } from './api-keys';
-import { apiKeys } from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
+import { apiKeys } from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
 import { eq } from 'drizzle-orm';
 
 describe('API Keys Service (Integration)', () => {
@@ -94,7 +94,7 @@ describe('API Keys Service (Integration)', () => {
 
 		it('rejects a key whose owner is suspended (A3-H-4)', async () => {
 			const db = getDb();
-			const { users } = await import('$lib/server/db/schema');
+			const { users } = await import('#lib/server/db/schema/index.ts');
 			// Dedicated user so suspending it does not affect the shared seed user.
 			const [u] = await db
 				.insert(users)

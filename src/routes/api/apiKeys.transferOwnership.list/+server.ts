@@ -4,8 +4,8 @@
  * or own the key). Cookie-session only; team-scoped in the service.
  */
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok, toServiceActor } from '$lib/server/api-helpers';
-import { listOwnershipTransfers } from '$lib/server/services/api-key-ownership';
+import { requireUser, ok, toServiceActor } from '#lib/server/api-helpers.ts';
+import { listOwnershipTransfers } from '#lib/server/services/api-key-ownership.ts';
 
 export const GET: RequestHandler = async (event) => {
 	requireUser(event);

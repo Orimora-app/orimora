@@ -7,9 +7,9 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { reorderDocument } from '$lib/server/services/document-tree';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { reorderDocument } from '#lib/server/services/document-tree.ts';
 
 const Schema = z.object({
 	/** The document being moved. */

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import ProviderAccessFields from '$lib/components/settings/ProviderAccessFields.svelte';
-	import ProviderList from '$lib/components/settings/ProviderList.svelte';
+	import ProviderAccessFields from '#lib/components/settings/ProviderAccessFields.svelte';
+	import ProviderList from '#lib/components/settings/ProviderList.svelte';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
-	import { passkeyStepUp } from '$lib/client/step-up';
-	import * as m from '$lib/paraglide/messages.js';
+	import { passkeyStepUp } from '#lib/client/step-up.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let showForm = $state(false);

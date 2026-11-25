@@ -7,8 +7,8 @@
  * collection-crumb resolution is split out here so the walk reads as a walk.
  */
 import { and, eq, isNull } from 'drizzle-orm';
-import { type DbOrTx as Db } from '$lib/server/db';
-import { documents, collections } from '$lib/server/db/schema';
+import { type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { documents, collections } from '#lib/server/db/schema/index.ts';
 import { canReadDocument, canAccessCollection, type ReadAccessContext } from './access-control';
 
 export interface BreadcrumbItem {

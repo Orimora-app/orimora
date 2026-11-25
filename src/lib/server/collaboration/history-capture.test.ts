@@ -15,10 +15,10 @@ import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { createCollection } from '../services/collections';
 import { createDocument } from '../services/documents';
 import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
-import { getEditorSchema } from '$lib/editor-schema';
+import { getEditorSchema } from '#lib/editor-schema.ts';
 import { applyContentToYDoc, type DocJson } from './document-body-service';
 import { captureEditorUpdate } from './history-capture';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 function paragraph(text: string): DocJson {
 	return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] };

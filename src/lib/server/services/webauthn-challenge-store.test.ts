@@ -28,8 +28,8 @@ import {
 	consumeChallenge,
 	WebAuthnStoreUnavailable,
 } from './webauthn-challenge-store';
-import { peekRateLimit, recordRateLimitHit } from '$lib/server/rate-limit';
-import { getRedis, __setRedisForTests } from '$lib/server/redis';
+import { peekRateLimit, recordRateLimitHit } from '#lib/server/rate-limit.ts';
+import { getRedis, __setRedisForTests } from '#lib/server/redis.ts';
 import Redis from 'ioredis';
 
 describe('WebAuthn challenge store (Redis-backed, F-01-007 + F-01-014)', () => {

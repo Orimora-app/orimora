@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getShareByUrlId } from '$lib/server/services/shares';
+import { getShareByUrlId } from '#lib/server/services/shares.ts';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const result = await getShareByUrlId(locals.db, params.urlId);

@@ -3,7 +3,7 @@
  * the URLs + the `{ ok, data, error }` envelope handling so the UI components stay
  * DRY. Each call returns the `data` payload or throws an `Error` with the server
  * message. The pending-transfer LISTS come from the page `load` (re-fetched via
- * `invalidateAll` after a mutation), so there is no client list wrapper here.
+ * `refreshAll` after a mutation), so there is no client list wrapper here.
  */
 async function unwrap<T>(res: Response, fallback: string): Promise<T> {
 	const json = (await res.json().catch(() => ({}))) as { ok?: boolean; data?: T; error?: string };

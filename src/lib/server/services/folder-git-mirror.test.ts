@@ -31,10 +31,10 @@ import {
 import { syncToGitMirror } from './git-mirror-core';
 import { AccessDeniedError } from './access-control';
 import { createCollection } from './collections';
-import { config } from '$lib/server/config';
-import { decrypt } from '$lib/server/crypto';
+import { config } from '#lib/server/config.ts';
+import { decrypt } from '#lib/server/crypto.ts';
 import { seedTestTeam, useTestTransaction, makeTestActor } from '../../../tests/helpers/db';
-import { folderConnections, gitMirrorDeliveries } from '$lib/server/db/schema';
+import { folderConnections, gitMirrorDeliveries } from '#lib/server/db/schema/index.ts';
 import type { ServiceActor } from './access-control';
 
 describe('Git-mirror folder connections (Integration)', () => {
@@ -60,7 +60,7 @@ describe('Git-mirror folder connections (Integration)', () => {
 		return createGitMirrorConnection(getDb(), manager(), {
 			collectionId,
 			repoUrl,
-			token: 'ghp_supersecret_pat_value_1234567890',
+			token: 'test-pat-supersecret-value-1234567890',
 		});
 	}
 
@@ -81,10 +81,10 @@ describe('Git-mirror folder connections (Integration)', () => {
 			.where(eq(folderConnections.id, conn.id));
 		expect(row!.apiKeyId).toBeNull();
 		expect(row!.enc).toBeTruthy();
-		expect(row!.enc).not.toContain('ghp_supersecret');
+		expect(row!.enc).not.toContain('test-pat-supersecret');
 		// Decrypts back to the PAT (round-trip) with the git-mirror key.
 		const cfg = JSON.parse(decrypt(row!.enc!, config.gitMirrorEncryptionKey));
-		expect(cfg.httpsToken).toBe('ghp_supersecret_pat_value_1234567890');
+		expect(cfg.httpsToken).toBe('test-pat-supersecret-value-1234567890');
 	});
 
 	it('list exposes repoUrl but never the token', async () => {
@@ -105,7 +105,7 @@ describe('Git-mirror folder connections (Integration)', () => {
 			createGitMirrorConnection(db, noCap, {
 				collectionId,
 				repoUrl: 'https://github.com/acme/x',
-				token: 'ghp_x_1234567890123456',
+				token: 'test-pat-x-1234567890123456',
 			})
 		).rejects.toBeInstanceOf(AccessDeniedError);
 	});

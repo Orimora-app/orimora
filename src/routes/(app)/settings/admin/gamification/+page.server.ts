@@ -1,13 +1,13 @@
 import { redirect, error } from '@sveltejs/kit';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals } from '$lib/server/api-helpers';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { invalidateRuleCache } from '$lib/server/gamification/gamification-config';
+import { invalidateRuleCache } from '#lib/server/gamification/gamification-config.ts';
 import {
 	getTeamPointsExpiryDays,
 	getGamificationStats,
-} from '$lib/server/gamification/gamification-queries';
+} from '#lib/server/gamification/gamification-queries.ts';
 import {
 	getAllBadges,
 	getAllPointRules,
@@ -21,7 +21,7 @@ import {
 	deletePointRule,
 	resetUserPoints,
 	adminAwardPoints,
-} from '$lib/server/gamification/gamification-admin';
+} from '#lib/server/gamification/gamification-admin.ts';
 import { z } from 'zod';
 
 const BadgeUpsertSchema = z.object({

@@ -13,12 +13,12 @@
  * discriminated outcome the tools map to their MCP error envelopes.
  */
 import type { Server } from '@hocuspocus/server';
-import type { DbOrTx } from '$lib/server/db';
-import type { ServiceActor } from '$lib/server/services/access-control';
-import { saveDocumentContent } from '$lib/server/services/documents';
-import { findDocument } from '$lib/server/services/document-queries';
-import { hasCollabState } from '$lib/server/collaboration/collab-state';
-import { analyzeMarkdownFidelity } from '$lib/server/utils/markdown-fidelity';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import type { ServiceActor } from '#lib/server/services/access-control.ts';
+import { saveDocumentContent } from '#lib/server/services/documents.ts';
+import { findDocument } from '#lib/server/services/document-queries.ts';
+import { hasCollabState } from '#lib/server/collaboration/collab-state.ts';
+import { analyzeMarkdownFidelity } from '#lib/server/utils/markdown-fidelity.ts';
 import {
 	replaceDocumentBody,
 	appendMarkdownToBody,
@@ -27,18 +27,18 @@ import {
 	patchDocumentBody,
 	HeadingNotFoundError,
 	type DocJson,
-} from '$lib/server/collaboration/document-body-service';
+} from '#lib/server/collaboration/document-body-service.ts';
 import {
 	patchContent,
 	PatchAnchorAmbiguousError,
 	PatchAnchorNotFoundError,
 	PatchAnchorUnsafeError,
-} from '$lib/server/collaboration/document-body-patch';
+} from '#lib/server/collaboration/document-body-patch.ts';
 import {
 	markdownToTiptapJson,
 	tiptapJsonToMarkdown,
 	tiptapJsonToPlainText,
-} from '$lib/utils/markdown';
+} from '#lib/utils/markdown.ts';
 
 /** Result of a body write across either transport. */
 export type BodyWriteOutcome =

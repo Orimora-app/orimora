@@ -15,11 +15,11 @@ import {
 	documentCheckpoints,
 	users,
 	type DocumentUpdateOrigin,
-} from '$lib/server/db/schema';
-import { firstRowOrThrow, type DbOrTx } from '$lib/server/db';
-import { logger } from '$lib/server/logger';
-import { config } from '$lib/server/config';
-import { checkYjsStateSize } from '$lib/server/collaboration/yjs-state-size-guard';
+} from '#lib/server/db/schema/index.ts';
+import { firstRowOrThrow, type DbOrTx } from '#lib/server/db/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { config } from '#lib/server/config.ts';
+import { checkYjsStateSize } from '#lib/server/collaboration/yjs-state-size-guard.ts';
 import { assertDocumentReadableById, type ServiceActor } from './access-control';
 import {
 	diffTipTapJsonToLines,

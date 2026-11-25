@@ -5,7 +5,7 @@ import {
 	resetMailDeliveryStatusCache,
 	type MailDeliveryDeps,
 } from './delivery-status';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 function deps(over: Partial<MailDeliveryDeps> = {}): MailDeliveryDeps {
 	return {

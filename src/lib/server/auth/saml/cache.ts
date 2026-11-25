@@ -1,5 +1,5 @@
 import type { CacheProvider } from '@node-saml/node-saml';
-import { getRedis } from '$lib/server/redis';
+import { getRedis } from '#lib/server/redis.ts';
 
 /**
  * Redis-backed cache for node-saml's `InResponseTo` validation (E2.2).

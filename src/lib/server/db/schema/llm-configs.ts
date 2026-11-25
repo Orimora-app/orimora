@@ -41,7 +41,7 @@ export type TextProvider = (typeof TEXT_PROVIDERS)[number];
 export const IMAGE_PROVIDERS = ['openai', 'replicate'] as const satisfies readonly AiProvider[];
 /**
  * Named with `Name` suffix to avoid collision with the runtime
- * `ImageProvider` interface in `$lib/server/ai/image-types`.
+ * `ImageProvider` interface in `#lib/server/ai/image-types.ts`.
  */
 export type ImageProviderName = (typeof IMAGE_PROVIDERS)[number];
 

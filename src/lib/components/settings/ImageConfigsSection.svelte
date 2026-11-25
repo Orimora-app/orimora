@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
-	import type { LlmConfigPublic } from '$lib/server/services/llm-configs';
-	import type { ImageProviderName } from '$lib/server/db/schema/llm-configs';
+	import { refreshAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import type { LlmConfigPublic } from '#lib/server/services/llm-configs.ts';
+	import type { ImageProviderName } from '#lib/server/db/schema/llm-configs.ts';
 
 	interface Props {
 		configs: LlmConfigPublic[];
@@ -130,7 +130,7 @@
 				return;
 			}
 			resetAddForm();
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			addError = m.settings_ai_error_network();
 		} finally {
@@ -201,7 +201,7 @@
 				return;
 			}
 			actionError[id] = null;
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			actionError[id] = m.settings_ai_error_network_short();
 		} finally {
@@ -227,7 +227,7 @@
 			}
 			actionError[id] = null;
 			confirmDeleteId = null;
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			actionError[id] = m.settings_ai_error_network_short();
 		} finally {

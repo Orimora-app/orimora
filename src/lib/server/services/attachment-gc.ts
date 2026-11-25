@@ -1,10 +1,10 @@
 import { and, eq, isNotNull, inArray } from 'drizzle-orm';
-import { attachments, documents, documentHistoryImageRefs } from '$lib/server/db/schema';
-import { logger } from '$lib/server/logger';
-import { getStorage, storageKeyFromUrl } from '$lib/server/services/storage';
-import { forgetUpload } from '$lib/server/services/storage-quota';
-import { collectLocalImageSrcs } from '$lib/server/services/attachment-export';
-import type { DbOrTx as Db } from '$lib/server/db';
+import { attachments, documents, documentHistoryImageRefs } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getStorage, storageKeyFromUrl } from '#lib/server/services/storage/index.ts';
+import { forgetUpload } from '#lib/server/services/storage-quota.ts';
+import { collectLocalImageSrcs } from '#lib/server/services/attachment-export.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 
 /** Default grace before a stably-unreferenced attachment is swept: 48h. */
 const DEREFERENCE_GRACE_MS = 48 * 60 * 60 * 1000;

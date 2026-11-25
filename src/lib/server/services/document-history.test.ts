@@ -15,8 +15,11 @@ import {
 } from '../../../tests/helpers/db';
 import { createCollection } from './collections';
 import { createDocument } from './documents';
-import { getEditorSchema } from '$lib/editor-schema';
-import { applyContentToYDoc, type DocJson } from '$lib/server/collaboration/document-body-service';
+import { getEditorSchema } from '#lib/editor-schema.ts';
+import {
+	applyContentToYDoc,
+	type DocJson,
+} from '#lib/server/collaboration/document-body-service.ts';
 import {
 	appendDocumentUpdate,
 	reconstructDocumentAt,
@@ -27,8 +30,8 @@ import {
 	compactDocumentHistory,
 } from './document-history';
 import { AccessDeniedError } from './access-control';
-import { documentSnapshots, documentCheckpoints, users } from '$lib/server/db/schema';
-import { tiptapJsonToPlainText } from '$lib/utils/markdown';
+import { documentSnapshots, documentCheckpoints, users } from '#lib/server/db/schema/index.ts';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 function paragraph(text: string): DocJson {
 	return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] };

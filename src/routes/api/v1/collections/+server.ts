@@ -4,12 +4,12 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { json } from '@sveltejs/kit';
-import { requireUser, requireApiOrCapability } from '$lib/server/api-helpers';
-import { listCollections, createCollection } from '$lib/server/services/collections';
-import { bus } from '$lib/server/event-bus';
-import { hasScope } from '$lib/server/services/api-keys';
-import { loadAccessMap, filterCollections } from '$lib/server/services/api-key-access';
+
+import { requireUser, requireApiOrCapability } from '#lib/server/api-helpers.ts';
+import { listCollections, createCollection } from '#lib/server/services/collections.ts';
+import { bus } from '#lib/server/event-bus.ts';
+import { hasScope } from '#lib/server/services/api-keys.ts';
+import { loadAccessMap, filterCollections } from '#lib/server/services/api-key-access.ts';
 
 const CreateSchema = z.object({
 	name: z.string().min(1).max(255),
@@ -18,7 +18,7 @@ const CreateSchema = z.object({
 	description: z.string().optional(),
 });
 
-const restError = (message: string, status = 400) => json({ error: message }, { status });
+const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
@@ -32,7 +32,7 @@ export const GET: RequestHandler = async (event) => {
 		collections = filterCollections(accessMap, collections);
 	}
 
-	return json({ data: collections });
+	return Response.json({ data: collections });
 };
 
 export const POST: RequestHandler = async (event) => {
@@ -70,5 +70,5 @@ export const POST: RequestHandler = async (event) => {
 		},
 	});
 
-	return json({ data: collection }, { status: 201 });
+	return Response.json({ data: collection }, { status: 201 });
 };

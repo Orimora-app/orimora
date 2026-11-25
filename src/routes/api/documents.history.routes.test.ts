@@ -10,12 +10,15 @@ import * as ypm from 'y-prosemirror';
 import { GET as history } from './documents.history/+server';
 import { GET as historyDiff } from './documents.historyDiff/+server';
 import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
-import { createCollection } from '$lib/server/services/collections';
-import { createDocument } from '$lib/server/services/documents';
-import { appendDocumentUpdate } from '$lib/server/services/document-history';
-import { users } from '$lib/server/db/schema';
-import { getEditorSchema } from '$lib/editor-schema';
-import { applyContentToYDoc, type DocJson } from '$lib/server/collaboration/document-body-service';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { appendDocumentUpdate } from '#lib/server/services/document-history.ts';
+import { users } from '#lib/server/db/schema/index.ts';
+import { getEditorSchema } from '#lib/editor-schema.ts';
+import {
+	applyContentToYDoc,
+	type DocJson,
+} from '#lib/server/collaboration/document-body-service.ts';
 
 function makeEvent(
 	path: string,

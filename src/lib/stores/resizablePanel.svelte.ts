@@ -6,7 +6,7 @@
  * by the left app sidebar and the right document panel (P2) — `side` flips the
  * drag direction. Pure geometry lives in `./resizablePanel`.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { parseStoredWidth, resizeByKey, resizeWidth, type ResizeSide } from './resizablePanel';
 
 export interface ResizablePanelOptions {

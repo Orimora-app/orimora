@@ -1,6 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
-import { collections, users } from '$lib/server/db/schema';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { collections, users } from '#lib/server/db/schema/index.ts';
 import { AccessDeniedError } from './access-control';
 import { getEffectiveCollectionPermission } from './permissions';
 

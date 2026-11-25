@@ -1,19 +1,19 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, isNull } from 'drizzle-orm';
-import type { DbOrTx } from '$lib/server/db';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
 	pushEndpoints,
 	pushAutoSends,
 	pushDeliveries,
 	collections,
 	type PushDeliveryTrigger,
-} from '$lib/server/db/schema';
-import { config } from '$lib/server/config';
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { validateWebhookUrl } from '$lib/server/utils/ssrf';
-import { tiptapJsonToMarkdown } from '$lib/utils/markdown';
-import { slugify } from '$lib/utils/slug';
-import { logger } from '$lib/server/logger';
+} from '#lib/server/db/schema/index.ts';
+import { config } from '#lib/server/config.ts';
+import { encrypt, decrypt } from '#lib/server/crypto.ts';
+import { validateWebhookUrl } from '#lib/server/utils/ssrf.ts';
+import { tiptapJsonToMarkdown } from '#lib/utils/markdown.ts';
+import { slugify } from '#lib/utils/slug.ts';
+import { logger } from '#lib/server/logger.ts';
 import { assertResourceAccess, AccessDeniedError, type ServiceActor } from './access-control';
 import { findDocument } from './document-queries';
 import { signPayload, deliverWebhook } from './webhooks';
@@ -252,7 +252,7 @@ export async function sendDocumentToEndpoint(
 		throw new AccessDeniedError('NO_PERMISSION', { kind: 'document', id: endpointId });
 	}
 
-	const { queuePushDelivery } = await import('$lib/server/queues');
+	const { queuePushDelivery } = await import('#lib/server/queues/index.ts');
 	await queuePushDelivery({ endpointId, documentId, teamId: actor.teamId, trigger: 'manual' });
 
 	await auditBestEffort(db, {

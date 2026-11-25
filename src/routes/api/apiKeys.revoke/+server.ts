@@ -6,10 +6,10 @@ import {
 	ok,
 	fail,
 	capabilityUserFromLocals,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { revokeApiKey } from '$lib/server/services/api-keys';
-import { logAuditEvent } from '$lib/server/services/audit';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { revokeApiKey } from '#lib/server/services/api-keys.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const Schema = z.object({ id: z.string().uuid() });
 

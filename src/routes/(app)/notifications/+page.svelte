@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
 	import { enhance } from '$app/forms';
-	import * as m from '$lib/paraglide/messages.js';
-	import { navigateToNotification } from '$lib/utils/notification-navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import { navigateToNotification } from '#lib/utils/notification-navigation.ts';
 	import type { PageData } from './$types';
 
 	interface Props {

@@ -1,7 +1,6 @@
 import { goto } from '$app/navigation';
-import { page } from '$app/stores';
-import { get } from 'svelte/store';
-import { logger } from '$lib/logger';
+import { page } from '$app/state';
+import { logger } from '#lib/logger.ts';
 
 /**
  * Navigates to a notification's target and handles the same-route edge
@@ -11,13 +10,13 @@ import { logger } from '$lib/logger';
  * – otherwise the click behaves like a no-op.
  *
  * Accepts absolute paths (e.g. "/home#achievements") or plain hash links
- * ("#foo"). External URLs are passed through to goto().
+ * ("#foo"). Anything else is handed to the browser.
  */
 export async function navigateToNotification(url: string): Promise<void> {
 	if (!url) return;
 
 	try {
-		const currentUrl = get(page).url;
+		const currentUrl = page.url;
 		let targetPath = url;
 		let targetHash = '';
 
@@ -29,6 +28,14 @@ export async function navigateToNotification(url: string): Promise<void> {
 
 		const isSameRoute = targetPath === currentUrl.pathname;
 
+		// `goto` only navigates within the app and rejects anything else. A
+		// notification target is an internal path today; should one ever point
+		// elsewhere, hand it to the browser instead of failing silently.
+		const isInternal = url.startsWith('#') || (url.startsWith('/') && !url.startsWith('//'));
+		if (!isInternal) {
+			window.location.assign(url);
+			return;
+		}
 		await goto(url);
 
 		// SvelteKit does not scroll reliably for pure hash navigation on the

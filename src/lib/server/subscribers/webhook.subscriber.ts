@@ -1,9 +1,9 @@
-import type { Subscriber } from '$lib/server/event-bus';
-import type { WebhookEvent } from '$lib/server/db/schema';
+import type { Subscriber } from '#lib/server/event-bus.ts';
+import type { WebhookEvent } from '#lib/server/db/schema/index.ts';
 import {
 	dispatchWebhookEventSafe,
 	dispatchDebouncedDocumentUpdate,
-} from '$lib/server/services/webhooks';
+} from '#lib/server/services/webhooks.ts';
 
 /**
  * Maps AppEvent types to webhook dispatch calls.

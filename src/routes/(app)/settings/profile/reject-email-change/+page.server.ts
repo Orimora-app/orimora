@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { cancelEmailChangeByToken } from '$lib/server/services/email-change';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { cancelEmailChangeByToken } from '#lib/server/services/email-change.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 export const load: PageServerLoad = async ({ url, locals, getClientAddress }) => {
 	const token = url.searchParams.get('token');

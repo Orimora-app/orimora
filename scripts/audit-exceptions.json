@@ -1,15 +1,4 @@
 {
 	"_comment": "Advisories that `yarn audit --level moderate` reports but that were triaged as not applicable or not fixable yet. Keyed by GitHub advisory id. Every entry MUST carry a reason and an `expires` date (YYYY-MM-DD); an expired or unused entry fails the gate, so the list cannot rot. Prefer upgrading over adding an entry.",
-	"exceptions": {
-		"GHSA-3r8g-jcqq-3p5j": {
-			"module": "@sveltejs/kit",
-			"reason": "DoS in form parsing of remote functions `form`. The app defines no remote functions (no *.remote.ts, experimental.remoteFunctions off). Fixed only in kit 3.",
-			"expires": "2027-02-28"
-		},
-		"GHSA-6cf5-gc4q-fm3x": {
-			"module": "@sveltejs/kit",
-			"reason": "Collision of private `query.batch` remote functions. The app defines no remote functions. Fixed only in kit 3.",
-			"expires": "2027-02-28"
-		}
-	}
+	"exceptions": {}
 }

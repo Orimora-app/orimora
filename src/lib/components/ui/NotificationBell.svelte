@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { navigateToNotification } from '$lib/utils/notification-navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import { navigateToNotification } from '#lib/utils/notification-navigation.ts';
 
 	interface NotificationRow {
 		id: string;

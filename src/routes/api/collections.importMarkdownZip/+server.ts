@@ -5,11 +5,16 @@ import type { RequestHandler } from '@sveltejs/kit';
 export const config = {
 	bodySizeLimit: 20 * 1024 * 1024,
 };
-import { requireCapabilityUser, capabilityUserFromLocals, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { logger } from '$lib/server/logger';
-import { findCollection } from '$lib/server/services/collections';
-import { importMarkdownZipToCollection } from '$lib/server/services/collection-import-zip';
+import {
+	requireCapabilityUser,
+	capabilityUserFromLocals,
+	ok,
+	fail,
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { findCollection } from '#lib/server/services/collections.ts';
+import { importMarkdownZipToCollection } from '#lib/server/services/collection-import-zip.ts';
 import { z } from 'zod';
 
 const fieldSchema = z.object({

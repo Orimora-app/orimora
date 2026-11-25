@@ -4,26 +4,26 @@ import {
 	isGoogleOAuthConfigured,
 	isOidcOAuthConfigured,
 	isSmtpConfigured,
-} from '$lib/server/config';
-import { getMailDeliveryStatus } from '$lib/server/email/delivery-status';
-import { hasAnyUser } from '$lib/server/services/users';
+} from '#lib/server/config.ts';
+import { getMailDeliveryStatus } from '#lib/server/email/delivery-status.ts';
+import { hasAnyUser } from '#lib/server/services/users.ts';
 import {
 	FirstAccountRestrictedError,
 	getFirstAccountMode,
-} from '$lib/server/auth/account-creation';
-import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
+} from '#lib/server/auth/account-creation.ts';
+import { isSafeOAuthRedirectPath } from '#lib/server/auth/oauth-helpers.ts';
 import {
 	resolveOidcLoginProviderByEmail,
 	resolveSamlLoginProviderByEmail,
-} from '$lib/server/services/identity-providers';
-import { identityProviders } from '$lib/server/db/schema';
+} from '#lib/server/services/identity-providers.ts';
+import { identityProviders } from '#lib/server/db/schema/index.ts';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { sendMagicLink } from '$lib/server/services/auth/sendMagicLink';
-import { InfrastructureError } from '$lib/server/errors';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { recordAuthAttempt } from '$lib/server/observability/metrics';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { LOCALE_COOKIE_NAME } from '$lib/i18n-config';
+import { sendMagicLink } from '#lib/server/services/auth/sendMagicLink.ts';
+import { InfrastructureError } from '#lib/server/errors.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { recordAuthAttempt } from '#lib/server/observability/metrics.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { LOCALE_COOKIE_NAME } from '#lib/i18n-config.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {

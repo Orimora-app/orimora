@@ -11,8 +11,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { listCheckpoints } from '$lib/server/services/document-checkpoints';
+} from '#lib/server/api-helpers.ts';
+import { listCheckpoints } from '#lib/server/services/document-checkpoints.ts';
 
 const querySchema = z.object({ id: z.string().uuid() });
 

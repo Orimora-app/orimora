@@ -1,12 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	getAllBadges,
 	upsertBadge,
 	deleteBadge,
-} from '$lib/server/gamification/gamification-admin';
+} from '#lib/server/gamification/gamification-admin.ts';
 
 const BadgeSchema = z.object({
 	id: z

@@ -7,7 +7,7 @@
 import {
 	DOCUMENT_IS_COLLABORATIVE,
 	DOCUMENT_IS_COLLABORATIVE_MESSAGE,
-} from '$lib/server/collaboration/collab-state';
+} from '#lib/server/collaboration/collab-state.ts';
 import type { BodyWriteOutcome } from './body-service';
 
 export function jsonText(data: unknown): { type: 'text'; text: string } {

@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireUser, ok, fail } from '$lib/server/api-helpers';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { importCollectionFromZip } from '$lib/server/services/collection-zip';
+import { requireUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { importCollectionFromZip } from '#lib/server/services/collection-zip.ts';
 
 export const config = { bodySizeLimit: 32 * 1024 * 1024 }; // 32 MB
 

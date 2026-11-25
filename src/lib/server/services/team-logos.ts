@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
-import { sanitizeSvg } from '$lib/server/utils/svg-sanitize';
-import type { DbOrTx as Db } from '$lib/server/db';
-import { teams } from '$lib/server/db/schema';
-import { teamRepository } from '$lib/server/repositories/teamRepository';
+import { sanitizeSvg } from '#lib/server/utils/svg-sanitize.ts';
+import type { DbOrTx as Db } from '#lib/server/db/index.ts';
+import { teams } from '#lib/server/db/schema/index.ts';
+import { teamRepository } from '#lib/server/repositories/teamRepository.ts';
 import { getStorage } from './storage';
 import { getTeamPreferences } from './teams';
 import { validateImageUpload, ImageUploadError } from './image-upload';

@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { POST } from './+server';
-import { createDocument } from '$lib/server/services/documents';
-import { createCollection } from '$lib/server/services/collections';
-import { setMcpEnabled } from '$lib/server/services/teams';
-import { users } from '$lib/server/db/schema';
+import { createDocument } from '#lib/server/services/documents.ts';
+import { createCollection } from '#lib/server/services/collections.ts';
+import { setMcpEnabled } from '#lib/server/services/teams.ts';
+import { users } from '#lib/server/db/schema/index.ts';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../../tests/helpers/db';
 
 interface Caller {

@@ -168,7 +168,7 @@ as empty', { error: err })` + `getErrorTracker().captureMessage(...)` auf `warni
 - [ ] `rg "from\(documents\)" src` → jeder Treffer entweder mit `deletedAt`/`includeDeleted`
       **oder** in der by-design-Liste oben dokumentiert (kein neuer ungefilterter Reader).
 - [ ] Webhook-/Backup-`catch` rufen den Error-Tracker; **kein PII** im Context (Diff-Review).
-- [ ] `yarn test` grün; Coverage `$lib/server/` **nicht gesunken** (≥80 %).
+- [ ] `yarn test` grün; Coverage `#lib/server/` **nicht gesunken** (≥80 %).
 - [ ] `oxlint`/`prettier`/`svelte-check` grün (Gate 1).
 - [ ] Ein PR pro logischer Einheit (P0-1/2 Backlinks · P0-3 Hocuspocus · P0-4/5 Notify+Template
       · P0-6/7 Infra-Eskalation), Conventional-Commit `fix:` mit ID im Body.
@@ -314,7 +314,7 @@ höherer Schwelle · `.env.example` kommentiert.
 - [ ] **Fail-closed & Eskalation:** Infra-Fehler → `getErrorTracker()`, nicht nur `logger`.
 - [ ] **Kein PII/Secret** im Log-/Tracker-Context (IDs/Hashes statt Klartext — M-7).
 - [ ] **Enumeration-Schutz** bei Auth-Pfaden gewahrt (kein „existiert/existiert nicht"-Signal).
-- [ ] **Failing-Test-First** bei Bugfix; Coverage `$lib/server/` ≥80 % nicht gesunken.
+- [ ] **Failing-Test-First** bei Bugfix; Coverage `#lib/server/` ≥80 % nicht gesunken.
 - [ ] **Kein `db.*` im Route-Handler** (ab Phase 3 für migrierte Pfade Gate-geprüft).
 
 ---

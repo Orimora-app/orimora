@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('$lib/utils/markdown', () => ({
+vi.mock('#lib/utils/markdown.ts', () => ({
 	tiptapJsonToMarkdown: (json: object) => {
 		const j = json as { type?: string; content?: unknown[] };
 		if (j?.type === 'doc' && (!j.content || j.content.length === 0)) return '';

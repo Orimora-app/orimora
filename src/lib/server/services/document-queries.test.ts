@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { useTestTransaction, seedTestTeam, takeFirst } from '../../../tests/helpers/db';
-import { collections, documents } from '$lib/server/db/schema';
+import { collections, documents } from '#lib/server/db/schema/index.ts';
 import { listDocuments, countDocuments } from './document-queries';
 
 const SUFFIX = `docq-${Date.now()}`;

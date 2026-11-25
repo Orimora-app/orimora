@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { invalidate } from '$app/navigation';
-	import { toast } from '$lib/stores/toast.svelte';
-	import { TAG_COLOR_PRESETS } from '$lib/utils/tag-presets';
-	import * as m from '$lib/paraglide/messages.js';
+	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { TAG_COLOR_PRESETS } from '#lib/utils/tag-presets.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		documentId: string;

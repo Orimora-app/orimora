@@ -1,11 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, parseBody, ok, fail } from '$lib/server/api-helpers';
+import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import {
 	subscribe,
 	unsubscribe,
 	isSubscribed,
 	subscribeSchema,
-} from '$lib/server/services/subscriptions';
+} from '#lib/server/services/subscriptions.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user } = requireAuth(event);

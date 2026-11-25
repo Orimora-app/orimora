@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { searchDocuments, type SearchOptions } from '$lib/server/services/search';
-import { requirePageUser } from '$lib/server/api-helpers';
-import { collections, tags } from '$lib/server/db/schema';
+import { searchDocuments, type SearchOptions } from '#lib/server/services/search.ts';
+import { requirePageUser } from '#lib/server/api-helpers.ts';
+import { collections, tags } from '#lib/server/db/schema/index.ts';
 import { eq, asc, and, isNull } from 'drizzle-orm';
 
 export const load: PageServerLoad = async ({ url, locals }) => {

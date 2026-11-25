@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/auth/account-creation', () => ({ getFirstAccountMode: vi.fn() }));
+vi.mock('#lib/server/auth/account-creation.ts', () => ({ getFirstAccountMode: vi.fn() }));
 
 import { reportFirstAccountAtStartup } from './firstAccountNotice';
-import { getFirstAccountMode } from '$lib/server/auth/account-creation';
-import { logger } from '$lib/server/logger';
+import { getFirstAccountMode } from '#lib/server/auth/account-creation.ts';
+import { logger } from '#lib/server/logger.ts';
 
 const db = {} as Parameters<typeof reportFirstAccountAtStartup>[0];
 

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from './$types';
-import { config } from '$lib/server/config';
-import { renderMetrics } from '$lib/server/observability/metrics';
+import { config } from '#lib/server/config.ts';
+import { renderMetrics } from '#lib/server/observability/metrics.ts';
 
 /** Constant-time bearer-token comparison (mirrors the cron endpoint). */
 function tokenMatches(provided: string, expected: string): boolean {

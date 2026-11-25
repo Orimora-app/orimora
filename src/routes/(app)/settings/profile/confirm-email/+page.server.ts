@@ -1,10 +1,10 @@
 import type { PageServerLoad } from './$types';
-import { confirmEmailChange } from '$lib/server/services/email-change';
-import { renderEmailChangedNotificationEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
-import { config } from '$lib/server/config';
-import { logger } from '$lib/server/logger';
-import { logAuditEvent } from '$lib/server/services/audit';
+import { confirmEmailChange } from '#lib/server/services/email-change.ts';
+import { renderEmailChangedNotificationEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
+import { config } from '#lib/server/config.ts';
+import { logger } from '#lib/server/logger.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 export const load: PageServerLoad = async ({ url, locals, getClientAddress }) => {
 	const token = url.searchParams.get('token');

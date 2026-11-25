@@ -1,4 +1,4 @@
-import type { badges } from '$lib/server/db/schema';
+import type { badges } from '#lib/server/db/schema/index.ts';
 import { GAMIFICATION_ACTIONS as GA } from './actions';
 
 /**
@@ -281,7 +281,7 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 
 // ─── Default point rules (seeded to point_rules table) ──────────────────────
 
-import type { pointRules } from '$lib/server/db/schema';
+import type { pointRules } from '#lib/server/db/schema/index.ts';
 
 export type PointRuleSeed = typeof pointRules.$inferInsert;
 

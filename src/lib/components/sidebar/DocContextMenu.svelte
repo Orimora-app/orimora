@@ -9,7 +9,7 @@
 	 */
 	import { ContextMenu } from 'bits-ui';
 	import type { Snippet } from 'svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { buildDocumentMenuItems, type DocumentMenuActions } from './buildDocumentMenuItems';
 	import MenuIcon from './MenuIcon.svelte';
 

@@ -18,18 +18,19 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createWebhook, loadWebhookSecretById } from './webhooks';
-import { webhooks } from '$lib/server/db/schema';
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
+import { webhooks } from '#lib/server/db/schema/index.ts';
+import { encrypt, decrypt } from '#lib/server/crypto.ts';
+import { config } from '#lib/server/config.ts';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 
-vi.mock('$lib/server/queues', () => ({
+vi.mock('#lib/server/queues/index.ts', () => ({
 	queueWebhookDelivery: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('$lib/server/utils/ssrf', async () => {
-	const actual =
-		await vi.importActual<typeof import('$lib/server/utils/ssrf')>('$lib/server/utils/ssrf');
+vi.mock('#lib/server/utils/ssrf.ts', async () => {
+	const actual = await vi.importActual<typeof import('#lib/server/utils/ssrf.ts')>(
+		'#lib/server/utils/ssrf.ts'
+	);
 	return {
 		...actual,
 		validateWebhookUrl: vi.fn().mockResolvedValue(undefined),
@@ -98,7 +99,7 @@ describe('F-05-009 — webhook secret encryption at rest', () => {
 		const db = getDb();
 
 		// Simulate a pre-migration row: plain secret, no ciphertext.
-		const legacySecret = 'legacy-plain-secret-1234567890ab';
+		const legacySecret = 'test-legacy-plain-secret-1234567890ab';
 		const legacy = takeFirst(
 			await db
 				.insert(webhooks)

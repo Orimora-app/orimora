@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { unarchiveDocument } from '$lib/server/services/documents';
+} from '#lib/server/api-helpers.ts';
+import { unarchiveDocument } from '#lib/server/services/documents.ts';
 
 const Schema = z.object({ id: z.string().uuid() });
 

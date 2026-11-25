@@ -1,13 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok, fail } from '$lib/server/api-helpers';
-import { generatePasskeyAuthenticationOptions } from '$lib/server/services/webauthn';
+import { requireAuth, ok, fail } from '#lib/server/api-helpers.ts';
+import { generatePasskeyAuthenticationOptions } from '#lib/server/services/webauthn.ts';
 import {
 	setChallenge,
 	WebAuthnStoreUnavailable,
-} from '$lib/server/services/webauthn-challenge-store';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logger } from '$lib/server/logger';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+} from '#lib/server/services/webauthn-challenge-store.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 
 /**
  * Step-up via passkey (E2.6) — issue a WebAuthn assertion challenge scoped to

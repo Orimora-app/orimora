@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireAuth, ok, parseQuery } from '$lib/server/api-helpers';
-import { listNotifications, countUnread } from '$lib/server/services/notifications';
+import { requireAuth, ok, parseQuery } from '#lib/server/api-helpers.ts';
+import { listNotifications, countUnread } from '#lib/server/services/notifications.ts';
 import { z } from 'zod';
 
 const querySchema = z.object({

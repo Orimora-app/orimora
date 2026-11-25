@@ -13,7 +13,7 @@
  */
 
 import type { Editor } from '@tiptap/core';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 type AspectRatio = '1:1' | '16:9' | '9:16';
 type Quality = 'standard' | 'high';

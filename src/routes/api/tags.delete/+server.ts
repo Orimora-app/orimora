@@ -6,10 +6,10 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
-import { deleteTag } from '$lib/server/services/tags';
-import { DeleteTagSchema } from '$lib/server/schemas/tags';
+} from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { deleteTag } from '#lib/server/services/tags.ts';
+import { DeleteTagSchema } from '#lib/server/schemas/tags.ts';
 
 /**
  * Closes F-03-028 (P0) AND its dependent F-03-028b (P2):

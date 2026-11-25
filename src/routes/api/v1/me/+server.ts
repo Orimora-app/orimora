@@ -31,10 +31,10 @@
  * session → use the pre-loaded set; API-key path → load on demand.
  */
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
-import { requireUser } from '$lib/server/api-helpers';
-import { loadUserCapabilities } from '$lib/server/services/capabilities';
-import type { Capability } from '$lib/server/policies/capabilities';
+
+import { requireUser } from '#lib/server/api-helpers.ts';
+import { loadUserCapabilities } from '#lib/server/services/capabilities.ts';
+import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
@@ -45,7 +45,7 @@ export const GET: RequestHandler = async (event) => {
 			? user.capabilities
 			: await loadUserCapabilities(event.locals.db, user.id, user.teamId);
 
-	return json({
+	return Response.json({
 		data: {
 			id: user.id,
 			name: user.name,

@@ -1,27 +1,27 @@
 import type { RequestHandler } from './$types';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, ok, fail } from '$lib/server/api-helpers';
-import { can } from '$lib/server/policies';
+import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { can } from '#lib/server/policies/index.ts';
 import {
 	getImageConfigForUse,
 	getDefaultImageConfig,
 	getFirstOpenAIConfig,
-} from '$lib/server/services/llm-configs';
-import { OpenAIImageProvider } from '$lib/server/ai/image-openai';
-import { ReplicateImageProvider } from '$lib/server/ai/image-replicate';
-import type { ImageProvider, ImageAspectRatio, ImageQuality } from '$lib/server/ai/image-types';
-import { logger } from '$lib/server/logger';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { logAuditEvent } from '$lib/server/services/audit';
-import { createAttachmentRecord } from '$lib/server/services/attachments';
-import { documents } from '$lib/server/db/schema';
+} from '#lib/server/services/llm-configs.ts';
+import { OpenAIImageProvider } from '#lib/server/ai/image-openai.ts';
+import { ReplicateImageProvider } from '#lib/server/ai/image-replicate.ts';
+import type { ImageProvider, ImageAspectRatio, ImageQuality } from '#lib/server/ai/image-types.ts';
+import { logger } from '#lib/server/logger.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { createAttachmentRecord } from '#lib/server/services/attachments.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
 import { writeFile, mkdir, unlink } from 'fs/promises';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
-import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
-import { SsrfError } from '$lib/server/utils/ssrf';
+import { safeOutboundFetch } from '#lib/server/utils/safe-outbound-fetch.ts';
+import { SsrfError } from '#lib/server/utils/ssrf.ts';
 
 /**
  * 30 images per hour per user — generation is expensive but heavy users
@@ -78,12 +78,15 @@ export const POST: RequestHandler = async (event) => {
 	if (!allowed) {
 		// Use a stable code so the client can render a localised message
 		// without scraping the english error string.
-		throw error(429, {
-			message: `Image rate limit exceeded. Max ${IMAGE_RATE_LIMIT_MAX} images per hour.`,
-			code: 'image_rate_limit',
-			max: IMAGE_RATE_LIMIT_MAX,
-			windowSeconds: IMAGE_RATE_LIMIT_WINDOW_SEC,
-		} as App.Error);
+		throw error(
+			429,
+			`Image rate limit exceeded. Max ${IMAGE_RATE_LIMIT_MAX} images per hour.`,
+			{
+				code: 'image_rate_limit',
+				max: IMAGE_RATE_LIMIT_MAX,
+				windowSeconds: IMAGE_RATE_LIMIT_WINDOW_SEC,
+			} as App.Error
+		);
 	}
 
 	// ── Parse & validate body ─────────────────────────────────────────────────

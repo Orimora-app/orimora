@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createBus, type AppEvent, type Subscriber } from './event-bus';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 // Minimal DB stub — EventBus only passes db through to subscribers
 const db = {} as Parameters<Subscriber>[0]['db'];

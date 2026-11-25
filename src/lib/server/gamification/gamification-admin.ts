@@ -6,10 +6,17 @@
  * config caches. Depends on gamification-config for invalidation.
  */
 import { eq, and, sum, desc } from 'drizzle-orm';
-import { pointEvents, userBadges, badges, pointRules, teams, users } from '$lib/server/db/schema';
-import { firstRowOrThrow, type DbOrTx as Db } from '$lib/server/db';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { teamRepository } from '$lib/server/repositories/teamRepository';
+import {
+	pointEvents,
+	userBadges,
+	badges,
+	pointRules,
+	teams,
+	users,
+} from '#lib/server/db/schema/index.ts';
+import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { teamRepository } from '#lib/server/repositories/teamRepository.ts';
 import { invalidateTeamConfigCache, getTeamConfig, pointsExpiryWhere } from './gamification-config';
 
 /**

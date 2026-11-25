@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { groups } from '$lib/server/db/schema';
+import { groups } from '#lib/server/db/schema/index.ts';
 import { POST as usersPost } from './Users/+server';
 import { GET as userGet, PATCH as userPatch, DELETE as userDelete } from './Users/[id]/+server';
 import { POST as groupsPost } from './Groups/+server';

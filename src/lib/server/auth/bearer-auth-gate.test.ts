@@ -13,10 +13,10 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import { createApiKey } from '$lib/server/services/api-keys';
-import { createScimToken } from '$lib/server/services/scim-tokens';
-import { userRepository } from '$lib/server/repositories/userRepository';
-import { peekRateLimit } from '$lib/server/rate-limit';
+import { createApiKey } from '#lib/server/services/api-keys.ts';
+import { createScimToken } from '#lib/server/services/scim-tokens.ts';
+import { userRepository } from '#lib/server/repositories/userRepository.ts';
+import { peekRateLimit } from '#lib/server/rate-limit.ts';
 import { resolveApiKeyAuth, resolveScimTokenAuth, BEARER_FAIL_LIMIT } from './bearer-auth-gate';
 
 let ipCounter = 0;

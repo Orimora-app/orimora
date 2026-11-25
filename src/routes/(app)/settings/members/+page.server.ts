@@ -1,29 +1,29 @@
-import { listTeamUserIdsWithSignInLink } from '$lib/server/services/sign-in-identities';
+import { listTeamUserIdsWithSignInLink } from '#lib/server/services/sign-in-identities.ts';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { listTeamUsers } from '$lib/server/services/users';
-import { listTeamUserIdsWithMfa } from '$lib/server/services/mfa';
+import { listTeamUsers } from '#lib/server/services/users.ts';
+import { listTeamUserIdsWithMfa } from '#lib/server/services/mfa.ts';
 import {
 	createInvitation,
 	buildInviteUrl,
 	listPendingInvitations,
 	revokeInvitation,
-} from '$lib/server/services/invitations';
-import { renderInviteEmail } from '$lib/server/email';
-import { queueEmail } from '$lib/server/queues';
+} from '#lib/server/services/invitations.ts';
+import { renderInviteEmail } from '#lib/server/email/index.ts';
+import { queueEmail } from '#lib/server/queues/index.ts';
 import { z } from 'zod';
 import { and, eq, gt } from 'drizzle-orm';
-import { invitations, groupMemberships, groups } from '$lib/server/db/schema';
-import { getTeamEmailBranding } from '$lib/server/services/teams';
-import { can } from '$lib/server/policies';
-import { capabilityUserFromLocals, mapAppError } from '$lib/server/api-helpers';
-import { getErrorTracker } from '$lib/server/observability/error-tracker';
+import { invitations, groupMemberships, groups } from '#lib/server/db/schema/index.ts';
+import { getTeamEmailBranding } from '#lib/server/services/teams.ts';
+import { can } from '#lib/server/policies/index.ts';
+import { capabilityUserFromLocals, mapAppError } from '#lib/server/api-helpers.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import {
 	listGroups,
 	updateUserSystemGroup,
 	LEGACY_ROLE_TO_SYSTEM_GROUP,
-} from '$lib/server/services/groups';
-import { getTeamOwnerId } from '$lib/server/services/member-protection';
+} from '#lib/server/services/groups.ts';
+import { getTeamOwnerId } from '#lib/server/services/member-protection.ts';
 
 const InviteSchema = z.object({
 	email: z.string().email('Invalid email'),

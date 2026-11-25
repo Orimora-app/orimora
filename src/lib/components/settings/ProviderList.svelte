@@ -5,7 +5,7 @@
 	 * page's actions.
 	 */
 	import { enhance } from '$app/forms';
-	import { m } from '$lib/paraglide/messages.js';
+	import { m } from '#lib/paraglide/messages.js';
 	import ProviderEditForm, { type EditableProvider } from './ProviderEditForm.svelte';
 
 	interface Props {

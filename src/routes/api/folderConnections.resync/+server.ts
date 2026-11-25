@@ -7,8 +7,8 @@ import {
 	fail,
 	toServiceActor,
 	mapAppError,
-} from '$lib/server/api-helpers';
-import { requestGitMirrorResync } from '$lib/server/services/folder-git-mirror';
+} from '#lib/server/api-helpers.ts';
+import { requestGitMirrorResync } from '#lib/server/services/folder-git-mirror.ts';
 
 /**
  * POST /api/folderConnections.resync — trigger an immediate full git-mirror sync

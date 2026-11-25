@@ -1,7 +1,11 @@
 import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
-import { listLlmConfigs, listImageConfigs } from '$lib/server/services/llm-configs';
-import { AI_PROVIDERS, TEXT_PROVIDERS, IMAGE_PROVIDERS } from '$lib/server/db/schema/llm-configs';
+import { listLlmConfigs, listImageConfigs } from '#lib/server/services/llm-configs.ts';
+import {
+	AI_PROVIDERS,
+	TEXT_PROVIDERS,
+	IMAGE_PROVIDERS,
+} from '#lib/server/db/schema/llm-configs.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const { user, db } = locals;
