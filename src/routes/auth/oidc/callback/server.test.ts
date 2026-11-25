@@ -68,9 +68,15 @@ import {
 describe('/auth/oidc/callback', () => {
 	const { getDb } = useTestTransaction();
 
+	// The transaction spans the whole file and a subject stays linked to its
+	// account, so every test signs in as its own subject.
+	let subject = '';
+	let sequence = 0;
 	beforeEach(() => {
 		userinfo.fetch.mockReset();
 		provider.idToken = null;
+		sequence += 1;
+		subject = `subject-${sequence}`;
 	});
 
 	function claims(email: string, overrides: Record<string, unknown> = {}) {
@@ -79,7 +85,7 @@ describe('/auth/oidc/callback', () => {
 			aud: CLIENT,
 			nonce: NONCE,
 			exp: Math.floor(Date.now() / 1000) + 300,
-			sub: 'subject-1',
+			sub: subject,
 			email,
 			...overrides,
 		};
@@ -150,11 +156,41 @@ describe('/auth/oidc/callback', () => {
 		expect(await sessionCount(user.id)).toBe(0);
 	});
 
+	it('should open the linked account when the provider later reports another address', async () => {
+		const { user: alice } = await seedTestTeam(`oidc-link-a-${Date.now()}`, getDb());
+		const { user: bob } = await seedTestTeam(`oidc-link-b-${Date.now()}`, getDb());
+		provider.idToken = makeIdToken(claims(alice.email));
+		expect(await callback()).toBe('/home');
+
+		provider.idToken = makeIdToken(claims(bob.email));
+		expect(await callback()).toBe('/home');
+
+		expect(await sessionCount(alice.id)).toBe(1);
+		expect(await sessionCount(bob.id)).toBe(0);
+	});
+
+	it('should refuse a new subject that claims the address of a linked account', async () => {
+		const { user } = await seedTestTeam(`oidc-mismatch-${Date.now()}`, getDb());
+		provider.idToken = makeIdToken(claims(user.email));
+		expect(await callback()).toBe('/home');
+
+		provider.idToken = makeIdToken(claims(user.email, { sub: `${subject}-reassigned` }));
+		expect(await callback()).toBe('/login?error=identity_mismatch');
+	});
+
+	it('should refuse an address the provider marks as unverified', async () => {
+		const { user } = await seedTestTeam(`oidc-unverified-${Date.now()}`, getDb());
+		provider.idToken = makeIdToken(claims(user.email, { email_verified: false }));
+
+		expect(await callback()).toBe('/login?error=oauth_email_unverified');
+		expect(await sessionCount(user.id)).toBe(0);
+	});
+
 	it('should refuse an address that userinfo reports for another subject', async () => {
 		const { user } = await seedTestTeam(`oidc-ui-${Date.now()}`, getDb());
 		provider.idToken = makeIdToken(claims(user.email, { email: undefined }));
 		userinfo.fetch.mockResolvedValue({
-			response: new Response(JSON.stringify({ sub: 'subject-2', email: user.email })),
+			response: new Response(JSON.stringify({ sub: 'someone-else', email: user.email })),
 		});
 
 		expect(await callback()).toBe('/login?error=oauth_failed');
@@ -165,7 +201,7 @@ describe('/auth/oidc/callback', () => {
 		const { user } = await seedTestTeam(`oidc-ui-ok-${Date.now()}`, getDb());
 		provider.idToken = makeIdToken(claims(user.email, { email: undefined }));
 		userinfo.fetch.mockResolvedValue({
-			response: new Response(JSON.stringify({ sub: 'subject-1', email: user.email })),
+			response: new Response(JSON.stringify({ sub: subject, email: user.email })),
 		});
 
 		expect(await callback()).toBe('/home');

@@ -91,7 +91,13 @@
 					? m.registration_disabled_message()
 					: data.oauthErrorCode === 'first_account_restricted'
 						? m.login_first_account_restricted()
-						: data.oauthErrorMessage}
+						: data.oauthErrorCode === 'oauth_email_unverified'
+							? m.login_error_email_unverified()
+							: data.oauthErrorCode === 'identity_mismatch'
+								? m.login_error_identity_mismatch()
+								: data.oauthErrorCode === 'account_team_mismatch'
+									? m.login_error_account_team_mismatch()
+									: data.oauthErrorMessage}
 			</div>
 		{/if}
 

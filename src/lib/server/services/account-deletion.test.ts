@@ -37,6 +37,8 @@ import {
 	cancelAccountDeletion,
 } from './account-deletion';
 import { deleteUserAccount } from './users';
+import { userIdentityRepository } from '../repositories/userIdentityRepository';
+import { userIdentities } from '../db/schema';
 import { createApiKey, validateApiKey } from './api-keys';
 import { sessions, users } from '$lib/server/db/schema';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
@@ -384,12 +386,24 @@ describe('account-deletion service (F-03-006)', () => {
 			);
 			const key = await createApiKey(db, u.id, teamId, 'Erase Key');
 			expect(await validateApiKey(db, key.token)).not.toBeNull();
+			await userIdentityRepository.link(db, {
+				userId: u.id,
+				issuerKey: `test:erasure-${u.id}`,
+				subject: 'provider-subject',
+				emailAtLink: u.email,
+			});
 
 			const ok = await deleteUserAccount(db, u.id, teamId);
 			expect(ok).toBe(true);
 
 			// Credentials revoked.
 			expect(await validateApiKey(db, key.token)).toBeNull();
+
+			// The link to the external identity is gone: it holds the old address,
+			// and it would let the provider's account back into the anonymised row.
+			expect(
+				await db.select().from(userIdentities).where(eq(userIdentities.userId, u.id))
+			).toEqual([]);
 
 			// PII columns nulled, row anonymised and detached from the team.
 			const [after] = await db.select().from(users).where(eq(users.id, u.id));

@@ -22,7 +22,7 @@ import {
 import { findOrCreateUser } from './magic-link';
 import { config } from '$lib/server/config';
 import { userRepository } from '$lib/server/repositories/userRepository';
-import { provisionSsoUser } from '$lib/server/services/auth/provisionSsoUser';
+import { resolveExternalLogin } from '$lib/server/services/auth/external-login';
 import { sendMagicLink } from '$lib/server/services/auth/sendMagicLink';
 import { acceptInvitation, createInvitation } from '$lib/server/services/invitations';
 import { provisionUser } from '$lib/server/scim/users';
@@ -37,6 +37,16 @@ const original = {
 
 let counter = 0;
 const freshEmail = (label: string) => `${label}-${Date.now()}-${++counter}@first.example.com`;
+
+/** A first sign-in through an instance-wide provider that vouches for the address. */
+function externalLogin(db: Parameters<typeof resolveExternalLogin>[0], email: string) {
+	return resolveExternalLogin(db, {
+		issuerKey: `test:${email}`,
+		identity: { subject: `sub:${email}`, email, emailVerified: true },
+		emailTrusted: true,
+		teamId: null,
+	});
+}
 
 describe('isFirstAccountAllowed (pure rule)', () => {
 	it('lets only an operator-issued link through when no address is named', () => {
@@ -127,10 +137,10 @@ describe('first-account rule on every path that creates a user', () => {
 			expect(await exists(email)).toBe(true);
 		});
 
-		it('refuses OIDC and SAML provisioning (provisionSsoUser)', async () => {
+		it('refuses external sign-in (resolveExternalLogin)', async () => {
 			const email = freshEmail('sso');
 
-			await expect(provisionSsoUser(getDb(), { email, teamId: null })).rejects.toBeInstanceOf(
+			await expect(externalLogin(getDb(), email)).rejects.toBeInstanceOf(
 				FirstAccountRestrictedError
 			);
 			expect(await exists(email)).toBe(false);
@@ -225,7 +235,7 @@ describe('first-account rule on every path that creates a user', () => {
 			const scim = freshEmail('scim');
 			const invite = await createInvitation(db, team.id, user.id, invited);
 
-			await expect(provisionSsoUser(db, { email: sso, teamId: null })).rejects.toBeInstanceOf(
+			await expect(externalLogin(db, sso)).rejects.toBeInstanceOf(
 				FirstAccountRestrictedError
 			);
 			await expect(acceptInvitation(db, invite.token)).rejects.toBeInstanceOf(

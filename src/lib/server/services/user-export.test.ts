@@ -1,3 +1,4 @@
+import { userIdentityRepository } from '../repositories/userIdentityRepository';
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
@@ -89,6 +90,26 @@ describe('user-export service (E1.5)', () => {
 		}
 		const docs = JSON.parse(await zip.file('documents.json')!.async('string'));
 		expect(docs).toHaveLength(1);
+	});
+
+	it('should include the links to external sign-in providers', async () => {
+		const { db, user } = await seedUserWithContent('identities');
+		await userIdentityRepository.link(db, {
+			userId: user.id,
+			issuerKey: `test:export-${user.id}`,
+			subject: 'provider-subject',
+			emailAtLink: user.email,
+		});
+
+		const zip = await JSZip.loadAsync(await buildUserExportZip(db, user.id));
+		const identities = JSON.parse(await zip.file('sign_in_identities.json')!.async('string'));
+
+		expect(identities).toHaveLength(1);
+		expect(identities[0]).toMatchObject({
+			provider: `test:export-${user.id}`,
+			subject: 'provider-subject',
+			emailAtLink: user.email,
+		});
 	});
 
 	it('includes the user’s history contributions + checkpoints, not other users’ (T-C-9)', async () => {

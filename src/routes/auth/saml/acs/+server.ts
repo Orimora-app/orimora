@@ -4,9 +4,11 @@ import {
 	registrationErrorCode,
 } from '$lib/server/auth/account-creation';
 import {
-	provisionSsoUser,
 	CrossTenantAccountError,
-} from '$lib/server/services/auth/provisionSsoUser';
+	ExternalLoginError,
+	issuerKeys,
+	resolveExternalLogin,
+} from '$lib/server/services/auth/external-login';
 import {
 	completeLogin,
 	mfaChallengePath,
@@ -64,6 +66,7 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 	const samlConfig = provider.config as SamlProviderConfig;
 
 	let email: string;
+	let subject: string;
 	let name: string | undefined;
 	// A3-L-1: SSO is only MFA-satisfied if the IdP's assertion says so.
 	let samlAuthMethod: 'sso' | 'sso_no_mfa' = 'sso_no_mfa';
@@ -80,6 +83,10 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 			throw redirect(303, '/login?error=oauth_email');
 		}
 		email = resolved;
+		// The NameID is the provider's handle for the account. With the
+		// `emailAddress` format it is the address itself; `persistent` makes it a
+		// stable id that survives a change of address.
+		subject = profile.nameID || resolved;
 		name = extractSamlName(profile);
 		const classRef = extractSamlAuthnContextClassRef(profile.getAssertionXml?.());
 		if (samlAuthnContextIndicatesMfa(classRef)) samlAuthMethod = 'sso';
@@ -108,12 +115,13 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 
 	let outcome: LoginOutcome;
 	try {
-		// JIT provisioning + A3-H-1 cross-tenant guard live in provisionSsoUser,
-		// shared with the OIDC callback so the two cannot drift apart. SAML is
-		// always per-team, so teamId is never null here.
-		const user = await provisionSsoUser(locals.db, {
-			email,
-			displayName: name,
+		// Account resolution, JIT binding and the A3-H-1 cross-team guard live in
+		// resolveExternalLogin, shared with OIDC and Google. SAML is always
+		// per-team, and its signed assertion vouches for the address.
+		const user = await resolveExternalLogin(locals.db, {
+			issuerKey: issuerKeys.teamProvider(ctx.providerId),
+			identity: { subject, email, emailVerified: null, name },
+			emailTrusted: true,
 			teamId: provider.teamId,
 		});
 
@@ -126,6 +134,9 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		// A3-H-1: email resolves to a different team — refuse to mint a session.
 		if (err instanceof CrossTenantAccountError) {
 			throw redirect(303, '/login?error=account_team_mismatch');
+		}
+		if (err instanceof ExternalLoginError) {
+			throw redirect(303, `/login?error=${err.code}`);
 		}
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, `/login?error=${registrationErrorCode(err)}`);

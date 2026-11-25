@@ -1,7 +1,12 @@
 import { Google, OAuth2RequestError } from 'arctic';
 import { redirect, type RequestHandler } from '@sveltejs/kit';
 import { config, isGoogleOAuthConfigured } from '$lib/server/config';
-import { findOrCreateUser } from '$lib/server/auth/magic-link';
+import {
+	emailTrust,
+	ExternalLoginError,
+	issuerKeys,
+	resolveExternalLogin,
+} from '$lib/server/services/auth/external-login';
 import {
 	RegistrationDisabledError,
 	registrationErrorCode,
@@ -95,20 +100,21 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		logger.warn('Google sign-in refused: ID token rejected', { reason: err.reason });
 		throw redirect(303, '/login?error=oauth_failed');
 	}
-	if (!identity.email) {
-		logger.warn('Google OAuth: could not resolve email');
-		throw redirect(303, '/login?error=oauth_email');
-	}
-
 	let outcome: LoginOutcome;
 	try {
-		const user = await findOrCreateUser(locals.db, identity.email, {
-			displayName: identity.name,
+		const user = await resolveExternalLogin(locals.db, {
+			issuerKey: issuerKeys.google(),
+			identity,
+			emailTrusted: emailTrust.google(identity),
+			teamId: null,
 		});
 		// A3-M-3: global social login is NOT MFA-exempt (no guaranteed IdP MFA).
 		outcome = await completeLogin(locals.db, cookies, user, 'oauth_social');
 		logger.info('User signed in via Google OAuth', { userId: user.id });
 	} catch (err) {
+		if (err instanceof ExternalLoginError) {
+			throw redirect(303, `/login?error=${err.code}`);
+		}
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, `/login?error=${registrationErrorCode(err)}`);
 		}

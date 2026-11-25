@@ -20,6 +20,7 @@ import { terminateUserCollabConnections } from '$lib/server/collaboration/connec
 import { countTeamAdmins } from './groups';
 import { assertNotProtectedOwner } from './member-protection';
 import { userRepository } from '../repositories/userRepository';
+import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
 import { preferencesPatchSchema } from './user-preferences-schema';
 
 export { preferencesPatchSchema };
@@ -418,6 +419,7 @@ export async function deleteUserAccount(db: Db, userId: string, teamId: string) 
 		await tx.delete(mfaBackupCodes).where(eq(mfaBackupCodes.userId, userId));
 		await tx.delete(mfaTotp).where(eq(mfaTotp.userId, userId));
 		await tx.delete(webauthnCredentials).where(eq(webauthnCredentials.userId, userId));
+		await userIdentityRepository.deleteAllForUser(tx, userId);
 		await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.userId, userId));
 		await notificationRepository.deleteWhere(tx, eq(notifications.userId, userId));
 		await tx.delete(documentViews).where(eq(documentViews.userId, userId));

@@ -13,6 +13,7 @@ import {
 	mfaTotp,
 	mfaBackupCodes,
 	webauthnCredentials,
+	userIdentities,
 	notifications,
 	documentUpdates,
 	documentCheckpoints,
@@ -80,6 +81,8 @@ export interface UserExport {
 		backupCodes: { total: number; used: number };
 	};
 	passkeys: Array<Record<string, unknown>>;
+	/** Links to external sign-in providers, including the provider's id for the account. */
+	signInIdentities: Array<Record<string, unknown>>;
 	notifications: Array<Record<string, unknown>>;
 }
 
@@ -217,6 +220,17 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 			.where(eq(documentCheckpoints.createdById, userId)),
 	]);
 
+	const identityRows = await db
+		.select({
+			provider: userIdentities.issuerKey,
+			subject: userIdentities.subject,
+			emailAtLink: userIdentities.emailAtLink,
+			createdAt: userIdentities.createdAt,
+			lastLoginAt: userIdentities.lastLoginAt,
+		})
+		.from(userIdentities)
+		.where(eq(userIdentities.userId, userId));
+
 	return {
 		profile: profileRow ?? null,
 		documents: docRows,
@@ -234,6 +248,7 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 			},
 		},
 		passkeys: passkeyRows,
+		signInIdentities: identityRows,
 		notifications: notificationRows,
 	};
 }
@@ -257,6 +272,7 @@ Contents:
 - web_push_subscriptions.json  Your registered browser push endpoints (no keys).
 - mfa.json           Your TOTP enrolment + backup-code counts (no secrets).
 - passkeys.json      Your registered passkeys (names + timestamps, no key material).
+- sign_in_identities.json  The external sign-in providers linked to your account.
 - notifications.json The in-app notifications addressed to you.
 
 Only data you personally created or uploaded is included. Content created by
@@ -318,6 +334,7 @@ export async function buildUserExportZip(db: DbOrTx, userId: string): Promise<Ui
 	zip.file('web_push_subscriptions.json', json(data.webPushSubscriptions));
 	zip.file('mfa.json', json(data.mfa));
 	zip.file('passkeys.json', json(data.passkeys));
+	zip.file('sign_in_identities.json', json(data.signInIdentities));
 	zip.file('notifications.json', json(data.notifications));
 
 	return zip.generateAsync({ type: 'uint8array' });

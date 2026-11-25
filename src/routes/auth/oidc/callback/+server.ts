@@ -6,9 +6,12 @@ import {
 	registrationErrorCode,
 } from '$lib/server/auth/account-creation';
 import {
-	provisionSsoUser,
 	CrossTenantAccountError,
-} from '$lib/server/services/auth/provisionSsoUser';
+	emailTrust,
+	ExternalLoginError,
+	issuerKeys,
+	resolveExternalLogin,
+} from '$lib/server/services/auth/external-login';
 import {
 	completeLogin,
 	mfaChallengePath,
@@ -204,14 +207,14 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		});
 		throw redirect(303, '/login?error=oauth_failed');
 	}
-	if (!identity.email) {
-		logger.warn('OIDC: could not resolve email');
-		throw redirect(303, '/login?error=oauth_email');
-	}
-	const email = identity.email;
-
 	// E1.1 — on the per-team path, enforce the provider/team allowed-domain list.
-	if (teamProvider && !emailDomainAllowed(email, teamProvider.allowedDomains)) {
+	// An identity without an address only gets past this when it is already
+	// linked; resolveExternalLogin refuses it otherwise.
+	if (
+		teamProvider &&
+		identity.email &&
+		!emailDomainAllowed(identity.email, teamProvider.allowedDomains)
+	) {
 		logger.warn('OIDC: email domain not allowed for this provider', {
 			teamId: teamProvider.teamId,
 		});
@@ -220,12 +223,16 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 
 	let outcome: LoginOutcome;
 	try {
-		// JIT provisioning + A3-H-1 cross-tenant guard live in provisionSsoUser so
-		// OIDC and SAML share one implementation. Global OIDC (no per-team
-		// provider) passes teamId: null → find-or-create only, no team binding.
-		const user = await provisionSsoUser(locals.db, {
-			email,
-			displayName: identity.name,
+		// Account resolution, JIT binding and the A3-H-1 cross-team guard live in
+		// resolveExternalLogin so OIDC, SAML and Google share one implementation.
+		// The instance-wide provider passes teamId: null → no team binding.
+		const user = await resolveExternalLogin(locals.db, {
+			issuerKey:
+				teamProvider && teamProviderId
+					? issuerKeys.teamProvider(teamProviderId)
+					: issuerKeys.envOidc(issuer),
+			identity,
+			emailTrusted: emailTrust.oidc(identity),
 			teamId: teamProvider ? teamProvider.teamId : null,
 		});
 		// A3-L-1: only treat the SSO login as MFA-satisfied if the IdP asserted it
@@ -244,6 +251,9 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		// A3-H-1: email resolves to a different team — refuse to mint a session.
 		if (err instanceof CrossTenantAccountError) {
 			throw redirect(303, '/login?error=account_team_mismatch');
+		}
+		if (err instanceof ExternalLoginError) {
+			throw redirect(303, `/login?error=${err.code}`);
 		}
 		if (err instanceof RegistrationDisabledError) {
 			throw redirect(303, `/login?error=${registrationErrorCode(err)}`);

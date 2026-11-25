@@ -43,6 +43,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			'Registration is currently closed. Please contact your administrator for an invitation.',
 		first_account_restricted:
 			'This instance has no account yet. The first account can only be created by its operator.',
+		oauth_email_unverified:
+			'That provider does not confirm your email address, so it cannot be used to sign in here.',
+		identity_mismatch:
+			'This account is linked to a different sign-in identity at that provider. Contact your administrator.',
+		account_team_mismatch:
+			'This account belongs to a different workspace than that single sign-on provider.',
 	};
 	const oauthErrorMessage = err ? (oauthErrorMap[err] ?? null) : null;
 
