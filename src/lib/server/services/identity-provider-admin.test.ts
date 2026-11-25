@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { editIdentityProvider } from './identity-provider-edit';
+import {
+	addIdentityProvider,
+	editIdentityProvider,
+	removeIdentityProvider,
+	setIdentityProviderEnabled,
+} from './identity-provider-admin';
 import {
 	createIdentityProvider,
 	deleteIdentityProvider,
@@ -241,5 +246,134 @@ describe('editIdentityProvider', () => {
 		expect(await deleteIdentityProvider(db, admin, provider.id)).toBe(true);
 
 		expect(await linkCount(provider.id)).toBe(0);
+	});
+
+	describe('audit trail', () => {
+		async function entries(teamId: string) {
+			const rows = await getDb()
+				.select()
+				.from(auditEvents)
+				.where(eq(auditEvents.teamId, teamId))
+				.orderBy(auditEvents.createdAt);
+			return rows.map((row) => ({
+				action: row.action,
+				resourceId: row.resourceId,
+				actorId: row.actorId,
+				ipAddress: row.ipAddress,
+				metadata: row.metadata,
+			}));
+		}
+
+		async function admin(label: string) {
+			const { team, user } = await seedTestTeam(`idp-audit-${label}-${++counter}`, getDb());
+			const actor: ServiceActor = {
+				userId: user.id,
+				teamId: team.id,
+				isSystemAdmin: true,
+				capabilities: new Set(),
+			};
+			return { team, actor, domain: `audit-${label}-${counter}.edit.example` };
+		}
+
+		it('should record who added a provider, from where, and of which kind', async () => {
+			const { team, actor, domain } = await admin('add');
+
+			const created = await addIdentityProvider(
+				getDb(),
+				actor,
+				{ type: 'oidc', displayName: 'New', config: OIDC, allowedDomains: [domain] },
+				{ ipAddress: '203.0.113.50' }
+			);
+
+			expect(await entries(team.id)).toEqual([
+				{
+					action: 'identity_provider.create',
+					resourceId: created.id,
+					actorId: actor.userId,
+					ipAddress: '203.0.113.50',
+					metadata: { type: 'oidc', enabled: false, autoProvision: false },
+				},
+			]);
+		});
+
+		it('should record switching a provider on and off', async () => {
+			const { team, actor, domain } = await admin('toggle');
+			const created = await addIdentityProvider(getDb(), actor, {
+				type: 'oidc',
+				displayName: 'Toggle',
+				config: OIDC,
+				allowedDomains: [domain],
+			});
+
+			await setIdentityProviderEnabled(getDb(), actor, created.id, true);
+			await setIdentityProviderEnabled(getDb(), actor, created.id, false);
+
+			expect((await entries(team.id)).map((entry) => entry.action)).toEqual([
+				'identity_provider.create',
+				'identity_provider.enable',
+				'identity_provider.disable',
+			]);
+		});
+
+		it('should record a removal with the number of sign-in links that went with it', async () => {
+			const { team, actor, domain } = await admin('remove');
+			const created = await addIdentityProvider(getDb(), actor, {
+				type: 'oidc',
+				displayName: 'Remove',
+				config: OIDC,
+				allowedDomains: [domain],
+			});
+			await userIdentityRepository.link(getDb(), {
+				userId: actor.userId,
+				issuerKey: `idp:${created.id}`,
+				subject: 'subject-1',
+				emailAtLink: 'someone@example.com',
+			});
+
+			expect(await removeIdentityProvider(getDb(), actor, created.id)).toBe(true);
+
+			const last = (await entries(team.id)).at(-1);
+			expect(last).toMatchObject({
+				action: 'identity_provider.delete',
+				resourceId: created.id,
+				metadata: { type: 'oidc', linksRemoved: 1 },
+			});
+			expect(await linkCount(created.id)).toBe(0);
+		});
+
+		it('should record nothing when the change was refused or hit nothing', async () => {
+			const { team, actor } = await admin('nothing');
+			const other = await setup('other-team');
+
+			// No allowed domains anywhere: enabling is refused.
+			const draft = await addIdentityProvider(getDb(), actor, {
+				type: 'oidc',
+				displayName: 'Draft',
+				config: OIDC,
+			});
+			await expect(
+				setIdentityProviderEnabled(getDb(), actor, draft.id, true)
+			).rejects.toBeInstanceOf(IdentityProviderError);
+			// Another team's provider is out of reach.
+			expect(await setIdentityProviderEnabled(getDb(), actor, other.provider.id, false)).toBe(
+				false
+			);
+			expect(await removeIdentityProvider(getDb(), actor, other.provider.id)).toBe(false);
+			await expect(
+				addIdentityProvider(
+					getDb(),
+					{ ...actor, isSystemAdmin: false },
+					{
+						type: 'oidc',
+						displayName: 'Nope',
+						config: OIDC,
+					}
+				)
+			).rejects.toBeInstanceOf(AccessDeniedError);
+
+			expect((await entries(team.id)).map((entry) => entry.action)).toEqual([
+				'identity_provider.create',
+			]);
+		});
 	});
 });

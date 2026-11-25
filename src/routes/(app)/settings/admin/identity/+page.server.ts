@@ -4,14 +4,17 @@ import { can } from '$lib/server/policies';
 import { capabilityUserFromLocals, toServiceActor, mapAppError } from '$lib/server/api-helpers';
 import {
 	listIdentityProviders,
-	createIdentityProvider,
-	updateIdentityProvider,
-	deleteIdentityProvider,
 	type OidcProviderConfig,
 	type SamlProviderConfig,
 } from '$lib/server/services/identity-providers';
 import { IdentityProviderError } from '$lib/server/services/identity-provider-validation';
-import { editIdentityProvider } from '$lib/server/services/identity-provider-edit';
+import {
+	addIdentityProvider,
+	editIdentityProvider,
+	removeIdentityProvider,
+	setIdentityProviderEnabled,
+	type AdminContext,
+} from '$lib/server/services/identity-provider-admin';
 import { listScimTokens, createScimToken, revokeScimToken } from '$lib/server/services/scim-tokens';
 import { logAuditEvent } from '$lib/server/services/audit';
 import { scimBaseUrl } from '$lib/server/scim/discovery';
@@ -48,6 +51,11 @@ function parseDomains(raw: string | null): string[] | null {
 	return list.length > 0 ? list : null;
 }
 
+/** Where the request came from, for the audit entry of a provider change. */
+function adminContext(event: RequestEvent): AdminContext {
+	return { ipAddress: event.getClientAddress() };
+}
+
 function parseNameIdFormat(raw: string | undefined): SamlProviderConfig['nameIdFormat'] {
 	return raw === 'persistent' || raw === 'unspecified' ? raw : 'emailAddress';
 }
@@ -77,12 +85,17 @@ export const actions: Actions = {
 			scope: (form.get('scope') as string)?.trim() || undefined,
 		};
 		try {
-			await createIdentityProvider(locals.db, toServiceActor(event), {
-				type: 'oidc',
-				displayName: (form.get('displayName') as string)?.trim() ?? '',
-				config,
-				...parseAccess(form),
-			});
+			await addIdentityProvider(
+				locals.db,
+				toServiceActor(event),
+				{
+					type: 'oidc',
+					displayName: (form.get('displayName') as string)?.trim() ?? '',
+					config,
+					...parseAccess(form),
+				},
+				adminContext(event)
+			);
 			return { created: true };
 		} catch (err) {
 			if (err instanceof IdentityProviderError) return { error: err.message };
@@ -107,12 +120,17 @@ export const actions: Actions = {
 			nameIdFormat: parseNameIdFormat((form.get('nameIdFormat') as string)?.trim()),
 		};
 		try {
-			await createIdentityProvider(locals.db, toServiceActor(event), {
-				type: 'saml',
-				displayName: (form.get('displayName') as string)?.trim() ?? '',
-				config,
-				...parseAccess(form),
-			});
+			await addIdentityProvider(
+				locals.db,
+				toServiceActor(event),
+				{
+					type: 'saml',
+					displayName: (form.get('displayName') as string)?.trim() ?? '',
+					config,
+					...parseAccess(form),
+				},
+				adminContext(event)
+			);
 			return { created: true };
 		} catch (err) {
 			if (err instanceof IdentityProviderError) return { error: err.message };
@@ -132,10 +150,16 @@ export const actions: Actions = {
 		const id = form.get('id') as string;
 		if (!id) return { error: 'Missing provider id' };
 		try {
-			await updateIdentityProvider(locals.db, toServiceActor(event), id, {
-				enabled: form.get('enabled') === 'true',
-			});
-			return { toggled: true };
+			const enabled = form.get('enabled') === 'true';
+			const actor = toServiceActor(event);
+			const found = await setIdentityProviderEnabled(
+				locals.db,
+				actor,
+				id,
+				enabled,
+				adminContext(event)
+			);
+			return found ? { toggled: true } : { error: 'Provider not found' };
 		} catch (err) {
 			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };
@@ -171,11 +195,13 @@ export const actions: Actions = {
 				};
 		const { enabled: _enabled, ...access } = parseAccess(form);
 		try {
-			const updated = await editIdentityProvider(locals.db, toServiceActor(event), id, {
-				displayName: text('displayName'),
-				config,
-				...access,
-			});
+			const updated = await editIdentityProvider(
+				locals.db,
+				toServiceActor(event),
+				id,
+				{ displayName: text('displayName'), config, ...access },
+				adminContext(event)
+			);
 			return updated ? { updated: true } : { error: 'Provider not found' };
 		} catch (err) {
 			const denied = mapAppError(err, event);
@@ -194,7 +220,7 @@ export const actions: Actions = {
 		const id = form.get('id') as string;
 		if (!id) return { error: 'Missing provider id' };
 		try {
-			await deleteIdentityProvider(locals.db, toServiceActor(event), id);
+			await removeIdentityProvider(locals.db, toServiceActor(event), id, adminContext(event));
 			return { deleted: true };
 		} catch (err) {
 			const denied = mapAppError(err, event);

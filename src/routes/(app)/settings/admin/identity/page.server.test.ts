@@ -17,6 +17,8 @@ import {
 	getEnabledProviderById,
 	listIdentityProviders,
 } from '$lib/server/services/identity-providers';
+import { auditEvents } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 import type { Capability } from '$lib/server/policies/capabilities';
 
 let counter = 0;
@@ -57,11 +59,12 @@ describe('Settings → Identity: update action', () => {
 	function submit(
 		ctx: Awaited<ReturnType<typeof seed>>,
 		fields: Record<string, string>,
-		capabilities: Capability[] = ['settings.team_edit']
+		capabilities: Capability[] = ['settings.team_edit'],
+		action: 'update' | 'toggle' | 'delete' | 'createOidc' = 'update'
 	) {
 		const body = new FormData();
 		for (const [name, value] of Object.entries(fields)) body.set(name, value);
-		return actions.update!({
+		return actions[action]!({
 			request: new Request('http://localhost/settings/admin/identity', {
 				method: 'POST',
 				body,
@@ -79,7 +82,7 @@ describe('Settings → Identity: update action', () => {
 			},
 			cookies: { get: () => undefined },
 			getClientAddress: () => '203.0.113.40',
-		} as unknown as Parameters<NonNullable<typeof actions.update>>[0]);
+		} as never);
 	}
 
 	it('should save an OIDC provider and keep the secret the form did not send', async () => {
@@ -189,5 +192,49 @@ describe('Settings → Identity: update action', () => {
 
 		expect(await submit(ctx, fields)).toEqual({ updated: true });
 		expect((await listIdentityProviders(ctx.db, ctx.team.id))[0]?.autoProvision).toBe(false);
+	});
+
+	it('should leave an audit entry for adding, switching and removing a provider', async () => {
+		const ctx = await seed();
+		const caps: Capability[] = ['settings.team_edit'];
+
+		expect(
+			await submit(
+				ctx,
+				{
+					displayName: 'Second',
+					issuer: 'https://second-idp.example.com',
+					clientId: 'client-2',
+					clientSecret: 'secret-2',
+					allowedDomains: `second-${ctx.domain}`,
+				},
+				caps,
+				'createOidc'
+			)
+		).toEqual({ created: true });
+		expect(
+			await submit(ctx, { id: ctx.provider.id, enabled: 'false' }, caps, 'toggle')
+		).toEqual({ toggled: true });
+		expect(await submit(ctx, { id: ctx.provider.id }, caps, 'delete')).toEqual({
+			deleted: true,
+		});
+
+		const trail = await ctx.db
+			.select({
+				action: auditEvents.action,
+				ip: auditEvents.ipAddress,
+				actor: auditEvents.actorId,
+			})
+			.from(auditEvents)
+			.where(eq(auditEvents.teamId, ctx.team.id))
+			.orderBy(auditEvents.createdAt);
+		expect(trail.map((entry) => entry.action)).toEqual([
+			'identity_provider.create',
+			'identity_provider.disable',
+			'identity_provider.delete',
+		]);
+		expect(
+			trail.every((entry) => entry.ip === '203.0.113.40' && entry.actor === ctx.user.id)
+		).toBe(true);
 	});
 });
