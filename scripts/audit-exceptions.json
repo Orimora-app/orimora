@@ -10,16 +10,6 @@
 			"module": "@sveltejs/kit",
 			"reason": "Collision of private `query.batch` remote functions. The app defines no remote functions. Fixed only in kit 3.",
 			"expires": "2027-02-28"
-		},
-		"GHSA-3g3m-2fjr-6pw4": {
-			"module": "glob",
-			"reason": "Reached only through license-checker-rseidelsohn, a dev/CI tool that globs the repo's own node_modules; no untrusted patterns. Fixed only in glob 14, which the checker does not accept.",
-			"expires": "2027-02-28"
-		},
-		"GHSA-g3hv-75wg-m249": {
-			"module": "minimatch",
-			"reason": "Reached only through license-checker-rseidelsohn (dev/CI tool, no untrusted patterns). Fixed only in minimatch 11, which the checker does not accept.",
-			"expires": "2027-02-28"
 		}
 	}
 }
