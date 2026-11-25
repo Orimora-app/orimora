@@ -32,6 +32,34 @@ describe('extractMentionUserIds', () => {
 		expect(ids.size).toBe(1);
 	});
 
+	it('should collect the user:<uuid> ids the editor suggestion list writes', () => {
+		const doc = {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [
+						{ type: 'mention', attrs: { id: `user:${UUID_A}`, label: 'Alice' } },
+						{ type: 'mention', attrs: { id: `user:not-a-uuid`, label: 'Broken' } },
+						{ type: 'mention', attrs: { id: `doc:${UUID_B}`, label: 'Some doc' } },
+					],
+				},
+			],
+		};
+		expect([...extractMentionUserIds(doc)]).toEqual([UUID_A]);
+	});
+
+	it('should treat the prefixed and the bare form as the same user', () => {
+		const doc = {
+			type: 'doc',
+			content: [
+				{ type: 'mention', attrs: { id: `user:${UUID_A}` } },
+				{ type: 'mention', attrs: { id: UUID_A } },
+			],
+		};
+		expect([...extractMentionUserIds(doc)]).toEqual([UUID_A]);
+	});
+
 	it('deduplicates repeated mentions', () => {
 		const doc = {
 			type: 'doc',

@@ -3,10 +3,14 @@ import { users } from '$lib/server/db/schema';
 
 import type { DbOrTx as Db } from '$lib/server/db';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Prefix the editor's suggestion list puts on a user mention (`mentions-suggest.ts`). */
+const USER_MENTION_PREFIX = 'user:';
 
 /**
  * Traverses a ProseMirror/TipTap JSON document tree and collects all user
- * mention IDs. Document-mentions are skipped (they use the `doc:<uuid>` prefix).
+ * mention IDs. A user mention carries `user:<uuid>` (editor) or a bare uuid
+ * (comments, older content). Document-mentions are skipped (they use the
+ * `doc:<uuid>` prefix).
  */
 export function extractMentionUserIds(content: unknown): Set<string> {
 	const ids = new Set<string>();
@@ -20,7 +24,10 @@ export function extractMentionUserIds(content: unknown): Set<string> {
 		const n = node as Record<string, unknown>;
 		if (n.type === 'mention' && n.attrs && typeof n.attrs === 'object') {
 			const attrs = n.attrs as Record<string, unknown>;
-			const id = typeof attrs.id === 'string' ? attrs.id : null;
+			const raw = typeof attrs.id === 'string' ? attrs.id : null;
+			const id = raw?.startsWith(USER_MENTION_PREFIX)
+				? raw.slice(USER_MENTION_PREFIX.length)
+				: raw;
 			if (id && UUID_REGEX.test(id)) ids.add(id);
 		}
 
