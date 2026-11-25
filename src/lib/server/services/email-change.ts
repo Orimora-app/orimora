@@ -7,7 +7,7 @@ import { logger } from '../logger';
 import { pseudonymiseEmailForLogs } from '../auth/log-pii';
 import { normalizeEmail } from '../utils/normalize-email';
 import { userRepository } from '../repositories/userRepository';
-import { emailDomainAllowed } from './identity-providers';
+import { emailDomainAllowed } from '$lib/server/utils/email-domains';
 
 const TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
 

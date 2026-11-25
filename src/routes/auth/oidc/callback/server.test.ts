@@ -58,12 +58,15 @@ vi.mock('$lib/server/config', async (importActual) => {
 import { GET } from './+server';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
 import { makeIdToken } from '../../../../tests/helpers/id-token';
-import { sessions } from '$lib/server/db/schema';
+import { groupMemberships, groups, sessions, users } from '$lib/server/db/schema';
 import {
 	OIDC_OAUTH_NONCE_COOKIE,
 	OIDC_OAUTH_STATE_COOKIE,
+	OIDC_OAUTH_TEAM_COOKIE,
 	OIDC_OAUTH_VERIFIER_COOKIE,
 } from '$lib/server/auth/oauth-helpers';
+import { createIdentityProvider } from '$lib/server/services/identity-providers';
+import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
 
 describe('/auth/oidc/callback', () => {
 	const { getDb } = useTestTransaction();
@@ -91,12 +94,13 @@ describe('/auth/oidc/callback', () => {
 		};
 	}
 
-	async function callback(): Promise<string> {
+	async function callback(teamProviderId?: string): Promise<string> {
 		const jar = new Map<string, string>([
 			[OIDC_OAUTH_STATE_COOKIE, 'state-1'],
 			[OIDC_OAUTH_VERIFIER_COOKIE, 'verifier-1'],
 			[OIDC_OAUTH_NONCE_COOKIE, NONCE],
 		]);
+		if (teamProviderId) jar.set(OIDC_OAUTH_TEAM_COOKIE, teamProviderId);
 		try {
 			await GET({
 				url: new URL('http://localhost/auth/oidc/callback?code=c&state=state-1'),
@@ -206,5 +210,69 @@ describe('/auth/oidc/callback', () => {
 
 		expect(await callback()).toBe('/home');
 		expect(await sessionCount(user.id)).toBe(1);
+	});
+
+	describe('team provider', () => {
+		/** A team with system groups and an enabled provider for `domain`. */
+		async function teamProvider(domain: string, autoProvision: boolean) {
+			const { team, user: admin } = await seedTestTeam(`oidc-team-${domain}`, getDb());
+			await bootstrapTeamGroups(getDb(), team.id);
+			const created = await createIdentityProvider(
+				getDb(),
+				{ userId: admin.id, teamId: team.id, isSystemAdmin: true, capabilities: new Set() },
+				{
+					type: 'oidc',
+					displayName: 'Team IdP',
+					config: { issuer: ISSUER, clientId: CLIENT, clientSecret: 'secret' },
+					enabled: true,
+					allowedDomains: [domain],
+					autoProvision,
+					defaultGroup: 'Members',
+				}
+			);
+			return { team, providerId: created.id };
+		}
+
+		it('should create the account in the team with its default group when set to', async () => {
+			const domain = `auto-${Date.now()}.example`;
+			const { team, providerId } = await teamProvider(domain, true);
+			provider.idToken = makeIdToken(claims(`newcomer@${domain}`));
+
+			expect(await callback(providerId)).toBe('/home');
+
+			const [created] = await getDb()
+				.select()
+				.from(users)
+				.where(eq(users.email, `newcomer@${domain}`));
+			expect(created?.teamId).toBe(team.id);
+			const memberships = await getDb()
+				.select({ name: groups.name })
+				.from(groupMemberships)
+				.innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+				.where(eq(groupMemberships.userId, created!.id));
+			expect(memberships.map((row) => row.name)).toEqual(['Members']);
+		});
+
+		it('should create no account when the provider is not set to', async () => {
+			const domain = `manual-${Date.now()}.example`;
+			const { providerId } = await teamProvider(domain, false);
+			provider.idToken = makeIdToken(claims(`newcomer@${domain}`));
+
+			expect(await callback(providerId)).toBe('/login?error=registration_disabled');
+			expect(
+				await getDb()
+					.select()
+					.from(users)
+					.where(eq(users.email, `newcomer@${domain}`))
+			).toEqual([]);
+		});
+
+		it('should refuse an address outside the provider’s domains', async () => {
+			const domain = `inside-${Date.now()}.example`;
+			const { providerId } = await teamProvider(domain, true);
+			provider.idToken = makeIdToken(claims('newcomer@outside.example'));
+
+			expect(await callback(providerId)).toBe('/login?error=oauth_domain');
+		});
 	});
 });

@@ -1,12 +1,15 @@
 import { eq } from 'drizzle-orm';
-import { users } from '$lib/server/db/schema';
+import { users, type ProvisionableGroup } from '$lib/server/db/schema';
 import { findOrCreateUser } from '$lib/server/auth/magic-link';
+import { createTeamAccount, RegistrationDisabledError } from '$lib/server/auth/account-creation';
 import type { ExternalIdentity } from '$lib/server/auth/oidc-claims';
 import { userRepository } from '$lib/server/repositories/userRepository';
 import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
 import { AuthzError } from '$lib/server/errors';
 import { logger } from '$lib/server/logger';
 import { normalizeEmail } from '$lib/server/utils/normalize-email';
+import { ssoDomainAllowed } from '$lib/server/utils/email-domains';
+import { ensureGroupMembership } from '$lib/server/services/system-group-membership';
 import type { DbOrTx } from '$lib/server/db';
 
 /**
@@ -25,9 +28,11 @@ export class CrossTenantAccountError extends AuthzError {}
  *  - `identity_mismatch`: the account behind this address is already linked to
  *    another identity at the same provider. That is what a reassigned address
  *    looks like, so it is refused until an admin removes the old link.
+ *  - `oauth_domain`: a team's provider reported an address outside the email
+ *    domains it may vouch for, or none at all.
  */
 export class ExternalLoginError extends AuthzError {
-	constructor(readonly code: 'oauth_email_unverified' | 'identity_mismatch') {
+	constructor(readonly code: 'oauth_email_unverified' | 'identity_mismatch' | 'oauth_domain') {
 		super(`External sign-in refused: ${code}`);
 	}
 }
@@ -55,16 +60,28 @@ export const emailTrust = {
 	oidc: (identity: ExternalIdentity): boolean => identity.emailVerified !== false,
 };
 
+/** What a team's own provider is allowed to do, from its configuration. */
+export interface TeamSignInContext {
+	teamId: string;
+	/** Email domains the provider may vouch for. Empty or null: nobody signs in. */
+	allowedDomains: string[] | null;
+	/** Create an account for an unknown person, also while registration is closed. */
+	autoProvision: boolean;
+	/** System group for accounts that join the team through this provider. */
+	defaultGroup: ProvisionableGroup;
+}
+
 export interface ExternalLoginInput {
 	issuerKey: string;
 	identity: ExternalIdentity;
 	/** See {@link emailTrust}. A signed SAML assertion passes `true`. */
 	emailTrusted: boolean;
 	/**
-	 * The provider's team for JIT binding, or `null` for an instance-wide
-	 * provider that only resolves the account (no binding, no cross-team guard).
+	 * The provider's team, or `null` for an instance-wide provider that only
+	 * resolves the account (no binding, no cross-team guard) and creates one
+	 * only where registration is open.
 	 */
-	teamId: string | null;
+	team: TeamSignInContext | null;
 }
 
 export interface ProvisionedUser {
@@ -82,21 +99,36 @@ export interface ProvisionedUser {
  *     registration allows it), and the link is recorded. From then on rule 1
  *     applies, so a later change of the address at the provider, or the address
  *     being handed to someone else, no longer reaches this account.
- *  3. For a team's provider the account is bound to the team, and an account of
- *     another team is refused (A3-H-1).
+ *  3. For a team's provider the address must be in the provider's email
+ *     domains, the account is bound to the team and placed in a group, and an
+ *     account of another team is refused (A3-H-1). An unknown person gets an
+ *     account only when the provider is set to create them.
  *
  * @throws {ExternalLoginError} the identity cannot be tied to an account.
  * @throws {CrossTenantAccountError} the account belongs to another team.
- * @throws {RegistrationDisabledError} (from findOrCreateUser) no account exists
- *         and registration is closed.
+ * @throws {RegistrationDisabledError} no account exists and none may be created.
  */
 export async function resolveExternalLogin(
 	db: DbOrTx,
 	input: ExternalLoginInput
 ): Promise<ProvisionedUser> {
+	const { team, identity } = input;
+	if (team && !(identity.email && ssoDomainAllowed(identity.email, team.allowedDomains))) {
+		logger.warn('SSO login refused — address outside the provider’s domains', {
+			teamId: team.teamId,
+		});
+		throw new ExternalLoginError('oauth_domain');
+	}
 	return db.transaction(async (tx) => {
 		const user = (await findLinkedUser(tx, input)) ?? (await linkByEmail(tx, input));
-		if (input.teamId !== null) await bindToTeam(tx, user.id, input.teamId);
+		if (team) {
+			await bindToTeam(tx, user.id, team.teamId);
+			await ensureGroupMembership(tx, {
+				teamId: team.teamId,
+				userId: user.id,
+				defaultGroup: team.defaultGroup,
+			});
+		}
 		return user;
 	});
 }
@@ -136,7 +168,7 @@ async function linkByEmail(db: DbOrTx, input: ExternalLoginInput): Promise<Provi
 		throw new ExternalLoginError('identity_mismatch');
 	}
 
-	const user = existing ?? (await findOrCreateUser(db, email, { displayName: identity.name }));
+	const user = existing ?? (await createAccount(db, input, email));
 	const linked = await userIdentityRepository.link(db, {
 		userId: user.id,
 		issuerKey,
@@ -150,6 +182,35 @@ async function linkByEmail(db: DbOrTx, input: ExternalLoginInput): Promise<Provi
 		if (winner?.userId !== user.id) throw new ExternalLoginError('identity_mismatch');
 	}
 	return user;
+}
+
+/**
+ * A team's provider creates accounts only when set to, and then regardless of
+ * `ALLOW_REGISTRATION`: the team admin decided who may join, by choosing the
+ * provider and its domains. An instance-wide provider follows the instance.
+ */
+async function createAccount(
+	db: DbOrTx,
+	input: ExternalLoginInput,
+	email: string
+): Promise<ProvisionedUser> {
+	const { team, identity } = input;
+	if (!team) return findOrCreateUser(db, email, { displayName: identity.name });
+	if (!team.autoProvision) throw new RegistrationDisabledError();
+
+	const id = await createTeamAccount(db, {
+		email,
+		name: identity.name ?? email.split('@')[0] ?? email,
+		teamId: team.teamId,
+	});
+	const [created] = await db
+		.select({ id: users.id, locale: users.locale })
+		.from(users)
+		.where(eq(users.id, id))
+		.limit(1);
+	if (!created) throw new Error('createAccount: the new account is missing');
+	logger.info('Account created on first SSO sign-in', { userId: id, teamId: team.teamId });
+	return created;
 }
 
 async function bindToTeam(db: DbOrTx, userId: string, teamId: string): Promise<void> {

@@ -10,7 +10,7 @@ import { normalizeEmail } from '$lib/server/utils/normalize-email';
 import { userRepository } from '$lib/server/repositories/userRepository';
 import { DomainError } from '$lib/server/errors';
 import { getTeamPreferences } from './teams';
-import { emailDomainAllowed } from './identity-providers';
+import { emailDomainAllowed } from '$lib/server/utils/email-domains';
 
 /** Raised when an invite targets an email outside the team's allowed domains. */
 export class InvitationDomainError extends DomainError {

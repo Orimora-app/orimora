@@ -106,7 +106,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 			issuerKey: issuerKeys.google(),
 			identity,
 			emailTrusted: emailTrust.google(identity),
-			teamId: null,
+			team: null,
 		});
 		// A3-M-3: global social login is NOT MFA-exempt (no guaranteed IdP MFA).
 		outcome = await completeLogin(locals.db, cookies, user, 'oauth_social');

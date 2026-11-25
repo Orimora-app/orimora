@@ -44,7 +44,7 @@ function externalLogin(db: Parameters<typeof resolveExternalLogin>[0], email: st
 		issuerKey: `test:${email}`,
 		identity: { subject: `sub:${email}`, email, emailVerified: true },
 		emailTrusted: true,
-		teamId: null,
+		team: null,
 	});
 }
 

@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
 	CrossTenantAccountError,
 	ExternalLoginError,
 	emailTrust,
 	issuerKeys,
 	resolveExternalLogin,
+	type TeamSignInContext,
 } from './external-login';
-import { userIdentities, users } from '$lib/server/db/schema';
+import { groupMemberships, groups, userIdentities, users } from '$lib/server/db/schema';
+import { bootstrapTeamGroups } from '$lib/server/setup/bootstrapSystemGroups';
 import { config } from '$lib/server/config';
 import { RegistrationDisabledError } from '$lib/server/auth/account-creation';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
@@ -40,7 +42,7 @@ describe('resolveExternalLogin', () => {
 
 	function login(input: {
 		email: string | null;
-		teamId?: string | null;
+		team?: Partial<TeamSignInContext> & { teamId: string };
 		issuerKey: string;
 		subject: string;
 		emailTrusted?: boolean;
@@ -49,8 +51,33 @@ describe('resolveExternalLogin', () => {
 			issuerKey: input.issuerKey,
 			identity: { subject: input.subject, email: input.email, emailVerified: null },
 			emailTrusted: input.emailTrusted ?? true,
-			teamId: input.teamId ?? null,
+			// A team's provider that vouches for the address's own domain and
+			// creates accounts, unless the test says otherwise.
+			team: input.team
+				? {
+						allowedDomains: input.email ? [input.email.split('@')[1]!] : null,
+						autoProvision: true,
+						defaultGroup: 'Viewers',
+						...input.team,
+					}
+				: null,
 		});
+	}
+
+	async function groupNamesOf(userId: string, teamId: string): Promise<string[]> {
+		const rows = await getDb()
+			.select({ name: groups.name })
+			.from(groupMemberships)
+			.innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+			.where(and(eq(groupMemberships.userId, userId), eq(groups.teamId, teamId)));
+		return rows.map((row) => row.name);
+	}
+
+	/** A team with its system groups, as `provisionTeam` creates it. */
+	async function teamWithGroups(label: string) {
+		const seeded = await seedTestTeam(unique(label), getDb());
+		await bootstrapTeamGroups(getDb(), seeded.team.id);
+		return seeded;
 	}
 
 	function refusal(promise: Promise<unknown>): Promise<unknown> {
@@ -197,23 +224,42 @@ describe('resolveExternalLogin', () => {
 		});
 	});
 
-	describe('team binding (A3-H-1)', () => {
-		it('should create a new user and bind them to the SSO team', async () => {
-			const { team } = await seedTestTeam(unique('sso-new'), getDb());
+	describe('team provider', () => {
+		it('should create an account in the team and its default group when set to', async () => {
+			const { team } = await teamWithGroups('sso-new');
 			const email = `${unique('new')}@example.com`;
+			// Closed registration does not stop a team's provider that creates accounts.
+			mutableConfig.allowRegistration = false;
 
 			const user = await login({
 				email,
-				teamId: team.id,
+				team: { teamId: team.id, defaultGroup: 'Members' },
 				issuerKey: unique('issuer'),
 				subject: 'sub',
 			});
 
 			expect(await teamIdOf(user.id)).toBe(team.id);
+			expect(await groupNamesOf(user.id, team.id)).toEqual(['Members']);
 		});
 
-		it('should bind an existing team-less user to the SSO team', async () => {
-			const { team } = await seedTestTeam(unique('sso-jit'), getDb());
+		it('should create no account when the provider is not set to, even with open registration', async () => {
+			const { team } = await teamWithGroups('sso-noauto');
+			const email = `${unique('noauto')}@example.com`;
+			mutableConfig.allowRegistration = true;
+
+			await expect(
+				login({
+					email,
+					team: { teamId: team.id, autoProvision: false },
+					issuerKey: unique('issuer'),
+					subject: 'sub',
+				})
+			).rejects.toBeInstanceOf(RegistrationDisabledError);
+			expect(await getDb().select().from(users).where(eq(users.email, email))).toEqual([]);
+		});
+
+		it('should bind an existing team-less user to the team and give them the default group', async () => {
+			const { team } = await teamWithGroups('sso-jit');
 			const email = `${unique('jit')}@example.com`;
 			const [existing] = await getDb()
 				.insert(users)
@@ -222,36 +268,47 @@ describe('resolveExternalLogin', () => {
 
 			const user = await login({
 				email,
-				teamId: team.id,
+				team: { teamId: team.id, autoProvision: false },
 				issuerKey: unique('issuer'),
 				subject: 'sub',
 			});
 
 			expect(user.id).toBe(existing!.id);
 			expect(await teamIdOf(user.id)).toBe(team.id);
+			expect(await groupNamesOf(user.id, team.id)).toEqual(['Viewers']);
 		});
 
-		it('should allow an existing member of the same team', async () => {
-			const { team, user: member } = await seedTestTeam(unique('sso-same'), getDb());
+		it('should leave the groups of an existing member alone', async () => {
+			const { team, user: member } = await teamWithGroups('sso-same');
+			const before = await groupNamesOf(member.id, team.id);
 
 			const user = await login({
 				email: member.email,
-				teamId: team.id,
+				team: { teamId: team.id, defaultGroup: 'Editors' },
 				issuerKey: unique('issuer'),
+				subject: 'sub',
+			});
+			// A second sign-in must not add a group either.
+			await login({
+				email: member.email,
+				team: { teamId: team.id, defaultGroup: 'Editors' },
+				issuerKey: unique('issuer-again'),
 				subject: 'sub',
 			});
 
 			expect(user.id).toBe(member.id);
+			const after = await groupNamesOf(member.id, team.id);
+			expect(after).toEqual(before.length > 0 ? before : ['Editors']);
 		});
 
 		it('should refuse a user of another team, leave them where they are and record no link', async () => {
-			const a = await seedTestTeam(unique('sso-a'), getDb());
-			const b = await seedTestTeam(unique('sso-b'), getDb());
+			const a = await teamWithGroups('sso-a');
+			const b = await teamWithGroups('sso-b');
 
 			// a.user belongs to team A; the provider is team B's.
 			const err = await login({
 				email: a.user.email,
-				teamId: b.team.id,
+				team: { teamId: b.team.id },
 				issuerKey: unique('issuer'),
 				subject: 'sub',
 			}).catch((e: unknown) => e);
@@ -259,27 +316,66 @@ describe('resolveExternalLogin', () => {
 			expect(err).toBeInstanceOf(CrossTenantAccountError);
 			expect(await teamIdOf(a.user.id)).toBe(a.team.id);
 			expect(await linksOf(a.user.id)).toHaveLength(0);
+			expect(await groupNamesOf(a.user.id, b.team.id)).toEqual([]);
 		});
 
-		it('should only resolve the account for an instance-wide provider', async () => {
+		it.each([
+			['an address outside the provider’s domains', ['other.example']],
+			['any address when the provider has no domains', null],
+			['any address when the list is empty', []],
+		])('should refuse %s', async (_label, allowedDomains) => {
+			const { team, user: member } = await teamWithGroups('sso-domain');
+
+			const outcome = await refusal(
+				login({
+					email: member.email,
+					team: { teamId: team.id, allowedDomains },
+					issuerKey: unique('issuer'),
+					subject: 'sub',
+				})
+			);
+
+			expect(outcome).toBe('oauth_domain');
+			expect(await linksOf(member.id)).toHaveLength(0);
+		});
+
+		it('should refuse a team provider that reports no address, linked or not', async () => {
+			const { team, user: member } = await teamWithGroups('sso-noaddress');
+			const issuerKey = unique('issuer');
+			await login({
+				email: member.email,
+				team: { teamId: team.id },
+				issuerKey,
+				subject: 'sub',
+			});
+
+			const outcome = await refusal(
+				login({ email: null, team: { teamId: team.id }, issuerKey, subject: 'sub' })
+			);
+
+			expect(outcome).toBe('oauth_domain');
+		});
+	});
+
+	describe('instance-wide provider', () => {
+		it('should only resolve the account, without a team', async () => {
 			const email = `${unique('global')}@example.com`;
 
 			const user = await login({ email, issuerKey: unique('issuer'), subject: 'sub' });
 
 			expect(await teamIdOf(user.id)).toBeNull();
 		});
-	});
 
-	it('should create no account while registration is closed (the default)', async () => {
-		const { team } = await seedTestTeam(unique('sso-closed'), getDb());
-		const email = `${unique('closed')}@example.com`;
-		mutableConfig.allowRegistration = registrationDefault;
+		it('should create no account while registration is closed (the default)', async () => {
+			const email = `${unique('closed')}@example.com`;
+			mutableConfig.allowRegistration = registrationDefault;
 
-		expect(registrationDefault).toBe(false);
-		await expect(
-			login({ email, teamId: team.id, issuerKey: unique('issuer'), subject: 'sub' })
-		).rejects.toBeInstanceOf(RegistrationDisabledError);
-		expect(await getDb().select().from(users).where(eq(users.email, email))).toEqual([]);
+			expect(registrationDefault).toBe(false);
+			await expect(
+				login({ email, issuerKey: unique('issuer'), subject: 'sub' })
+			).rejects.toBeInstanceOf(RegistrationDisabledError);
+			expect(await getDb().select().from(users).where(eq(users.email, email))).toEqual([]);
+		});
 	});
 
 	it('should name the trust anchor of each provider kind', () => {

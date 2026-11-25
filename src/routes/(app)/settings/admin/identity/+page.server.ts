@@ -15,6 +15,7 @@ import { listScimTokens, createScimToken, revokeScimToken } from '$lib/server/se
 import { logAuditEvent } from '$lib/server/services/audit';
 import { scimBaseUrl } from '$lib/server/scim/discovery';
 import { stepUpSatisfied } from '$lib/server/auth/step-up';
+import type { ProvisionableGroup } from '$lib/server/db/schema';
 import type { RequestEvent } from './$types';
 
 /** E2.6: returns a form error when step-up is required, else null. */
@@ -46,6 +47,16 @@ function parseDomains(raw: string | null): string[] | null {
 	return list.length > 0 ? list : null;
 }
 
+/** The fields of `ProviderAccessFields.svelte`; the service validates the group. */
+function parseAccess(form: FormData) {
+	return {
+		enabled: form.get('enabled') === 'true',
+		allowedDomains: parseDomains(form.get('allowedDomains') as string | null),
+		autoProvision: form.get('autoProvision') === 'true',
+		defaultGroup: (form.get('defaultGroup') as ProvisionableGroup | null) ?? undefined,
+	};
+}
+
 export const actions: Actions = {
 	createOidc: async (event) => {
 		const { locals, request } = event;
@@ -65,8 +76,7 @@ export const actions: Actions = {
 				type: 'oidc',
 				displayName: (form.get('displayName') as string)?.trim() ?? '',
 				config,
-				enabled: form.get('enabled') === 'true',
-				allowedDomains: parseDomains(form.get('allowedDomains') as string | null),
+				...parseAccess(form),
 			});
 			return { created: true };
 		} catch (err) {
@@ -100,8 +110,7 @@ export const actions: Actions = {
 				type: 'saml',
 				displayName: (form.get('displayName') as string)?.trim() ?? '',
 				config,
-				enabled: form.get('enabled') === 'true',
-				allowedDomains: parseDomains(form.get('allowedDomains') as string | null),
+				...parseAccess(form),
 			});
 			return { created: true };
 		} catch (err) {

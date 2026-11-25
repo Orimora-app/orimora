@@ -15,7 +15,6 @@ import {
 	resolveOidcLoginProviderByEmail,
 	resolveSamlLoginProvider,
 	resolveSamlLoginProviderBySlug,
-	emailDomainAllowed,
 	type OidcProviderConfig,
 	type SamlProviderConfig,
 } from './identity-providers';
@@ -58,6 +57,7 @@ describe('identity-providers service (E2.1)', () => {
 			displayName: 'Acme Okta',
 			config: OIDC,
 			enabled: true,
+			allowedDomains: ['rt.idp.example'],
 		});
 		expect(created.type).toBe('oidc');
 		expect(created.displayName).toBe('Acme Okta');
@@ -84,6 +84,7 @@ describe('identity-providers service (E2.1)', () => {
 			displayName: 'Okta',
 			config: OIDC,
 			enabled: true,
+			allowedDomains: ['list.idp.example'],
 		});
 		const list = await listIdentityProviders(db, admin.teamId);
 		expect(list).toHaveLength(1);
@@ -199,6 +200,7 @@ describe('identity-providers service (E2.1)', () => {
 			displayName: 'Okta',
 			config: OIDC,
 			enabled: false,
+			allowedDomains: ['toggle.idp.example'],
 		});
 		expect(await getEnabledProvider(db, team.id, 'oidc')).toBeNull();
 
@@ -232,6 +234,7 @@ describe('identity-providers service (E2.1)', () => {
 				displayName: 'Okta',
 				config: OIDC,
 				enabled: true,
+				allowedDomains: ['slug.idp.example'],
 			});
 			const slug = `test-team-idp-slug`;
 			const resolved = await resolveOidcLoginProviderBySlug(db, slug);
@@ -283,16 +286,88 @@ describe('identity-providers service (E2.1)', () => {
 			expect(r!.teamId).toBe(team.id);
 		});
 
-		it('does NOT auto-discover a provider with no domain restriction', async () => {
+		it('should refuse to enable a provider that has no allowed domains anywhere', async () => {
 			const { db, admin } = await setup('nodomain');
-			await createIdentityProvider(db, admin, {
+
+			await expect(
+				createIdentityProvider(db, admin, {
+					type: 'oidc',
+					displayName: 'Okta',
+					config: OIDC,
+					enabled: true,
+				})
+			).rejects.toThrow(/needs allowed email domains/);
+
+			// Saved disabled it is fine, but switching it on is refused the same way.
+			const draft = await createIdentityProvider(db, admin, {
+				type: 'oidc',
+				displayName: 'Okta',
+				config: OIDC,
+			});
+			await expect(
+				updateIdentityProvider(db, admin, draft.id, { enabled: true })
+			).rejects.toThrow(/needs allowed email domains/);
+			expect(await resolveOidcLoginProviderByEmail(db, 'a@anything.com')).toBeNull();
+		});
+
+		it('should accept the team’s domains in place of the provider’s own', async () => {
+			const { db, team, admin } = await setup('teamdomain');
+			await db
+				.update(teams)
+				.set({ allowedDomains: 'teamdomain.idp.example' })
+				.where(eq(teams.id, team.id));
+
+			const created = await createIdentityProvider(db, admin, {
 				type: 'oidc',
 				displayName: 'Okta',
 				config: OIDC,
 				enabled: true,
 			});
-			// No team domains, no provider domains → not email-discoverable.
-			expect(await resolveOidcLoginProviderByEmail(db, 'a@anything.com')).toBeNull();
+
+			expect(created.enabled).toBe(true);
+		});
+
+		it('should refuse to drop the domains of an enabled provider', async () => {
+			const { db, admin } = await setup('dropdomain');
+			const created = await createIdentityProvider(db, admin, {
+				type: 'oidc',
+				displayName: 'Okta',
+				config: OIDC,
+				enabled: true,
+				allowedDomains: ['dropdomain.idp.example'],
+			});
+
+			await expect(
+				updateIdentityProvider(db, admin, created.id, { allowedDomains: null })
+			).rejects.toThrow(/needs allowed email domains/);
+		});
+
+		it('should store account creation and the default group, and refuse Admins', async () => {
+			const { db, admin } = await setup('provisioning');
+			const created = await createIdentityProvider(db, admin, {
+				type: 'oidc',
+				displayName: 'Okta',
+				config: OIDC,
+				autoProvision: true,
+				defaultGroup: 'Members',
+			});
+			expect(created).toMatchObject({ autoProvision: true, defaultGroup: 'Members' });
+
+			const plain = await createIdentityProvider(db, admin, {
+				type: 'oidc',
+				displayName: 'Plain',
+				config: OIDC,
+			});
+			expect(plain).toMatchObject({ autoProvision: false, defaultGroup: 'Viewers' });
+
+			await expect(
+				createIdentityProvider(db, admin, {
+					type: 'oidc',
+					displayName: 'Too much',
+					config: OIDC,
+					defaultGroup: 'Admins' as never,
+				})
+			).rejects.toThrow(/defaultGroup must be one of/);
 		});
 
 		it('prioritises email-domain match over slug', async () => {
@@ -324,6 +399,7 @@ describe('identity-providers service (E2.1)', () => {
 				displayName: 'Acme SAML',
 				config: SAML,
 				enabled: true,
+				allowedDomains: ['samlrt.idp.example'],
 			});
 			expect(created.type).toBe('saml');
 
@@ -391,18 +467,6 @@ describe('identity-providers service (E2.1)', () => {
 			expect(
 				await resolveOidcLoginProviderBySlug(db, 'test-team-idp-saml-resolve')
 			).toBeNull();
-		});
-	});
-
-	describe('emailDomainAllowed (E1.1)', () => {
-		it('allows any email when no restriction is set', () => {
-			expect(emailDomainAllowed('a@x.com', null)).toBe(true);
-			expect(emailDomainAllowed('a@x.com', [])).toBe(true);
-		});
-		it('enforces the domain list case-insensitively', () => {
-			expect(emailDomainAllowed('a@Acme.com', ['acme.com'])).toBe(true);
-			expect(emailDomainAllowed('a@evil.com', ['acme.com'])).toBe(false);
-			expect(emailDomainAllowed('not-an-email', ['acme.com'])).toBe(false);
 		});
 	});
 

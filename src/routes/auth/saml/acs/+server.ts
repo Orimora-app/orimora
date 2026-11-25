@@ -16,7 +16,6 @@ import {
 } from '$lib/server/auth/complete-login';
 import {
 	getEnabledProviderById,
-	emailDomainAllowed,
 	type SamlProviderConfig,
 } from '$lib/server/services/identity-providers';
 import { buildSamlInstance } from '$lib/server/auth/saml/sp';
@@ -107,12 +106,6 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		throw redirect(303, '/login?error=oauth_failed');
 	}
 
-	// E1.1 — enforce the provider/team allowed-domain list.
-	if (!emailDomainAllowed(email, provider.allowedDomains)) {
-		logger.warn('SAML ACS: email domain not allowed', { teamId: provider.teamId });
-		throw redirect(303, '/login?error=oauth_domain');
-	}
-
 	let outcome: LoginOutcome;
 	try {
 		// Account resolution, JIT binding and the A3-H-1 cross-team guard live in
@@ -122,7 +115,8 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 			issuerKey: issuerKeys.teamProvider(ctx.providerId),
 			identity: { subject, email, emailVerified: null, name },
 			emailTrusted: true,
-			teamId: provider.teamId,
+			// E1.1: the provider's allowed-domain list is enforced in there, too.
+			team: provider,
 		});
 
 		outcome = await completeLogin(locals.db, cookies, user, samlAuthMethod);

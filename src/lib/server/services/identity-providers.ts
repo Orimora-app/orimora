@@ -1,17 +1,22 @@
-import { and, eq, ne, asc } from 'drizzle-orm';
+import { and, eq, asc } from 'drizzle-orm';
 import type { DbOrTx as Db } from '$lib/server/db';
 import {
 	identityProviders,
 	teams,
 	type IdentityProvider,
 	type IdentityProviderType,
+	type ProvisionableGroup,
 } from '$lib/server/db/schema';
 import { encrypt, decrypt } from '$lib/server/crypto';
 import { config } from '$lib/server/config';
+import { emailDomain, parseCsvDomains } from '$lib/server/utils/email-domains';
 import { AccessDeniedError, type ServiceActor } from './access-control';
 import {
+	assertEnabledProviderHasDomains,
+	assertNoCrossTeamDomainConflict,
 	assertOidcIssuerSafe,
 	IdentityProviderError,
+	validateDefaultGroup,
 	validateIdentityProviderInput,
 } from './identity-provider-validation';
 
@@ -63,6 +68,10 @@ export interface IdentityProviderInput {
 	config: IdentityProviderConfig;
 	enabled?: boolean;
 	allowedDomains?: string[] | null;
+	/** Create accounts on the first sign-in of an unknown person. Default: off. */
+	autoProvision?: boolean;
+	/** System group for accounts that join through this provider. Default: Viewers. */
+	defaultGroup?: ProvisionableGroup;
 }
 
 /** Metadata-only view (no secrets) for the admin list. */
@@ -72,6 +81,8 @@ export interface IdentityProviderSummary {
 	displayName: string;
 	enabled: boolean;
 	allowedDomains: string[] | null;
+	autoProvision: boolean;
+	defaultGroup: ProvisionableGroup;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -101,6 +112,8 @@ function toSummary(row: IdentityProvider): IdentityProviderSummary {
 		displayName: row.displayName,
 		enabled: row.enabled,
 		allowedDomains: row.allowedDomains ?? null,
+		autoProvision: row.autoProvision,
+		defaultGroup: row.defaultGroup,
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt,
 	};
@@ -120,47 +133,6 @@ export async function listIdentityProviders(
 }
 
 /** Create a provider. Admin only. */
-/**
- * A3-H-2 (interim): refuse to let a team claim an SSO-routing email domain that
- * another team already claims (via its provider- or team-level allowed-domains).
- * Prevents one team from squatting another org's login domain. This is the
- * conflict guard only; full domain-OWNERSHIP proof (DNS-TXT challenge or a
- * verification email recorded as `verifiedAt` per domain) is tracked as a
- * follow-up feature — see `internal/domain-ownership-followup.md`.
- */
-async function assertNoCrossTeamDomainConflict(
-	db: Db,
-	teamId: string,
-	domains: string[] | null | undefined
-): Promise<void> {
-	const wanted = (domains ?? []).map((d) => d.toLowerCase().trim()).filter(Boolean);
-	if (wanted.length === 0) return;
-
-	const otherProviders = await db
-		.select({ domains: identityProviders.allowedDomains })
-		.from(identityProviders)
-		.where(ne(identityProviders.teamId, teamId));
-	const otherTeams = await db
-		.select({ domains: teams.allowedDomains })
-		.from(teams)
-		.where(ne(teams.id, teamId));
-
-	const claimed = new Set<string>();
-	for (const r of otherProviders) {
-		for (const d of r.domains ?? []) claimed.add(d.toLowerCase());
-	}
-	for (const r of otherTeams) {
-		for (const d of parseCsvDomains(r.domains) ?? []) claimed.add(d.toLowerCase());
-	}
-
-	const clash = wanted.find((w) => claimed.has(w));
-	if (clash) {
-		throw new IdentityProviderError(
-			`Domain "${clash}" is already claimed by another team and cannot be used for SSO here.`
-		);
-	}
-}
-
 export async function createIdentityProvider(
 	db: Db,
 	actor: ServiceActor,
@@ -170,6 +142,9 @@ export async function createIdentityProvider(
 	validateIdentityProviderInput(input);
 	if (input.type === 'oidc') await assertOidcIssuerSafe(input);
 	await assertNoCrossTeamDomainConflict(db, actor.teamId, input.allowedDomains);
+	if (input.enabled) {
+		await assertEnabledProviderHasDomains(db, actor.teamId, input.allowedDomains ?? null);
+	}
 	const [row] = await db
 		.insert(identityProviders)
 		.values({
@@ -179,6 +154,8 @@ export async function createIdentityProvider(
 			configEncrypted: encryptConfig(input.config),
 			enabled: input.enabled ?? false,
 			allowedDomains: input.allowedDomains ?? null,
+			autoProvision: input.autoProvision ?? false,
+			defaultGroup: input.defaultGroup ?? 'Viewers',
 		})
 		.returning();
 	return toSummary(row!);
@@ -201,6 +178,20 @@ export async function updateIdentityProvider(
 	if (patch.allowedDomains !== undefined) {
 		await assertNoCrossTeamDomainConflict(db, actor.teamId, patch.allowedDomains);
 		set.allowedDomains = patch.allowedDomains;
+	}
+	if (patch.autoProvision !== undefined) set.autoProvision = patch.autoProvision;
+	if (patch.defaultGroup !== undefined) {
+		validateDefaultGroup(patch.defaultGroup);
+		set.defaultGroup = patch.defaultGroup;
+	}
+	if (patch.enabled !== undefined || patch.allowedDomains !== undefined) {
+		const current = await getAccessState(db, actor.teamId, id);
+		const enabled = patch.enabled ?? current?.enabled ?? false;
+		const domains =
+			patch.allowedDomains !== undefined
+				? patch.allowedDomains
+				: (current?.allowedDomains ?? null);
+		if (enabled) await assertEnabledProviderHasDomains(db, actor.teamId, domains);
 	}
 	if (patch.config !== undefined) {
 		// Validate against the stored (or patched) type.
@@ -233,6 +224,22 @@ export async function deleteIdentityProvider(
 		.where(and(eq(identityProviders.id, id), eq(identityProviders.teamId, actor.teamId)))
 		.returning({ id: identityProviders.id });
 	return deleted.length > 0;
+}
+
+async function getAccessState(
+	db: Db,
+	teamId: string,
+	id: string
+): Promise<{ enabled: boolean; allowedDomains: string[] | null } | null> {
+	const [row] = await db
+		.select({
+			enabled: identityProviders.enabled,
+			allowedDomains: identityProviders.allowedDomains,
+		})
+		.from(identityProviders)
+		.where(and(eq(identityProviders.id, id), eq(identityProviders.teamId, teamId)))
+		.limit(1);
+	return row ?? null;
 }
 
 async function getType(db: Db, teamId: string, id: string): Promise<string> {
@@ -286,11 +293,15 @@ export async function getEnabledProviderById(
 	teamId: string;
 	config: IdentityProviderConfig;
 	allowedDomains: string[] | null;
+	autoProvision: boolean;
+	defaultGroup: ProvisionableGroup;
 } | null> {
 	const [row] = await db
 		.select({
 			teamId: identityProviders.teamId,
 			configEncrypted: identityProviders.configEncrypted,
+			autoProvision: identityProviders.autoProvision,
+			defaultGroup: identityProviders.defaultGroup,
 			providerDomains: identityProviders.allowedDomains,
 			teamDomains: teams.allowedDomains,
 		})
@@ -309,6 +320,8 @@ export async function getEnabledProviderById(
 		teamId: row.teamId,
 		config: decryptConfig(row.configEncrypted),
 		allowedDomains: row.providerDomains ?? parseCsvDomains(row.teamDomains),
+		autoProvision: row.autoProvision,
+		defaultGroup: row.defaultGroup,
 	};
 }
 
@@ -327,38 +340,6 @@ export interface OidcLoginProvider {
 	 * restriction.
 	 */
 	allowedDomains: string[] | null;
-}
-
-/** Lower-cases + parses a CSV domain list; returns null for empty input. */
-function parseCsvDomains(csv: string | null | undefined): string[] | null {
-	if (!csv) return null;
-	const list = csv
-		.split(',')
-		.map((d) => d.trim().toLowerCase())
-		.filter(Boolean);
-	return list.length > 0 ? list : null;
-}
-
-/** Extracts the lower-cased domain part of an email, or null if malformed. */
-function emailDomain(email: string): string | null {
-	const at = email.lastIndexOf('@');
-	if (at < 0) return null;
-	const domain = email
-		.slice(at + 1)
-		.trim()
-		.toLowerCase();
-	return domain.length > 0 ? domain : null;
-}
-
-/**
- * E1.1 — domain enforcement. Returns true when the email's domain is permitted.
- * A null/empty `allowedDomains` means "no restriction" (open). Case-insensitive.
- */
-export function emailDomainAllowed(email: string, allowedDomains: string[] | null): boolean {
-	if (!allowedDomains || allowedDomains.length === 0) return true;
-	const domain = emailDomain(email);
-	if (!domain) return false;
-	return allowedDomains.some((d) => d.toLowerCase() === domain);
 }
 
 /** Generic resolved provider (config still the encrypted-then-decrypted union). */

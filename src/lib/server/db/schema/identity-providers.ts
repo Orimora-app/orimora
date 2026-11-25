@@ -16,6 +16,14 @@ import { teams } from './teams';
 export const IDENTITY_PROVIDER_TYPES = ['oidc', 'saml'] as const;
 export type IdentityProviderType = (typeof IDENTITY_PROVIDER_TYPES)[number];
 
+/**
+ * System groups an account created through SSO may start in. `Admins` is left
+ * out on purpose: administrator rights are granted by a person, not by a first
+ * sign-in.
+ */
+export const PROVISIONABLE_GROUPS = ['Viewers', 'Members', 'Editors'] as const;
+export type ProvisionableGroup = (typeof PROVISIONABLE_GROUPS)[number];
+
 export const identityProviders = pgTable(
 	'identity_providers',
 	{
@@ -36,12 +44,26 @@ export const identityProviders = pgTable(
 		 * may sign in through this IdP.
 		 */
 		allowedDomains: jsonb('allowed_domains').$type<string[]>(),
+		/**
+		 * The first sign-in of an unknown person through this provider creates
+		 * their account in the team, also while registration is closed.
+		 */
+		autoProvision: boolean('auto_provision').notNull().default(false),
+		/** System group for accounts that join the team through this provider. */
+		defaultGroup: text('default_group')
+			.$type<ProvisionableGroup>()
+			.notNull()
+			.default('Viewers'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	(t) => [
 		index('identity_providers_team_idx').on(t.teamId),
 		check('identity_providers_type_check', sql`${t.type} in ('oidc', 'saml')`),
+		check(
+			'identity_providers_default_group_check',
+			sql`${t.defaultGroup} in ('Viewers', 'Members', 'Editors')`
+		),
 	]
 );
 

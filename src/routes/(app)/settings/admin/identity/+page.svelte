@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProviderAccessFields from '$lib/components/settings/ProviderAccessFields.svelte';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 	import { passkeyStepUp } from '$lib/client/step-up';
@@ -117,6 +118,9 @@
 										domains: p.allowedDomains.join(', '),
 									})}
 								{/if}
+								{#if p.autoProvision}
+									{m.identity_auto_provision_badge({ group: p.defaultGroup })}
+								{/if}
 							</span>
 						</div>
 						<div class="idp-actions">
@@ -198,19 +202,7 @@
 					<span class="field-label">{m.identity_oidc_field_scope()}</span>
 					<input class="field-input" name="scope" placeholder="openid email profile" />
 				</label>
-				<label class="field">
-					<span class="field-label">{m.identity_oidc_field_allowed_domains()}</span>
-					<input
-						class="field-input"
-						name="allowedDomains"
-						placeholder="acme.com, acme.de"
-					/>
-				</label>
-				<label class="check">
-					<input type="hidden" name="enabled" value="false" />
-					<input type="checkbox" name="enabled" value="true" />
-					<span>{m.identity_btn_enable_immediately()}</span>
-				</label>
+				<ProviderAccessFields />
 				<div class="form-actions">
 					<button type="button" class="btn-sm" onclick={() => (showForm = false)}>
 						{m.identity_btn_cancel()}
@@ -279,19 +271,7 @@
 					<span class="field-label">{m.identity_saml_field_email_attr()}</span>
 					<input class="field-input" name="emailAttribute" placeholder="email" />
 				</label>
-				<label class="field">
-					<span class="field-label">{m.identity_saml_field_allowed_domains()}</span>
-					<input
-						class="field-input"
-						name="allowedDomains"
-						placeholder="acme.com, acme.de"
-					/>
-				</label>
-				<label class="check">
-					<input type="hidden" name="enabled" value="false" />
-					<input type="checkbox" name="enabled" value="true" />
-					<span>{m.identity_btn_enable_immediately()}</span>
-				</label>
+				<ProviderAccessFields />
 				<div class="form-actions">
 					<button type="button" class="btn-sm" onclick={() => (showForm = false)}>
 						{m.identity_btn_cancel()}
@@ -548,13 +528,6 @@
 		background: var(--color-bg);
 		color: var(--color-text);
 		font-size: var(--text-sm);
-	}
-	.check {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--color-text);
 	}
 	.form-actions {
 		display: flex;

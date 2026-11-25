@@ -1,5 +1,13 @@
 import { DomainError } from '$lib/server/errors';
-import { IDENTITY_PROVIDER_TYPES } from '$lib/server/db/schema';
+import { eq, ne } from 'drizzle-orm';
+import type { DbOrTx } from '$lib/server/db';
+import {
+	IDENTITY_PROVIDER_TYPES,
+	identityProviders,
+	PROVISIONABLE_GROUPS,
+	teams,
+} from '$lib/server/db/schema';
+import { parseCsvDomains } from '$lib/server/utils/email-domains';
 import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
 import { isSharedTenantIssuer, SHARED_TENANT_ISSUER_MESSAGE } from '$lib/server/utils/oidc-issuer';
 import type {
@@ -18,6 +26,7 @@ export function validateIdentityProviderInput(input: IdentityProviderInput): voi
 	if (!input.displayName?.trim()) {
 		throw new IdentityProviderError('displayName is required');
 	}
+	if (input.defaultGroup !== undefined) validateDefaultGroup(input.defaultGroup);
 	if (input.type === 'oidc') {
 		const c = input.config as Partial<OidcProviderConfig>;
 		if (!c.issuer || !c.clientId || !c.clientSecret) {
@@ -77,5 +86,77 @@ export async function assertOidcIssuerSafe(
 			);
 		}
 		throw err;
+	}
+}
+
+/** The group new accounts start in must be one a first sign-in may grant. */
+export function validateDefaultGroup(group: unknown): void {
+	if (!(PROVISIONABLE_GROUPS as readonly unknown[]).includes(group)) {
+		throw new IdentityProviderError(
+			`defaultGroup must be one of ${PROVISIONABLE_GROUPS.join(', ')}`
+		);
+	}
+}
+
+/**
+ * An enabled provider needs a list of email domains it may vouch for: its own,
+ * or the team's. Without one, the team's provider could sign in any address,
+ * including one that belongs to an account outside the team.
+ */
+export async function assertEnabledProviderHasDomains(
+	db: DbOrTx,
+	teamId: string,
+	providerDomains: string[] | null
+): Promise<void> {
+	if (providerDomains && providerDomains.length > 0) return;
+	const [team] = await db
+		.select({ allowedDomains: teams.allowedDomains })
+		.from(teams)
+		.where(eq(teams.id, teamId))
+		.limit(1);
+	if (parseCsvDomains(team?.allowedDomains)) return;
+	throw new IdentityProviderError(
+		'An enabled provider needs allowed email domains: set them on the provider or on the team.'
+	);
+}
+
+/**
+ * A3-H-2 (interim): refuse to let a team claim an SSO-routing email domain that
+ * another team already claims (via its provider- or team-level allowed-domains).
+ * Prevents one team from squatting another org's login domain. This is the
+ * conflict guard only; full domain-OWNERSHIP proof (DNS-TXT challenge or a
+ * verification email recorded as `verifiedAt` per domain) is tracked as a
+ * follow-up feature — see `internal/domain-ownership-followup.md`.
+ */
+export async function assertNoCrossTeamDomainConflict(
+	db: DbOrTx,
+	teamId: string,
+	domains: string[] | null | undefined
+): Promise<void> {
+	const wanted = (domains ?? []).map((d) => d.toLowerCase().trim()).filter(Boolean);
+	if (wanted.length === 0) return;
+
+	const otherProviders = await db
+		.select({ domains: identityProviders.allowedDomains })
+		.from(identityProviders)
+		.where(ne(identityProviders.teamId, teamId));
+	const otherTeams = await db
+		.select({ domains: teams.allowedDomains })
+		.from(teams)
+		.where(ne(teams.id, teamId));
+
+	const claimed = new Set<string>();
+	for (const r of otherProviders) {
+		for (const d of r.domains ?? []) claimed.add(d.toLowerCase());
+	}
+	for (const r of otherTeams) {
+		for (const d of parseCsvDomains(r.domains) ?? []) claimed.add(d.toLowerCase());
+	}
+
+	const clash = wanted.find((w) => claimed.has(w));
+	if (clash) {
+		throw new IdentityProviderError(
+			`Domain "${clash}" is already claimed by another team and cannot be used for SSO here.`
+		);
 	}
 }

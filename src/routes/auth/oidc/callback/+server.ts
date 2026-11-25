@@ -26,10 +26,7 @@ import {
 	type ExternalIdentity,
 } from '$lib/server/auth/oidc-claims';
 import { oidcClaimsIndicateMfa } from '$lib/server/auth/mfa-signal';
-import {
-	getEnabledProviderById,
-	emailDomainAllowed,
-} from '$lib/server/services/identity-providers';
+import { getEnabledProviderById } from '$lib/server/services/identity-providers';
 import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
 import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
 import { logger } from '$lib/server/logger';
@@ -207,20 +204,6 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		});
 		throw redirect(303, '/login?error=oauth_failed');
 	}
-	// E1.1 — on the per-team path, enforce the provider/team allowed-domain list.
-	// An identity without an address only gets past this when it is already
-	// linked; resolveExternalLogin refuses it otherwise.
-	if (
-		teamProvider &&
-		identity.email &&
-		!emailDomainAllowed(identity.email, teamProvider.allowedDomains)
-	) {
-		logger.warn('OIDC: email domain not allowed for this provider', {
-			teamId: teamProvider.teamId,
-		});
-		throw redirect(303, '/login?error=oauth_domain');
-	}
-
 	let outcome: LoginOutcome;
 	try {
 		// Account resolution, JIT binding and the A3-H-1 cross-team guard live in
@@ -233,7 +216,8 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 					: issuerKeys.envOidc(issuer),
 			identity,
 			emailTrusted: emailTrust.oidc(identity),
-			teamId: teamProvider ? teamProvider.teamId : null,
+			// E1.1: the provider's allowed-domain list is enforced in there, too.
+			team: teamProvider,
 		});
 		// A3-L-1: only treat the SSO login as MFA-satisfied if the IdP asserted it
 		// (amr/acr). Without a signal we record `sso_no_mfa`, which the enforce-MFA
