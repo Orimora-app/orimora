@@ -35,5 +35,6 @@ export * from './storage-objects';
 export * from './app-settings';
 export * from './oauth';
 export * from './identity-providers';
+export * from './user-identities';
 export * from './scim-tokens';
 export * from './mfa';

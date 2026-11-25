@@ -631,6 +631,13 @@
       "when": 1795262400000,
       "tag": "0103_users_mfa_operator_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795612352683,
+      "tag": "0104_user_identities",
+      "breakpoints": true
     }
   ]
 }
