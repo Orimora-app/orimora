@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PageData } from './$types';
+	import CollabLoadCheck from '$lib/components/settings/CollabLoadCheck.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -9,24 +10,15 @@
 		queues?: Record<string, QueueStats>;
 	} | null>(null);
 
-	function queueLabel(name: string): string {
-		switch (name) {
-			case 'email':
-				return m.settings_admin_dashboard_queue_email();
-			case 'webhook':
-				return m.settings_admin_dashboard_queue_webhook();
-			case 'webhook-cleanup':
-				return m.settings_admin_dashboard_queue_webhook_cleanup();
-			case 'backup':
-				return m.settings_admin_dashboard_queue_backup();
-			case 'git-mirror':
-				return m.settings_admin_dashboard_queue_git_mirror();
-			case 'push':
-				return m.settings_admin_dashboard_queue_push();
-			default:
-				return name;
-		}
-	}
+	const QUEUE_LABELS: Record<string, () => string> = {
+		email: () => m.settings_admin_dashboard_queue_email(),
+		webhook: () => m.settings_admin_dashboard_queue_webhook(),
+		'webhook-cleanup': () => m.settings_admin_dashboard_queue_webhook_cleanup(),
+		backup: () => m.settings_admin_dashboard_queue_backup(),
+		'git-mirror': () => m.settings_admin_dashboard_queue_git_mirror(),
+		push: () => m.settings_admin_dashboard_queue_push(),
+	};
+	const queueLabel = (name: string): string => QUEUE_LABELS[name]?.() ?? name;
 	let queueLoading = $state(true);
 	let queueError = $state<string | null>(null);
 
@@ -179,6 +171,8 @@
 			</div>
 		</dl>
 	</section>
+
+	<CollabLoadCheck />
 
 	<section class="card">
 		<h2 class="card-title">{m.settings_admin_dashboard_tools()}</h2>

@@ -44,6 +44,20 @@ is part of the trust model. See [ROADMAP.md](ROADMAP.md) for maturity levels and
 - Integration UI labels for "experimental/beta" and AI disclosure are currently
   **documentation-only**; in-app badges/dialogs are a planned UX task.
 
+## Editing
+
+- **Editing needs a WebSocket connection.** The editor stays read-only until
+  the live connection to the server stands. Behind a proxy or firewall that
+  blocks WebSocket upgrades, documents can be read but not edited.
+- **Text typed while disconnected lives in the open tab only.** It is sent once
+  the connection is back. If the tab is closed or reloaded before that, it is
+  lost; there is no local draft storage yet.
+- **A document whose stored content the editor cannot convert is read-only.**
+  This can affect content that predates a change of the editor's format. It is
+  never replaced by an empty document. Admins find such documents under
+  **Settings → Dashboard → Documents the editor cannot open**; repairing one is
+  a manual step for now.
+
 ## UX / features
 
 - **Revision-diff UX** is functional but still being polished (before/after

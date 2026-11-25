@@ -141,7 +141,7 @@ Terminiere TLS an Nginx, Caddy oder Traefik und leite zum App-Container weiter (
 - `Host`
 - `X-Forwarded-For`
 - `X-Forwarded-Proto` (HTTPS-Erkennung)
-- **WebSocket**-Upgrade-Header für `/collab`
+- **WebSocket**-Upgrade-Header für `/collab`. Das Bearbeiten hängt daran: Ohne WebSocket öffnen Dokumente schreibgeschützt
 
 Beispiel-Nginx-Location (HTTP → App):
 
@@ -185,6 +185,7 @@ Probe dann eine Wiederherstellung. Siehe [Backups](/de/guides/backups/) und das 
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OAuth-Redirect-Mismatch                     | `APP_URL` muss exakt mit der URL in der Google-/OIDC-Konsole übereinstimmen                                                                           |
 | Redis-Verbindungsfehler                     | `REDIS_URL` erreichbar; `redis`-Container healthy                                                                                                     |
+| Dokumente bleiben schreibgeschützt          | Der Proxy reicht WebSocket-Upgrades für `/collab` nicht durch; der Editor meldet das nach einigen Sekunden                                            |
 | 502 vom Proxy                               | App lauscht nicht auf erwartetem Port; WebSocket-Pfad blockiert                                                                                       |
 | Migration schlägt fehl                      | DB zuerst sichern; sicherstellen, dass nur ein Migration-Runner gleichzeitig läuft                                                                    |
 | Frische Instanz, keine Anmelde-Mail         | Gewollt: `INITIAL_ADMIN_EMAIL` setzen oder `scripts/login-link.mjs` ausführen, siehe [Erster Start](#erster-start-das-erste-konto)                    |

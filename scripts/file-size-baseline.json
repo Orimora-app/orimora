@@ -42,7 +42,6 @@
 		"src/routes/(app)/search/+page.svelte": 844,
 		"src/routes/(app)/settings/+layout.svelte": 707,
 		"src/routes/(app)/settings/admin/backups/+page.svelte": 1205,
-		"src/routes/(app)/settings/admin/dashboard/+page.svelte": 505,
 		"src/routes/(app)/settings/admin/gamification/+page.svelte": 1431,
 		"src/routes/(app)/settings/admin/identity/+page.svelte": 506,
 		"src/routes/(app)/settings/admin/required-reading/+page.svelte": 768,

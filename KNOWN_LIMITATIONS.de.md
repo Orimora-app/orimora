@@ -50,6 +50,22 @@ für die Reifegrade und [BACKUP.md](BACKUP.md) für die Datensicherheit.
 - Integrations-UI-Labels für „experimental/beta" und KI-Offenlegung sind derzeit
   **nur dokumentationsbasiert**; In-App-Badges/Dialoge sind eine geplante UX-Aufgabe.
 
+## Bearbeiten
+
+- **Bearbeiten braucht eine WebSocket-Verbindung.** Der Editor bleibt
+  schreibgeschützt, bis die Live-Verbindung zum Server steht. Hinter einem Proxy
+  oder einer Firewall, die WebSocket-Upgrades blockiert, lassen sich Dokumente
+  lesen, aber nicht bearbeiten.
+- **Text, der ohne Verbindung getippt wird, liegt nur im offenen Tab.** Er wird
+  übertragen, sobald die Verbindung wieder steht. Wird der Tab vorher geschlossen
+  oder neu geladen, geht er verloren; eine lokale Zwischenspeicherung gibt es
+  noch nicht.
+- **Ein Dokument, dessen gespeicherten Inhalt der Editor nicht umwandeln kann,
+  ist schreibgeschützt.** Das kann Inhalte betreffen, die älter sind als eine
+  Änderung am Editor-Format. Es wird nie durch ein leeres Dokument ersetzt.
+  Admins finden solche Dokumente unter **Einstellungen → Dashboard → Dokumente,
+  die der Editor nicht öffnen kann**; die Reparatur ist vorerst Handarbeit.
+
 ## UX / Funktionen
 
 - **Revision-Diff-UX** ist funktional, wird aber noch poliert (Vorher-/

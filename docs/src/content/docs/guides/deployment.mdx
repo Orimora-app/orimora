@@ -142,7 +142,7 @@ Terminate TLS at Nginx, Caddy, or Traefik and proxy to the app container (port *
 - `Host`
 - `X-Forwarded-For`
 - `X-Forwarded-Proto` (HTTPS detection)
-- **WebSocket** upgrade headers for `/collab`
+- **WebSocket** upgrade headers for `/collab`. Editing depends on them: without the WebSocket, documents open read-only
 
 Example Nginx location (HTTP → app):
 
@@ -186,6 +186,7 @@ Then rehearse a restore. See [Backups](/guides/backups/) and the [Disaster Recov
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | OAuth redirect mismatch                 | `APP_URL` must exactly match the URL in Google / OIDC console                                                                       |
 | Redis connection errors                 | `REDIS_URL` reachable; `redis` container healthy                                                                                    |
+| Documents stay read-only                | The proxy does not pass WebSocket upgrades for `/collab`; the editor says so after a few seconds                                    |
 | 502 from proxy                          | App not listening on expected port; WebSocket path blocked                                                                          |
 | Migrations fail                         | Backup DB first; ensure only one migration runner at a time                                                                         |
 | Fresh instance, no sign-in mail         | Intended: set `INITIAL_ADMIN_EMAIL` or run `scripts/login-link.mjs`, see [First start](#first-start-the-first-account)              |

@@ -222,6 +222,11 @@ server {
 
 > The collaboration WebSocket (`/collab`) is served on the same port as the
 > HTTP app — no separate proxy rule is needed.
+>
+> **Editing needs this WebSocket.** A document's text lives in its
+> collaboration state, so the editor stays read-only until the connection
+> stands. If a proxy or firewall does not pass the `Upgrade` header, documents
+> open, but nobody can edit them; the editor says so after a few seconds.
 
 ---
 
@@ -319,7 +324,7 @@ app and its database connection are healthy. Use this for:
 | "SESSION_SECRET must be set" | Required secret not in `.env` | Generate and add to `.env`                                    |
 | Login redirects to wrong URL | `APP_URL` mismatch            | Set `APP_URL` to your actual public URL                       |
 | Emails not sent              | SMTP not configured           | Set the `SMTP_*` vars; the startup log and login page say so  |
-| Collaboration not working    | WebSocket proxy misconfigured | Ensure Nginx passes `Upgrade` header (see proxy config above) |
+| Documents stay read-only     | WebSocket proxy misconfigured | Ensure Nginx passes `Upgrade` header (see proxy config above) |
 | Migrations fail              | DB not reachable              | Wait for Postgres healthcheck, then re-run `db:migrate`       |
 
 ---

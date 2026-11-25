@@ -22,6 +22,23 @@ export class CollabLoadError extends DomainError {
 }
 
 /**
+ * Turns a stored ProseMirror body into the Yjs state the editor opens. Throws
+ * when the editor schema rejects the body (an unknown node type, content a node
+ * does not allow). The one conversion, shared by the load and by the check that
+ * tells an admin which documents would fail it.
+ */
+export async function contentToYState(content: unknown): Promise<Buffer> {
+	const { prosemirrorJSONToYDoc } = await import('y-prosemirror');
+	const Y = await import('yjs');
+	const ydoc = prosemirrorJSONToYDoc(getEditorSchema(), content, 'prosemirror');
+	try {
+		return Buffer.from(Y.encodeStateAsUpdate(ydoc));
+	} finally {
+		ydoc.destroy();
+	}
+}
+
+/**
  * Loads the initial Yjs state served to a joining collaboration client: the
  * cached `yjsDocuments` row if present, otherwise built once from the canonical
  * ProseMirror JSON in `documents.content` and then cached.
@@ -69,12 +86,7 @@ export async function loadCollabInitialState(
 	// connection, and the editor stays read-only on the server-rendered content.
 	let state: Buffer;
 	try {
-		const { prosemirrorJSONToYDoc } = await import('y-prosemirror');
-		const Y = await import('yjs');
-		const schema = getEditorSchema();
-		const ydoc = prosemirrorJSONToYDoc(schema, doc.content, 'prosemirror');
-		state = Buffer.from(Y.encodeStateAsUpdate(ydoc));
-		ydoc.destroy();
+		state = await contentToYState(doc.content);
 	} catch (err) {
 		logger.error('Failed to convert document content to Yjs state', {
 			documentId,
