@@ -72,7 +72,7 @@ Optional dedicated HMAC secrets (recommended in production for independent rotat
 
 | Variable                | Default                    | Description                                                                                                                                                                                                                                              |
 | ----------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ALLOW_REGISTRATION`    | `false`                    | Closed by default: after the first account, people join by invitation or SCIM. `true` lets anyone who signs in with an unknown address create an account, including a first sign-in through Google, Microsoft or single sign-on.                         |
+| `ALLOW_REGISTRATION`    | `false`                    | Closed by default: after the first account, people join by invitation or SCIM. `true` lets anyone who signs in with an unknown address create an account, including a first sign-in through Google or single sign-on.                                    |
 | `INITIAL_ADMIN_EMAIL`   | _(empty)_                  | Address of the first account. While no account exists, only this address gets a sign-in link (by email or from `scripts/login-link.mjs`). Empty: the first account can only be created with that script. Not a secret; no effect once an account exists. |
 | `DOCS_URL`              | `https://docs.orimora.com` | Where the app redirects `/docs` requests (Starlight site).                                                                                                                                                                                               |
 | `EXTRA_ALLOWED_ORIGINS` | —                          | Comma-separated extra origins for WebSocket `/collab` and Origin checks.                                                                                                                                                                                 |
@@ -99,7 +99,7 @@ If SMTP is **unset**, magic-link email is not sent. Signing in works by emailed 
 ## OAuth
 
 <details class="env-details">
-<summary>Google, Microsoft, OIDC</summary>
+<summary>Google, OIDC, Microsoft Entra ID</summary>
 
 ### Google
 
@@ -112,13 +112,21 @@ Redirect: `{APP_URL}/auth/google/callback`
 
 ### Microsoft Entra ID
 
-| Variable                  | Description                            |
-| ------------------------- | -------------------------------------- |
-| `MICROSOFT_TENANT_ID`     | Tenant ID or `common` for multi-tenant |
-| `MICROSOFT_CLIENT_ID`     | Application (client) ID                |
-| `MICROSOFT_CLIENT_SECRET` | Client secret                          |
+Entra ID signs in through the generic OIDC provider below. Set the issuer to **one** tenant:
 
-Redirect: `{APP_URL}/auth/microsoft/callback`
+```
+OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0
+```
+
+The shared endpoints `common`, `organizations` and `consumers` are refused: they accept
+accounts from any tenant, and such an account can claim an address it does not own. Register
+the redirect `{APP_URL}/auth/oidc/callback` in the app registration and grant the `email`
+scope.
+
+:::caution
+This path follows Microsoft's documentation and is covered by tests with constructed tokens.
+It has not been verified against a live Entra tenant yet.
+:::
 
 ### Generic OIDC
 

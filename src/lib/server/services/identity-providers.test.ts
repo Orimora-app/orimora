@@ -16,10 +16,10 @@ import {
 	resolveSamlLoginProvider,
 	resolveSamlLoginProviderBySlug,
 	emailDomainAllowed,
-	IdentityProviderError,
 	type OidcProviderConfig,
 	type SamlProviderConfig,
 } from './identity-providers';
+import { IdentityProviderError } from './identity-provider-validation';
 
 const SAML: SamlProviderConfig = {
 	idpEntityId: 'https://idp.example.com/entity',
@@ -119,6 +119,17 @@ describe('identity-providers service (E2.1)', () => {
 				config: { issuer: 'https://x', clientId: 'c' } as OidcProviderConfig,
 			})
 		).rejects.toBeInstanceOf(IdentityProviderError);
+	});
+
+	it('should refuse a shared Microsoft Entra endpoint as OIDC issuer', async () => {
+		const { db, admin } = await setup('issuer-common');
+		await expect(
+			createIdentityProvider(db, admin, {
+				type: 'oidc',
+				displayName: 'Any tenant',
+				config: { ...OIDC, issuer: 'https://login.microsoftonline.com/organizations/v2.0' },
+			})
+		).rejects.toThrow(/single Microsoft Entra tenant/);
 	});
 
 	describe('OIDC issuer SSRF gate (A3-M-28)', () => {

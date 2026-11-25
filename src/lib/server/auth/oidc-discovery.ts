@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SsrfError } from '$lib/server/utils/ssrf';
 import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
+import { isSharedTenantIssuer, SHARED_TENANT_ISSUER_MESSAGE } from '$lib/server/utils/oidc-issuer';
 
 const discoverySchema = z.object({
 	authorization_endpoint: z.string().url(),
@@ -62,6 +63,9 @@ function issuerBaseUrl(issuer: string): string {
  *   discovery is cached for an hour anyway.
  */
 export async function getOidcDiscovery(issuer: string): Promise<OidcDiscoveryDocument> {
+	// Every OIDC sign-in, env or per-team, starts and ends here, so this is the
+	// one place that keeps a shared Entra endpoint from ever being used.
+	if (isSharedTenantIssuer(issuer)) throw new Error(SHARED_TENANT_ISSUER_MESSAGE);
 	const base = issuerBaseUrl(issuer);
 	const now = Date.now();
 	const hit = cache.get(base);

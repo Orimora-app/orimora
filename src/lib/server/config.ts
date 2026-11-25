@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { logger } from '$lib/server/logger';
 import { validateEncryptionKeys } from '$lib/server/config-encryption-check';
+import { isSharedTenantIssuer, SHARED_TENANT_ISSUER_MESSAGE } from '$lib/server/utils/oidc-issuer';
 
 let building = false;
 try {
@@ -173,10 +174,6 @@ export const config = {
 	/** Google OAuth (optional). Redirect URI: `{APP_URL}/auth/google/callback` */
 	googleClientId: env.GOOGLE_CLIENT_ID ?? '',
 	googleClientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
-	/** Microsoft Entra ID / Azure AD (optional). Redirect URI: `{APP_URL}/auth/microsoft/callback` */
-	microsoftTenantId: env.MICROSOFT_TENANT_ID ?? 'common',
-	microsoftClientId: env.MICROSOFT_CLIENT_ID ?? '',
-	microsoftClientSecret: env.MICROSOFT_CLIENT_SECRET ?? '',
 	/** Generic OIDC (optional). Redirect URI: `{APP_URL}/auth/oidc/callback` */
 	oidcIssuer: env.OIDC_ISSUER ?? '',
 	oidcClientId: env.OIDC_CLIENT_ID ?? '',
@@ -571,11 +568,6 @@ export function isGoogleOAuthConfigured(): boolean {
 	return config.googleClientId.length > 0 && config.googleClientSecret.length > 0;
 }
 
-/** True when Microsoft Entra ID env vars are set (enables `/auth/microsoft` routes and login button). */
-export function isMicrosoftOAuthConfigured(): boolean {
-	return config.microsoftClientId.length > 0 && config.microsoftClientSecret.length > 0;
-}
-
 /** True when OIDC issuer + client credentials are set (enables `/auth/oidc` routes and login button). */
 export function isOidcOAuthConfigured(): boolean {
 	return (
@@ -678,5 +670,9 @@ export function validateStorageConfig(): void {
 }
 
 // Validate once at module load (config is a singleton). No-op outside production.
+// A shared Entra endpoint accepts accounts from any tenant: refuse to start with one.
+if (!building && isSharedTenantIssuer(config.oidcIssuer)) {
+	throw new Error(`OIDC_ISSUER: ${SHARED_TENANT_ISSUER_MESSAGE}`);
+}
 validateOAuthConfig();
 validateStorageConfig();

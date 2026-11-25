@@ -72,7 +72,7 @@ Optionale dedizierte HMAC-Secrets (in Produktion für unabhängige Rotation empf
 
 | Variable                | Standard                   | Beschreibung                                                                                                                                                                                                                                                        |
 | ----------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ALLOW_REGISTRATION`    | `false`                    | Standardmäßig geschlossen: Nach dem ersten Konto treten Personen per Einladung oder SCIM bei. Mit `true` kann jeder, der sich mit einer unbekannten Adresse anmeldet, ein Konto anlegen, auch bei der ersten Anmeldung über Google, Microsoft oder Single Sign-on.  |
+| `ALLOW_REGISTRATION`    | `false`                    | Standardmäßig geschlossen: Nach dem ersten Konto treten Personen per Einladung oder SCIM bei. Mit `true` kann jeder, der sich mit einer unbekannten Adresse anmeldet, ein Konto anlegen, auch bei der ersten Anmeldung über Google oder Single Sign-on.             |
 | `INITIAL_ADMIN_EMAIL`   | _(leer)_                   | Adresse des ersten Kontos. Solange es kein Konto gibt, bekommt nur diese Adresse einen Anmeldelink (per E-Mail oder aus `scripts/login-link.mjs`). Leer: Das erste Konto entsteht nur über dieses Skript. Kein Geheimnis; ohne Wirkung, sobald ein Konto existiert. |
 | `DOCS_URL`              | `https://docs.orimora.com` | Wohin die App `/docs`-Anfragen umleitet (Starlight-Seite).                                                                                                                                                                                                          |
 | `EXTRA_ALLOWED_ORIGINS` | —                          | Komma-getrennte zusätzliche Origins für WebSocket `/collab` und Origin-Checks.                                                                                                                                                                                      |
@@ -99,7 +99,7 @@ Wenn SMTP **ungesetzt** ist, wird keine Magic-Link-E-Mail gesendet. Die Anmeldun
 ## OAuth
 
 <details class="env-details">
-<summary>Google, Microsoft, OIDC</summary>
+<summary>Google, OIDC, Microsoft Entra ID</summary>
 
 ### Google
 
@@ -112,13 +112,22 @@ Redirect: `{APP_URL}/auth/google/callback`
 
 ### Microsoft Entra ID
 
-| Variable                  | Beschreibung                             |
-| ------------------------- | ---------------------------------------- |
-| `MICROSOFT_TENANT_ID`     | Tenant-ID oder `common` für Multi-Tenant |
-| `MICROSOFT_CLIENT_ID`     | Application- (Client-) ID                |
-| `MICROSOFT_CLIENT_SECRET` | Client-Secret                            |
+Entra ID meldet sich über den generischen OIDC-Provider unten an. Trage als Issuer **einen**
+Mandanten ein:
 
-Redirect: `{APP_URL}/auth/microsoft/callback`
+```
+OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0
+```
+
+Die Sammel-Endpunkte `common`, `organizations` und `consumers` werden abgelehnt: Sie lassen
+Konten aus jedem Mandanten zu, und ein solches Konto kann eine Adresse behaupten, die ihm
+nicht gehört. Registriere den Redirect `{APP_URL}/auth/oidc/callback` in der App-Registrierung
+und gib den Scope `email` frei.
+
+:::caution
+Dieser Weg folgt der Microsoft-Dokumentation und ist mit konstruierten Tokens getestet. Gegen
+einen echten Entra-Mandanten wurde er noch nicht geprüft.
+:::
 
 ### Generisches OIDC
 

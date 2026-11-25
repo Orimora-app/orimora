@@ -9,7 +9,6 @@
 	"login_heading": "Bei Orimora anmelden",
 	"login_subtitle": "Verwende einen Anbieter oder erhalte einen Magic-Link per E-Mail.",
 	"login_continue_google": "Weiter mit Google",
-	"login_continue_microsoft": "Weiter mit Microsoft",
 	"login_passkey": "Mit Passkey anmelden",
 	"login_passkey_loading": "Warte auf Passkey…",
 	"login_continue_sso": "Weiter mit SSO (OpenID Connect)",

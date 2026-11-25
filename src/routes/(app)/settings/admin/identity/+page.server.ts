@@ -7,10 +7,10 @@ import {
 	createIdentityProvider,
 	updateIdentityProvider,
 	deleteIdentityProvider,
-	IdentityProviderError,
 	type OidcProviderConfig,
 	type SamlProviderConfig,
 } from '$lib/server/services/identity-providers';
+import { IdentityProviderError } from '$lib/server/services/identity-provider-validation';
 import { listScimTokens, createScimToken, revokeScimToken } from '$lib/server/services/scim-tokens';
 import { logAuditEvent } from '$lib/server/services/audit';
 import { scimBaseUrl } from '$lib/server/scim/discovery';

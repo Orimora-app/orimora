@@ -5,8 +5,6 @@ export const OAUTH_PKCE_COOKIE_MAX_AGE = 600;
 
 export const GOOGLE_OAUTH_STATE_COOKIE = 'oauth_google_state';
 export const GOOGLE_OAUTH_VERIFIER_COOKIE = 'oauth_google_code_verifier';
-export const MICROSOFT_OAUTH_STATE_COOKIE = 'oauth_microsoft_state';
-export const MICROSOFT_OAUTH_VERIFIER_COOKIE = 'oauth_microsoft_code_verifier';
 export const OIDC_OAUTH_STATE_COOKIE = 'oauth_oidc_state';
 export const OIDC_OAUTH_VERIFIER_COOKIE = 'oauth_oidc_code_verifier';
 /** Carries the resolved per-team provider id from OIDC init → callback. */

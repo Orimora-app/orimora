@@ -64,3 +64,23 @@ describe('config — connection URLs are required in production', () => {
 		expect(config.redisUrl).toContain('localhost:6379');
 	});
 });
+
+describe('config — OIDC issuer', () => {
+	it('should refuse to start with a shared Microsoft Entra endpoint as issuer', async () => {
+		await expect(
+			loadConfig({
+				NODE_ENV: 'development',
+				OIDC_ISSUER: 'https://login.microsoftonline.com/common/v2.0',
+			})
+		).rejects.toThrow(/OIDC_ISSUER: .*single Microsoft Entra tenant/);
+	});
+
+	it('should accept the issuer of one tenant', async () => {
+		const config = (await loadConfig({
+			NODE_ENV: 'development',
+			OIDC_ISSUER:
+				'https://login.microsoftonline.com/3f2a1c9e-8b7d-4e6f-a5c4-1d2e3f4a5b6c/v2.0',
+		})) as { oidcIssuer: string };
+		expect(config.oidcIssuer).toContain('3f2a1c9e');
+	});
+});

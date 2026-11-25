@@ -81,7 +81,7 @@ export type SessionUser = Pick<
  * How a session was authenticated. Drives the team-enforced-MFA gate: only
  * per-team `'sso'` (OIDC/SAML against the org's trusted IdP) is exempt — MFA is
  * delegated to that IdP. A3-M-3: global social login (`'oauth_social'`,
- * Google/Microsoft) is NOT exempt — those accounts carry no guaranteed MFA, so
+ * Google) is NOT exempt — those accounts carry no guaranteed MFA, so
  * they fall through to the local-factor check like magic-link. Persisted on
  * `sessions.auth_method`.
  */

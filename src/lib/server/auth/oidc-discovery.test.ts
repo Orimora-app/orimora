@@ -22,6 +22,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getOidcDiscovery, __resetOidcDiscoveryCacheForTests } from './oidc-discovery';
 import * as safeFetch from '$lib/server/utils/safe-outbound-fetch';
 
+describe('getOidcDiscovery — shared Entra endpoints', () => {
+	it('should refuse a shared Microsoft Entra issuer before any request leaves', async () => {
+		const fetchSpy = vi.spyOn(safeFetch, 'safeOutboundFetch');
+
+		await expect(
+			getOidcDiscovery('https://login.microsoftonline.com/common/v2.0')
+		).rejects.toThrow(/single Microsoft Entra tenant/);
+
+		expect(fetchSpy).not.toHaveBeenCalled();
+		fetchSpy.mockRestore();
+	});
+});
+
 describe('getOidcDiscovery — F-01-008 SSRF guard', () => {
 	it('rejects http:// in production-ish form (helper denies non-HTTPS)', async () => {
 		// We rely on the helper's HTTPS-required default. In tests the

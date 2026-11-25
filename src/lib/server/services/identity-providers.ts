@@ -3,15 +3,17 @@ import type { DbOrTx as Db } from '$lib/server/db';
 import {
 	identityProviders,
 	teams,
-	IDENTITY_PROVIDER_TYPES,
 	type IdentityProvider,
 	type IdentityProviderType,
 } from '$lib/server/db/schema';
 import { encrypt, decrypt } from '$lib/server/crypto';
 import { config } from '$lib/server/config';
-import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
 import { AccessDeniedError, type ServiceActor } from './access-control';
-import { DomainError } from '$lib/server/errors';
+import {
+	assertOidcIssuerSafe,
+	IdentityProviderError,
+	validateIdentityProviderInput,
+} from './identity-provider-validation';
 
 /**
  * Per-team identity-provider configuration service (E2.1).
@@ -74,9 +76,6 @@ export interface IdentityProviderSummary {
 	updatedAt: Date;
 }
 
-/** A business-rule violation configuring an identity provider (M-1: domain → 400). */
-export class IdentityProviderError extends DomainError {}
-
 function requireAdmin(actor: ServiceActor): void {
 	if (!actor.isSystemAdmin && !actor.capabilities.has('settings.team_edit')) {
 		throw new AccessDeniedError(
@@ -93,72 +92,6 @@ function encryptConfig(cfg: IdentityProviderConfig): string {
 }
 function decryptConfig(ciphertext: string): IdentityProviderConfig {
 	return JSON.parse(decrypt(ciphertext, config.identityEncryptionKey)) as IdentityProviderConfig;
-}
-
-function validate(input: IdentityProviderInput): void {
-	if (!IDENTITY_PROVIDER_TYPES.includes(input.type)) {
-		throw new IdentityProviderError(`unsupported provider type: ${input.type}`);
-	}
-	if (!input.displayName?.trim()) {
-		throw new IdentityProviderError('displayName is required');
-	}
-	if (input.type === 'oidc') {
-		const c = input.config as Partial<OidcProviderConfig>;
-		if (!c.issuer || !c.clientId || !c.clientSecret) {
-			throw new IdentityProviderError(
-				'OIDC config requires issuer, clientId and clientSecret'
-			);
-		}
-	}
-	if (input.type === 'saml') {
-		const c = input.config as Partial<SamlProviderConfig>;
-		if (!c.idpEntityId || !c.idpSsoUrl || !c.idpCertPem) {
-			throw new IdentityProviderError(
-				'SAML config requires idpEntityId, idpSsoUrl and idpCertPem'
-			);
-		}
-		// A3-L-8: assertion signing is a hard SAML security invariant — never let a
-		// config persist it as `false`. The UI never sets it, but enforcing it here
-		// means the "never silently false" guarantee does not rely on UI omission.
-		if (c.wantAssertionsSigned === false) {
-			throw new IdentityProviderError('SAML wantAssertionsSigned cannot be disabled');
-		}
-	}
-}
-
-/**
- * A3-M-28: SSRF-validate the OIDC issuer URL at write time. The issuer drives
- * the discovery fetch AND the (issuer-supplied) token_endpoint that arctic POSTs
- * the client secret to. Rejecting an obviously-internal issuer (private literal
- * IP, cloud-metadata host, plaintext-http, embedded credentials) up front stops
- * a misconfiguration from ever being saved — symmetric with how webhook URLs are
- * gated on create/update.
- *
- * We `skipDnsCheck` here: write time should not depend on the issuer host being
- * resolvable right now (transient DNS / not-yet-provisioned issuers are valid to
- * save), and the AUTHORITATIVE DNS-resolve + private-IP check runs at runtime —
- * `getOidcDiscovery` (discovery fetch) and the callback's token_endpoint guard
- * both go through the full async SSRF check before any secret leaves the host.
- */
-async function assertOidcIssuerSafe(
-	input: IdentityProviderInput | { config: unknown }
-): Promise<void> {
-	const c = input.config as Partial<OidcProviderConfig>;
-	if (!c?.issuer) return;
-	try {
-		await assertSafeOutboundUrl(c.issuer, {
-			requireHttps: true,
-			denyCredentials: true,
-			skipDnsCheck: true,
-		});
-	} catch (err) {
-		if (err instanceof SsrfError) {
-			throw new IdentityProviderError(
-				`OIDC issuer URL is not allowed (${err.code}): must be a public HTTPS endpoint`
-			);
-		}
-		throw err;
-	}
 }
 
 function toSummary(row: IdentityProvider): IdentityProviderSummary {
@@ -234,7 +167,7 @@ export async function createIdentityProvider(
 	input: IdentityProviderInput
 ): Promise<IdentityProviderSummary> {
 	requireAdmin(actor);
-	validate(input);
+	validateIdentityProviderInput(input);
 	if (input.type === 'oidc') await assertOidcIssuerSafe(input);
 	await assertNoCrossTeamDomainConflict(db, actor.teamId, input.allowedDomains);
 	const [row] = await db
@@ -272,7 +205,11 @@ export async function updateIdentityProvider(
 	if (patch.config !== undefined) {
 		// Validate against the stored (or patched) type.
 		const type = patch.type ?? (await getType(db, actor.teamId, id));
-		validate({ type: type as IdentityProviderType, displayName: 'x', config: patch.config });
+		validateIdentityProviderInput({
+			type: type as IdentityProviderType,
+			displayName: 'x',
+			config: patch.config,
+		});
 		if (type === 'oidc') await assertOidcIssuerSafe({ config: patch.config });
 		set.configEncrypted = encryptConfig(patch.config);
 	}

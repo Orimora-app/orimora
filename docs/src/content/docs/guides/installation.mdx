@@ -246,14 +246,12 @@ Minimum to boot the dev server.
 <details class="env-details">
 <summary>OAuth (optional)</summary>
 
-Register redirect URIs in each provider console as `{APP_URL}/auth/google/callback`, `/auth/microsoft/callback`, `/auth/oidc/callback`.
+Register redirect URIs in each provider console as `{APP_URL}/auth/google/callback`, `/auth/oidc/callback`.
 
 | Variable                                                | What it does                                             |
 | ------------------------------------------------------- | -------------------------------------------------------- |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`             | Google sign-in                                           |
-| `MICROSOFT_TENANT_ID`                                   | Azure tenant ID or `common`                              |
-| `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET`       | Microsoft sign-in                                        |
-| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | Generic OpenID Connect                                   |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | Generic OpenID Connect, also for Microsoft Entra ID      |
 | `OIDC_SCOPE`                                            | Space-separated scopes (default: `openid email profile`) |
 
 </details>

@@ -124,39 +124,12 @@
 			{/if}
 		</div>
 
-		{#if data.oauthGoogle || data.oauthMicrosoft || data.oauthOidc}
+		{#if data.oauthGoogle || data.oauthOidc}
 			<div class="oauth-actions">
 				{#if data.oauthGoogle}
 					<a class="btn-oauth" href={oauthHref('/auth/google')}
 						>{m.login_continue_google()}</a
 					>
-				{/if}
-				{#if data.oauthMicrosoft}
-					<a class="btn-oauth" href={oauthHref('/auth/microsoft')}>
-						<svg
-							width="16"
-							height="16"
-							viewBox="0 0 21 21"
-							fill="none"
-							aria-hidden="true"
-						>
-							<rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect
-								x="11"
-								y="1"
-								width="9"
-								height="9"
-								fill="#7fba00"
-							/>
-							<rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect
-								x="11"
-								y="11"
-								width="9"
-								height="9"
-								fill="#ffb900"
-							/>
-						</svg>
-						{m.login_continue_microsoft()}
-					</a>
 				{/if}
 				{#if data.oauthOidc}
 					<a class="btn-oauth btn-oauth-secondary" href={oauthHref('/auth/oidc')}>

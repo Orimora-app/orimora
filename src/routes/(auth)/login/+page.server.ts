@@ -2,7 +2,6 @@ import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import {
 	isGoogleOAuthConfigured,
-	isMicrosoftOAuthConfigured,
 	isOidcOAuthConfigured,
 	isSmtpConfigured,
 } from '$lib/server/config';
@@ -83,7 +82,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		mailSignIn,
 		firstStart,
 		oauthGoogle: isGoogleOAuthConfigured(),
-		oauthMicrosoft: isMicrosoftOAuthConfigured(),
 		oauthOidc: isOidcOAuthConfigured(),
 		hasTeamSso: count > 0,
 		oauthNext,
