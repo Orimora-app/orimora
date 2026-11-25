@@ -6,6 +6,7 @@ import {
 	appBaseUrl,
 	GOOGLE_OAUTH_STATE_COOKIE,
 	GOOGLE_OAUTH_VERIFIER_COOKIE,
+	GOOGLE_OAUTH_NONCE_COOKIE,
 	isSafeOAuthRedirectPath,
 	OAUTH_NEXT_COOKIE,
 	oauthPkceCookieOptions,
@@ -42,9 +43,14 @@ export const GET: RequestHandler = async ({ url, cookies, getClientAddress }) =>
 		'profile',
 	]);
 
+	// Binds the ID token to this browser's request; checked in the callback.
+	const nonce = generateState();
+	authUrl.searchParams.set('nonce', nonce);
+
 	const pkce = oauthPkceCookieOptions();
 	cookies.set(GOOGLE_OAUTH_STATE_COOKIE, state, pkce);
 	cookies.set(GOOGLE_OAUTH_VERIFIER_COOKIE, codeVerifier, pkce);
+	cookies.set(GOOGLE_OAUTH_NONCE_COOKIE, nonce, pkce);
 
 	const rawNext = url.searchParams.get('next');
 	if (rawNext && isSafeOAuthRedirectPath(rawNext)) {

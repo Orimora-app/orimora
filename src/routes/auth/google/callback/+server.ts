@@ -1,6 +1,5 @@
-import { Google, OAuth2RequestError, decodeIdToken } from 'arctic';
+import { Google, OAuth2RequestError } from 'arctic';
 import { redirect, type RequestHandler } from '@sveltejs/kit';
-import { z } from 'zod';
 import { config, isGoogleOAuthConfigured } from '$lib/server/config';
 import { findOrCreateUser } from '$lib/server/auth/magic-link';
 import {
@@ -12,65 +11,25 @@ import {
 	mfaChallengePath,
 	type LoginOutcome,
 } from '$lib/server/auth/complete-login';
+import {
+	IdTokenError,
+	identityFromClaims,
+	verifyIdToken,
+	type ExternalIdentity,
+} from '$lib/server/auth/oidc-claims';
 import { logger } from '$lib/server/logger';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
 import {
 	appBaseUrl,
 	GOOGLE_OAUTH_STATE_COOKIE,
 	GOOGLE_OAUTH_VERIFIER_COOKIE,
+	GOOGLE_OAUTH_NONCE_COOKIE,
 	isSafeOAuthRedirectPath,
 	OAUTH_NEXT_COOKIE,
 } from '$lib/server/auth/oauth-helpers';
 
-const GOOGLE_USERINFO = 'https://www.googleapis.com/oauth2/v3/userinfo';
-
-async function resolveGoogleEmailAndName(
-	accessToken: string,
-	idTokenJwt: string | null
-): Promise<{ email: string; name?: string } | null> {
-	if (idTokenJwt) {
-		try {
-			const claims = decodeIdToken(idTokenJwt) as Record<string, unknown>;
-			// L-1: assert audience (and Google's well-known issuer) before trusting
-			// the ID-token claims; fall back to userinfo on any mismatch.
-			const aud = claims.aud;
-			const audOk =
-				typeof aud === 'string'
-					? aud === config.googleClientId
-					: Array.isArray(aud) && aud.includes(config.googleClientId);
-			const iss = typeof claims.iss === 'string' ? claims.iss : '';
-			const issOk = iss === 'accounts.google.com' || iss === 'https://accounts.google.com';
-			if (audOk && issOk) {
-				const email = typeof claims.email === 'string' ? claims.email : undefined;
-				const name = typeof claims.name === 'string' ? claims.name : undefined;
-				if (email) {
-					const parsed = z.string().email().safeParse(email);
-					if (parsed.success) return { email: parsed.data, name };
-				}
-			} else {
-				logger.warn(
-					'Google ID token rejected: iss/aud mismatch — falling back to userinfo'
-				);
-			}
-		} catch {
-			// fall through to userinfo
-		}
-	}
-
-	const res = await fetch(GOOGLE_USERINFO, {
-		headers: { Authorization: `Bearer ${accessToken}` },
-	});
-	if (!res.ok) return null;
-	const body: unknown = await res.json();
-	if (typeof body !== 'object' || body === null) return null;
-	const rec = body as Record<string, unknown>;
-	const email = typeof rec.email === 'string' ? rec.email : undefined;
-	const name = typeof rec.name === 'string' ? rec.name : undefined;
-	if (!email) return null;
-	const parsed = z.string().email().safeParse(email);
-	if (!parsed.success) return null;
-	return { email: parsed.data, name };
-}
+/** Both forms appear in Google's ID tokens. */
+const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 
 export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	if (!isGoogleOAuthConfigured()) {
@@ -81,11 +40,13 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	const state = url.searchParams.get('state');
 	const storedState = cookies.get(GOOGLE_OAUTH_STATE_COOKIE);
 	const codeVerifier = cookies.get(GOOGLE_OAUTH_VERIFIER_COOKIE);
+	const nonce = cookies.get(GOOGLE_OAUTH_NONCE_COOKIE);
 
 	cookies.delete(GOOGLE_OAUTH_STATE_COOKIE, { path: '/' });
 	cookies.delete(GOOGLE_OAUTH_VERIFIER_COOKIE, { path: '/' });
+	cookies.delete(GOOGLE_OAUTH_NONCE_COOKIE, { path: '/' });
 
-	if (!code || !state || !storedState || !codeVerifier || state !== storedState) {
+	if (!code || !state || !storedState || !codeVerifier || !nonce || state !== storedState) {
 		throw redirect(303, '/login?error=oauth_state');
 	}
 
@@ -100,11 +61,9 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		`${base}/auth/google/callback`
 	);
 
-	let accessToken: string;
 	let idTokenJwt: string | null = null;
 	try {
 		const tokens = await google.validateAuthorizationCode(code, codeVerifier);
-		accessToken = tokens.accessToken();
 		try {
 			idTokenJwt = tokens.idToken();
 		} catch {
@@ -122,16 +81,29 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		throw redirect(303, '/login?error=oauth_failed');
 	}
 
-	const profile = await resolveGoogleEmailAndName(accessToken, idTokenJwt);
-	if (!profile) {
+	let identity: ExternalIdentity;
+	try {
+		identity = identityFromClaims(
+			verifyIdToken(idTokenJwt, {
+				issuers: GOOGLE_ISSUERS,
+				clientId: config.googleClientId,
+				nonce,
+			})
+		);
+	} catch (err) {
+		if (!(err instanceof IdTokenError)) throw err;
+		logger.warn('Google sign-in refused: ID token rejected', { reason: err.reason });
+		throw redirect(303, '/login?error=oauth_failed');
+	}
+	if (!identity.email) {
 		logger.warn('Google OAuth: could not resolve email');
 		throw redirect(303, '/login?error=oauth_email');
 	}
 
 	let outcome: LoginOutcome;
 	try {
-		const user = await findOrCreateUser(locals.db, profile.email, {
-			displayName: profile.name,
+		const user = await findOrCreateUser(locals.db, identity.email, {
+			displayName: identity.name,
 		});
 		// A3-M-3: global social login is NOT MFA-exempt (no guaranteed IdP MFA).
 		outcome = await completeLogin(locals.db, cookies, user, 'oauth_social');

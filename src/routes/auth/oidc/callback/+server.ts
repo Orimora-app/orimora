@@ -1,6 +1,5 @@
-import { OAuth2Client, OAuth2RequestError, decodeIdToken } from 'arctic';
+import { OAuth2Client, OAuth2RequestError } from 'arctic';
 import { redirect, isRedirect, type RequestHandler } from '@sveltejs/kit';
-import { z } from 'zod';
 import { config, isOidcOAuthConfigured } from '$lib/server/config';
 import {
 	RegistrationDisabledError,
@@ -16,6 +15,13 @@ import {
 	type LoginOutcome,
 } from '$lib/server/auth/complete-login';
 import { getOidcDiscovery } from '$lib/server/auth/oidc-discovery';
+import {
+	IdTokenError,
+	identityFromClaims,
+	needsUserinfo,
+	verifyIdToken,
+	type ExternalIdentity,
+} from '$lib/server/auth/oidc-claims';
 import { oidcClaimsIndicateMfa } from '$lib/server/auth/mfa-signal';
 import {
 	getEnabledProviderById,
@@ -30,104 +36,41 @@ import {
 	isSafeOAuthRedirectPath,
 	OIDC_OAUTH_STATE_COOKIE,
 	OIDC_OAUTH_VERIFIER_COOKIE,
+	OIDC_OAUTH_NONCE_COOKIE,
 	OIDC_OAUTH_TEAM_COOKIE,
 	OAUTH_NEXT_COOKIE,
 } from '$lib/server/auth/oauth-helpers';
 
-function parseEmailFromClaims(claims: Record<string, unknown>): string | null {
-	const email = typeof claims.email === 'string' ? claims.email : undefined;
-	if (email) {
-		const parsed = z.string().email().safeParse(email);
-		if (parsed.success) return parsed.data;
-	}
-	return null;
-}
-
-function parseNameFromClaims(claims: Record<string, unknown>): string | undefined {
-	if (typeof claims.name === 'string' && claims.name.trim()) return claims.name.trim();
-	if (typeof claims.preferred_username === 'string' && claims.preferred_username.trim()) {
-		return claims.preferred_username.trim();
-	}
-	return undefined;
-}
-
 /**
- * L-1: validate the issuer + audience of a decoded ID token before trusting its
- * claims. The token is fetched directly from the (TLS) token endpoint so its
- * origin is already trusted, but asserting `iss`/`aud` guards against a
- * misconfiguration pointing at a multi-tenant issuer that mints tokens for other
- * audiences. On failure the caller falls back to the userinfo endpoint.
+ * Asks the userinfo endpoint, for a verified ID token that carries no address.
+ * Returns `null` when the provider has none or does not answer.
+ *
+ * The endpoint comes from the discovery JSON. A compromised provider could put
+ * an internal URL there to pivot through the access token, so it goes through
+ * the SSRF guard like every other outbound request.
  */
-function idTokenClaimsTrusted(
-	claims: Record<string, unknown>,
-	expectedIssuer: string,
-	expectedClientId: string
-): boolean {
-	const iss = typeof claims.iss === 'string' ? claims.iss : null;
-	// Normalize a single trailing slash so `https://issuer` and `https://issuer/`
-	// are treated as equal (a common discovery-vs-token discrepancy).
-	const norm = (s: string) => s.replace(/\/$/, '');
-	if (!iss || norm(iss) !== norm(expectedIssuer)) return false;
-
-	const aud = claims.aud;
-	const audOk =
-		typeof aud === 'string'
-			? aud === expectedClientId
-			: Array.isArray(aud) && aud.includes(expectedClientId);
-	return audOk;
-}
-
-async function resolveOidcProfile(
-	discovery: Awaited<ReturnType<typeof getOidcDiscovery>>,
-	accessToken: string,
-	idTokenJwt: string | null,
-	expectedIssuer: string,
-	expectedClientId: string
-): Promise<{ email: string; name?: string } | null> {
-	if (idTokenJwt) {
-		try {
-			const claims = decodeIdToken(idTokenJwt) as Record<string, unknown>;
-			// L-1: only trust ID-token claims whose iss/aud match this client.
-			if (idTokenClaimsTrusted(claims, expectedIssuer, expectedClientId)) {
-				const email = parseEmailFromClaims(claims);
-				if (email) return { email, name: parseNameFromClaims(claims) };
-			} else {
-				logger.warn('OIDC ID token rejected: iss/aud mismatch — falling back to userinfo');
-			}
-		} catch {
-			// userinfo fallback
-		}
-	}
-
-	if (!discovery.userinfo_endpoint) return null;
-	// Defense-in-depth: the userinfo_endpoint is taken from the discovery JSON,
-	// which itself was already SSRF-validated. But a compromised IdP (or a
-	// malicious operator pointing at one) could put an internal URL there to
-	// pivot through the access token. Re-validate via safeOutboundFetch.
+async function fetchUserinfo(
+	endpoint: string | undefined,
+	accessToken: string
+): Promise<Record<string, unknown> | null> {
+	if (!endpoint) return null;
 	let res: Response;
 	try {
-		({ response: res } = await safeOutboundFetch(discovery.userinfo_endpoint, {
+		({ response: res } = await safeOutboundFetch(endpoint, {
 			redirect: 'error',
-			init: {
-				headers: { Authorization: `Bearer ${accessToken}` },
-			},
+			init: { headers: { Authorization: `Bearer ${accessToken}` } },
 		}));
 	} catch (err) {
 		if (err instanceof SsrfError) {
-			logger.warn('OIDC userinfo_endpoint rejected by SSRF guard', {
-				code: err.code,
-			});
+			logger.warn('OIDC userinfo_endpoint rejected by SSRF guard', { code: err.code });
 			return null;
 		}
 		throw err;
 	}
 	if (!res.ok) return null;
 	const body: unknown = await res.json();
-	if (typeof body !== 'object' || body === null) return null;
-	const rec = body as Record<string, unknown>;
-	const email = parseEmailFromClaims(rec);
-	if (!email) return null;
-	return { email, name: parseNameFromClaims(rec) };
+	if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+	return body as Record<string, unknown>;
 }
 
 export const GET: RequestHandler = async ({ url, cookies, locals }) => {
@@ -135,10 +78,12 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	const state = url.searchParams.get('state');
 	const storedState = cookies.get(OIDC_OAUTH_STATE_COOKIE);
 	const codeVerifier = cookies.get(OIDC_OAUTH_VERIFIER_COOKIE);
+	const nonce = cookies.get(OIDC_OAUTH_NONCE_COOKIE);
 	const teamProviderId = cookies.get(OIDC_OAUTH_TEAM_COOKIE);
 
 	cookies.delete(OIDC_OAUTH_STATE_COOKIE, { path: '/' });
 	cookies.delete(OIDC_OAUTH_VERIFIER_COOKIE, { path: '/' });
+	cookies.delete(OIDC_OAUTH_NONCE_COOKIE, { path: '/' });
 	cookies.delete(OIDC_OAUTH_TEAM_COOKIE, { path: '/' });
 
 	// Per-Team-OIDC: when init stashed a provider id, re-load its exact config.
@@ -162,7 +107,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	const clientId = oidcConfig ? oidcConfig.clientId : config.oidcClientId;
 	const clientSecret = oidcConfig ? oidcConfig.clientSecret : config.oidcClientSecret;
 
-	if (!code || !state || !storedState || !codeVerifier || state !== storedState) {
+	if (!code || !state || !storedState || !codeVerifier || !nonce || state !== storedState) {
 		throw redirect(303, '/login?error=oauth_state');
 	}
 
@@ -239,14 +184,34 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		throw redirect(303, '/login?error=oauth_failed');
 	}
 
-	const profile = await resolveOidcProfile(discovery, accessToken, idTokenJwt, issuer, clientId);
-	if (!profile) {
+	let claims: Record<string, unknown>;
+	let identity: ExternalIdentity;
+	try {
+		claims = verifyIdToken(idTokenJwt, { issuers: [issuer], clientId, nonce });
+		identity = identityFromClaims(
+			claims,
+			needsUserinfo(claims)
+				? await fetchUserinfo(discovery.userinfo_endpoint, accessToken)
+				: null
+		);
+	} catch (err) {
+		if (!(err instanceof IdTokenError)) throw err;
+		logger.warn('OIDC sign-in refused: ID token rejected', { reason: err.reason });
+		getErrorTracker().captureMessage('OIDC ID token rejected', {
+			level: 'warning',
+			tags: { provider: 'oidc' },
+			extra: { reason: err.reason },
+		});
+		throw redirect(303, '/login?error=oauth_failed');
+	}
+	if (!identity.email) {
 		logger.warn('OIDC: could not resolve email');
 		throw redirect(303, '/login?error=oauth_email');
 	}
+	const email = identity.email;
 
 	// E1.1 — on the per-team path, enforce the provider/team allowed-domain list.
-	if (teamProvider && !emailDomainAllowed(profile.email, teamProvider.allowedDomains)) {
+	if (teamProvider && !emailDomainAllowed(email, teamProvider.allowedDomains)) {
 		logger.warn('OIDC: email domain not allowed for this provider', {
 			teamId: teamProvider.teamId,
 		});
@@ -259,22 +224,14 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		// OIDC and SAML share one implementation. Global OIDC (no per-team
 		// provider) passes teamId: null → find-or-create only, no team binding.
 		const user = await provisionSsoUser(locals.db, {
-			email: profile.email,
-			displayName: profile.name,
+			email,
+			displayName: identity.name,
 			teamId: teamProvider ? teamProvider.teamId : null,
 		});
 		// A3-L-1: only treat the SSO login as MFA-satisfied if the IdP asserted it
 		// (amr/acr). Without a signal we record `sso_no_mfa`, which the enforce-MFA
 		// gate does NOT exempt — the user then needs a local factor.
-		let ssoAuthMethod: 'sso' | 'sso_no_mfa' = 'sso_no_mfa';
-		if (idTokenJwt) {
-			try {
-				const claims = decodeIdToken(idTokenJwt) as Record<string, unknown>;
-				if (oidcClaimsIndicateMfa(claims)) ssoAuthMethod = 'sso';
-			} catch {
-				// Unreadable/absent ID token → no MFA signal → leave as sso_no_mfa.
-			}
-		}
+		const ssoAuthMethod = oidcClaimsIndicateMfa(claims) ? 'sso' : 'sso_no_mfa';
 		outcome = await completeLogin(locals.db, cookies, user, ssoAuthMethod);
 		logger.info('User signed in via OIDC', {
 			userId: user.id,

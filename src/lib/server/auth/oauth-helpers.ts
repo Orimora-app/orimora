@@ -5,8 +5,10 @@ export const OAUTH_PKCE_COOKIE_MAX_AGE = 600;
 
 export const GOOGLE_OAUTH_STATE_COOKIE = 'oauth_google_state';
 export const GOOGLE_OAUTH_VERIFIER_COOKIE = 'oauth_google_code_verifier';
+export const GOOGLE_OAUTH_NONCE_COOKIE = 'oauth_google_nonce';
 export const OIDC_OAUTH_STATE_COOKIE = 'oauth_oidc_state';
 export const OIDC_OAUTH_VERIFIER_COOKIE = 'oauth_oidc_code_verifier';
+export const OIDC_OAUTH_NONCE_COOKIE = 'oauth_oidc_nonce';
 /** Carries the resolved per-team provider id from OIDC init → callback. */
 export const OIDC_OAUTH_TEAM_COOKIE = 'oauth_oidc_team';
 export const OAUTH_NEXT_COOKIE = 'oauth_next';

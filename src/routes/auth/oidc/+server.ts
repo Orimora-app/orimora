@@ -9,6 +9,7 @@ import {
 	isSafeOAuthRedirectPath,
 	OIDC_OAUTH_STATE_COOKIE,
 	OIDC_OAUTH_VERIFIER_COOKIE,
+	OIDC_OAUTH_NONCE_COOKIE,
 	OIDC_OAUTH_TEAM_COOKIE,
 	OAUTH_NEXT_COOKIE,
 	oauthPkceCookieOptions,
@@ -67,9 +68,14 @@ export const GET: RequestHandler = async ({ url, cookies, getClientAddress, loca
 		scopes.length > 0 ? scopes : ['openid', 'email', 'profile']
 	);
 
+	// Binds the ID token to this browser's request; checked in the callback.
+	const nonce = generateState();
+	authUrl.searchParams.set('nonce', nonce);
+
 	const pkce = oauthPkceCookieOptions();
 	cookies.set(OIDC_OAUTH_STATE_COOKIE, state, pkce);
 	cookies.set(OIDC_OAUTH_VERIFIER_COOKIE, codeVerifier, pkce);
+	cookies.set(OIDC_OAUTH_NONCE_COOKIE, nonce, pkce);
 	// Bridge the chosen per-team provider to the callback; clear any stale value
 	// on the env path so a previous team selection can't leak in.
 	if (teamProvider) {
