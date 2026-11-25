@@ -4,7 +4,7 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PageData, ActionData } from './$types';
 	import { systemGroupToLegacyRole } from '$lib/utils/legacy-role';
-	import MemberMfaReset from '$lib/components/settings/MemberMfaReset.svelte';
+	import MemberSecurityActions from '$lib/components/settings/MemberSecurityActions.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -234,12 +234,12 @@
 									{m.settings_members_recover_email_btn()}
 								</button>
 							{/if}
-							{#if data.mfaResettableUserIds.includes(member.id)}
-								<MemberMfaReset
-									userId={member.id}
-									name={member.name || member.email}
-								/>
-							{/if}
+							<MemberSecurityActions
+								userId={member.id}
+								name={member.name || member.email}
+								canResetMfa={data.mfaResettableUserIds.includes(member.id)}
+								canUnlinkSignIn={data.signInUnlinkableUserIds.includes(member.id)}
+							/>
 						</div>
 					</div>
 

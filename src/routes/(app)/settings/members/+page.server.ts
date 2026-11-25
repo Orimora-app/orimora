@@ -1,3 +1,4 @@
+import { listTeamUserIdsWithSignInLink } from '$lib/server/services/sign-in-identities';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { listTeamUsers } from '$lib/server/services/users';
@@ -87,10 +88,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 			)
 		: [];
 
+	// Removing a member's links to external sign-in providers: offered where a
+	// link exists, never for the owner. The endpoint enforces the same rules.
+	const signInUnlinkableUserIds = canResetMfa
+		? (await listTeamUserIdsWithSignInLink(locals.db, teamId)).filter(
+				(id) => id === locals.user?.id || id !== ownerUserId
+			)
+		: [];
+
 	return {
 		members,
 		pendingInvites,
 		mfaResettableUserIds,
+		signInUnlinkableUserIds,
 		canInvite,
 		canManageGroups,
 		allGroups,

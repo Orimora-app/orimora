@@ -57,6 +57,7 @@ export const AUDIT_ACTIONS = {
 	'passkey.delete': 'passkey',
 
 	// Users, groups & team administration
+	'user.sign_in_unlinked': 'user',
 	'user.suspend': 'user',
 	'user.unsuspend': 'user',
 	'user.update_system_group': 'user',
