@@ -69,6 +69,18 @@ export const userIdentityRepository = {
 		return removed.length;
 	},
 
+	/**
+	 * Removes every link to one provider: the provider was deleted, or now points
+	 * at a different identity provider, where the same subject is someone else.
+	 */
+	async deleteAllForIssuer(db: DbOrTx, issuerKey: string): Promise<number> {
+		const removed = await db
+			.delete(userIdentities)
+			.where(eq(userIdentities.issuerKey, issuerKey))
+			.returning({ id: userIdentities.id });
+		return removed.length;
+	},
+
 	/** Removes one link of an account at a provider (an admin resolving a mismatch). */
 	async unlink(db: DbOrTx, issuerKey: string, userId: string): Promise<boolean> {
 		const removed = await db

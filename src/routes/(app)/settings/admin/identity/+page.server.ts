@@ -11,6 +11,7 @@ import {
 	type SamlProviderConfig,
 } from '$lib/server/services/identity-providers';
 import { IdentityProviderError } from '$lib/server/services/identity-provider-validation';
+import { editIdentityProvider } from '$lib/server/services/identity-provider-edit';
 import { listScimTokens, createScimToken, revokeScimToken } from '$lib/server/services/scim-tokens';
 import { logAuditEvent } from '$lib/server/services/audit';
 import { scimBaseUrl } from '$lib/server/scim/discovery';
@@ -45,6 +46,10 @@ function parseDomains(raw: string | null): string[] | null {
 		.map((d) => d.trim().toLowerCase())
 		.filter(Boolean);
 	return list.length > 0 ? list : null;
+}
+
+function parseNameIdFormat(raw: string | undefined): SamlProviderConfig['nameIdFormat'] {
+	return raw === 'persistent' || raw === 'unspecified' ? raw : 'emailAddress';
 }
 
 /** The fields of `ProviderAccessFields.svelte`; the service validates the group. */
@@ -94,16 +99,12 @@ export const actions: Actions = {
 		const stepUp = await stepUpGuard(event);
 		if (stepUp) return stepUp;
 		const form = await request.formData();
-		const nameIdRaw = (form.get('nameIdFormat') as string)?.trim();
 		const config: SamlProviderConfig = {
 			idpEntityId: (form.get('idpEntityId') as string)?.trim() ?? '',
 			idpSsoUrl: (form.get('idpSsoUrl') as string)?.trim() ?? '',
 			idpCertPem: (form.get('idpCertPem') as string)?.trim() ?? '',
 			emailAttribute: (form.get('emailAttribute') as string)?.trim() || undefined,
-			nameIdFormat:
-				nameIdRaw === 'persistent' || nameIdRaw === 'unspecified'
-					? nameIdRaw
-					: 'emailAddress',
+			nameIdFormat: parseNameIdFormat((form.get('nameIdFormat') as string)?.trim()),
 		};
 		try {
 			await createIdentityProvider(locals.db, toServiceActor(event), {
@@ -135,6 +136,47 @@ export const actions: Actions = {
 				enabled: form.get('enabled') === 'true',
 			});
 			return { toggled: true };
+		} catch (err) {
+			const denied = mapAppError(err, event);
+			if (denied) return { error: denied.message };
+			throw err;
+		}
+	},
+
+	update: async (event) => {
+		const { locals, request } = event;
+		const cu = capabilityUserFromLocals(locals);
+		if (!can(cu, 'settings.team_edit')) return { error: 'Insufficient permissions' };
+		const stepUp = await stepUpGuard(event);
+		if (stepUp) return stepUp;
+		const form = await request.formData();
+		const id = form.get('id') as string;
+		if (!id) return { error: 'Missing provider id' };
+		const text = (name: string) => ((form.get(name) as string | null) ?? '').trim();
+		// Which connection fields the form carries tells the provider type; the
+		// service merges them into the stored config and keeps what is not sent.
+		const config = form.has('issuer')
+			? {
+					issuer: text('issuer'),
+					clientId: text('clientId'),
+					clientSecret: text('clientSecret'),
+					scope: text('scope') || undefined,
+				}
+			: {
+					idpEntityId: text('idpEntityId'),
+					idpSsoUrl: text('idpSsoUrl'),
+					idpCertPem: text('idpCertPem'),
+					emailAttribute: text('emailAttribute') || undefined,
+					nameIdFormat: parseNameIdFormat(text('nameIdFormat')),
+				};
+		const { enabled: _enabled, ...access } = parseAccess(form);
+		try {
+			const updated = await editIdentityProvider(locals.db, toServiceActor(event), id, {
+				displayName: text('displayName'),
+				config,
+				...access,
+			});
+			return updated ? { updated: true } : { error: 'Provider not found' };
 		} catch (err) {
 			const denied = mapAppError(err, event);
 			if (denied) return { error: denied.message };

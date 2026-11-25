@@ -1,3 +1,4 @@
+import { AccessDeniedError, type ServiceActor } from './access-control';
 import { DomainError } from '$lib/server/errors';
 import { eq, ne } from 'drizzle-orm';
 import type { DbOrTx } from '$lib/server/db';
@@ -157,6 +158,17 @@ export async function assertNoCrossTeamDomainConflict(
 	if (clash) {
 		throw new IdentityProviderError(
 			`Domain "${clash}" is already claimed by another team and cannot be used for SSO here.`
+		);
+	}
+}
+
+/** Provider settings are a team-wide security setting: `settings.team_edit` or system admin. */
+export function requireAdmin(actor: ServiceActor): void {
+	if (!actor.isSystemAdmin && !actor.capabilities.has('settings.team_edit')) {
+		throw new AccessDeniedError(
+			'NO_CAPABILITY',
+			{ kind: 'identity_provider', id: 'config' },
+			{ capability: 'settings.team_edit' }
 		);
 	}
 }

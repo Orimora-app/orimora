@@ -7,15 +7,21 @@ import {
 	type IdentityProviderType,
 	type ProvisionableGroup,
 } from '$lib/server/db/schema';
-import { encrypt, decrypt } from '$lib/server/crypto';
-import { config } from '$lib/server/config';
+import {
+	decryptConfig,
+	encryptConfig,
+	redactConfig,
+	type RedactedProviderConfig,
+} from './identity-provider-config';
+import { userIdentityRepository } from '$lib/server/repositories/userIdentityRepository';
 import { emailDomain, parseCsvDomains } from '$lib/server/utils/email-domains';
-import { AccessDeniedError, type ServiceActor } from './access-control';
+import type { ServiceActor } from './access-control';
 import {
 	assertEnabledProviderHasDomains,
 	assertNoCrossTeamDomainConflict,
 	assertOidcIssuerSafe,
 	IdentityProviderError,
+	requireAdmin,
 	validateDefaultGroup,
 	validateIdentityProviderInput,
 } from './identity-provider-validation';
@@ -74,7 +80,7 @@ export interface IdentityProviderInput {
 	defaultGroup?: ProvisionableGroup;
 }
 
-/** Metadata-only view (no secrets) for the admin list. */
+/** What the admin UI sees of a provider: never the client secret. */
 export interface IdentityProviderSummary {
 	id: string;
 	type: IdentityProviderType;
@@ -83,26 +89,10 @@ export interface IdentityProviderSummary {
 	allowedDomains: string[] | null;
 	autoProvision: boolean;
 	defaultGroup: ProvisionableGroup;
+	/** The connection settings without the client secret, for the edit form. */
+	config: RedactedProviderConfig;
 	createdAt: Date;
 	updatedAt: Date;
-}
-
-function requireAdmin(actor: ServiceActor): void {
-	if (!actor.isSystemAdmin && !actor.capabilities.has('settings.team_edit')) {
-		throw new AccessDeniedError(
-			'NO_CAPABILITY',
-			{ kind: 'identity_provider', id: 'config' },
-			{ capability: 'settings.team_edit' }
-		);
-	}
-}
-
-/** Encrypt + decrypt the JSON config with the identity key. */
-function encryptConfig(cfg: IdentityProviderConfig): string {
-	return encrypt(JSON.stringify(cfg), config.identityEncryptionKey);
-}
-function decryptConfig(ciphertext: string): IdentityProviderConfig {
-	return JSON.parse(decrypt(ciphertext, config.identityEncryptionKey)) as IdentityProviderConfig;
 }
 
 function toSummary(row: IdentityProvider): IdentityProviderSummary {
@@ -114,6 +104,7 @@ function toSummary(row: IdentityProvider): IdentityProviderSummary {
 		allowedDomains: row.allowedDomains ?? null,
 		autoProvision: row.autoProvision,
 		defaultGroup: row.defaultGroup,
+		config: redactConfig(row.type as IdentityProviderType, decryptConfig(row.configEncrypted)),
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt,
 	};
@@ -223,6 +214,8 @@ export async function deleteIdentityProvider(
 		.delete(identityProviders)
 		.where(and(eq(identityProviders.id, id), eq(identityProviders.teamId, actor.teamId)))
 		.returning({ id: identityProviders.id });
+	// Links to this provider can never match again; they still hold addresses.
+	if (deleted.length > 0) await userIdentityRepository.deleteAllForIssuer(db, `idp:${id}`);
 	return deleted.length > 0;
 }
 

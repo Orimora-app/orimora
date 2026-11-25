@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ProviderAccessFields from '$lib/components/settings/ProviderAccessFields.svelte';
+	import ProviderList from '$lib/components/settings/ProviderList.svelte';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 	import { passkeyStepUp } from '$lib/client/step-up';
@@ -52,6 +53,9 @@
 	{#if form?.created}
 		<p class="msg msg--ok" role="status">{m.identity_provider_created()}</p>
 	{/if}
+	{#if form?.updated}
+		<p class="msg msg--ok" role="status">{m.identity_provider_updated()}</p>
+	{/if}
 	{#if form?.deleted}
 		<p class="msg msg--ok" role="status">{m.identity_provider_deleted()}</p>
 	{/if}
@@ -95,57 +99,7 @@
 	{/if}
 
 	<div class="card">
-		{#if data.providers.length === 0}
-			<p class="empty">{m.identity_no_providers()}</p>
-		{:else}
-			<ul class="idp-list">
-				{#each data.providers as p (p.id)}
-					<li class="idp-row">
-						<div class="idp-info">
-							<span class="idp-name">{p.displayName}</span>
-							<span class="idp-meta">
-								<span class="badge">{p.type.toUpperCase()}</span>
-								{#if p.enabled}
-									<span class="badge badge--on">{m.identity_badge_enabled()}</span
-									>
-								{:else}
-									<span class="badge badge--off"
-										>{m.identity_badge_disabled()}</span
-									>
-								{/if}
-								{#if p.allowedDomains?.length}
-									{m.identity_domains_prefix({
-										domains: p.allowedDomains.join(', '),
-									})}
-								{/if}
-								{#if p.autoProvision}
-									{m.identity_auto_provision_badge({ group: p.defaultGroup })}
-								{/if}
-							</span>
-						</div>
-						<div class="idp-actions">
-							<form method="POST" action="?/toggle" use:enhance>
-								<input type="hidden" name="id" value={p.id} />
-								<input
-									type="hidden"
-									name="enabled"
-									value={p.enabled ? 'false' : 'true'}
-								/>
-								<button type="submit" class="btn-sm">
-									{p.enabled ? m.identity_btn_disable() : m.identity_btn_enable()}
-								</button>
-							</form>
-							<form method="POST" action="?/delete" use:enhance>
-								<input type="hidden" name="id" value={p.id} />
-								<button type="submit" class="btn-sm btn-danger"
-									>{m.identity_btn_delete()}</button
-								>
-							</form>
-						</div>
-					</li>
-				{/each}
-			</ul>
-		{/if}
+		<ProviderList providers={data.providers} />
 	</div>
 
 	<div class="card">
@@ -484,26 +438,6 @@
 	.idp-meta {
 		font-size: var(--text-xs);
 		color: var(--color-text-secondary);
-	}
-	.badge {
-		display: inline-block;
-		padding: 0 var(--space-2);
-		border-radius: var(--radius-sm);
-		background: var(--color-bg);
-		border: 1px solid var(--color-border);
-		font-size: var(--text-xs);
-	}
-	.badge--on {
-		color: var(--color-success);
-		border-color: var(--color-success);
-	}
-	.badge--off {
-		color: var(--color-text-tertiary);
-	}
-	.idp-actions {
-		display: flex;
-		gap: var(--space-2);
-		flex-shrink: 0;
 	}
 	.idp-form {
 		display: flex;

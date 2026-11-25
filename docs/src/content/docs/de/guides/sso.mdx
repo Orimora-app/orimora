@@ -99,6 +99,13 @@ jemand anderem zugeteilt wurde, erreicht das Konto nicht.
 4. Die Redirect-URI `\${APP_URL}/auth/oidc/callback` im IdP registrieren.
 5. Den Provider aktivieren.
 
+Ein bestehender Provider lässt sich mit **Bearbeiten** ändern. Lass das
+Client-Secret leer, um das gespeicherte zu behalten. Zeigt ein Provider auf einen
+**anderen** Identity Provider (anderer Issuer oder andere SAML-Entity), werden die
+dafür gespeicherten Anmelde-Verknüpfungen entfernt: Bei einem anderen Provider ist
+dieselbe Identität eine andere Person. Mitglieder werden bei der nächsten Anmeldung
+neu verknüpft.
+
 #### Microsoft Entra ID
 
 Verwende den Issuer **eines** Mandanten:

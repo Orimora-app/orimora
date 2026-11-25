@@ -117,6 +117,7 @@ export const AUDIT_ACTIONS = {
 	'scim.group.create': 'group',
 	'scim.group.update': 'group',
 	'scim.group.delete': 'group',
+	'identity_provider.update': 'identity_provider',
 	'scim.token.create': 'scim_token',
 	'scim.token.revoke': 'scim_token',
 	'llm_config.create': 'llm_config',

@@ -12,16 +12,38 @@
 		{ value: 'Editors', label: () => m.identity_default_group_editors() },
 	];
 
-	let autoProvision = $state(false);
+	interface Props {
+		/** Current values when editing; a new provider starts empty. */
+		allowedDomains?: string[] | null;
+		autoProvision?: boolean;
+		defaultGroup?: string;
+		/** The create form can enable the provider right away; editing leaves that to the list. */
+		showEnable?: boolean;
+	}
+
+	let {
+		allowedDomains = null,
+		autoProvision: initialAutoProvision = false,
+		defaultGroup = 'Viewers',
+		showEnable = true,
+	}: Props = $props();
+
+	// Only the hint below follows the checkbox; the form posts the field itself.
+	// svelte-ignore state_referenced_locally
+	let autoProvision = $state(initialAutoProvision);
 </script>
 
 <label class="field">
 	<span class="field-label">{m.identity_field_allowed_domains()}</span>
-	<input class="field-input" name="allowedDomains" placeholder="acme.com, acme.de" />
+	<input
+		class="field-input"
+		name="allowedDomains"
+		placeholder="acme.com, acme.de"
+		value={allowedDomains?.join(', ') ?? ''}
+	/>
 	<span class="field-hint">{m.identity_field_allowed_domains_hint()}</span>
 </label>
 <label class="check">
-	<input type="hidden" name="autoProvision" value="false" />
 	<input type="checkbox" name="autoProvision" value="true" bind:checked={autoProvision} />
 	<span>{m.identity_auto_provision()}</span>
 </label>
@@ -32,16 +54,19 @@
 	<span class="field-label">{m.identity_default_group()}</span>
 	<select class="field-input" name="defaultGroup">
 		{#each GROUPS as group (group.value)}
-			<option value={group.value}>{group.label()}</option>
+			<option value={group.value} selected={group.value === defaultGroup}
+				>{group.label()}</option
+			>
 		{/each}
 	</select>
 	<span class="field-hint">{m.identity_default_group_hint()}</span>
 </label>
-<label class="check">
-	<input type="hidden" name="enabled" value="false" />
-	<input type="checkbox" name="enabled" value="true" />
-	<span>{m.identity_btn_enable_immediately()}</span>
-</label>
+{#if showEnable}
+	<label class="check">
+		<input type="checkbox" name="enabled" value="true" />
+		<span>{m.identity_btn_enable_immediately()}</span>
+	</label>
+{/if}
 
 <style>
 	.field {

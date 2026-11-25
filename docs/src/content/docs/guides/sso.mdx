@@ -91,6 +91,12 @@ Open **Settings → Identity (SSO)** (requires the `settings.team_edit` capabili
 4. Register the redirect URI `\${APP_URL}/auth/oidc/callback` in your IdP.
 5. Enable the provider.
 
+An existing provider can be changed with **Edit**. Leave the client secret empty
+to keep the stored one. If you point a provider at a **different** identity
+provider (another issuer, or another SAML entity), the sign-in links recorded for
+it are removed: under another provider the same identity is another person.
+Members are linked again at their next sign-in.
+
 #### Microsoft Entra ID
 
 Use the issuer of **one** tenant: `https://login.microsoftonline.com/<tenant-id>/v2.0`.

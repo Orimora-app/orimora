@@ -267,6 +267,7 @@ Offen:
 - R4 bleibt: Entra über OIDC ist nicht gegen einen echten Mandanten geprüft.
 - Prüfung am echten System mit Google und einem OIDC-Anbieter steht aus, ebenso die
   Sichtprüfung der neuen Formularfelder und Knöpfe im Browser (375, 768, 1280 px).
-- Bearbeiten eines bestehenden Providers gibt es in der Oberfläche weiterhin nicht (nur
-  Anlegen, Aktivieren, Löschen). Wer Kontoanlage oder Gruppe ändern will, legt den Provider
-  neu an.
+- Nachtrag: Bestehende Provider lassen sich bearbeiten (`editIdentityProvider`). Zeigt ein
+  Provider danach auf einen anderen Aussteller bzw. eine andere SAML-Entity, werden seine
+  Verknüpfungen in derselben Transaktion entfernt, weil dieselbe Kennung dort eine andere Person
+  ist. Auch das Löschen eines Providers entfernt dessen Verknüpfungen.
