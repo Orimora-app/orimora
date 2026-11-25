@@ -8,17 +8,17 @@ import {
 	acceptInvitationBySignedLink,
 	InviteAccountConflictError,
 } from '$lib/server/services/invitations';
-import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
+import {
+	completeLogin,
+	mfaChallengePath,
+	type LoginOutcome,
+} from '$lib/server/auth/complete-login';
 import { FirstAccountRestrictedError } from '$lib/server/auth/account-creation';
 import { notify, notifyMany } from '$lib/server/services/notify';
 import { listTeamUserIdsExcluding, mergeUserPreferences } from '$lib/server/services/users';
 import { eq } from 'drizzle-orm';
 import { users } from '$lib/server/db/schema';
-import { isProd } from '$lib/server/config';
 import { logger } from '$lib/server/logger';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
-
-const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 
 const uuidSchema = z.string().uuid();
 
@@ -164,26 +164,23 @@ export const actions: Actions = {
 			logger.warn('Could not flag welcome overlay after invite accept', { err });
 		}
 
-		const needsNewSession = !locals.user || locals.user.id !== userId;
-		if (needsNewSession) {
-			const sessionId = await createLoginSession(locals.db, userId);
-			cookies.set(SESSION_COOKIE, sessionId, {
-				path: '/',
-				httpOnly: true,
-				secure: isProd,
-				sameSite: 'lax',
-				maxAge: SESSION_MAX_AGE,
-			});
-		}
-
 		const [newUser] = await locals.db
 			.select({ name: users.name, email: users.email, locale: users.locale })
 			.from(users)
 			.where(eq(users.id, userId))
 			.limit(1);
 
-		if (newUser?.locale) {
-			cookies.set(LOCALE_COOKIE_NAME, newUser.locale, LOCALE_COOKIE_OPTIONS);
+		// An invitation proves control of the mailbox, nothing more. An existing
+		// account with TOTP still owes its second factor before it gets a session.
+		let outcome: LoginOutcome = 'session';
+		const needsNewSession = !locals.user || locals.user.id !== userId;
+		if (needsNewSession) {
+			outcome = await completeLogin(
+				locals.db,
+				cookies,
+				{ id: userId, locale: newUser?.locale ?? null },
+				'magic_link'
+			);
 		}
 
 		const newUserLabel = newUser?.name ?? newUser?.email ?? 'Someone';
@@ -219,6 +216,6 @@ export const actions: Actions = {
 			});
 		}
 
-		redirect(303, '/home');
+		redirect(303, outcome === 'mfa_pending' ? mfaChallengePath(null) : '/home');
 	},
 };

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { users } from '$lib/server/db/schema';
 import { MFA_CODE_MAX_LENGTH, verifyForLogin } from '$lib/server/services/mfa';
 import { createLoginSession, SESSION_COOKIE } from '$lib/server/auth/session';
-import { MFA_PENDING_COOKIE, verifyMfaPending } from '$lib/server/auth/mfa-pending';
+import { MFA_PENDING_COOKIE, readMfaPending, verifyMfaPending } from '$lib/server/auth/mfa-pending';
 import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { logAuditEvent } from '$lib/server/services/audit';
@@ -27,8 +27,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 export const actions: Actions = {
 	default: async (event) => {
 		const { cookies, locals, getClientAddress } = event;
-		const userId = verifyMfaPending(cookies.get(MFA_PENDING_COOKIE));
-		if (!userId) redirect(303, '/login');
+		const pending = readMfaPending(cookies.get(MFA_PENDING_COOKIE));
+		if (!pending) redirect(303, '/login');
+		const { userId } = pending;
 
 		const parsed = schema.safeParse(Object.fromEntries(await event.request.formData()));
 		if (!parsed.success) return fail(400, { error: 'Enter your code.' });
@@ -78,7 +79,7 @@ export const actions: Actions = {
 				ipAddress: getClientAddress(),
 			});
 		}
-		const sessionId = await createLoginSession(locals.db, userId);
+		const sessionId = await createLoginSession(locals.db, userId, pending.authMethod);
 		cookies.set(SESSION_COOKIE, sessionId, {
 			path: '/',
 			httpOnly: true,

@@ -8,10 +8,10 @@ import {
 	CrossTenantAccountError,
 } from '$lib/server/services/auth/provisionSsoUser';
 import {
-	createLoginSession,
-	SESSION_COOKIE,
-	SESSION_COOKIE_MAX_AGE_SEC,
-} from '$lib/server/auth/session';
+	completeLogin,
+	mfaChallengePath,
+	type LoginOutcome,
+} from '$lib/server/auth/complete-login';
 import {
 	getEnabledProviderById,
 	emailDomainAllowed,
@@ -27,8 +27,7 @@ import { consumeSamlLoginContext } from '$lib/server/auth/saml/login-context';
 import { extractSamlEmail, extractSamlName } from '$lib/server/auth/saml/profile';
 import { logger } from '$lib/server/logger';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
-import { isSafeOAuthRedirectPath, oauthPkceCookieOptions } from '$lib/server/auth/oauth-helpers';
+import { isSafeOAuthRedirectPath } from '$lib/server/auth/oauth-helpers';
 
 /**
  * SAML Assertion Consumer Service (E2.2 stage c).
@@ -107,7 +106,7 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		throw redirect(303, '/login?error=oauth_domain');
 	}
 
-	const pkceOpts = oauthPkceCookieOptions();
+	let outcome: LoginOutcome;
 	try {
 		// JIT provisioning + A3-H-1 cross-tenant guard live in provisionSsoUser,
 		// shared with the OIDC callback so the two cannot drift apart. SAML is
@@ -118,17 +117,7 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 			teamId: provider.teamId,
 		});
 
-		const sessionId = await createLoginSession(locals.db, user.id, samlAuthMethod);
-		cookies.set(SESSION_COOKIE, sessionId, {
-			path: '/',
-			httpOnly: true,
-			secure: pkceOpts.secure,
-			sameSite: 'lax',
-			maxAge: SESSION_COOKIE_MAX_AGE_SEC,
-		});
-		if (user.locale) {
-			cookies.set(LOCALE_COOKIE_NAME, user.locale, LOCALE_COOKIE_OPTIONS);
-		}
+		outcome = await completeLogin(locals.db, cookies, user, samlAuthMethod);
 		logger.info('User signed in via SAML', { userId: user.id, teamId: provider.teamId });
 	} catch (err) {
 		// Let intentional redirects propagate instead of being rewritten to a
@@ -151,6 +140,7 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		throw redirect(303, '/login?error=oauth_failed');
 	}
 
-	const next = ctx.next && isSafeOAuthRedirectPath(ctx.next) ? ctx.next : '/home';
-	throw redirect(303, next);
+	const next = ctx.next && isSafeOAuthRedirectPath(ctx.next) ? ctx.next : null;
+	if (outcome === 'mfa_pending') throw redirect(303, mfaChallengePath(next));
+	throw redirect(303, next ?? '/home');
 };

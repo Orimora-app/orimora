@@ -19,7 +19,11 @@ import { auditEvents, mfaTotp, sessions, users } from '$lib/server/db/schema';
 import { decrypt } from '$lib/server/crypto';
 import { config } from '$lib/server/config';
 import { confirmEnrollment, startEnrollment } from '$lib/server/services/mfa';
-import { MFA_PENDING_COOKIE, signMfaPending } from '$lib/server/auth/mfa-pending';
+import {
+	MFA_PENDING_COOKIE,
+	signMfaPending,
+	type PendingAuthMethod,
+} from '$lib/server/auth/mfa-pending';
 
 describe('/verify/totp — backup code', () => {
 	const { getDb } = useTestTransaction();
@@ -41,10 +45,10 @@ describe('/verify/totp — backup code', () => {
 		return { team, user, backupCodes };
 	}
 
-	function submit(userId: string, code: string) {
+	function submit(userId: string, code: string, authMethod?: PendingAuthMethod) {
 		const body = new FormData();
 		body.set('code', code);
-		const pending = signMfaPending(userId);
+		const pending = signMfaPending(userId, authMethod);
 		return actions.default!({
 			request: new Request('http://localhost/verify/totp', { method: 'POST', body }),
 			url: new URL('http://localhost/verify/totp'),
@@ -86,6 +90,19 @@ describe('/verify/totp — backup code', () => {
 			ipAddress: '10.4.4.4',
 			metadata: { context: 'login', remaining: 9 },
 		});
+	});
+
+	it('should record the first factor of the sign-in on the session', async () => {
+		const { user, backupCodes } = await enrolledUser('totp-method');
+
+		try {
+			await submit(user.id, backupCodes[0]!, 'oauth_social');
+		} catch (thrown) {
+			if ((thrown as { status?: number }).status !== 303) throw thrown;
+		}
+
+		const [session] = await getDb().select().from(sessions).where(eq(sessions.userId, user.id));
+		expect(session?.authMethod).toBe('oauth_social');
 	});
 
 	it('tells the account when two or fewer codes are left', async () => {

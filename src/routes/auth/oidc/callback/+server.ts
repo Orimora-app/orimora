@@ -11,10 +11,10 @@ import {
 	CrossTenantAccountError,
 } from '$lib/server/services/auth/provisionSsoUser';
 import {
-	createLoginSession,
-	SESSION_COOKIE,
-	SESSION_COOKIE_MAX_AGE_SEC,
-} from '$lib/server/auth/session';
+	completeLogin,
+	mfaChallengePath,
+	type LoginOutcome,
+} from '$lib/server/auth/complete-login';
 import { getOidcDiscovery } from '$lib/server/auth/oidc-discovery';
 import { oidcClaimsIndicateMfa } from '$lib/server/auth/mfa-signal';
 import {
@@ -25,7 +25,6 @@ import { safeOutboundFetch } from '$lib/server/utils/safe-outbound-fetch';
 import { assertSafeOutboundUrl, SsrfError } from '$lib/server/utils/ssrf';
 import { logger } from '$lib/server/logger';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
 import {
 	appBaseUrl,
 	isSafeOAuthRedirectPath,
@@ -33,7 +32,6 @@ import {
 	OIDC_OAUTH_VERIFIER_COOKIE,
 	OIDC_OAUTH_TEAM_COOKIE,
 	OAUTH_NEXT_COOKIE,
-	oauthPkceCookieOptions,
 } from '$lib/server/auth/oauth-helpers';
 
 function parseEmailFromClaims(claims: Record<string, unknown>): string | null {
@@ -164,8 +162,6 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	const clientId = oidcConfig ? oidcConfig.clientId : config.oidcClientId;
 	const clientSecret = oidcConfig ? oidcConfig.clientSecret : config.oidcClientSecret;
 
-	const pkceOpts = oauthPkceCookieOptions();
-
 	if (!code || !state || !storedState || !codeVerifier || state !== storedState) {
 		throw redirect(303, '/login?error=oauth_state');
 	}
@@ -257,6 +253,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		throw redirect(303, '/login?error=oauth_domain');
 	}
 
+	let outcome: LoginOutcome;
 	try {
 		// JIT provisioning + A3-H-1 cross-tenant guard live in provisionSsoUser so
 		// OIDC and SAML share one implementation. Global OIDC (no per-team
@@ -278,17 +275,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 				// Unreadable/absent ID token → no MFA signal → leave as sso_no_mfa.
 			}
 		}
-		const sessionId = await createLoginSession(locals.db, user.id, ssoAuthMethod);
-		cookies.set(SESSION_COOKIE, sessionId, {
-			path: '/',
-			httpOnly: true,
-			secure: pkceOpts.secure,
-			sameSite: 'lax',
-			maxAge: SESSION_COOKIE_MAX_AGE_SEC,
-		});
-		if (user.locale) {
-			cookies.set(LOCALE_COOKIE_NAME, user.locale, LOCALE_COOKIE_OPTIONS);
-		}
+		outcome = await completeLogin(locals.db, cookies, user, ssoAuthMethod);
 		logger.info('User signed in via OIDC', {
 			userId: user.id,
 			teamProvider: teamProvider ? teamProvider.teamId : null,
@@ -317,6 +304,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 
 	const nextRaw = cookies.get(OAUTH_NEXT_COOKIE);
 	cookies.delete(OAUTH_NEXT_COOKIE, { path: '/' });
-	const next = nextRaw && isSafeOAuthRedirectPath(nextRaw) ? nextRaw : '/home';
-	throw redirect(303, next);
+	const next = nextRaw && isSafeOAuthRedirectPath(nextRaw) ? nextRaw : null;
+	if (outcome === 'mfa_pending') throw redirect(303, mfaChallengePath(next));
+	throw redirect(303, next ?? '/home');
 };

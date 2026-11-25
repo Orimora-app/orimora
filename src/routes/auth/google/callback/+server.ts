@@ -8,20 +8,18 @@ import {
 	registrationErrorCode,
 } from '$lib/server/auth/account-creation';
 import {
-	createLoginSession,
-	SESSION_COOKIE,
-	SESSION_COOKIE_MAX_AGE_SEC,
-} from '$lib/server/auth/session';
+	completeLogin,
+	mfaChallengePath,
+	type LoginOutcome,
+} from '$lib/server/auth/complete-login';
 import { logger } from '$lib/server/logger';
 import { getErrorTracker } from '$lib/server/observability/error-tracker';
-import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '$lib/i18n-config';
 import {
 	appBaseUrl,
 	GOOGLE_OAUTH_STATE_COOKIE,
 	GOOGLE_OAUTH_VERIFIER_COOKIE,
 	isSafeOAuthRedirectPath,
 	OAUTH_NEXT_COOKIE,
-	oauthPkceCookieOptions,
 } from '$lib/server/auth/oauth-helpers';
 
 const GOOGLE_USERINFO = 'https://www.googleapis.com/oauth2/v3/userinfo';
@@ -84,7 +82,6 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	const storedState = cookies.get(GOOGLE_OAUTH_STATE_COOKIE);
 	const codeVerifier = cookies.get(GOOGLE_OAUTH_VERIFIER_COOKIE);
 
-	const pkceOpts = oauthPkceCookieOptions();
 	cookies.delete(GOOGLE_OAUTH_STATE_COOKIE, { path: '/' });
 	cookies.delete(GOOGLE_OAUTH_VERIFIER_COOKIE, { path: '/' });
 
@@ -131,22 +128,13 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		throw redirect(303, '/login?error=oauth_email');
 	}
 
+	let outcome: LoginOutcome;
 	try {
 		const user = await findOrCreateUser(locals.db, profile.email, {
 			displayName: profile.name,
 		});
 		// A3-M-3: global social login is NOT MFA-exempt (no guaranteed IdP MFA).
-		const sessionId = await createLoginSession(locals.db, user.id, 'oauth_social');
-		cookies.set(SESSION_COOKIE, sessionId, {
-			path: '/',
-			httpOnly: true,
-			secure: pkceOpts.secure,
-			sameSite: 'lax',
-			maxAge: SESSION_COOKIE_MAX_AGE_SEC,
-		});
-		if (user.locale) {
-			cookies.set(LOCALE_COOKIE_NAME, user.locale, LOCALE_COOKIE_OPTIONS);
-		}
+		outcome = await completeLogin(locals.db, cookies, user, 'oauth_social');
 		logger.info('User signed in via Google OAuth', { userId: user.id });
 	} catch (err) {
 		if (err instanceof RegistrationDisabledError) {
@@ -165,6 +153,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 
 	const nextRaw = cookies.get(OAUTH_NEXT_COOKIE);
 	cookies.delete(OAUTH_NEXT_COOKIE, { path: '/' });
-	const next = nextRaw && isSafeOAuthRedirectPath(nextRaw) ? nextRaw : '/home';
-	throw redirect(303, next);
+	const next = nextRaw && isSafeOAuthRedirectPath(nextRaw) ? nextRaw : null;
+	if (outcome === 'mfa_pending') throw redirect(303, mfaChallengePath(next));
+	throw redirect(303, next ?? '/home');
 };
