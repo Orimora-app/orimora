@@ -1,4 +1,4 @@
-import { sql, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import {
 	updateTeam,
@@ -15,15 +15,6 @@ import { attachments, collections, sessions, teams, users } from '$lib/server/db
 import * as storageModule from './storage';
 import type { StorageAdapter } from './storage';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
-import type { DbOrTx } from '$lib/server/db';
-
-/** Ensures Phase-3 workspace columns exist (idempotent) when migrations are ahead of drizzle-kit journal. */
-async function ensureWorkspaceColumns(db: DbOrTx): Promise<void> {
-	await db.execute(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS default_collection_id uuid`);
-	await db.execute(
-		sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS preferences jsonb NOT NULL DEFAULT '{}'::jsonb`
-	);
-}
 
 describe('Teams service (integration)', () => {
 	const { getDb } = useTestTransaction();
@@ -32,7 +23,6 @@ describe('Teams service (integration)', () => {
 
 	beforeAll(async () => {
 		const db = getDb();
-		await ensureWorkspaceColumns(db);
 		const { team, user } = await seedTestTeam(`teams-${Date.now()}`, db);
 		teamId = team.id;
 		userId = user.id;

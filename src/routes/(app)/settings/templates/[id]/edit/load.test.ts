@@ -1,32 +1,9 @@
-import { sql } from 'drizzle-orm';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { load } from './+page.server';
 import { createDocumentTemplate } from '$lib/server/services/templates';
 import { seedTestTeam, useTestTransaction } from '../../../../../../tests/helpers/db';
 import type { DbOrTx } from '$lib/server/db';
 import type { Capability } from '$lib/server/policies/capabilities';
-
-/**
- * Defensive: after migrations the table already exists; CREATE … IF NOT EXISTS
- * keeps the suite runnable against a partially-migrated test DB.
- */
-async function ensureDocumentTemplatesTable(db: DbOrTx): Promise<void> {
-	await db.execute(sql`
-		CREATE TABLE IF NOT EXISTS "document_templates" (
-			"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-			"team_id" uuid NOT NULL,
-			"name" text NOT NULL,
-			"title" text DEFAULT 'Untitled' NOT NULL,
-			"emoji" text,
-			"content" jsonb NOT NULL,
-			"text" text DEFAULT '' NOT NULL,
-			"default_collection_id" uuid,
-			"created_by_id" uuid,
-			"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-			"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-		)
-	`);
-}
 
 type LoadEvent = Parameters<typeof load>[0];
 
@@ -82,7 +59,6 @@ describe('template editor load (integration)', () => {
 
 	beforeAll(async () => {
 		const db = getDb();
-		await ensureDocumentTemplatesTable(db);
 		const { team, user } = await seedTestTeam(`tmpl-load-${Date.now()}`, db);
 		teamId = team.id;
 		userId = user.id;
