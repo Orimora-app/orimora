@@ -18,7 +18,7 @@ import { bus } from '#lib/server/event-bus.ts';
 import { webhookSubscriber } from '#lib/server/subscribers/webhook.subscriber.ts';
 import { pushAutoSendSubscriber } from '#lib/server/subscribers/push-auto-send.subscriber.ts';
 import { gitMirrorFolderSubscriber } from '#lib/server/subscribers/git-mirror-folder.subscriber.ts';
-import { handleCollabUpgrade } from '#lib/server/collaboration/hocuspocus.ts';
+import { registerCollabBridges } from '#lib/server/collaboration/collab-shutdown.ts';
 import { logger } from '#lib/server/logger.ts';
 import { isProd, config, isMcpOAuthEnabled } from '#lib/server/config.ts';
 import {
@@ -194,9 +194,8 @@ const i18nHandle: Handle = async ({ event, resolve }) => {
 	});
 };
 
-// Expose collab upgrade handler for the custom production server entry.
-// In dev mode the Vite plugin handles this via ssrLoadModule instead.
-(globalThis as Record<string, unknown>).__handleCollabUpgrade = handleCollabUpgrade;
+// Collab upgrade handler and shutdown for server.js (dev: the Vite plugin).
+registerCollabBridges();
 
 // F-22-001: Expose graceful-shutdown helpers to server.js. The
 // production entry-point lives outside the SvelteKit-bundled module
