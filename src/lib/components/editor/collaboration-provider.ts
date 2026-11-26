@@ -320,7 +320,7 @@ export async function createCollaborationConnection(
 				return false;
 			}
 			try {
-				localBuffer = await LocalBuffer.start({
+				const started = await LocalBuffer.start({
 					userId: opts.userId,
 					documentId,
 					generation: generationOrNull,
@@ -328,6 +328,13 @@ export async function createCollaborationConnection(
 					provider: provider as unknown as BufferedProvider,
 					onConflict,
 				});
+				// The editor may have gone while the buffer was starting (waiting for
+				// its lock, adopting orphans): stop it at once instead of leaking it.
+				if (destroyed) {
+					await started.dispose();
+					return false;
+				}
+				localBuffer = started;
 				return true;
 			} catch (err) {
 				logger.warn('Local buffer could not start; editing without it', { error: err });

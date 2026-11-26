@@ -3,9 +3,9 @@
  * unsent document text must not outlive the session on a shared device.
  *
  * One capturing `submit` listener covers every logout form (app menu, invite
- * and MFA pages) without each of them knowing about the buffer. The buffer of
- * a tab that is still open is held under its lock and stays; it is deleted by
- * that tab once the server has stored everything, or kept for adoption if not.
+ * and MFA pages) without each of them knowing about the buffer. This tab's own
+ * buffers go too: a logout form unloads the page, the editor's teardown never
+ * runs. Buffers held by other open tabs stay until those tabs close.
  *
  * If a buffer still holds changes that never reached the server, logging out
  * would throw them away: the user is asked first and can stay signed in to let
@@ -14,8 +14,8 @@
 import { logger } from '#lib/logger.ts';
 import * as m from '#lib/paraglide/messages.js';
 import {
-	deleteAllUnownedBuffers,
-	hasUnownedUnsentChanges,
+	deleteAllBuffersOnDevice,
+	hasUnsentChangesOnDevice,
 } from '#lib/components/editor/local-buffer/local-buffer.ts';
 
 const CLEARED = 'buffersCleared';
@@ -51,10 +51,10 @@ export function installLogoutBufferCleanup(): void {
 }
 
 async function confirmAndClear(): Promise<boolean> {
-	if ((await hasUnownedUnsentChanges()) && !window.confirm(m.logout_unsent_changes_confirm())) {
+	if ((await hasUnsentChangesOnDevice()) && !window.confirm(m.logout_unsent_changes_confirm())) {
 		return false;
 	}
-	await deleteAllUnownedBuffers().catch((err: unknown) =>
+	await deleteAllBuffersOnDevice().catch((err: unknown) =>
 		logger.warn('Clearing local buffers at logout failed', { error: err })
 	);
 	return true;
