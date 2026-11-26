@@ -2,6 +2,8 @@
 
 Stand: 2026-11-23. Status: **Version 2, zweite Kritik liegt vor (Abschnitt 18): mit Auflagen. Nicht zur Umsetzung freigegeben.** Bezug: Issue #52.
 
+**Abgelöst durch Version 3** (`2026-11-26-editor-yjs-design-v3.md`). Dieses Dokument bleibt als Herleitung stehen.
+
 Version 1 (Vorschlag „Option c, gehärtet“), die erste Kritik (K1, K2, H1, H2, M1, M2, Auflagen A1
 bis A5) und der Abgleich mit dem Teil-Fix stehen gekürzt im Anhang „Historie“. Version 2 legt für
 jede Auflage eine Lösung fest und belegt jede Aussage über bestehenden Code mit Datei und Funktion.
