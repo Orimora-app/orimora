@@ -59,6 +59,15 @@ describe('buildMermaidThemeVariables', () => {
 		);
 	});
 
+	it('puts edge labels on the document surface in both modes', () => {
+		const dark = withTokenFallbacks(() => '', true);
+
+		// Mermaid darkens the secondary colour by 30 % for edge labels in dark
+		// mode, which turns the dark surface black.
+		expect(buildMermaidThemeVariables(dark, true).edgeLabelBackground).toBe(dark.surface);
+		expect(buildMermaidThemeVariables(tokens, false).edgeLabelBackground).toBe(tokens.surface);
+	});
+
 	it('carries the darkMode flag through', () => {
 		expect(buildMermaidThemeVariables(tokens, true).darkMode).toBe(true);
 		expect(buildMermaidThemeVariables(tokens, false).darkMode).toBe(false);

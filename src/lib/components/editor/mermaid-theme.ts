@@ -59,8 +59,10 @@ export function buildMermaidThemeVariables(
 		primaryColor: tokens.accentSubtle,
 		primaryTextColor: tokens.text,
 		primaryBorderColor: tokens.accent,
-		// Edges / arrows and their labels
+		// Edges / arrows and their labels. Set explicitly: left unset, Mermaid
+		// darkens the secondary colour by 30 % in dark mode, i.e. near black.
 		lineColor: tokens.textSecondary,
+		edgeLabelBackground: tokens.surface,
 		// Secondary/tertiary surfaces (subgraphs, notes, sequence boxes)
 		secondaryColor: tokens.surface,
 		tertiaryColor: tokens.surface,
