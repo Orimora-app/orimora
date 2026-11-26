@@ -430,6 +430,59 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		expect(log.find((entry) => entry.origin === 'mcp')?.authorUserId).toBe(userId);
 	});
 
+	it('should leave editor typing that arrives during the command to its author', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db, { debounce: 60_000 });
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Typing during command',
+			content: doc(p('start')),
+		});
+		const [editorRow] = await db
+			.insert(users)
+			.values({ email: `editor-${crypto.randomUUID()}@example.com`, name: 'Ed', teamId })
+			.returning();
+		const editorId = editorRow!.id;
+		const editor = await server.hocuspocus.openDirectConnection(created.id, {
+			user: { id: editorId },
+		});
+		const typeAsEd = () =>
+			editor.transact((d) => {
+				const fragment = d.getXmlFragment('prosemirror');
+				const paragraph = new Y.XmlElement('paragraph');
+				paragraph.insert(0, [new Y.XmlText('typed by Ed')]);
+				fragment.insert(fragment.length, [paragraph]);
+			});
+
+		const projected = await applyBodyCommand(
+			db,
+			makeTestActor({ userId, teamId, isSystemAdmin: true }),
+			created.id,
+			(current) => {
+				// Ed's keystroke arrives while the command waits on the database.
+				setTimeout(() => void typeAsEd(), 0);
+				return appendContent(current, doc(p('appended via MCP')));
+			},
+			{ server, origin: 'mcp' }
+		);
+		await editor.disconnect();
+
+		// The command committed its own change, not Ed's ...
+		expect(projected?.text).toContain('appended via MCP');
+		expect(projected?.text).not.toContain('typed by Ed');
+		// ... which was stored afterwards, credited to Ed.
+		const after = takeFirst(
+			await db.select().from(documents).where(eq(documents.id, created.id))
+		);
+		expect(after.text).toContain('typed by Ed');
+		expect(after.lastModifiedById).toBe(editorId);
+		const log = await listDocumentUpdates(db, created.id, teamId);
+		expect(log.find((entry) => entry.origin === 'mcp')?.authorUserId).toBe(userId);
+		expect(log.some((entry) => entry.authorUserId === editorId)).toBe(true);
+	});
+
 	it('should undo a command whose document went to the trash before its commit', async () => {
 		const db = getDb();
 		const server = makeTestCollabServer(db);
