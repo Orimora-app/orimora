@@ -38,6 +38,8 @@ import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
 import { commitBody, snapshotYDoc, type BodyCommitResult } from './body-commit';
 import { publishBodyChanged } from './body-effects';
+import { storeCollabDocument } from './collab-store';
+import { hasPendingAuthors } from './collab-authors';
 import { config } from '#lib/server/config.ts';
 
 /** ProseMirror document JSON (`{ type: 'doc', content: [...] }`). */
@@ -197,18 +199,21 @@ export async function applyBodyCommand(
 		const live = conn.document;
 		if (!live) throw new ValidationError('Body command produced no result');
 
-		// Design v3 §4.4: mutation and commit under the document's save mutex, like
-		// the store hook. Taken before the mutation, not after: otherwise a store
-		// due in between would commit the port's change as an editor edit, credit
-		// it to the last editor and log it as an editor delta.
+		// Design v3 §4.4: everything under the document's save mutex, like the
+		// store hook, so the two never write this body at the same time.
 		const committed = await live.saveMutex.runExclusive(async () => {
-			let applied = false;
-			await conn.transact((doc) => {
-				applyContentToYDoc(doc, ypm, schema, mutate);
-				applied = true;
+			// Editor changes that arrived before this command are committed first,
+			// through the store path, so they are credited to their authors and not
+			// swept into the port's commit under the API actor (review finding 3).
+			if (hasPendingAuthors(documentId)) {
+				await storeCollabDocument(db, { documentName: documentId, document: live });
+			}
+			return applyAndCommit(db, actor, documentId, live, mutate, {
+				Y,
+				ypm,
+				schema,
+				origin: opts?.origin ?? 'rest',
 			});
-			if (!applied) throw new ValidationError('Body command produced no result');
-			return commitPortWrite(db, actor, documentId, live, { Y, ypm }, opts?.origin ?? 'rest');
 		});
 
 		if (!committed) return null;
@@ -250,6 +255,44 @@ async function publishPortChange(
 		});
 	} catch (err) {
 		logger.error('Side effects of a body command failed', { documentId, error: err });
+	}
+}
+
+/**
+ * Applies the mutation to the live document and commits it. If the commit
+ * fails, exactly this mutation is undone: left in the document, the next store
+ * would commit it as an editor change, credited to whoever edited last, while
+ * the caller was told the write failed (review finding 2). The undo tracks only
+ * this command's transaction, so editor changes that arrived meanwhile stay.
+ */
+async function applyAndCommit(
+	db: DbOrTx,
+	actor: ServiceActor,
+	documentId: string,
+	live: YDoc,
+	mutate: BodyMutation,
+	ctx: {
+		Y: typeof import('yjs');
+		ypm: typeof YProsemirror;
+		schema: Schema;
+		origin: DocumentUpdateOrigin;
+	}
+): Promise<{ projected: ProjectedBody; result: BodyCommitResult } | null> {
+	// A Hocuspocus "local" origin: broadcast to editors and stored like any
+	// change, attributed to nobody (no user context).
+	const portOrigin = { source: 'local', context: {} };
+	const undo = new ctx.Y.UndoManager(live.getXmlFragment('prosemirror'), {
+		trackedOrigins: new Set([portOrigin]),
+		captureTimeout: 0,
+	});
+	try {
+		live.transact(() => applyContentToYDoc(live, ctx.ypm, ctx.schema, mutate), portOrigin);
+		return await commitPortWrite(db, actor, documentId, live, ctx, ctx.origin);
+	} catch (err) {
+		undo.undo();
+		throw err;
+	} finally {
+		undo.destroy();
 	}
 }
 
