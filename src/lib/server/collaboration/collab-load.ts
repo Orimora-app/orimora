@@ -53,40 +53,49 @@ export async function loadCollabInitialState(
 	db: DbOrTx,
 	documentId: string
 ): Promise<Buffer | null> {
-	// A trashed document must never be loaded into the editor (P0-3). Done before
-	// the cache lookup because soft-delete leaves the cached Yjs state in place.
-	const [meta] = await db
-		.select({ deletedAt: documents.deletedAt })
-		.from(documents)
-		.where(eq(documents.id, documentId))
-		.limit(1);
-	if (!meta || meta.deletedAt !== null) return null;
+	// Under the document row lock, like every body writer (collaboration/CLAUDE.md):
+	// the Yjs row is created here, also for an empty body, so the legacy writer of
+	// the stdio MCP process, which takes the same lock and refuses documents with a
+	// row, can never write a body the editor has just loaded as empty.
+	return db.transaction(async (tx) => {
+		// A trashed document must never be loaded into the editor (P0-3). Checked
+		// before the cache lookup because soft-delete leaves the cached state in place.
+		const [doc] = await tx
+			.select({ content: documents.content, deletedAt: documents.deletedAt })
+			.from(documents)
+			.where(eq(documents.id, documentId))
+			.for('no key update');
+		if (!doc || doc.deletedAt !== null) return null;
 
-	const [row] = await db
-		.select({ state: yjsDocuments.state })
-		.from(yjsDocuments)
-		.where(eq(yjsDocuments.documentId, documentId))
-		.limit(1);
+		const [row] = await tx
+			.select({ state: yjsDocuments.state })
+			.from(yjsDocuments)
+			.where(eq(yjsDocuments.documentId, documentId))
+			.limit(1);
+		if (row?.state) return row.state;
 
-	if (row?.state) {
-		return row.state;
-	}
+		const state = doc.content ? await convertOrFail(documentId, doc.content) : EMPTY_YJS_STATE;
+		await storeInitialState(tx, documentId, state);
+		logger.info('Created initial Yjs state from document content', {
+			documentId,
+			stateSize: state.length,
+		});
+		return doc.content ? state : null;
+	});
+}
 
-	const [doc] = await db
-		.select({ content: documents.content })
-		.from(documents)
-		.where(eq(documents.id, documentId))
-		.limit(1);
+/** Encoded state of an empty Y.Doc: what Hocuspocus loads for an empty body. */
+const EMPTY_YJS_STATE = Buffer.from([0, 0]);
 
-	if (!doc?.content) return null;
-
-	// H-1: returning null on a failure below would make Hocuspocus load the
-	// document empty, and the first keystroke would then replace the real body.
-	// Both failures throw instead: Hocuspocus drops the document and rejects the
-	// connection, and the editor stays read-only on the server-rendered content.
-	let state: Buffer;
+/**
+ * H-1: returning null on a failure would make Hocuspocus load the document
+ * empty, and the first keystroke would then replace the real body. Both
+ * failures throw instead: Hocuspocus drops the document and rejects the
+ * connection, and the editor stays read-only on the server-rendered content.
+ */
+async function convertOrFail(documentId: string, content: unknown): Promise<Buffer> {
 	try {
-		state = await contentToYState(doc.content);
+		return await contentToYState(content);
 	} catch (err) {
 		logger.error('Failed to convert document content to Yjs state', {
 			documentId,
@@ -99,19 +108,11 @@ export async function loadCollabInitialState(
 		});
 		throw new CollabLoadError({ cause: err });
 	}
+}
 
+async function storeInitialState(tx: DbOrTx, documentId: string, state: Buffer): Promise<void> {
 	try {
-		await db
-			.insert(yjsDocuments)
-			.values({
-				documentId,
-				state,
-				updatedAt: new Date(),
-			})
-			.onConflictDoUpdate({
-				target: yjsDocuments.documentId,
-				set: { state, updatedAt: new Date() },
-			});
+		await tx.insert(yjsDocuments).values({ documentId, state, updatedAt: new Date() });
 	} catch (err) {
 		logger.error('Failed to store the initial Yjs state', {
 			documentId,
@@ -124,11 +125,4 @@ export async function loadCollabInitialState(
 		});
 		throw new InfrastructureError('db', { cause: err });
 	}
-
-	logger.info('Created initial Yjs state from document content', {
-		documentId,
-		stateSize: state.length,
-	});
-
-	return state;
 }
