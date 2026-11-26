@@ -9,6 +9,7 @@ import {
 } from './access-control';
 import { getTemplateForTeam, TEMPLATE_NOT_FOUND } from './templates';
 import { updateDocumentLinks } from './backlinks';
+import { stableStringify } from './body-equality';
 import { recordHistoryImageRefs } from './attachment-gc';
 import { assertCollectionWritableFor } from './collection-write-guard';
 // Tree primitives live in document-tree.ts; only bridge: listActiveDescendantIds.
@@ -221,22 +222,6 @@ export async function updateDocument(
  * ambient state) so the route layer can no longer pass a different identity.
  * Closes F-03-001 (cookie route bypass) and F-04-003 (v1 API bypass).
  */
-/**
- * Deterministic JSON with recursively sorted keys, so structurally-equal docs
- * compare equal regardless of key order (jsonb sorts, the client does not).
- * Used by the N-3 content-equality gate in {@link saveDocumentContent}.
- */
-function stableStringify(value: unknown): string {
-	if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-	if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-	const obj = value as Record<string, unknown>;
-	const body = Object.keys(obj)
-		.sort()
-		.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`)
-		.join(',');
-	return `{${body}}`;
-}
-
 /**
  * Writes the projected body into `documents.content`/`text` — nothing else (no
  * revision/snapshot/backlinks). The SINGLE writer of those columns (collab
