@@ -21,9 +21,19 @@
  */
 import * as Y from 'yjs';
 import { logger } from '#lib/logger.ts';
-import { appendUpdate, deleteBufferDb, openBufferDb, readUpdates } from './idb';
-import { BUFFER_TTL_MS, BufferRegistry, bufferName, type BufferEntry } from './registry';
-import { unsentText } from './unsent-text';
+import {
+	appendUpdate,
+	deleteBufferDb,
+	openBufferDb,
+	readUpdates,
+} from '#lib/components/editor/local-buffer/idb.ts';
+import {
+	BUFFER_TTL_MS,
+	BufferRegistry,
+	bufferName,
+	type BufferEntry,
+} from '#lib/components/editor/local-buffer/registry.ts';
+import { unsentText } from '#lib/components/editor/local-buffer/unsent-text.ts';
 
 /** The provider, only to tell its (server) updates from local ones. */
 export type BufferedProvider = object;

@@ -22,7 +22,7 @@ import {
 } from '#lib/shared/collab-messages.ts';
 import * as Y from 'yjs';
 import { config } from '#lib/server/config.ts';
-import { MAX_STORE_RETRIES, forgetStoreRetries, storeCollabDocument } from './collab-store';
+import { MAX_STORE_RETRIES, forgetUnloadedDocument, storeCollabDocument } from './collab-store';
 import { collabAuthorHooks, forgetAuthors, takeAuthors } from './collab-authors';
 
 const simpleDoc = (text: string) => ({
@@ -448,7 +448,7 @@ describe('storeCollabDocument (Integration)', () => {
 		it('should start counting afresh once the document was unloaded', async () => {
 			const documentId = await nearlyUsedUp();
 
-			forgetStoreRetries(documentId);
+			await forgetUnloadedDocument({ documentName: documentId });
 
 			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);
 			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);

@@ -13,9 +13,9 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 import { documents, yjsDocuments } from '#lib/server/db/schema/index.ts';
 import { DomainError } from '#lib/server/errors.ts';
-import { assertResourceAccess, type ServiceActor } from './access-control';
-import { bodiesEqual } from './body-equality';
-import { persistContent, recordContentUpdate } from './documents';
+import { assertResourceAccess, type ServiceActor } from '#lib/server/services/access-control.ts';
+import { bodiesEqual } from '#lib/server/services/body-equality.ts';
+import { persistContent, recordContentUpdate } from '#lib/server/services/documents.ts';
 
 /** The document has a Yjs state: its body may only change through the collaboration server. */
 export class CollaborativeBodyError extends DomainError {

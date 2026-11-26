@@ -22,7 +22,7 @@ import { dispatchDocumentUpdatedNotifications, notify } from '#lib/server/servic
 import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
 import { resolveDocumentUpdateAction } from '#lib/server/gamification/actions.ts';
 import { buildGamificationMeta, type AwardMeta } from '#lib/server/gamification/award-meta.ts';
-import type { BodyCommitResult } from './body-commit';
+import type { BodyCommitResult } from '#lib/server/collaboration/body-commit.ts';
 
 export interface BodyChange {
 	documentId: string;

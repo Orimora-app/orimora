@@ -25,8 +25,8 @@ import { bodiesEqual } from '#lib/server/services/body-equality.ts';
 import { persistContent, recordContentUpdate } from '#lib/server/services/documents.ts';
 import { extractMentionUserIds } from '#lib/server/services/mentions.ts';
 import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
-import { persistYState, type ProjectedBody } from './body-projection';
-import { dbErrorCode, redactDbError } from './db-error';
+import { persistYState, type ProjectedBody } from '#lib/server/collaboration/body-projection.ts';
+import { dbErrorCode, redactDbError } from '#lib/server/collaboration/db-error.ts';
 
 /** How long a commit waits for the row lock before it gives up and is retried. */
 /** How long a body writer waits for a row lock before it fails (and is retried). */

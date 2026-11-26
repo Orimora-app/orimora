@@ -19,11 +19,15 @@ import {
 	snapshotYDoc,
 	type BodyCommitResult,
 	type BodySnapshot,
-} from './body-commit';
-import { captureEditorUpdate } from './history-capture';
-import { publishBodyChanged } from './body-effects';
-import { restoreAuthors, takeAuthors } from './collab-authors';
-import { redactDbError } from './db-error';
+} from '#lib/server/collaboration/body-commit.ts';
+import { captureEditorUpdate } from '#lib/server/collaboration/history-capture.ts';
+import { publishBodyChanged } from '#lib/server/collaboration/body-effects.ts';
+import {
+	collabAuthorHooks,
+	restoreAuthors,
+	takeAuthors,
+} from '#lib/server/collaboration/collab-authors.ts';
+import { redactDbError } from '#lib/server/collaboration/db-error.ts';
 import { COLLAB_AWARD_MESSAGE, COLLAB_STORED_MESSAGE } from '#lib/shared/collab-messages.ts';
 
 /** What the store needs from a live Hocuspocus document; a plain Y.Doc in tests. */
@@ -156,11 +160,17 @@ export function announceStored(document: StoredDocument, stored: BodySnapshot): 
 }
 
 /**
- * Forgets `documentName`'s retry count once it is unloaded, so a later load
- * starts with every attempt (review 3, finding K). Hocuspocus `afterUnloadDocument`.
+ * Forgets `documentName`'s retry count, so a later load starts with every
+ * attempt (review 3, finding K).
  */
 export function forgetStoreRetries(documentName: string): void {
 	retries.delete(documentName);
+}
+
+/** Hocuspocus `afterUnloadDocument`: the store's per-document state goes with the document. */
+export async function forgetUnloadedDocument(data: { documentName: string }): Promise<void> {
+	forgetStoreRetries(data.documentName);
+	await collabAuthorHooks.afterUnloadDocument(data);
 }
 
 /** Schedules another store through Hocuspocus; `false` once the attempts are used up. */
