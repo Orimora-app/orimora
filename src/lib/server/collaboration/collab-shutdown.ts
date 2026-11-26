@@ -46,7 +46,11 @@ export interface ShutdownTargets {
 		flushPendingStores(): void;
 		getDocumentsCount(): number;
 	};
-	sockets: Iterable<{ close(code: number, reason: string): void }>;
+	sockets: Iterable<{
+		readyState: number;
+		close(code: number, reason: string): void;
+		terminate(): void;
+	}>;
 }
 
 export interface ShutdownOptions {
@@ -55,9 +59,19 @@ export interface ShutdownOptions {
 	/** Flush once more when no document unloaded for this long. */
 	retryAfterMs: number;
 	pollMs: number;
+	/** Sockets that have not finished the close handshake by then are cut. */
+	terminateAfterMs: number;
 }
 
-const DEFAULTS: ShutdownOptions = { timeoutMs: 15_000, retryAfterMs: 2_000, pollMs: 50 };
+const DEFAULTS: ShutdownOptions = {
+	timeoutMs: 15_000,
+	retryAfterMs: 2_000,
+	pollMs: 50,
+	terminateAfterMs: 1_000,
+};
+
+/** `WebSocket.CLOSED`. */
+const CLOSED = 3;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -68,8 +82,15 @@ export async function shutdownCollaboration(
 ): Promise<{ remaining: string[] }> {
 	shuttingDown = true;
 	const { hocuspocus } = targets;
-	for (const socket of targets.sockets) socket.close(SERVICE_RESTART_CODE, 'Server restart');
+	const sockets = [...targets.sockets];
+	for (const socket of sockets) socket.close(SERVICE_RESTART_CODE, 'Server restart');
 	hocuspocus.flushPendingStores();
+	// A close handshake waits for the client; one that is gone (a laptop off
+	// the network) would hold its connection, and with it the document, until
+	// ws gives up after 30 s. Cut those after a short grace.
+	const cutStragglers = setTimeout(() => {
+		for (const socket of sockets) if (socket.readyState !== CLOSED) socket.terminate();
+	}, options.terminateAfterMs);
 
 	const deadline = Date.now() + options.timeoutMs;
 	let lastCount = hocuspocus.getDocumentsCount();
@@ -88,6 +109,7 @@ export async function shutdownCollaboration(
 		}
 	}
 
+	clearTimeout(cutStragglers);
 	const remaining = [...hocuspocus.documents.keys()];
 	if (remaining.length > 0) {
 		logger.error('Collaboration shutdown timed out with documents still loaded', {
