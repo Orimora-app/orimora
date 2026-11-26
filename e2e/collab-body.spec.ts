@@ -81,7 +81,7 @@ async function routeCollab(page: Page) {
 	};
 }
 
-test.describe('Collaborative body', () => {
+test.describe('Collaborative body', { tag: '@smoke' }, () => {
 	test('typing creates a stored revision and a backlink, without an HTTP save', async ({
 		page,
 		baseURL,
