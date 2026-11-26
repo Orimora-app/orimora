@@ -367,3 +367,16 @@ ohne Befund der Stufe hoch zurückkommt.
 | P10 | 9            | Gesamtschau gegen die Invarianten I1 bis I3 aus Abschnitt 3, einschließlich Divergenz-Skript vor und nach dem Deploy (Erwartung: 0 Abweichungen).                                                                                     | Divergenz-Bericht auf Produktion vor und nach dem Deploy.                                                                                                                    |
 
 Alle E2E-Prüfungen zusätzlich bei 375 px Breite.
+
+### 12.1 Befunde während der Umsetzung
+
+- **Schritt 4, Mutex vor der Mutation (`21d097b`).** Abweichend von §4.4 nimmt der Port die
+  Mutex schon vor `conn.transact`, nicht erst danach. Sonst verbucht ein Store, der zwischen
+  Mutation und Commit fällig wird, die Port-Änderung als Editor-Änderung (falscher Autor,
+  Historien-Ursprung `editor`). Gefunden, weil der Test-Server seit Schritt 3 den echten
+  Store-Hook nutzt. Für P4 mitprüfen.
+- **Schritt 2, vorübergehende Fehler (`f3fd61e`).** Deadlock, Serialisierungsfehler und
+  Sperr-Zeitüberschreitung werden weitergeworfen statt in den Notausgang zu laufen. Für P1
+  mitprüfen.
+- **Schritt 2, Log ohne Inhalt.** Der Notausgang loggt nur den SQLSTATE; der Fehler selbst
+  trägt die Query-Parameter und damit den Dokumenttext. Für P9 mitprüfen.
