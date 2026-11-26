@@ -5,7 +5,8 @@ import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
 import { documents, yjsDocuments } from '../db/schema';
 import { COLLAB_LOAD_FAILED_REASON } from '#lib/shared/collab-reasons.ts';
-import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
+import { makeTestActor, seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
+import { CollaborativeBodyError, saveDocumentContent } from '../services/legacy-body-write';
 
 /** Minimal TipTap/ProseMirror doc usable as `documents.content`. */
 function simpleDoc(text: string): Record<string, unknown> {
@@ -97,5 +98,34 @@ describe('loadCollabInitialState — trashed documents are never served (P0-3)',
 		expect(
 			await db.select().from(yjsDocuments).where(eq(yjsDocuments.documentId, doc.id))
 		).toHaveLength(0);
+	});
+
+	it('should create the state row for an empty document when it loads, so a legacy write is refused from then on', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Empty when opened',
+		});
+
+		expect(await loadCollabInitialState(db, doc.id)).toBeNull();
+
+		const rows = await db
+			.select()
+			.from(yjsDocuments)
+			.where(eq(yjsDocuments.documentId, doc.id));
+		expect(rows).toHaveLength(1);
+		// Without the row, a stdio MCP write could land after the editor loaded the
+		// document empty, and the editor's next store would overwrite it.
+		await expect(
+			saveDocumentContent(
+				db,
+				makeTestActor({ userId, teamId, isSystemAdmin: true }),
+				doc.id,
+				simpleDoc('from MCP'),
+				'from MCP'
+			)
+		).rejects.toBeInstanceOf(CollaborativeBodyError);
 	});
 });
