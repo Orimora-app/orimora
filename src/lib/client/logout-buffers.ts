@@ -13,10 +13,6 @@
  */
 import { logger } from '#lib/logger.ts';
 import * as m from '#lib/paraglide/messages.js';
-import {
-	deleteAllBuffersOnDevice,
-	hasUnsentChangesOnDevice,
-} from '#lib/components/editor/local-buffer/local-buffer.ts';
 
 function isLogoutForm(target: EventTarget | null): target is HTMLFormElement {
 	return (
@@ -76,6 +72,10 @@ function copyOf(form: HTMLFormElement, submitter: HTMLElement | null): HTMLFormE
 }
 
 async function confirmAndClear(): Promise<boolean> {
+	// Loaded on demand: the buffer brings Yjs, which pages without an editor
+	// should not load. A page with an editor has it loaded already, same module.
+	const { hasUnsentChangesOnDevice, deleteAllBuffersOnDevice } =
+		await import('#lib/components/editor/local-buffer/local-buffer.ts');
 	if ((await hasUnsentChangesOnDevice()) && !window.confirm(m.logout_unsent_changes_confirm())) {
 		return false;
 	}
