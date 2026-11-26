@@ -64,8 +64,10 @@ export function localBufferSupported(): boolean {
 function registry(): BufferRegistry {
 	try {
 		return new BufferRegistry(window.localStorage);
-	} catch {
-		return new BufferRegistry(null); // Storage blocked: no index, no adoption.
+	} catch (err) {
+		// Storage blocked (privacy settings): no index, so no adoption after a crash.
+		logger.warn('Local buffer index unavailable', { action: 'open', error: err });
+		return new BufferRegistry(null);
 	}
 }
 
@@ -95,6 +97,21 @@ export async function deleteBuffers(userId: string, documentId: string): Promise
 	if (!localBufferSupported()) return;
 	const index = registry();
 	for (const entry of index.forDocument(userId, documentId)) {
+		await ifUnowned(entry.name, () => deleteEntry(entry, index));
+	}
+}
+
+/**
+ * Deletes every buffer in this browser untouched for `BUFFER_TTL_MS`, of any
+ * user, that no open tab holds (design v3, §6.5). Runs when the app starts:
+ * adoption alone only reaches the buffers of a user who opens that document
+ * again (review 3, finding F).
+ */
+export async function deleteExpiredBuffers(now = Date.now()): Promise<void> {
+	if (!localBufferSupported()) return;
+	const index = registry();
+	for (const entry of index.list()) {
+		if (now - entry.touchedAt <= BUFFER_TTL_MS) continue;
 		await ifUnowned(entry.name, () => deleteEntry(entry, index));
 	}
 }

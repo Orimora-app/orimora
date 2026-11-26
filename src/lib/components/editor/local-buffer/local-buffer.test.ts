@@ -5,20 +5,17 @@ import {
 	LocalBuffer,
 	deleteAllBuffersOnDevice,
 	deleteBuffers,
+	deleteExpiredBuffers,
 	hasUnsentChangesOnDevice,
 	type BufferConflict,
 } from './local-buffer';
+import { BUFFER_TTL_MS } from './registry';
 import { PersistenceTracker } from '../collab-persistence';
+import { memoryStorage } from '../../../../tests/helpers/memory-storage';
 
 /** In-memory `localStorage` and, where Node lacks them, Web Locks. */
 beforeAll(() => {
-	const data = new Map<string, string>();
-	(globalThis as Record<string, unknown>).window = {
-		localStorage: {
-			getItem: (k: string) => data.get(k) ?? null,
-			setItem: (k: string, v: string) => void data.set(k, v),
-		},
-	};
+	(globalThis as Record<string, unknown>).window = { localStorage: memoryStorage() };
 	if (typeof navigator.locks?.request !== 'function') {
 		const held = new Set<string>();
 		const locks = {
@@ -77,11 +74,12 @@ describe('LocalBuffer', () => {
 	async function start(
 		ydoc: Y.Doc,
 		generation = 'g1',
-		onConflict: (c: BufferConflict) => void = () => {}
+		onConflict: (c: BufferConflict) => void = () => {},
+		userId = 'u1'
 	) {
 		const { provider, persistence } = connection(ydoc);
 		const buffer = await LocalBuffer.start({
-			userId: 'u1',
+			userId,
 			documentId,
 			generation,
 			ydoc,
@@ -243,6 +241,35 @@ describe('LocalBuffer', () => {
 		await wait(20);
 		expect(await bufferNames()).toEqual([]);
 		await buffer.dispose();
+	});
+
+	it('should delete buffers of any user once expired, but not those an open tab holds', async () => {
+		const mine = new Y.Doc();
+		const left = await start(mine);
+		mine.getText('t').insert(0, 'left behind');
+		await wait(20);
+		await left.buffer.dispose();
+		const theirs = new Y.Doc();
+		const other = await start(theirs, 'g1', () => {}, 'u2');
+		theirs.getText('t').insert(0, 'another account');
+		await wait(20);
+		await other.buffer.dispose();
+		// Another document: on the same one this tab would adopt the first buffer.
+		documentId = crypto.randomUUID();
+		const open = new Y.Doc();
+		const running = await start(open);
+		open.getText('t').insert(0, 'still open');
+		await wait(20);
+		expect(await bufferNames()).toHaveLength(3);
+
+		await deleteExpiredBuffers(Date.now());
+		expect(await bufferNames()).toHaveLength(3);
+
+		await deleteExpiredBuffers(Date.now() + BUFFER_TTL_MS + 1);
+		const remaining = await bufferNames();
+		expect(remaining).toHaveLength(1);
+		expect(remaining[0]).toContain(':u1:');
+		await running.buffer.discard();
 	});
 
 	it('should stop listening once discarded', async () => {
