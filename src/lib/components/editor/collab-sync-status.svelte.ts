@@ -1,60 +1,67 @@
 /**
- * Whether the editor holds changes the collaboration server has not confirmed
- * yet. This is what "saving" means now: the body reaches the server only over
- * the collaboration connection (design v3), so the HTTP save no longer says
- * anything about it.
+ * The save state the editor shows: "saving" while this editor's changes are not
+ * all in the server's database, "saved" for a moment once they are (design v3;
+ * review 2, finding 3). The body reaches the server only over the collaboration
+ * connection, so the HTTP save says nothing about it, and the provider's
+ * "unsynced changes" only say the server *received* a change.
  */
+import { untrack } from 'svelte';
 
-/** The part of the Hocuspocus provider this needs. */
-export interface UnsyncedChangesSource {
-	hasUnsyncedChanges?: boolean;
-	on: (event: string, fn: () => void) => void;
-	off: (event: string, fn: () => void) => void;
+/** Where the state comes from: the connection's `PersistenceTracker`. */
+export interface SaveStateSource {
+	readonly saving: boolean;
+	on(fn: () => void): void;
+	off(fn: () => void): void;
 }
 
-/** How long "saved" stays visible after the last change was confirmed. */
+/** How long "saved" stays visible after the last change was stored. */
 export const SAVED_VISIBLE_MS = 2000;
 
 export class CollabSyncStatus {
-	#unsynced = $state(false);
+	#saving = $state(false);
 	#justSaved = $state(false);
 	/** Unsent changes are kept on this device (the local buffer runs). */
 	keptOnDevice = $state(false);
 	#savedTimer: ReturnType<typeof setTimeout> | null = null;
 
-	/** True while changes are on their way to the server or waiting to be sent. */
+	/** True while this editor's changes are not all stored. */
 	get hasUnsyncedChanges(): boolean {
-		return this.#unsynced;
+		return this.#saving;
 	}
 
-	/** True for a moment after the server confirmed the last pending change. */
+	/** True for a moment after the last pending change was stored. */
 	get justSaved(): boolean {
 		return this.#justSaved;
 	}
 
-	/** Follows `source` until the returned cleanup runs. Use from an `$effect`. */
-	watch(source: UnsyncedChangesSource | null): () => void {
+	/**
+	 * Follows `source` until the returned cleanup runs. Use from an `$effect`:
+	 * the first read runs untracked, so the effect depends on the source only,
+	 * not on the state it updates (otherwise every change would restart the
+	 * effect and its cleanup would cancel the "saved" timer, review 2, finding 1).
+	 */
+	watch(source: SaveStateSource | null): () => void {
 		if (!source) {
-			this.#unsynced = false;
+			untrack(() => (this.#saving = false));
 			return () => {};
 		}
 		const update = () => {
-			const unsynced = source.hasUnsyncedChanges ?? false;
-			if (this.#unsynced && !unsynced) this.#showSaved();
-			if (unsynced) this.#justSaved = false;
-			this.#unsynced = unsynced;
+			const saving = source.saving;
+			if (this.#saving && !saving) this.#showSaved();
+			if (saving) this.#justSaved = false;
+			this.#saving = saving;
 		};
-		update();
-		source.on('unsyncedChanges', update);
+		untrack(update);
+		source.on(update);
 		return () => {
-			source.off('unsyncedChanges', update);
+			source.off(update);
 			if (this.#savedTimer) clearTimeout(this.#savedTimer);
 		};
 	}
 
 	/** `beforeunload` guard: warn when closing would lose changes. */
 	guardUnload(event: BeforeUnloadEvent): void {
-		if (this.#unsynced && !this.keptOnDevice) event.preventDefault();
+		if (this.#saving && !this.keptOnDevice) event.preventDefault();
 	}
 
 	#showSaved(): void {

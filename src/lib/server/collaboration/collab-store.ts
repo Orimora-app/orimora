@@ -22,7 +22,8 @@ import {
 import { captureEditorUpdate } from './history-capture';
 import { publishBodyChanged } from './body-effects';
 import { restoreAuthors, takeAuthors } from './collab-authors';
-import { COLLAB_AWARD_MESSAGE } from '#lib/shared/collab-messages.ts';
+import { encodeStateVectorFromUpdate } from 'yjs';
+import { COLLAB_AWARD_MESSAGE, COLLAB_STORED_MESSAGE } from '#lib/shared/collab-messages.ts';
 
 /** What the store needs from a live Hocuspocus document; a plain Y.Doc in tests. */
 type StoredDocument = YDoc & {
@@ -76,12 +77,13 @@ export async function storeCollabDocument(
 
 	// The window's authors and the snapshot belong together: take both now.
 	const authors = takeAuthors(documentId);
+	const snapshot = snapshotYDoc(document, modules);
 	let result: BodyCommitResult;
 	try {
 		result = await commitBody(db, {
 			documentId,
 			teamId: row.teamId,
-			snapshot: snapshotYDoc(document, modules),
+			snapshot,
 			authorUserId: authors.at(-1) ?? null,
 		});
 	} catch (err) {
@@ -94,6 +96,9 @@ export async function storeCollabDocument(
 	if (result.status === 'too_large') {
 		logger.warn('Yjs state exceeds size limit, dropping update', { documentId });
 		return result;
+	}
+	if (result.status === 'committed' || result.status === 'state_only') {
+		announceStored(document, snapshot.state);
 	}
 	if (result.status === 'state_only') {
 		// The projection lags: credit this window when it catches up.
@@ -125,6 +130,17 @@ export async function storeCollabDocument(
 
 	await publishEditorChange(db, { documentId, teamId: row.teamId, result, authors, document });
 	return result;
+}
+
+/**
+ * Tells every editor of `document` that `state` is in the database, as a Yjs
+ * state vector. Their local buffers drop what it covers, and their save
+ * indicator says "saved" only for what it covers.
+ */
+export function announceStored(document: StoredDocument, state: Uint8Array): void {
+	const stateVector = Buffer.from(encodeStateVectorFromUpdate(state)).toString('base64');
+	const message = JSON.stringify({ type: COLLAB_STORED_MESSAGE, stateVector });
+	for (const connection of document.getConnections?.() ?? []) connection.sendStateless(message);
 }
 
 /** Schedules another store through Hocuspocus; `false` once the attempts are used up. */

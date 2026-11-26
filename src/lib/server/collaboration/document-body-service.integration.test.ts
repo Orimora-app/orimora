@@ -429,4 +429,42 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		expect(log.some((entry) => entry.authorUserId === editorId)).toBe(true);
 		expect(log.find((entry) => entry.origin === 'mcp')?.authorUserId).toBe(userId);
 	});
+
+	it('should undo a command whose document went to the trash before its commit', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Trashed meanwhile',
+			content: doc(p('kept')),
+		});
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+		// An open editor keeps the document loaded after the command is done.
+		const editor = await server.hocuspocus.openDirectConnection(created.id, {});
+		// Trash the document right after the mutation, before the commit takes
+		// the row lock: the commit then finds it gone.
+		const projected = await applyBodyCommand(
+			db,
+			actor,
+			created.id,
+			(current) => {
+				// Drizzle queries run when awaited; `then` starts this one now, ahead of
+				// the commit's queries on the same connection.
+				db.update(documents)
+					.set({ deletedAt: new Date() })
+					.where(eq(documents.id, created.id))
+					.then(() => {});
+				return appendContent(current, doc(p('rejected')));
+			},
+			{ server }
+		);
+
+		expect(projected).toBeNull();
+		const text = JSON.stringify(editor.document!.getXmlFragment('prosemirror').toJSON());
+		await editor.disconnect();
+		expect(text).toContain('kept');
+		expect(text).not.toContain('rejected');
+	});
 });

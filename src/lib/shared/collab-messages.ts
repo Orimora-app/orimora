@@ -41,6 +41,8 @@ export const COLLAB_GENERATION_MESSAGE = 'orimora:generation';
 export interface CollabGenerationMessage {
 	type: typeof COLLAB_GENERATION_MESSAGE;
 	generation: string;
+	/** Base64 Yjs state vector of what is stored in the database right now. */
+	stateVector?: string;
 }
 
 /** Parses a stateless payload; `null` for anything that is not a generation message. */
@@ -54,6 +56,36 @@ export function parseCollabGenerationMessage(payload: string): CollabGenerationM
 			typeof (data as { generation?: unknown }).generation === 'string'
 		) {
 			return data as CollabGenerationMessage;
+		}
+	} catch {
+		return null; // Not JSON: not one of ours.
+	}
+	return null;
+}
+
+/**
+ * The server stored the document up to this Yjs state vector (base64). Sent to
+ * every editor after each successful store: only then is a change safe, and
+ * only then may the browser drop its local copy of it.
+ */
+export const COLLAB_STORED_MESSAGE = 'orimora:stored';
+
+export interface CollabStoredMessage {
+	type: typeof COLLAB_STORED_MESSAGE;
+	stateVector: string;
+}
+
+/** Parses a stateless payload; `null` for anything that is not a stored message. */
+export function parseCollabStoredMessage(payload: string): CollabStoredMessage | null {
+	try {
+		const data: unknown = JSON.parse(payload);
+		if (
+			typeof data === 'object' &&
+			data !== null &&
+			(data as { type?: unknown }).type === COLLAB_STORED_MESSAGE &&
+			typeof (data as { stateVector?: unknown }).stateVector === 'string'
+		) {
+			return data as CollabStoredMessage;
 		}
 	} catch {
 		return null; // Not JSON: not one of ours.
