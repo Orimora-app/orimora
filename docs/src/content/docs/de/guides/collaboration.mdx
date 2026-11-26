@@ -13,12 +13,38 @@ Kollaboration nutzt **Yjs** über eine WebSocket-Verbindung zum Pfad **`/collab`
 
 - Änderungen synchronisieren nahezu in Echtzeit zwischen allen geöffneten Editoren
 - Cursor und Auswahl jedes Nutzers erscheinen mit einem farbcodierten Label
-- Das Dokument wird in PostgreSQL persistiert, wenn die Bearbeitung pausiert oder die Verbindung getrennt wird
+- Text erreicht den Server nur über die Live-Verbindung. Ein Dokument öffnet schreibgeschützt und
+  wird bearbeitbar, sobald diese Verbindung es geladen hat
+- Der Server speichert das Dokument wenige Sekunden nach der letzten Änderung, und sofort, wenn
+  die letzte Person es verlässt oder der Server herunterfährt
 
 <Aside type="note">
 	In der lokalen Entwicklung proxied Vite das WebSocket-Upgrade. Stelle sicher, dass Firewalls und
 	Reverse Proxies WebSocket-Verbindungen zu deiner `APP_URL` erlauben.
 </Aside>
+
+## Speichern und offline weiterarbeiten
+
+Der Editor zeigt **Wird gespeichert…**, solange der Server nicht jede Änderung bestätigt hat, und **Gespeichert**, sobald er es hat. Einen Speichern-Knopf für den Text gibt es nicht.
+
+Bricht die Verbindung beim Tippen ab, arbeitet der Editor weiter:
+
+- Änderungen **bleiben auf diesem Gerät** (in der IndexedDB des Browsers) und werden übertragen, sobald die Verbindung wieder steht. Das Banner sagt das.
+- Schließt du den Tab vorher, sind die Änderungen beim nächsten Öffnen des Dokuments auf demselben Gerät wieder da und werden dann übertragen.
+- Kann der Browser sie nicht aufbewahren (privates Fenster, gesperrte Website-Daten), sagt das Banner, dass sie nur im offenen Tab bleiben, und das Schließen des Tabs fragt nach.
+
+Ein Dokument, das noch nie geladen wurde, lässt sich nicht offline öffnen: Bearbeiten beginnt erst nach der ersten Verbindung.
+
+### Was auf dem Gerät bleibt
+
+Nur Änderungen, die der Server noch nicht gespeichert hat, nie das ganze Dokument. Sie werden gelöscht, sobald der Server sie gespeichert hat, wenn du den Zugriff auf das Dokument verlierst, beim Abmelden und spätestens nach 30 Tagen. Beim Abmelden fragt Orimora vorher nach, wenn noch Änderungen auf die Übertragung warten.
+
+<Aside type="caution">
+	Melde dich an einem geteilten Rechner ab, wenn du fertig bist. Bis dahin kann jede Person mit
+	Zugang zu diesem Browserprofil nicht übertragene Änderungen lesen.
+</Aside>
+
+Wurde ein Dokument auf dem Server wiederhergestellt oder neu aufgebaut, während Änderungen warteten, lassen sie sich nicht mehr automatisch einfügen. Der Editor bietet sie dann als Textdatei an (**Als Datei sichern**) oder verwirft sie.
 
 ## Anwesenheits-Avatare
 
@@ -60,12 +86,13 @@ Setze `EXTRA_ALLOWED_ORIGINS`, wenn Nutzer die App über eine Staging-Domain ode
 
 ## Fehlerbehebung
 
-| Symptom                                              | Was prüfen                                                                           |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Bearbeitungen synchronisieren nicht                  | WebSocket blockiert? Browser-DevTools → Netzwerk → WS zu `/collab`                   |
-| „Getrennt“-Banner                                    | Netzwerkabbruch — Seite neu laden; WS-Timeout des Reverse Proxy prüfen               |
-| Collab funktioniert am Desktop, aber nicht mobil     | Gleiche Origin erforderlich; kein gemischtes HTTP/HTTPS                              |
-| Rate-Limits beim Login treffen alle hinter dem Proxy | `ADDRESS_HEADER` und `XFF_DEPTH` setzen — siehe [Coolify Setup](/de/guides/coolify/) |
+| Symptom                                              | Was prüfen                                                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Bearbeitungen synchronisieren nicht                  | WebSocket blockiert? Browser-DevTools → Netzwerk → WS zu `/collab`                                                  |
+| „Offline“-Banner                                     | Netzwerkabbruch — Änderungen bleiben erhalten und werden übertragen; WS-Timeout des Reverse Proxy prüfen            |
+| Hinweis zu Änderungen für eine frühere Fassung       | Das Dokument wurde wiederhergestellt, während Änderungen auf dem Gerät warteten — als Datei sichern, dann verwerfen |
+| Collab funktioniert am Desktop, aber nicht mobil     | Gleiche Origin erforderlich; kein gemischtes HTTP/HTTPS                                                             |
+| Rate-Limits beim Login treffen alle hinter dem Proxy | `ADDRESS_HEADER` und `XFF_DEPTH` setzen — siehe [Coolify Setup](/de/guides/coolify/)                                |
 
 ## Siehe auch
 

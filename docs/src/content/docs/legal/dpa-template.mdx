@@ -128,5 +128,6 @@ Built into Orimora (verify against your version):
 - **Auditability:** append-only audit log with actor, action, correlation ID, outcome and configurable retention.
 - **Token handling:** API/SCIM/OAuth tokens and backup codes stored only as HMAC-SHA256 hashes; rate-limiting fail-closed on auth paths.
 - **Resilience:** automated encrypted backups with restore verification and a documented [disaster-recovery runbook](/guides/disaster-recovery/).
+- **Data on end devices:** while editing, changes the server has not stored yet are kept in the user's browser (IndexedDB), never the whole document, and deleted once stored, on loss of access, on logout and after 30 days at the latest (see [Collaboration](/guides/collaboration/)).
 
 **Operator-supplied measures (you fill in):** physical/host security, network segmentation, personnel vetting, patch cadence, monitoring/alerting, your TLS termination and key custody.

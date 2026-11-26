@@ -16,11 +16,47 @@ Eingehende Yjs-Messages und der akkumulierte Doc-State sind **begrenzt** (`yjs-s
 Unbegrenzte Yjs-Messages = Memory-DoS (L-6). Das Limit nie entfernen; neue Sync-Pfade müssen
 durch den Guard.
 
-## State & Persistenz
+## State & Persistenz: ein Schreiber (Design v3, `audit/2026-11-26-editor-yjs-design-v3.md`)
 
-- Yjs ist die Live-CRDT-Wahrheit während einer Session; die kanonische Persistenz bleibt
-  ProseMirror-JSON in der DB (`document.content`). Persistenz debounced, nicht pro Keystroke.
+- `yjs_documents.state` ist der Dokumenttext. `documents.content`/`text` ist seine Projektion
+  für Export, Suche, MCP-Lesen und Backlinks.
+- **Nur `commitBody` (`body-commit.ts`) schreibt die Projektion**, immer zusammen mit dem
+  Zustand, aus dem sie stammt, in einer Transaktion. Aufrufer: der Store-Hook
+  (`collab-store.ts`) und der Body-Command-Port (`document-body-service.ts`). Kein neuer Pfad
+  schreibt `content`/`text` an `commitBody` vorbei; der einzige weitere Schreiber ist der
+  Alt-Pfad für **nicht** kollaborative Dokumente (`services/legacy-body-write.ts`).
+- **Sperrreihenfolge, für jeden Schreiber:** erst `document.saveMutex` (außerhalb jeder
+  Transaktion), dann in der Transaktion die `documents`-Zeile `FOR NO KEY UPDATE`, erst danach
+  `yjs_documents`. Nie `FOR UPDATE`: Das verklemmt sich mit den Fremdschlüssel-Sperren der
+  Backlinks (Test: `body-commit.race.test.ts`). Der Port nimmt die Mutex **vor** seiner
+  Mutation, sonst verbucht ein dazwischen fälliger Store seine Änderung als Editor-Änderung.
+- Zustand und Projektion stammen aus **einem** synchronen Schnappschuss (`snapshotYDoc`), kein
+  `await` dazwischen.
+- Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
+  Commit und nur bei `changed` (`body-effects.ts`). Autoren erfasst `collab-authors.ts` je
+  Speicherfenster aus dem Kontext jeder Verbindung, nie aus `lastContext`.
+- Der Editor schickt **keinen** Text per HTTP. `POST /api/documents.update` nimmt nur Titel,
+  Emoji und Breite.
+- Lässt sich die Projektion nicht schreiben, wird der Zustand allein gespeichert und `fatal`
+  gemeldet; vorübergehende Fehler (Deadlock, Lock-Timeout) werden weitergeworfen. Geloggt wird
+  nur der SQLSTATE, nie der Fehler samt Query-Parametern (Dokumenttext).
 - Kein Vertrauen in Client-gelieferte Awareness/Metadaten für Autorisierung.
+
+## Generation und lokaler Puffer
+
+- `yjs_documents.generation` wird beim Anlegen der Zeile gesetzt und nie geändert. Wer die Zeile
+  löscht und neu aufbaut, erzeugt eine neue Generation. Der Server schickt sie dem Editor nach
+  dem Verbinden (`collab-generation.ts`).
+- Der Browser puffert nur lokal getippte Updates, je Tab, unter einer Web-Lock
+  (`components/editor/local-buffer/`). Ein Puffer anderer Generation wird **nie** gemischt
+  (sonst verdoppelt sich der Text), sondern dem Nutzer als Datei angeboten.
+
+## Herunterfahren
+
+`server.js` ruft `__collabShutdown` (`collab-shutdown.ts`) **vor** `httpServer.close`: neue
+Verbindungen 503, alle Collab-Sockets schließen (Code 1012), ausstehende Stores ausführen,
+warten bis kein Dokument mehr geladen ist (max. 15 s). `hocuspocus.closeConnections()` reicht
+dafür nicht, es schließt die Sockets nicht.
 
 ## Laden: nie leer statt kaputt
 

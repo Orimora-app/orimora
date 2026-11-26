@@ -192,7 +192,7 @@ healthcheck:
 stop_grace_period: 70s
 ```
 
-Coolify wartet, bis die App auf `/` antwortet, bevor sie als „healthy“ markiert wird. Beim Redeploy wartet Docker bis zu 70 Sekunden, damit laufende Jobs (E-Mails, Webhooks) abgeschlossen werden.
+Coolify wartet, bis die App auf `/` antwortet, bevor sie als „healthy“ markiert wird. Beim Redeploy wartet Docker bis zu 70 Sekunden, damit laufende Jobs (E-Mails, Webhooks) abgeschlossen werden. Davor speichert die App jedes offene Dokument und schließt die Live-Verbindungen der Editoren; diese verbinden sich von selbst mit dem neuen Container. Das dauert deutlich unter einer Sekunde und höchstens 15 Sekunden, `stop_grace_period` also mindestens bei 20 Sekunden lassen.
 
 ### Netzwerk
 

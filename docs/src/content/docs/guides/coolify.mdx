@@ -191,7 +191,7 @@ healthcheck:
 stop_grace_period: 70s
 ```
 
-Coolify waits until the app responds on `/` before marking healthy. On redeploy, Docker waits up to 70 seconds for in-flight jobs (emails, webhooks) to finish.
+Coolify waits until the app responds on `/` before marking healthy. On redeploy, Docker waits up to 70 seconds for in-flight jobs (emails, webhooks) to finish. Before that, the app stores every open document and closes the editors' live connections; editors reconnect to the new container on their own. This takes well under a second and at most 15 seconds, so keep `stop_grace_period` at least 20 seconds.
 
 ### Network
 
