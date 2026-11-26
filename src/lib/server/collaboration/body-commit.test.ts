@@ -15,7 +15,13 @@ import { logger } from '#lib/server/logger.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
 import { bodiesEqual } from '#lib/server/services/body-equality.ts';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
-import { commitBody, loadSnapshotModules, snapshotYDoc, type BodySnapshot } from './body-commit';
+import {
+	commitBody,
+	isTransientDbError,
+	loadSnapshotModules,
+	snapshotYDoc,
+	type BodySnapshot,
+} from './body-commit';
 
 const para = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 const doc = (...content: unknown[]) => ({ type: 'doc', content });
@@ -250,5 +256,57 @@ describe('commitBody (Integration)', () => {
 		const logged = JSON.stringify(logError.mock.calls);
 		expect(logged).toContain('22021');
 		expect(logged).not.toContain('Neu');
+	});
+
+	it('should report the projection failure even when storing the state alone fails too', async () => {
+		const created = await newDoc(doc(para('Alt')));
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		const projectionFailed = Object.assign(new Error('projection'), { code: '22021' });
+		const stateFailed = Object.assign(new Error('state'), { code: '23514' });
+		const db = getDb();
+		vi.spyOn(db, 'transaction')
+			.mockRejectedValueOnce(projectionFailed)
+			.mockRejectedValueOnce(stateFailed);
+
+		await expect(
+			commitBody(db, {
+				documentId: created.id,
+				teamId,
+				snapshot: snapshotOf(doc(para('Neu'))),
+				authorUserId: userId,
+			})
+		).rejects.toBe(stateFailed);
+		expect(capture).toHaveBeenCalledWith(
+			projectionFailed,
+			expect.objectContaining({ level: 'fatal' })
+		);
+	});
+});
+
+describe('isTransientDbError', () => {
+	const wrapped = (code: string) => ({ message: 'Failed query', cause: { code } });
+
+	it.each([
+		['lock timeout', { code: '55P03' }],
+		['deadlock', { code: '40P01' }],
+		['serialisation', { code: '40001' }],
+		['server shutting down', { code: '57P01' }],
+		['server starting', { code: '57P03' }],
+		['connection failure', { code: '08006' }],
+		['postgres.js: connection closed', { code: 'CONNECTION_CLOSED' }],
+		['postgres.js: connection ended', { code: 'CONNECTION_ENDED' }],
+		['network: reset', { code: 'ECONNRESET' }],
+		['network: refused', { code: 'ECONNREFUSED' }],
+		['wrapped by Drizzle', wrapped('CONNECTION_CLOSED')],
+	])('should treat %s as transient', (_label, err) => {
+		expect(isTransientDbError(err)).toBe(true);
+	});
+
+	it.each([
+		['bad input', { code: '22021' }],
+		['check violation', { code: '23514' }],
+		['no code', new Error('boom')],
+	])('should not treat %s as transient', (_label, err) => {
+		expect(isTransientDbError(err)).toBe(false);
 	});
 });

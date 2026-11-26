@@ -12,6 +12,7 @@ import {
 } from '#lib/server/db/schema/index.ts';
 import { seedBadges } from '#lib/server/gamification/gamification-config.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
+import { logger } from '#lib/server/logger.ts';
 import { listDocumentUpdates } from '#lib/server/services/document-history.ts';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
 import {
@@ -368,5 +369,54 @@ describe('storeCollabDocument (Integration)', () => {
 		}
 
 		expect(tab.sent).toHaveLength(0);
+	});
+
+	it('should store again later when the database connection drops before the commit', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Connection drop',
+			content: simpleDoc('before'),
+		});
+		const db = getDb();
+		vi.spyOn(db, 'select').mockImplementationOnce(() => {
+			throw Object.assign(new Error('write CONNECTION_CLOSED'), {
+				code: 'CONNECTION_CLOSED',
+			});
+		});
+		const storeDocumentHooks = vi.fn();
+		const document = ydocFrom(simpleDoc('typed during the restart'));
+
+		const result = await storeCollabDocument(db, {
+			documentName: created.id,
+			document,
+			instance: { storeDocumentHooks },
+		});
+		document.destroy();
+
+		expect(result).toBeNull();
+		expect(storeDocumentHooks).toHaveBeenCalledTimes(1);
+	});
+
+	it('should not claim to give up when it was never asked to retry', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Port path',
+			content: simpleDoc('before'),
+		});
+		const db = getDb();
+		vi.spyOn(db, 'transaction').mockRejectedValueOnce(
+			Object.assign(new Error('lock timeout'), { code: '55P03' })
+		);
+		const logError = vi.spyOn(logger, 'error');
+		const document = ydocFrom(simpleDoc('x'));
+
+		await expect(
+			storeCollabDocument(db, { documentName: created.id, document })
+		).rejects.toMatchObject({ code: '55P03' });
+		document.destroy();
+
+		expect(JSON.stringify(logError.mock.calls)).not.toContain('giving up');
 	});
 });

@@ -35,11 +35,34 @@ const LOCK_TIMEOUT = '5s';
  * deadlock, serialisation failure. They are rethrown, not answered by storing
  * the state alone: the store hook keeps the document in memory and retries.
  */
-const TRANSIENT_CODES = new Set(['55P03', '40P01', '40001']);
+const TRANSIENT_CODES = new Set([
+	'55P03', // lock_not_available (lock_timeout)
+	'40P01', // deadlock_detected
+	'40001', // serialization_failure
+	'57P01', // admin_shutdown: the database is restarting
+	'57P02', // crash_shutdown
+	'57P03', // cannot_connect_now: the database is starting
+	'53300', // too_many_connections
+	// postgres.js connection errors (no SQLSTATE)
+	'CONNECTION_CLOSED',
+	'CONNECTION_ENDED',
+	'CONNECTION_DESTROYED',
+	'CONNECT_TIMEOUT',
+	// Node network errors
+	'ECONNREFUSED',
+	'ECONNRESET',
+	'ETIMEDOUT',
+	'EPIPE',
+]);
 
-/** Whether `err` is a failure that passes on its own (lock timeout, deadlock, serialisation). */
+/**
+ * Whether `err` is a failure that passes on its own: lock timeout, deadlock,
+ * serialisation, and the database being unreachable or restarting (SQLSTATE
+ * class 08, connection exception). A store that fails this way is retried.
+ */
 export function isTransientDbError(err: unknown): boolean {
-	return TRANSIENT_CODES.has(postgresCode(err) ?? '');
+	const code = postgresCode(err) ?? '';
+	return TRANSIENT_CODES.has(code) || /^08[0-9A-Z]{3}$/.test(code);
 }
 
 /** A Yjs state and the projection derived from it, taken in one synchronous step. */
@@ -179,7 +202,20 @@ async function storeStateAlone(
 	cause: unknown
 ): Promise<BodyCommitResult> {
 	const { documentId, teamId, snapshot } = input;
-	const result = await db.transaction(async (tx) => {
+	// Reported before the fallback: if that fails too, its error propagates and
+	// this one would otherwise never be seen (review 2, finding 6).
+	// Not the error itself: a failed query carries its parameters, i.e. the
+	// document body, and the logger does not redact (observability/CLAUDE.md).
+	logger.error('Body projection could not be written; storing the Yjs state alone', {
+		documentId,
+		errorCode: postgresCode(cause),
+	});
+	getErrorTracker().captureException(cause, {
+		level: 'fatal',
+		transaction: 'collab.commitBody',
+		tags: { subsystem: 'collab' },
+	});
+	return db.transaction(async (tx) => {
 		await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
 		const [current] = await tx
 			.select({ deletedAt: documents.deletedAt })
@@ -190,17 +226,4 @@ async function storeStateAlone(
 		const sizeCheck = await persistYState(tx, documentId, snapshot.state);
 		return sizeCheck.ok ? nothing('state_only') : nothing('too_large');
 	});
-
-	// Not the error itself: a failed query carries its parameters, i.e. the
-	// document body, and the logger does not redact (observability/CLAUDE.md).
-	logger.error('Body projection could not be written; stored the Yjs state alone', {
-		documentId,
-		errorCode: postgresCode(cause),
-	});
-	getErrorTracker().captureException(cause, {
-		level: 'fatal',
-		transaction: 'collab.commitBody',
-		tags: { subsystem: 'collab' },
-	});
-	return result;
 }

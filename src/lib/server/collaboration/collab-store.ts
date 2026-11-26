@@ -65,12 +65,20 @@ export async function storeCollabDocument(
 ): Promise<BodyCommitResult | null> {
 	const { documentName: documentId, document } = payload;
 	const modules = await loadSnapshotModules();
-	const [row] = await db
-		.select({ teamId: documents.teamId })
-		.from(documents)
-		.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)))
-		.limit(1);
+	let row: { teamId: string } | undefined;
+	try {
+		[row] = await db
+			.select({ teamId: documents.teamId })
+			.from(documents)
+			.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)))
+			.limit(1);
+	} catch (err) {
+		// The database can be gone here as well as in the commit (restart).
+		if (isTransientDbError(err) && scheduleRetry(payload)) return null;
+		throw err;
+	}
 	if (!row) {
+		retries.delete(documentId);
 		logger.warn('Collab store skipped: document missing or in the trash', { documentId });
 		return null;
 	}
@@ -146,8 +154,15 @@ export function announceStored(document: StoredDocument, state: Uint8Array): voi
 /** Schedules another store through Hocuspocus; `false` once the attempts are used up. */
 function scheduleRetry(payload: CollabStorePayload): boolean {
 	const documentId = payload.documentName;
+	if (!payload.instance) {
+		// Called directly (the port): its caller gets the error and may retry.
+		logger.warn('Collab store hit a transient failure; leaving the retry to the caller', {
+			documentId,
+		});
+		return false;
+	}
 	const attempt = (retries.get(documentId) ?? 0) + 1;
-	if (!payload.instance || attempt > MAX_STORE_RETRIES) {
+	if (attempt > MAX_STORE_RETRIES) {
 		retries.delete(documentId);
 		logger.error('Collab store keeps failing; giving up retrying', { documentId, attempt });
 		return false;
