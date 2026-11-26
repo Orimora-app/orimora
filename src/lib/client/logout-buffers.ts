@@ -18,8 +18,6 @@ import {
 	hasUnsentChangesOnDevice,
 } from '#lib/components/editor/local-buffer/local-buffer.ts';
 
-const CLEARED = 'buffersCleared';
-
 function isLogoutForm(target: EventTarget | null): target is HTMLFormElement {
 	return (
 		target instanceof HTMLFormElement &&
@@ -32,8 +30,10 @@ export function installLogoutBufferCleanup(): void {
 		'submit',
 		(event) => {
 			const form = event.target;
-			if (!isLogoutForm(form) || form.dataset[CLEARED]) return;
+			if (!isLogoutForm(form)) return;
 			event.preventDefault();
+			// Copied now: the app menu unmounts the form once the click is handled.
+			const copy = copyOf(form, (event as SubmitEvent).submitter);
 			void confirmAndClear()
 				.catch((err: unknown) => {
 					// Logging out must always work; a failed check does not stop it.
@@ -41,13 +41,38 @@ export function installLogoutBufferCleanup(): void {
 					return true;
 				})
 				.then((proceed) => {
-					if (!proceed) return;
-					form.dataset[CLEARED] = 'true';
-					form.requestSubmit();
+					if (proceed) copy.submit();
+					else copy.remove();
 				});
 		},
 		{ capture: true }
 	);
+}
+
+/**
+ * A hidden copy of the logout form (method, target, fields including the
+ * button used), sent with `submit()` once the check is done. `submit()` fires
+ * no submit event, so the copy is not intercepted again, and every logout
+ * attempt is checked (review 2, finding 8). Re-sending the original instead
+ * failed: the app menu unmounts it on the click, and a detached form does not
+ * submit; Chromium also suppressed a re-sent submit on the still attached form.
+ */
+function copyOf(form: HTMLFormElement, submitter: HTMLElement | null): HTMLFormElement {
+	const copy = document.createElement('form');
+	copy.method = form.method;
+	copy.action = form.action;
+	copy.hidden = true;
+	const fields = submitter ? new FormData(form, submitter) : new FormData(form);
+	for (const [name, value] of fields) {
+		if (typeof value !== 'string') continue;
+		const input = document.createElement('input');
+		input.type = 'hidden';
+		input.name = name;
+		input.value = value;
+		copy.append(input);
+	}
+	document.body.append(copy);
+	return copy;
 }
 
 async function confirmAndClear(): Promise<boolean> {
