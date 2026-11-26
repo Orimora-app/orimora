@@ -43,6 +43,22 @@ describe('buildMermaidThemeVariables', () => {
 		expect(vars.primaryTextColor).toBe(tokens.text);
 	});
 
+	it('names a concrete font so labels are measured in the font they render in', () => {
+		const custom = withTokenFallbacks(
+			(name) => (name === '--font-sans' ? "'Inter Variable', sans-serif" : ''),
+			false
+		);
+
+		expect(buildMermaidThemeVariables(custom, false).fontFamily).toBe(
+			"'Inter Variable', sans-serif"
+		);
+		// `inherit` would measure in the page font but render in the document font.
+		expect(buildMermaidThemeVariables(tokens, false).fontFamily).not.toBe('inherit');
+		expect(String(buildMermaidThemeVariables(tokens, false).fontFamily)).toContain(
+			'sans-serif'
+		);
+	});
+
 	it('carries the darkMode flag through', () => {
 		expect(buildMermaidThemeVariables(tokens, true).darkMode).toBe(true);
 		expect(buildMermaidThemeVariables(tokens, false).darkMode).toBe(false);

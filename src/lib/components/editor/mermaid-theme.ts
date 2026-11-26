@@ -13,9 +13,14 @@ export interface MermaidThemeTokens {
 	text: string;
 	textSecondary: string;
 	border: string;
+	/** Font stack of the app UI, the font diagrams are measured and drawn in. */
+	fontFamily: string;
 }
 
-const FALLBACK_LIGHT: MermaidThemeTokens = {
+/** Mirrors `--font-sans` in tokens.css without the web font, which may not be loaded. */
+const FALLBACK_FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+const FALLBACK_LIGHT: Omit<MermaidThemeTokens, 'fontFamily'> = {
 	accent: '#0069db',
 	accentSubtle: '#e8f0fe',
 	surface: '#ffffff',
@@ -24,7 +29,7 @@ const FALLBACK_LIGHT: MermaidThemeTokens = {
 	border: '#e8ebed',
 };
 
-const FALLBACK_DARK: MermaidThemeTokens = {
+const FALLBACK_DARK: Omit<MermaidThemeTokens, 'fontFamily'> = {
 	// Mirrors tokens.css [data-theme='dark'] exactly.
 	accent: '#4d9bf7',
 	accentSubtle: '#1a2d44',
@@ -46,7 +51,9 @@ export function buildMermaidThemeVariables(
 	return {
 		darkMode,
 		background: 'transparent',
-		fontFamily: 'inherit',
+		// A concrete stack, not `inherit`: Mermaid measures labels outside the
+		// document, so an inherited reading font would clip them.
+		fontFamily: tokens.fontFamily,
 		fontSize: '14px',
 		// Node fill + text + border
 		primaryColor: tokens.accentSubtle,
@@ -84,6 +91,7 @@ export function withTokenFallbacks(
 		text: pick('--color-text', fb.text),
 		textSecondary: pick('--color-text-secondary', fb.textSecondary),
 		border: pick('--color-border', fb.border),
+		fontFamily: pick('--font-sans', FALLBACK_FONT),
 	};
 }
 
@@ -132,10 +140,10 @@ function resolveCssColor(raw: string): string {
 function resolveCurrentTokens(): { tokens: MermaidThemeTokens; darkMode: boolean } {
 	const darkMode = isDarkTheme();
 	const style = getComputedStyle(document.documentElement);
-	const tokens = withTokenFallbacks(
-		(name) => resolveCssColor(style.getPropertyValue(name)),
-		darkMode
-	);
+	const tokens = withTokenFallbacks((name) => {
+		const value = style.getPropertyValue(name);
+		return name.startsWith('--color-') ? resolveCssColor(value) : value;
+	}, darkMode);
 	return { tokens, darkMode };
 }
 
