@@ -45,6 +45,7 @@
 		"paraglide:compile": "npx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
 		"audit:check": "node scripts/check-audit.mjs",
 		"licenses:check": "node scripts/check-licenses.mjs",
+		"check:collab-shutdown": "node scripts/check-collab-shutdown.mjs",
 		"licenses:notice": "node scripts/generate-notices.mjs",
 		"prepare": "husky"
 	},
