@@ -10,9 +10,9 @@
  * Google, Apple). Rotating them invalidates ALL existing browser
  * subscriptions — users will have to re-enable Web Push in their settings.
  */
-import webpush from 'web-push';
+import { generateVAPIDKeys } from 'web-push';
 
-const keys = webpush.generateVAPIDKeys();
+const keys = generateVAPIDKeys();
 
 console.log('# Add the following to your .env (do NOT commit the private key):');
 console.log('');

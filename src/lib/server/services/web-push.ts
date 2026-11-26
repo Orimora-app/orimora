@@ -7,13 +7,13 @@
  *   2. The resulting `PushSubscription` JSON is POSTed to
  *      /api/notifications.web-push.subscribe → registerSubscription()
  *   3. notify() in notify.ts calls sendPush(userId, payload) which loops
- *      over all rows for that user and uses webpush.sendNotification().
+ *      over all rows for that user and uses sendNotification().
  *
  * Failure handling matches the WebPush spec recommendation:
  *   - 404 / 410 Gone → subscription was permanently revoked, DELETE row
  *   - other errors   → keep row, write last_error_* for diagnostics
  */
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import { eq, and } from 'drizzle-orm';
 import { webPushSubscriptions } from '#lib/server/db/schema/index.ts';
 import { config, isWebPushConfigured } from '#lib/server/config.ts';
@@ -47,11 +47,7 @@ export const MAX_SUBSCRIPTIONS_PER_USER = 25;
 function ensureVapid(): boolean {
 	if (!isWebPushConfigured()) return false;
 	if (vapidConfigured) return true;
-	webpush.setVapidDetails(
-		config.webPush.subject,
-		config.webPush.publicKey,
-		config.webPush.privateKey
-	);
+	setVapidDetails(config.webPush.subject, config.webPush.publicKey, config.webPush.privateKey);
 	vapidConfigured = true;
 	return true;
 }
@@ -173,7 +169,7 @@ export async function sendPush(db: Db, userId: string, payload: WebPushPayload):
 
 	for (const row of rows) {
 		try {
-			await webpush.sendNotification(
+			await sendNotification(
 				{
 					endpoint: row.endpoint,
 					keys: { p256dh: row.p256dh, auth: row.auth },
