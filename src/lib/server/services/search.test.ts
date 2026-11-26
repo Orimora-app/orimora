@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { saveDocumentContent } from './legacy-body-write';
 import { searchDocuments } from './search';
-import { createDocument, saveDocumentContent } from './documents';
+import { createDocument } from './documents';
 import { createCollection } from './collections';
 import { createTag, addTagToDocument } from './tags';
 import {

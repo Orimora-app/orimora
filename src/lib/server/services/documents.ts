@@ -9,7 +9,6 @@ import {
 } from './access-control';
 import { getTemplateForTeam, TEMPLATE_NOT_FOUND } from './templates';
 import { updateDocumentLinks } from './backlinks';
-import { stableStringify } from './body-equality';
 import { recordHistoryImageRefs } from './attachment-gc';
 import { assertCollectionWritableFor } from './collection-write-guard';
 // Tree primitives live in document-tree.ts; only bridge: listActiveDescendantIds.
@@ -34,7 +33,7 @@ export interface UpdateDocumentInput {
 	emoji?: string | null;
 	// MCP-C: no `content`/`text` here — that would bypass `persistContent`
 	// (bodyVersion, image refs, backlinks, CRDT). Body writes go through
-	// saveDocumentContent or the Body-Command Port.
+	// the legacy body writer or the Body-Command Port.
 	fullWidth?: boolean;
 	publishedAt?: Date | null;
 	// `lastModifiedById` is NOT caller-settable (D-2): updateDocument stamps it from
@@ -225,7 +224,7 @@ export async function updateDocument(
 /**
  * Writes the projected body into `documents.content`/`text` — nothing else (no
  * revision/snapshot/backlinks). The SINGLE writer of those columns (collab
- * mirror, Body-Command Port and `saveDocumentContent` all route here), so the
+ * store hook, Body-Command Port and the legacy body writer all route here), so the
  * projection never diverges through a second path.
  */
 export async function persistContent(
@@ -306,55 +305,6 @@ export async function recordContentUpdate(
 	await updateDocumentLinks(tx, id, actor.teamId, JSON.stringify(content));
 
 	return updated;
-}
-
-export async function saveDocumentContent(
-	db: Db,
-	actor: ServiceActor,
-	id: string,
-	content: object,
-	text: string
-) {
-	await assertResourceAccess(db, actor, { kind: 'document', id }, 'write', {
-		capability: 'document.create',
-	});
-
-	const [currentDoc] = await db
-		.select({
-			id: documents.id,
-			content: documents.content,
-		})
-		.from(documents)
-		.where(
-			and(
-				eq(documents.id, id),
-				eq(documents.teamId, actor.teamId),
-				isNull(documents.deletedAt)
-			)
-		)
-		.limit(1);
-
-	if (!currentDoc) return null;
-
-	// N-3: equality gate. The editor autosaves on a 1s debounce, so a large share of
-	// saves carry identical content (open/close, cursor moves, focus churn). We
-	// surface `contentChanged` so the caller can skip the reader fan-out for a no-op
-	// save. Uses a KEY-STABLE serialise: `currentDoc.content` comes back from jsonb
-	// with sorted keys, the incoming object keeps insertion order, so a plain
-	// JSON.stringify would mis-report identical content as changed.
-	const contentChanged = stableStringify(currentDoc.content) !== stableStringify(content);
-
-	// Content bump + backlink reindex are one logical unit — wrap them in a
-	// transaction so they commit together. `db.transaction` degrades to a
-	// SAVEPOINT when `db` is already a transaction.
-	return db.transaction(async (tx) => {
-		// Content via the projection writer (single owner), metadata via
-		// recordContentUpdate — both on one tx.
-		await persistContent(tx, id, content, text);
-		const updated = await recordContentUpdate(tx, actor, id, content);
-		if (!updated) return null;
-		return { ...updated, contentChanged };
-	});
 }
 
 /**

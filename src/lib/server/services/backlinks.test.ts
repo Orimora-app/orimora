@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { saveDocumentContent } from './legacy-body-write';
 import { updateDocumentLinks, getBacklinks } from './backlinks';
-import { createDocument, saveDocumentContent } from './documents';
+import { createDocument } from './documents';
 import { copyDocument, duplicateDocument } from './document-copy';
 import { createCollection } from './collections';
 import type { ServiceActor } from './access-control';

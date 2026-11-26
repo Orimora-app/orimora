@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { saveDocumentContent } from './legacy-body-write';
 import { eq, and, asc, isNull } from 'drizzle-orm';
 import {
 	createDocument,
@@ -7,7 +8,6 @@ import {
 	deleteDocument,
 	restoreDocument,
 	renameDocument,
-	saveDocumentContent,
 	togglePublish,
 	updateDocument,
 } from './documents';
