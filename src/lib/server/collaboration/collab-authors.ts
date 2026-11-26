@@ -38,6 +38,11 @@ export function restoreAuthors(documentName: string, authors: readonly string[])
 	pending.set(documentName, [...authors.filter((id) => !newer.includes(id)), ...newer]);
 }
 
+/** Whether anyone edited `documentName` since its last store. */
+export function hasPendingAuthors(documentName: string): boolean {
+	return (pending.get(documentName)?.length ?? 0) > 0;
+}
+
 export function forgetAuthors(documentName: string): void {
 	pending.delete(documentName);
 }

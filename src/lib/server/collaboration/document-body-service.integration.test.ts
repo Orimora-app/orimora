@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest';
+import * as Y from 'yjs';
+import { ValidationError } from '#lib/server/errors.ts';
 import { eq } from 'drizzle-orm';
 import {
 	applyBodyCommand,
@@ -11,7 +13,7 @@ import { createCollection } from '../services/collections';
 import { patchDocumentBody } from './document-body-service';
 import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
 import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
-import { documents, yjsDocuments } from '../db/schema';
+import { documents, users, yjsDocuments } from '../db/schema';
 import { getEditorSchema } from '#lib/editor-schema.ts';
 import {
 	seedTestTeam,
@@ -341,5 +343,90 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 				.where(eq(documents.id, created.id))
 		);
 		expect(JSON.stringify(row.content)).toContain('Aktueller Text');
+	});
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it('should undo a command whose commit failed, so no store credits it to anyone', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Failed command',
+			content: doc(p('kept')),
+		});
+		const before = takeFirst(
+			await db.select().from(documents).where(eq(documents.id, created.id))
+		);
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+		// Transaction 1 loads the document, transaction 2 is the command's commit:
+		// that one fails, after the mutation is already in the live document.
+		const transaction = db.transaction.bind(db);
+		let calls = 0;
+		vi.spyOn(db, 'transaction').mockImplementation(((fn: never) => {
+			calls += 1;
+			if (calls === 2) return Promise.reject(new ValidationError('commit failed'));
+			return transaction(fn);
+		}) as never);
+
+		await expect(
+			applyBodyCommand(db, actor, created.id, (c) => appendContent(c, doc(p('never'))), {
+				server,
+			})
+		).rejects.toBeInstanceOf(ValidationError);
+
+		// Unloaded means every pending store has run.
+		await vi.waitFor(() => expect(server.hocuspocus.getDocumentsCount()).toBe(0));
+		vi.restoreAllMocks();
+		const after = takeFirst(
+			await db.select().from(documents).where(eq(documents.id, created.id))
+		);
+		expect(calls).toBeGreaterThanOrEqual(2);
+		expect(JSON.stringify(after.content)).not.toContain('never');
+		expect(after.revision).toBe(before.revision);
+	});
+
+	it('should commit editor changes waiting to be stored under their author, not the command actor', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db, { debounce: 60_000 });
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Pending editor change',
+			content: doc(p('start')),
+		});
+		const [editorRow] = await db
+			.insert(users)
+			.values({ email: `editor-${crypto.randomUUID()}@example.com`, name: 'Ed', teamId })
+			.returning();
+		const editorId = editorRow!.id;
+		const editor = await server.hocuspocus.openDirectConnection(created.id, {
+			user: { id: editorId },
+		});
+		const { prosemirrorJSONToYDoc } = await import('y-prosemirror');
+		await editor.transact((d) => {
+			const typed = prosemirrorJSONToYDoc(
+				getEditorSchema(),
+				doc(p('start'), p('typed by Ed')),
+				'prosemirror'
+			);
+			Y.applyUpdate(d, Y.encodeStateAsUpdate(typed));
+		});
+
+		await applyBodyCommand(
+			db,
+			makeTestActor({ userId, teamId, isSystemAdmin: true }),
+			created.id,
+			(c) => appendContent(c, doc(p('appended via MCP'))),
+			{ server, origin: 'mcp' }
+		);
+		await editor.disconnect();
+
+		const log = await listDocumentUpdates(db, created.id, teamId);
+		expect(log.some((entry) => entry.authorUserId === editorId)).toBe(true);
+		expect(log.find((entry) => entry.origin === 'mcp')?.authorUserId).toBe(userId);
 	});
 });

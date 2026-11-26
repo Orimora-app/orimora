@@ -17,10 +17,14 @@ import { storeCollabDocument } from '#lib/server/collaboration/collab-store.ts';
 import { collabAuthorHooks } from '#lib/server/collaboration/collab-authors.ts';
 
 /** Builds a no-listen Hocuspocus server whose persistence uses `db`. */
-export function makeTestCollabServer(db: DbOrTx): Server {
+/**
+ * `debounce` (ms) delays stores like production does; by default they run at once.
+ */
+export function makeTestCollabServer(db: DbOrTx, opts: { debounce?: number } = {}): Server {
+	const debounce = opts.debounce ?? 0;
 	return new Server({
-		debounce: 0,
-		maxDebounce: 0,
+		debounce,
+		maxDebounce: debounce,
 		quiet: true,
 		onChange: collabAuthorHooks.onChange,
 		afterUnloadDocument: collabAuthorHooks.afterUnloadDocument,
