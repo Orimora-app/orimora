@@ -11,7 +11,18 @@ import {
 function fakeTargets(documentNames: string[]) {
 	const documents = new Map(documentNames.map((name) => [name, {}]));
 	const closed: Array<{ code: number }> = [];
-	const sockets = [1, 2].map(() => ({ close: (code: number) => closed.push({ code }) }));
+	const sockets = [1, 2].map(() => {
+		const socket = {
+			readyState: 1,
+			terminated: false,
+			close: (code: number) => void closed.push({ code }),
+			terminate: () => {
+				socket.terminated = true;
+				socket.readyState = 3;
+			},
+		};
+		return socket;
+	});
 	const flushPendingStores = vi.fn();
 	const targets: ShutdownTargets = {
 		hocuspocus: {
@@ -21,10 +32,10 @@ function fakeTargets(documentNames: string[]) {
 		},
 		sockets,
 	};
-	return { targets, documents, closed, flushPendingStores };
+	return { targets, documents, closed, flushPendingStores, sockets };
 }
 
-const fast = { timeoutMs: 400, retryAfterMs: 100, pollMs: 10 };
+const fast = { timeoutMs: 400, retryAfterMs: 100, pollMs: 10, terminateAfterMs: 50 };
 
 describe('shutdownCollaboration', () => {
 	afterEach(() => {
@@ -72,5 +83,19 @@ describe('shutdownCollaboration', () => {
 
 		expect(result.remaining).toEqual(['stuck']);
 		expect(Date.now() - started).toBeLessThan(fast.timeoutMs + 200);
+	});
+
+	it('should cut sockets that do not answer the close handshake', async () => {
+		const { targets, documents, sockets } = fakeTargets(['held by a dead client']);
+		// The document unloads once its last socket is really gone.
+		const watch = setInterval(() => {
+			if (sockets.every((s) => s.terminated)) documents.clear();
+		}, 5);
+
+		const result = await shutdownCollaboration(targets, fast);
+		clearInterval(watch);
+
+		expect(sockets.every((s) => s.terminated)).toBe(true);
+		expect(result.remaining).toEqual([]);
 	});
 });
