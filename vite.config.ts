@@ -103,6 +103,9 @@ export default defineConfig({
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
+			// Physical files, as the CLI writes them too (`yarn paraglide:compile` in CI
+			// and Docker). Vitest and svelte-check read them without this plugin.
+			outputStructure: 'message-modules',
 			strategy: ['cookie', 'baseLocale'],
 			cookieName: LOCALE_COOKIE_NAME,
 			routeStrategies: [

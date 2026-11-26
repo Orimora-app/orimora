@@ -767,18 +767,18 @@
     "@iconify/types" "^2.0.0"
     import-meta-resolve "^4.2.0"
 
-"@inlang/paraglide-js@^2.18.0":
-  version "2.29.3"
-  resolved "https://registry.yarnpkg.com/@inlang/paraglide-js/-/paraglide-js-2.29.3.tgz#5d5ca1703e974b22f2283e5583a2340f389d4493"
-  integrity sha512-aI9gT7zGTpr/l8tZM7OXHrgGruZ6jcu2iIqIw8QXKOGOY4akF3u1cIK6EBsttBm+DHI0FGiwCl8xVUjz7kDZHg==
+"@inlang/paraglide-js@^3.2.2":
+  version "3.2.2"
+  resolved "https://registry.yarnpkg.com/@inlang/paraglide-js/-/paraglide-js-3.2.2.tgz#cf7d822f6593826f510b9acaef3e32022fc56d99"
+  integrity sha512-YoQ2aHmzSgC+yfUgKwcJew3F0lFfwLJsriGCbwQHiJfjKGNjhQnbRr0OXoxsy2ulY2/gK8vYpiphuTv2J0wf5Q==
   dependencies:
     "@inlang/recommend-sherlock" "^0.2.1"
-    "@inlang/sdk" "^4.0.4"
+    "@inlang/sdk" "^4.2.0"
     commander "11.1.0"
     consola "3.4.0"
     jiti "^2.7.0"
     json5 "2.2.3"
-    jsonc-parser "^3.3.1"
+    magic-string "^0.30.21"
     unplugin "^2.1.2"
     urlpattern-polyfill "^10.0.0"
     valibot "^1.4.2"
@@ -790,10 +790,10 @@
   dependencies:
     comment-json "^4.2.3"
 
-"@inlang/sdk@^4.0.4":
-  version "4.2.0"
-  resolved "https://registry.yarnpkg.com/@inlang/sdk/-/sdk-4.2.0.tgz#900f4b6e668b0d52cac366214fd0849761d6f0a0"
-  integrity sha512-Cmaqvn34wsxiF27318Zw2rg+017HHNJWV5MH8rfyVKVANZNpzlztxzRbFienE/gASMLD8oluYHHolIb/p6Egrw==
+"@inlang/sdk@^4.2.0":
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/@inlang/sdk/-/sdk-4.3.0.tgz#ec039f9aaa1d3383957d7285407d52c2f271c3bf"
+  integrity sha512-ZPX9nqex9DglvMO9URpY6EtpwzUkTeArHZLcHx03hO+v6jsQPOtKgfki2nbgKEysfhJVMy0JDOAiax9zPZuF4w==
   dependencies:
     "@lix-js/sdk" "0.20.1"
     "@sinclair/typebox" "^0.31.17"
@@ -4080,11 +4080,6 @@ json5@2.2.3:
   resolved "https://registry.yarnpkg.com/json5/-/json5-2.2.3.tgz#78cd6f1a19bdc12b73db5ad0c61efd66c1e29283"
   integrity sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==
 
-jsonc-parser@^3.3.1:
-  version "3.3.1"
-  resolved "https://registry.yarnpkg.com/jsonc-parser/-/jsonc-parser-3.3.1.tgz#f2a524b4f7fd11e3d791e559977ad60b98b798b4"
-  integrity sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==
-
 jsonparse@^1.3.1:
   version "1.3.1"
   resolved "https://registry.yarnpkg.com/jsonparse/-/jsonparse-1.3.1.tgz#3f4dae4a91fac315f71062f8521cc239f1366280"
@@ -4334,7 +4329,7 @@ lz-string@^1.5.0:
   resolved "https://registry.yarnpkg.com/lz-string/-/lz-string-1.5.0.tgz#c1ab50f77887b712621201ba9fd4e3a6ed099941"
   integrity sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==
 
-magic-string@^0.30.11:
+magic-string@^0.30.11, magic-string@^0.30.21:
   version "0.30.21"
   resolved "https://registry.yarnpkg.com/magic-string/-/magic-string-0.30.21.tgz#56763ec09a0fa8091df27879fd94d19078c00d91"
   integrity sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==

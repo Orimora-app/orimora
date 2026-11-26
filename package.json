@@ -63,7 +63,7 @@
 		"@fontsource/ibm-plex-mono": "^5.2.7",
 		"@fontsource/ibm-plex-serif": "^5.2.7",
 		"@hocuspocus/provider": "^4.0.0",
-		"@inlang/paraglide-js": "^2.18.0",
+		"@inlang/paraglide-js": "^3.2.2",
 		"@internationalized/date": "^3.12.1",
 		"@playwright/test": "^1.60.0",
 		"@simplewebauthn/browser": "^14.0.0",
