@@ -131,6 +131,7 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 		nestedDocsPosition: getNestedDocsPosition(user.preferences),
 		collabUrl,
 		collabUser: {
+			id: user.id,
 			name: user.name,
 			color: userIdToColor(user.id),
 		},

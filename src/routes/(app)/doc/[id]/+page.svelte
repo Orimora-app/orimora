@@ -270,13 +270,11 @@
 	let emoji = $state(data.document.emoji ?? '');
 	let showDeleteConfirm = $state(false);
 	let showMoveModal = $state(false);
-	// Debounced title persistence and Cmd/Ctrl+S live in DocumentSave. The body is
-	// saved over the collaboration connection; `syncStatus` says whether it has.
+	// Title saves live in DocumentSave; the body goes over the collab connection.
 	const docSave = new DocumentSave(data.document.id);
 	const syncStatus = new CollabSyncStatus();
 	// Body text as the editor shows it, for the reading time (null until edited).
 	let editorText = $state<string | null>(null);
-	$effect(() => syncStatus.watch(collabConnection?.provider ?? null));
 	let starredOverride = $state<boolean | null>(null);
 	let starLoading = $state(false);
 	let publishedAt = $state<Date | string | null>(data.document.publishedAt);
@@ -874,7 +872,7 @@
 						{/if}
 					</div>
 				{:else}
-					<ConnectionStatus provider={collabConnection?.provider ?? null} />
+					<ConnectionStatus provider={collabConnection?.provider ?? null} {syncStatus} />
 					{#key `${data.document.id}-${editorMountKey}`}
 						<Editor
 							content={data.document.content as object | null}
@@ -889,6 +887,7 @@
 							onCommentClick={handleCommentClick}
 							bind:editor={editorInstance}
 							bind:collabConnection
+							{syncStatus}
 						/>
 					{/key}
 				{/if}
