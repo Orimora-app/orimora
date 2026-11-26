@@ -42,7 +42,8 @@ durch den Guard.
   Emoji und Breite.
 - Lässt sich die Projektion nicht schreiben, wird der Zustand allein gespeichert und `fatal`
   gemeldet. Geloggt wird nur der SQLSTATE, nie der Fehler samt Query-Parametern (Dokumenttext).
-- **Vorübergehende Fehler** (Deadlock, Lock-Timeout) plant der Store-Hook selbst neu
+- **Vorübergehende Fehler** (Deadlock, Lock-Timeout, Serialisierung, DB-Neustart, abgerissene
+  Verbindung; Liste: `isTransientDbError`) plant der Store-Hook selbst neu
   (`storeDocumentHooks`, max. 30 Versuche). Hocuspocus 4.9 tut das **nicht**: Ein gescheiterter
   Store wird nur geloggt, und ohne ausstehenden Store entlädt es das Dokument und verwirft das
   Ungespeicherte.
@@ -55,6 +56,10 @@ durch den Guard.
 - `yjs_documents.generation` wird beim Anlegen der Zeile gesetzt und nie geändert. Wer die Zeile
   löscht und neu aufbaut, erzeugt eine neue Generation. Der Server schickt sie dem Editor nach
   dem Verbinden (`collab-generation.ts`).
+- Nach jedem erfolgreichen Store (und beim Verbinden) meldet der Server den gespeicherten
+  Zustandsvektor (`orimora:stored`, `announceStored`). Nur das heißt „gespeichert": Puffer,
+  Speicheranzeige und Abmelde-Rückfrage fragen den `PersistenceTracker`, nie „vom Server
+  empfangen".
 - Der Browser puffert nur lokal getippte Updates, je Tab, unter einer Web-Lock
   (`components/editor/local-buffer/`). Ein Puffer anderer Generation wird **nie** gemischt
   (sonst verdoppelt sich der Text), sondern dem Nutzer als Datei angeboten.

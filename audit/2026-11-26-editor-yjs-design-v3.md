@@ -247,8 +247,10 @@ Die Anzeige wird wahr statt zeitgesteuert:
 | getrennt, Puffer aktiv          | „Offline – Änderungen liegen auf diesem Gerät"       |
 | getrennt, kein Puffer           | „Offline – Änderungen gehen beim Schließen verloren" |
 
-„Gespeichert" heißt: vom Server bestätigt. In der Datenbank steht es spätestens 10 Sekunden
-später oder beim Herunterfahren (Teil B).
+„Gespeichert" heißt: in der Datenbank. Der Server meldet jeden erfolgreichen Store als
+Yjs-Zustandsvektor (`orimora:stored`); der Editor vergleicht ihn mit dem, was er hält
+(`PersistenceTracker`, `collab-persistence.ts`). „Empfangen" genügt nicht, weil ein Store
+scheitern und neu geplant werden kann (Review 2, Befund 3).
 
 ### 6.5 Datenschutz
 
@@ -411,5 +413,18 @@ Alle E2E-Prüfungen zusätzlich bei 375 px Breite.
   auch den Puffer des eigenen Tabs; ein beim Abbau noch startender Puffer wird aufgelöst; hängende
   Sockets werden beim Herunterfahren getrennt; Autoren bei `state_only` und der Historien-Autor
   korrigiert; Tests für Puffer, Nebenwirkungen und Abmelden. Commits `e6cce92` bis `1839320`.
+- **Review 2, 2026-11-26 (`/code-review high --max-findings all`, 9 Befunde; 8 behoben,
+  Befund 5 per Probe widerlegt).** Der Server bestätigt jeden Store als Zustandsvektor; Puffer,
+  Speicheranzeige und Abmelde-Rückfrage richten sich danach statt nach „empfangen + 15 s"
+  (3, 7). Die Reichweite eines Updates kommt aus seinen Structs, weil
+  `Y.encodeStateVectorFromUpdate` für jedes Update außer dem ersten eines Clients leer ist. Die
+  Anzeige blieb auf „Gespeichert" stehen, weil der Effekt sich selbst neu startete (1). Ein
+  Port-Befehl auf ein inzwischen gelöschtes Dokument wird rückgängig gemacht (4). Neustart der
+  Datenbank und abgerissene Verbindungen zählen als vorübergehend, auch beim Team-Lookup (2);
+  der ursprüngliche Projektionsfehler wird gemeldet, bevor der Notausgang läuft (6); ohne
+  Hocuspocus-Instanz überlässt der Store den Neuversuch dem Aufrufer (9). Abmelden prüft jeden
+  Versuch und sendet eine verborgene Kopie des Formulars samt Button-Feldern per `submit()` (8);
+  das Original erneut abzuschicken scheiterte im echten Menü (Chromium sendete den zweiten
+  Submit des noch eingehängten Formulars nicht). Commits `7122254`, `158fccc`, `b35e6cf`.
 - **Schritt 8b, Test-Werkzeug.** Playwrights `setOffline` trennt eine bestehende WebSocket-
   Verbindung nicht. Ausfälle wurden deshalb durch Anhalten des Servers nachgestellt.
