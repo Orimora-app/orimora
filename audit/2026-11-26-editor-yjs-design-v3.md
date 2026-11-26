@@ -380,3 +380,27 @@ Alle E2E-Prüfungen zusätzlich bei 375 px Breite.
   mitprüfen.
 - **Schritt 2, Log ohne Inhalt.** Der Notausgang loggt nur den SQLSTATE; der Fehler selbst
   trägt die Query-Parameter und damit den Dokumenttext. Für P9 mitprüfen.
+- **Schritt 5, Nebenwirkungen des Ports (E3).** MCP, REST v1 und der interne Body-Command lösen
+  Webhook und Leser-Benachrichtigung schon selbst aus; `publishBodyChanged` ergänzt für den Port
+  nur die Erwähnungs-Pings, sonst kämen sie doppelt.
+- **Schritt 6, Alt-Schreibpfad.** `saveDocumentContent` liegt jetzt in
+  `services/legacy-body-write.ts`, sperrt die Zeile und prüft „kein Yjs-Zustand" in der
+  Transaktion (wie in §4.5 verlangt).
+- **Schritt 8a, Zeile für leere Dokumente.** Die Zeile in `yjs_documents` entsteht beim
+  Verbinden (`collab-generation.ts`), nicht erst beim ersten Store, damit der Editor die
+  Generation vor dem ersten Tastendruck kennt. Folge: Der Alt-Schreibpfad des stdio-MCP weist
+  auch ein einmal im Editor geöffnetes leeres Dokument ab.
+- **Schritt 8b, Puffer ohne `y-indexeddb` (E4).** `y-indexeddb` schreibt beim Öffnen den
+  ganzen Dokumentzustand; der Puffer speichert stattdessen nur die lokal getippten Updates.
+  Statt einer geteilten Datenbank je Dokument hat jeder Tab einen eigenen Puffer unter einer
+  exklusiven Web-Lock; verwaiste Puffer (Lock frei) übernimmt der nächste Tab. Damit entfällt
+  die Regel „Löschen nur unter exklusiver Lock" aus §6.3, ein Tab löscht nie fremde Puffer.
+  Der Index der Puffer liegt in `localStorage`. Die Abhängigkeit `y-indexeddb` ist entfernt.
+- **Schritt 8b, Abmelden.** Ein zentraler `submit`-Listener (`hooks.client.ts`) löscht beim
+  Abmelden alle unbelegten Puffer des Browsers (nicht nur die des Nutzers, siehe Kommentar in
+  `local-buffer.ts`) und fragt per Browser-Dialog nach, wenn einer noch Ungesendetes hält. Der
+  Puffer eines noch offenen Tabs bleibt dabei unberührt.
+- **Schritt 8b, mehrere Konflikte.** Hat ein Dokument mehrere unpassende Puffer, zeigt der
+  Editor einen Hinweis zur Zeit; die übrigen erscheinen beim nächsten Öffnen.
+- **Schritt 8b, Test-Werkzeug.** Playwrights `setOffline` trennt eine bestehende WebSocket-
+  Verbindung nicht. Ausfälle wurden deshalb durch Anhalten des Servers nachgestellt.
