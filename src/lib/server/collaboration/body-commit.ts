@@ -37,6 +37,11 @@ const LOCK_TIMEOUT = '5s';
  */
 const TRANSIENT_CODES = new Set(['55P03', '40P01', '40001']);
 
+/** Whether `err` is a failure that passes on its own (lock timeout, deadlock, serialisation). */
+export function isTransientDbError(err: unknown): boolean {
+	return TRANSIENT_CODES.has(postgresCode(err) ?? '');
+}
+
 /** A Yjs state and the projection derived from it, taken in one synchronous step. */
 export interface BodySnapshot {
 	state: Buffer;
@@ -115,7 +120,7 @@ export async function commitBody(db: DbOrTx, input: BodyCommitInput): Promise<Bo
 	try {
 		return await db.transaction((tx) => commitInTransaction(tx, input));
 	} catch (err) {
-		if (TRANSIENT_CODES.has(postgresCode(err) ?? '')) throw err;
+		if (isTransientDbError(err)) throw err;
 		return storeStateAlone(db, input, err);
 	}
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { prosemirrorJSONToYDoc } from 'y-prosemirror';
 import type { Doc as YDoc } from 'yjs';
@@ -12,10 +12,11 @@ import {
 } from '#lib/server/db/schema/index.ts';
 import { seedBadges } from '#lib/server/gamification/gamification-config.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
+import { listDocumentUpdates } from '#lib/server/services/document-history.ts';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
 import { COLLAB_AWARD_MESSAGE } from '#lib/shared/collab-messages.ts';
 import { storeCollabDocument } from './collab-store';
-import { collabAuthorHooks, forgetAuthors } from './collab-authors';
+import { collabAuthorHooks, forgetAuthors, takeAuthors } from './collab-authors';
 
 const simpleDoc = (text: string) => ({
 	type: 'doc',
@@ -250,5 +251,69 @@ describe('storeCollabDocument (Integration)', () => {
 		// The fan-out is fire-and-forget; give a second ping the same chance to land.
 		await new Promise((r) => setTimeout(r, 300));
 		expect(await mentionsOf()).toHaveLength(1);
+	});
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it('should store again later after a transient failure, keeping the authors', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Lock timeout',
+			content: simpleDoc('before'),
+		});
+		const db = getDb();
+		vi.spyOn(db, 'transaction').mockRejectedValueOnce(
+			Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+		);
+		forgetAuthors(created.id);
+		await collabAuthorHooks.onChange({
+			documentName: created.id,
+			context: { user: { id: userId } },
+		});
+		const storeDocumentHooks = vi.fn();
+		const document = ydocFrom(simpleDoc('typed during the lock'));
+
+		const result = await storeCollabDocument(db, {
+			documentName: created.id,
+			document,
+			instance: { storeDocumentHooks },
+		});
+		document.destroy();
+
+		// Hocuspocus 4.9 does not retry a failed store and unloads the document
+		// once nothing is pending: the hook schedules the next attempt itself.
+		expect(result).toBeNull();
+		expect(storeDocumentHooks).toHaveBeenCalledTimes(1);
+		expect(takeAuthors(created.id)).toEqual([userId]);
+	});
+
+	it('should keep the authors when only the state could be stored', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'State only',
+			content: simpleDoc('before'),
+		});
+
+		// Postgres refuses NUL in text: the projection fails, the state is kept alone.
+		const result = await store(created.id, simpleDoc('a\u0000b'), [userId]);
+
+		expect(result?.status).toBe('state_only');
+		expect(takeAuthors(created.id)).toEqual([userId]);
+	});
+
+	it('should credit the history entry to the window main author', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'History author',
+			content: simpleDoc('before'),
+		});
+
+		await store(created.id, simpleDoc('after'), [userId]);
+
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log.map((entry) => entry.authorUserId)).toContain(userId);
 	});
 });
