@@ -14,6 +14,7 @@ import { documents } from '#lib/server/db/schema/index.ts';
 import { logger } from '#lib/server/logger.ts';
 import {
 	commitBody,
+	isTransientDbError,
 	loadSnapshotModules,
 	snapshotYDoc,
 	type BodyCommitResult,
@@ -31,9 +32,14 @@ type StoredDocument = YDoc & {
 export interface CollabStorePayload {
 	documentName: string;
 	document: StoredDocument;
-	/** Context of the connection that sent the last update (Hocuspocus `lastContext`). */
-	lastContext?: unknown;
+	/** The Hocuspocus instance, to schedule another store after a transient failure. */
+	instance?: { storeDocumentHooks(document: never, payload: never): unknown };
 }
+
+/** Attempts after a transient failure before giving up (one per store debounce, ~2 s). */
+export const MAX_STORE_RETRIES = 30;
+
+const retries = new Map<string, number>();
 
 /** User ID from a connection context, if the update came from a signed-in user. */
 function userIdFrom(context: unknown): string | null {
@@ -43,15 +49,20 @@ function userIdFrom(context: unknown): string | null {
 
 /**
  * Persists the live document: state and projection through the single writer,
- * the history delta (best effort, as before), then the side effects of a
- * change. Throws when the commit fails, so Hocuspocus keeps the document in
- * memory and stores again later; the authors of the window are kept for it.
+ * the history delta (best effort), then the side effects of a change.
+ *
+ * A transient database failure (lock timeout, deadlock) schedules another
+ * store. Hocuspocus 4.9 does not: it only logs a failed store, and once nothing
+ * is pending it unloads the document when the last editor leaves, dropping what
+ * was not stored. A scheduled store counts as pending, which also keeps the
+ * document loaded through a shutdown until it is stored. Other failures throw.
+ * The window's authors are kept for the next attempt either way.
  */
 export async function storeCollabDocument(
 	db: DbOrTx,
 	payload: CollabStorePayload
 ): Promise<BodyCommitResult | null> {
-	const { documentName: documentId, document, lastContext } = payload;
+	const { documentName: documentId, document } = payload;
 	const modules = await loadSnapshotModules();
 	const [row] = await db
 		.select({ teamId: documents.teamId })
@@ -75,11 +86,18 @@ export async function storeCollabDocument(
 		});
 	} catch (err) {
 		restoreAuthors(documentId, authors);
+		if (isTransientDbError(err) && scheduleRetry(payload)) return null;
 		throw err;
 	}
+	retries.delete(documentId);
 
 	if (result.status === 'too_large') {
 		logger.warn('Yjs state exceeds size limit, dropping update', { documentId });
+		return result;
+	}
+	if (result.status === 'state_only') {
+		// The projection lags: credit this window when it catches up.
+		restoreAuthors(documentId, authors);
 		return result;
 	}
 	if (result.status === 'gone') {
@@ -89,13 +107,14 @@ export async function storeCollabDocument(
 	}
 
 	// Collaborative history: the editor's delta since the last logged state,
-	// attributed to the storing user. Best effort: the body is already stored.
+	// credited to the window's main author. Best effort: the body is stored.
 	try {
+		const mainAuthor = authors.at(-1);
 		await captureEditorUpdate(
 			db,
 			documentId,
 			document,
-			lastContext as Parameters<typeof captureEditorUpdate>[3]
+			mainAuthor ? { user: { id: mainAuthor } } : undefined
 		);
 	} catch (err) {
 		logger.error('Failed to capture editor update into history log', {
@@ -106,6 +125,21 @@ export async function storeCollabDocument(
 
 	await publishEditorChange(db, { documentId, teamId: row.teamId, result, authors, document });
 	return result;
+}
+
+/** Schedules another store through Hocuspocus; `false` once the attempts are used up. */
+function scheduleRetry(payload: CollabStorePayload): boolean {
+	const documentId = payload.documentName;
+	const attempt = (retries.get(documentId) ?? 0) + 1;
+	if (!payload.instance || attempt > MAX_STORE_RETRIES) {
+		retries.delete(documentId);
+		logger.error('Collab store keeps failing; giving up retrying', { documentId, attempt });
+		return false;
+	}
+	retries.set(documentId, attempt);
+	logger.warn('Collab store hit a transient failure; storing again', { documentId, attempt });
+	payload.instance.storeDocumentHooks(payload.document as never, payload as never);
+	return true;
 }
 
 async function publishEditorChange(
