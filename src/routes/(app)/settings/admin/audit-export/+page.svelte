@@ -69,25 +69,23 @@
 		</div>
 		<div class="status-row">
 			<span class="label">{m.audit_export_label_last_drain()}</span>
-			<span
-				>{status.lastUpdatedAt
-					? new Date(status.lastUpdatedAt).toLocaleString()
-					: '—'}</span
-			>
+			<span>
+				{status.lastUpdatedAt ? new Date(status.lastUpdatedAt).toLocaleString() : '—'}
+			</span>
 		</div>
 		<div class="status-row">
 			<span class="label">{m.audit_export_label_drain_interval()}</span>
-			<span
-				>{m.audit_export_drain_interval_value({
+			<span>
+				{m.audit_export_drain_interval_value({
 					seconds: status.flushIntervalSeconds,
-				})}</span
-			>
+				})}
+			</span>
 		</div>
 
 		<div class="actions">
-			<button type="button" class="btn-sm" onclick={refresh}
-				>{m.audit_export_btn_refresh()}</button
-			>
+			<button type="button" class="btn-sm" onclick={refresh}>
+				{m.audit_export_btn_refresh()}
+			</button>
 			<button
 				type="button"
 				class="btn-primary"

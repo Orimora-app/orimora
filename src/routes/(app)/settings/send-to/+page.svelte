@@ -146,9 +146,9 @@
 						<div class="ep-info">
 							<span class="ep-label">
 								{ep.label}
-								{#if !ep.enabled}<span class="badge badge--paused"
-										>{m.send_to_settings_paused()}</span
-									>{/if}
+								{#if !ep.enabled}<span class="badge badge--paused">
+										{m.send_to_settings_paused()}
+									</span>{/if}
 							</span>
 							<code class="ep-url">{ep.url}</code>
 							{#if ep.lastErrorMessage}
@@ -177,9 +177,9 @@
 				{#each data.deliveries as d (d.id)}
 					<li class="del-row">
 						<span class="del-status del-status--{d.status}">{d.status}</span>
-						<span class="del-meta"
-							>{d.trigger}{d.httpStatus ? ` · ${d.httpStatus}` : ''}</span
-						>
+						<span class="del-meta">
+							{d.trigger}{d.httpStatus ? ` · ${d.httpStatus}` : ''}
+						</span>
 						<span class="del-date">{fmtDate(d.createdAt)}</span>
 					</li>
 				{/each}

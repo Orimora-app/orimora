@@ -366,12 +366,13 @@
 							aria-label={m.folder_share_service_label()}
 							disabled={saving}
 						>
-							<option value="static_site"
-								>{m.folder_share_service_static_site()}</option
-							>
+							<option value="static_site">
+								{m.folder_share_service_static_site()}
+							</option>
 							<option value="cms">{m.folder_share_service_cms()}</option>
-							<option value="git_mirror">{m.folder_share_service_git_mirror()}</option
-							>
+							<option value="git_mirror">
+								{m.folder_share_service_git_mirror()}
+							</option>
 						</select>
 						{#if newServiceType !== 'git_mirror'}
 							<button
@@ -451,9 +452,9 @@
 							{#each shares as share (share.id)}
 								<li class="share-item">
 									<span class="share-main">
-										<span class="badge badge--type"
-											>{serviceLabel(share.serviceType)}</span
-										>
+										<span class="badge badge--type">
+											{serviceLabel(share.serviceType)}
+										</span>
 										<code class="share-prefix">{share.keyPrefix}…</code>
 									</span>
 									<span class="share-date">{formatDate(share.createdAt)}</span>
@@ -483,9 +484,9 @@
 										<span class="git-meta">
 											{conn.branch || 'main'}
 											{#if !conn.enabled}
-												· <span class="git-paused"
-													>{m.git_mirror_paused()}</span
-												>
+												· <span class="git-paused">
+													{m.git_mirror_paused()}
+												</span>
 											{:else if conn.lastSyncedAt}
 												· {formatDate(conn.lastSyncedAt)}
 											{/if}
@@ -498,15 +499,18 @@
 										class="copy-btn"
 										onclick={() => resyncGitMirror(conn.id)}
 										disabled={saving}
-										type="button">{m.git_mirror_resync()}</button
+										type="button"
 									>
+										{m.git_mirror_resync()}
+									</button>
 									<button
 										class="remove-btn"
 										onclick={() => revokeGitMirror(conn.id)}
 										disabled={saving}
 										aria-label={m.git_mirror_disconnect()}
-										>{m.git_mirror_disconnect()}</button
 									>
+										{m.git_mirror_disconnect()}
+									</button>
 								</li>
 							{/each}
 						</ul>

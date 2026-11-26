@@ -28,11 +28,12 @@
 
 <div class="xp-bar" title={m.ui_xp_title({ xp, level })}>
 	<div class="xp-meta">
-		<span class="level-badge" aria-label={m.ui_xp_level_aria({ level })}
-			>{m.ui_xp_level_badge({ level })}</span
-		>
-		<span class="xp-text" aria-label={m.ui_xp_value_aria({ xp })}>{xp.toLocaleString()} XP</span
-		>
+		<span class="level-badge" aria-label={m.ui_xp_level_aria({ level })}>
+			{m.ui_xp_level_badge({ level })}
+		</span>
+		<span class="xp-text" aria-label={m.ui_xp_value_aria({ xp })}>
+			{xp.toLocaleString()} XP
+		</span>
 	</div>
 	<div
 		class="xp-track"

@@ -148,8 +148,9 @@
 					<div class="step-text">
 						<span class="step-title">
 							{copy.title()}
-							{#if step.done}<span class="sr-only">({m.getting_started_done()})</span
-								>{/if}
+							{#if step.done}<span class="sr-only">
+									({m.getting_started_done()})
+								</span>{/if}
 						</span>
 						<span class="step-desc">{copy.description()}</span>
 					</div>

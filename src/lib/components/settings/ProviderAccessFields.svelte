@@ -54,9 +54,9 @@
 	<span class="field-label">{m.identity_default_group()}</span>
 	<select class="field-input" name="defaultGroup">
 		{#each GROUPS as group (group.value)}
-			<option value={group.value} selected={group.value === defaultGroup}
-				>{group.label()}</option
-			>
+			<option value={group.value} selected={group.value === defaultGroup}>
+				{group.label()}
+			</option>
 		{/each}
 	</select>
 	<span class="field-hint">{m.identity_default_group_hint()}</span>

@@ -474,15 +474,15 @@
 										aria-label={m.collection_access_tab_users()}
 										disabled={availableMembers.length === 0 || saving}
 									>
-										<option value="" disabled
-											>{m.collection_access_add_placeholder_user()}</option
-										>
+										<option value="" disabled>
+											{m.collection_access_add_placeholder_user()}
+										</option>
 										{#each availableMembers as member (member.id)}
-											<option value={member.id}
-												>{member.email
+											<option value={member.id}>
+												{member.email
 													? `${member.name} – ${member.email}`
-													: member.name}</option
-											>
+													: member.name}
+											</option>
 										{/each}
 									</select>
 								{:else}
@@ -492,9 +492,9 @@
 										aria-label={m.collection_access_tab_groups()}
 										disabled={availableGroups.length === 0 || saving}
 									>
-										<option value="" disabled
-											>{m.collection_access_add_placeholder_group()}</option
-										>
+										<option value="" disabled>
+											{m.collection_access_add_placeholder_group()}
+										</option>
 										{#each availableGroups as group (group.id)}
 											<option value={group.id}>
 												{group.name}{group.isSystem
@@ -513,15 +513,15 @@
 									aria-label={m.collection_access_permission_read_write()}
 									disabled={saving}
 								>
-									<option value="read_only"
-										>{m.collection_access_permission_read_only()}</option
-									>
-									<option value="read_write"
-										>{m.collection_access_permission_read_write()}</option
-									>
-									<option value="admin"
-										>{m.collection_access_permission_admin()}</option
-									>
+									<option value="read_only">
+										{m.collection_access_permission_read_only()}
+									</option>
+									<option value="read_write">
+										{m.collection_access_permission_read_write()}
+									</option>
+									<option value="admin">
+										{m.collection_access_permission_admin()}
+									</option>
 								</select>
 
 								<button

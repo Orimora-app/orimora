@@ -475,12 +475,12 @@
 	<!-- Fixed to viewport bottom but inset from the left by app shell (sidebar), not over nav/gamification -->
 	<div class="editor-status-bar" role="status" aria-live="polite">
 		{#if editor}
-			<span class="editor-status-bar__stats"
-				>{m.editor_words_chars({
+			<span class="editor-status-bar__stats">
+				{m.editor_words_chars({
 					words: docWords.toLocaleString(),
 					chars: docChars.toLocaleString(),
-				})}</span
-			>
+				})}
+			</span>
 		{/if}
 	</div>
 

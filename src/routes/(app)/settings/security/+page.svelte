@@ -295,9 +295,9 @@
 						{mfaBusy ? 'Verifying…' : 'Verify & enable'}
 					</button>
 				</div>
-				<button type="button" class="btn-text" onclick={() => (enroll = null)}
-					>Cancel</button
-				>
+				<button type="button" class="btn-text" onclick={() => (enroll = null)}>
+					Cancel
+				</button>
 			</div>
 		{:else if mfaEnabled}
 			<div class="mfa-actions">

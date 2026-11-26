@@ -119,8 +119,9 @@
 					<option
 						value={format}
 						selected={format === (config.nameIdFormat ?? 'emailAddress')}
-						>{format}</option
 					>
+						{format}
+					</option>
 				{/each}
 			</select>
 		</label>

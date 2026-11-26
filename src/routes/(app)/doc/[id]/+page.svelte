@@ -673,17 +673,17 @@
 							<span class="breadcrumb-sep" aria-hidden="true">/</span>
 						{/if}
 						{#if crumb.type === 'collection'}
-							<a href="/home" class="breadcrumb-item breadcrumb-collection"
-								>{crumb.title}</a
-							>
+							<a href="/home" class="breadcrumb-item breadcrumb-collection">
+								{crumb.title}
+							</a>
 						{:else}
 							<a href="/doc/{crumb.id}" class="breadcrumb-item">{crumb.title}</a>
 						{/if}
 					{/each}
 					<span class="breadcrumb-sep" aria-hidden="true">/</span>
-					<span class="breadcrumb-current" aria-current="page"
-						>{title || m.doc_untitled()}</span
-					>
+					<span class="breadcrumb-current" aria-current="page">
+						{title || m.doc_untitled()}
+					</span>
 				</nav>
 			{/if}
 			<PresenceAvatars provider={collabConnection?.provider ?? null} />
@@ -738,14 +738,19 @@
 										type="button"
 										class="doc-title-emoji"
 										aria-label={m.doc_icon_change()}
-										title={m.doc_icon_change()}>{emoji}</button
+										title={m.doc_icon_change()}
 									>
+										{emoji}
+									</button>
 								{/snippet}
 							</EmojiPicker>
 						{:else}
-							<span class="doc-title-emoji doc-title-emoji--static" aria-hidden="true"
-								>{emoji}</span
+							<span
+								class="doc-title-emoji doc-title-emoji--static"
+								aria-hidden="true"
 							>
+								{emoji}
+							</span>
 						{/if}
 					{:else if canWrite && !viewMode}
 						<EmojiPicker value={emoji} align="start" onValueChange={saveEmoji}>
@@ -789,8 +794,7 @@
 							onkeydown={handleTitleKeydown}
 							use:autosizeTitle={title}
 							placeholder={m.doc_untitled()}
-							aria-label={m.doc_title_label()}
-						></textarea>
+							aria-label={m.doc_title_label()}></textarea>
 					{/if}
 				</div>
 				<TagPicker documentId={data.document.id} initialTags={data.documentTags} />
@@ -802,9 +806,11 @@
 					{/if}
 					{#if readingTimeLabel}
 						<span class="doc-metaline__sep" aria-hidden="true">·</span>
-						<span title={m.doc_reading_time_title({ wpm: String(DEFAULT_READING_WPM) })}
-							>{readingTimeLabel}</span
+						<span
+							title={m.doc_reading_time_title({ wpm: String(DEFAULT_READING_WPM) })}
 						>
+							{readingTimeLabel}
+						</span>
 					{/if}
 				</div>
 			</div>
@@ -1157,8 +1163,10 @@
 		<button
 			class="btn-cancel"
 			disabled={publishSubmitting}
-			onclick={() => (publishConfirm = null)}>{m.cancel()}</button
+			onclick={() => (publishConfirm = null)}
 		>
+			{m.cancel()}
+		</button>
 
 		<button
 			class="btn-confirm"

@@ -155,9 +155,9 @@
 		{#if showFilterPanel}
 			<div class="filter-panel" role="group" aria-label={m.search_filters_aria()}>
 				<div class="filter-row">
-					<label class="filter-label" for="filter-collection"
-						>{m.search_filter_collection()}</label
-					>
+					<label class="filter-label" for="filter-collection">
+						{m.search_filter_collection()}
+					</label>
 					<select
 						id="filter-collection"
 						class="filter-select"
@@ -196,9 +196,9 @@
 				</div>
 
 				<div class="filter-row">
-					<span class="filter-label" id="filter-status-label"
-						>{m.search_filter_status()}</span
-					>
+					<span class="filter-label" id="filter-status-label">
+						{m.search_filter_status()}
+					</span>
 					<div class="status-chips" role="group" aria-labelledby="filter-status-label">
 						{#each [['', m.search_status_all()], ['published', m.search_status_published()], ['draft', m.search_status_draft()]] as [val, label] (val)}
 							<button
@@ -244,48 +244,53 @@
 								style:background={c}
 							></span>
 						{/if}
-						<span class="filter-chip__label"
-							>{m.search_chip_tag()} <strong>#{tagName}</strong></span
-						>
+						<span class="filter-chip__label">
+							{m.search_chip_tag()} <strong>#{tagName}</strong>
+						</span>
 						<button
 							type="button"
 							class="filter-chip__remove"
 							aria-label={m.search_remove_tag_filter()}
-							onclick={() => void goto(removeTagUrl(tagName))}>×</button
+							onclick={() => void goto(removeTagUrl(tagName))}
 						>
+							×
+						</button>
 					</span>
 				{/each}
 				{#if activeCollectionName}
 					<span class="filter-chip">
-						<span class="filter-chip__label"
-							>{m.search_chip_collection()}
-							<strong>{activeCollectionName}</strong></span
-						>
+						<span class="filter-chip__label">
+							{m.search_chip_collection()}
+							<strong>{activeCollectionName}</strong>
+						</span>
 						<button
 							type="button"
 							class="filter-chip__remove"
 							aria-label={m.search_remove_collection_filter()}
 							onclick={() => void goto(buildSearchUrl({ collectionId: null }))}
-							>×</button
 						>
+							×
+						</button>
 					</span>
 				{/if}
 				{#if data.status}
 					<span class="filter-chip">
 						<span class="filter-chip__label">
 							{m.search_chip_status()}
-							<strong
-								>{data.status === 'published'
+							<strong>
+								{data.status === 'published'
 									? m.search_status_published()
-									: m.search_status_draft()}</strong
-							>
+									: m.search_status_draft()}
+							</strong>
 						</span>
 						<button
 							type="button"
 							class="filter-chip__remove"
 							aria-label={m.search_remove_status_filter()}
-							onclick={() => void goto(buildSearchUrl({ status: null }))}>×</button
+							onclick={() => void goto(buildSearchUrl({ status: null }))}
 						>
+							×
+						</button>
 					</span>
 				{/if}
 			</div>
@@ -306,9 +311,9 @@
 							<div class="result-main">
 								<span class="result-title-row">
 									{#if item.emoji}
-										<span class="result-emoji" aria-hidden="true"
-											>{item.emoji}</span
-										>
+										<span class="result-emoji" aria-hidden="true">
+											{item.emoji}
+										</span>
 									{/if}
 									<span class="result-title">{item.title}</span>
 								</span>
@@ -316,13 +321,13 @@
 									<span class="result-meta">
 										<span class="result-collection">{item.collectionName}</span>
 										{#if item.publishedAt}
-											<span class="result-status result-status--published"
-												>{m.search_status_published()}</span
-											>
+											<span class="result-status result-status--published">
+												{m.search_status_published()}
+											</span>
 										{:else}
-											<span class="result-status result-status--draft"
-												>{m.search_status_draft()}</span
-											>
+											<span class="result-status result-status--draft">
+												{m.search_status_draft()}
+											</span>
 										{/if}
 									</span>
 								{/if}
@@ -348,9 +353,9 @@
 							<div class="result-main">
 								<span class="result-title-row">
 									{#if item.emoji}
-										<span class="result-emoji" aria-hidden="true"
-											>{item.emoji}</span
-										>
+										<span class="result-emoji" aria-hidden="true">
+											{item.emoji}
+										</span>
 									{/if}
 									<span class="result-title">{item.title}</span>
 								</span>
@@ -358,13 +363,13 @@
 									<span class="result-meta">
 										<span class="result-collection">{item.collectionName}</span>
 										{#if item.publishedAt}
-											<span class="result-status result-status--published"
-												>{m.search_status_published()}</span
-											>
+											<span class="result-status result-status--published">
+												{m.search_status_published()}
+											</span>
 										{:else}
-											<span class="result-status result-status--draft"
-												>{m.search_status_draft()}</span
-											>
+											<span class="result-status result-status--draft">
+												{m.search_status_draft()}
+											</span>
 										{/if}
 									</span>
 								{/if}

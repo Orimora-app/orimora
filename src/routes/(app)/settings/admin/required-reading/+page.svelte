@@ -176,9 +176,9 @@
 		<section class="card">
 			<div class="section-header">
 				<h2 class="card-title">{m.req_read_detail_title()} — {detailTitle}</h2>
-				<button type="button" class="btn-secondary" onclick={closeDetail}
-					>{m.req_read_detail_back()}</button
-				>
+				<button type="button" class="btn-secondary" onclick={closeDetail}>
+					{m.req_read_detail_back()}
+				</button>
 			</div>
 			{#if detailLoading}
 				<p class="loading-text">…</p>
@@ -201,13 +201,13 @@
 									</td>
 									<td>
 										{#if user.completed}
-											<span class="status-badge status-badge--done"
-												>{m.req_read_detail_completed()}</span
-											>
+											<span class="status-badge status-badge--done">
+												{m.req_read_detail_completed()}
+											</span>
 										{:else}
-											<span class="status-badge status-badge--open"
-												>{m.req_read_detail_open()}</span
-											>
+											<span class="status-badge status-badge--open">
+												{m.req_read_detail_open()}
+											</span>
 										{/if}
 									</td>
 									<td>
@@ -232,15 +232,19 @@
 				class:tab--active={tab === 'docs'}
 				role="tab"
 				aria-selected={tab === 'docs'}
-				onclick={() => switchTab('docs')}>{m.req_read_tab_docs()}</button
+				onclick={() => switchTab('docs')}
 			>
+				{m.req_read_tab_docs()}
+			</button>
 			<button
 				class="tab"
 				class:tab--active={tab === 'users'}
 				role="tab"
 				aria-selected={tab === 'users'}
-				onclick={() => switchTab('users')}>{m.req_read_tab_users()}</button
+				onclick={() => switchTab('users')}
 			>
+				{m.req_read_tab_users()}
+			</button>
 		</div>
 
 		<!-- Filter bar -->
@@ -324,13 +328,13 @@
 									<td><span class="chip">{scopeLabel(doc)}</span></td>
 									<td>
 										{#if status === 'overdue'}
-											<span class="deadline-badge deadline-badge--overdue"
-												>{m.req_read_overdue()}</span
-											>
+											<span class="deadline-badge deadline-badge--overdue">
+												{m.req_read_overdue()}
+											</span>
 										{:else if status === 'soon'}
-											<span class="deadline-badge deadline-badge--soon"
-												>{formatDate(doc.dueDate)}</span
-											>
+											<span class="deadline-badge deadline-badge--soon">
+												{formatDate(doc.dueDate)}
+											</span>
 										{:else if status === 'ok'}
 											{formatDate(doc.dueDate)}
 										{:else}
@@ -339,12 +343,12 @@
 									</td>
 									<td>
 										<div class="progress-cell">
-											<span class="progress-text"
-												>{m.req_read_progress_label({
+											<span class="progress-text">
+												{m.req_read_progress_label({
 													completed: doc.completedCount,
 													total: doc.totalAffected,
-												})}</span
-											>
+												})}
+											</span>
 											<div class="progress-bar">
 												<div
 													class="progress-fill"
@@ -361,8 +365,10 @@
 											onclick={(e) => {
 												e.stopPropagation();
 												deleteRequired(doc.id, doc.title);
-											}}>&#x2715;</button
+											}}
 										>
+											&#x2715;
+										</button>
 									</td>
 								</tr>
 							{/each}
@@ -396,12 +402,12 @@
 									</td>
 									<td>
 										<div class="progress-cell">
-											<span class="progress-text"
-												>{m.req_read_progress_label({
+											<span class="progress-text">
+												{m.req_read_progress_label({
 													completed: u.completed,
 													total: u.assigned,
-												})}</span
-											>
+												})}
+											</span>
 											<div class="progress-bar">
 												<div
 													class="progress-fill"
@@ -412,9 +418,9 @@
 									</td>
 									<td>
 										{#if u.overdue > 0}
-											<span class="deadline-badge deadline-badge--overdue"
-												>{u.overdue}</span
-											>
+											<span class="deadline-badge deadline-badge--overdue">
+												{u.overdue}
+											</span>
 										{:else}
 											<span class="muted">—</span>
 										{/if}
@@ -431,21 +437,25 @@
 							type="button"
 							class="btn-secondary"
 							disabled={userPage <= 1 || usersLoading}
-							onclick={() => gotoPage(userPage - 1)}>{m.req_read_page_prev()}</button
+							onclick={() => gotoPage(userPage - 1)}
 						>
-						<span class="pagination-info"
-							>{m.req_read_pagination({
+							{m.req_read_page_prev()}
+						</button>
+						<span class="pagination-info">
+							{m.req_read_pagination({
 								from: pageFrom,
 								to: pageTo,
 								total: userTotal,
-							})}</span
-						>
+							})}
+						</span>
 						<button
 							type="button"
 							class="btn-secondary"
 							disabled={userPage >= pageCount || usersLoading}
-							onclick={() => gotoPage(userPage + 1)}>{m.req_read_page_next()}</button
+							onclick={() => gotoPage(userPage + 1)}
 						>
+							{m.req_read_page_next()}
+						</button>
 					</div>
 				{/if}
 			{/if}

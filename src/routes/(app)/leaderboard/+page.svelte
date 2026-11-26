@@ -93,8 +93,9 @@
 									1}{/if}
 						</span>
 						<span class="user-name">{entry.name || m.nav_unnamed_user()}</span>
-						<span class="user-xp">{Number(entry.totalXp ?? 0).toLocaleString()} XP</span
-						>
+						<span class="user-xp">
+							{Number(entry.totalXp ?? 0).toLocaleString()} XP
+						</span>
 					</li>
 				{/each}
 			</ol>

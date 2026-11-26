@@ -334,8 +334,7 @@
 						rows="3"
 						bind:value={pendingDraft}
 						onkeydown={(e) => handleKeydown(e, submitPending, cancelPending)}
-						autofocus
-					></textarea>
+						autofocus></textarea>
 					<div class="comment-compose__actions">
 						<button
 							class="comment-btn comment-btn--primary"
@@ -370,9 +369,9 @@
 						<div class="comment-avatar" aria-hidden="true">
 							{getInitial(thread.root.authorName, thread.root.authorEmail)}
 						</div>
-						<span class="comment-author"
-							>{getDisplayName(thread.root.authorName, thread.root.authorEmail)}</span
-						>
+						<span class="comment-author">
+							{getDisplayName(thread.root.authorName, thread.root.authorEmail)}
+						</span>
 						<span
 							class="comment-time"
 							title={new Date(thread.root.createdAt).toLocaleString()}
@@ -448,12 +447,13 @@
 													stroke="currentColor"
 													stroke-width="2"
 													aria-hidden="true"
-													><path
+												>
+													<path
 														d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
 													/><path
 														d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-													/></svg
-												>
+													/>
+												</svg>
 												{m.comment_edit()}
 											</button>
 										{/if}
@@ -471,8 +471,9 @@
 												stroke="currentColor"
 												stroke-width="2"
 												aria-hidden="true"
-												><polyline points="20 6 9 17 4 12" /></svg
 											>
+												<polyline points="20 6 9 17 4 12" />
+											</svg>
 											{thread.root.resolvedAt
 												? m.comment_unresolve()
 												: m.comment_mark_resolved_menu()}
@@ -493,10 +494,11 @@
 													stroke="currentColor"
 													stroke-width="2"
 													aria-hidden="true"
-													><polyline points="3 6 5 6 21 6" /><path
-														d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
-													/></svg
 												>
+													<polyline points="3 6 5 6 21 6" /><path
+														d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+													/>
+												</svg>
 												{m.comment_delete()}
 											</button>
 										{/if}
@@ -513,8 +515,7 @@
 								aria-label={m.comment_edit()}
 								rows="3"
 								bind:value={editDraft}
-								onkeydown={(e) => handleKeydown(e, saveEdit)}
-							></textarea>
+								onkeydown={(e) => handleKeydown(e, saveEdit)}></textarea>
 							<div class="comment-compose__actions">
 								<button
 									class="comment-btn comment-btn--primary"
@@ -527,8 +528,10 @@
 								<button
 									class="comment-btn comment-btn--ghost"
 									onclick={cancelEdit}
-									type="button">{m.cancel()}</button
+									type="button"
 								>
+									{m.cancel()}
+								</button>
 							</div>
 						</div>
 					{:else if thread.root.deletedAt}
@@ -547,9 +550,9 @@
 							<div class="comment-avatar comment-avatar--sm" aria-hidden="true">
 								{getInitial(reply.authorName, reply.authorEmail)}
 							</div>
-							<span class="comment-author"
-								>{getDisplayName(reply.authorName, reply.authorEmail)}</span
-							>
+							<span class="comment-author">
+								{getDisplayName(reply.authorName, reply.authorEmail)}
+							</span>
 							<span
 								class="comment-time"
 								title={new Date(reply.createdAt).toLocaleString()}
@@ -598,12 +601,13 @@
 														stroke="currentColor"
 														stroke-width="2"
 														aria-hidden="true"
-														><path
+													>
+														<path
 															d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
 														/><path
 															d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-														/></svg
-													>
+														/>
+													</svg>
 													{m.comment_edit()}
 												</button>
 												<div
@@ -624,10 +628,11 @@
 														stroke="currentColor"
 														stroke-width="2"
 														aria-hidden="true"
-														><polyline points="3 6 5 6 21 6" /><path
-															d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
-														/></svg
 													>
+														<polyline points="3 6 5 6 21 6" /><path
+															d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+														/>
+													</svg>
 													{m.comment_delete()}
 												</button>
 											{/if}
@@ -644,8 +649,7 @@
 									aria-label={m.comment_edit()}
 									rows="2"
 									bind:value={editDraft}
-									onkeydown={(e) => handleKeydown(e, saveEdit)}
-								></textarea>
+									onkeydown={(e) => handleKeydown(e, saveEdit)}></textarea>
 								<div class="comment-compose__actions">
 									<button
 										class="comment-btn comment-btn--primary"
@@ -658,8 +662,10 @@
 									<button
 										class="comment-btn comment-btn--ghost"
 										onclick={cancelEdit}
-										type="button">{m.cancel()}</button
+										type="button"
 									>
+										{m.cancel()}
+									</button>
 								</div>
 							</div>
 						{:else}
@@ -686,8 +692,7 @@
 											replyingTo = null;
 										}
 									)}
-								autofocus
-							></textarea>
+								autofocus></textarea>
 							<div class="comment-compose__actions">
 								<button
 									class="comment-btn comment-btn--primary"

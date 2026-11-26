@@ -58,8 +58,10 @@
 					class="step"
 					class:active={s === step}
 					class:done={s < step}
-					aria-current={s === step ? 'step' : undefined}>{s}</span
+					aria-current={s === step ? 'step' : undefined}
 				>
+					{s}
+				</span>
 			{/each}
 		</div>
 
@@ -96,9 +98,9 @@
 							: 'teamName-hint'}
 					/>
 					{#if form?.step === 'team' && form?.error}
-						<span id="teamName-error" class="field-error" role="alert"
-							>{form.error}</span
-						>
+						<span id="teamName-error" class="field-error" role="alert">
+							{form.error}
+						</span>
 					{:else}
 						<span id="teamName-hint" class="field-hint">
 							{slugPreview
@@ -177,8 +179,7 @@
 						bind:value={emails}
 						placeholder={m.onboarding_invite_placeholder()}
 						rows="3"
-						maxlength="2000"
-					></textarea>
+						maxlength="2000"></textarea>
 					<span class="field-hint">{m.onboarding_invite_hint()}</span>
 				</div>
 

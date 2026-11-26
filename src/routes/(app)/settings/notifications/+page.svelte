@@ -102,9 +102,9 @@
 				<table class="matrix">
 					<thead>
 						<tr>
-							<th scope="col" class="ev-col"
-								>{m.settings_notifications_col_event()}</th
-							>
+							<th scope="col" class="ev-col">
+								{m.settings_notifications_col_event()}
+							</th>
 							{#each CHANNELS as ch (ch.key)}
 								<th scope="col" class="ch-col">{ch.label()}</th>
 							{/each}
@@ -113,9 +113,9 @@
 					<tbody>
 						{#each GROUPS as group (group.label())}
 							<tr class="group-row">
-								<th scope="rowgroup" colspan={CHANNELS.length + 1}
-									>{group.label()}</th
-								>
+								<th scope="rowgroup" colspan={CHANNELS.length + 1}>
+									{group.label()}
+								</th>
 							</tr>
 							{#each group.types as ev (ev.type)}
 								<tr>
@@ -130,9 +130,9 @@
 													checked={matrix[ev.type]?.[ch.key] ?? false}
 												/>
 												<span class="box" aria-hidden="true"></span>
-												<span class="sr-only"
-													>{ev.label()} — {ch.label()}</span
-												>
+												<span class="sr-only">
+													{ev.label()} — {ch.label()}
+												</span>
 											</label>
 										</td>
 									{/each}

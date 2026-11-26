@@ -182,9 +182,9 @@
 			>
 				{m.notification_filter_unread()}
 				{#if data.unreadCount > 0}
-					<span class="unread-badge"
-						>{data.unreadCount > 99 ? '99+' : data.unreadCount}</span
-					>
+					<span class="unread-badge">
+						{data.unreadCount > 99 ? '99+' : data.unreadCount}
+					</span>
 				{/if}
 			</button>
 		</div>

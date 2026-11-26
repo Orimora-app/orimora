@@ -81,13 +81,12 @@
 		rows={3}
 		placeholder={m.footnote_placeholder()}
 		onkeydown={onKeydown}
-		onblur={onBlur}
-	></textarea>
+		onblur={onBlur}></textarea>
 	<div class="footnote-popover__footer">
 		<span class="footnote-popover__hint">{m.footnote_keyboard_hint()}</span>
-		<button type="button" class="footnote-popover__save" onclick={() => onsave(draft.trim())}
-			>{m.save()}</button
-		>
+		<button type="button" class="footnote-popover__save" onclick={() => onsave(draft.trim())}>
+			{m.save()}
+		</button>
 	</div>
 </div>
 

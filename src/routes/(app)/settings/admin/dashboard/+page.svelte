@@ -58,11 +58,11 @@
 			<span class="stat-label">{m.settings_admin_dashboard_users()}</span>
 			<span class="stat-value">{data.stats.users}</span>
 			{#if data.stats.newUsersLast30Days > 0}
-				<span class="stat-note"
-					>{m.settings_admin_dashboard_new_users({
+				<span class="stat-note">
+					{m.settings_admin_dashboard_new_users({
 						count: String(data.stats.newUsersLast30Days),
-					})}</span
-				>
+					})}
+				</span>
 			{/if}
 		</div>
 		<div class="stat-card">
@@ -123,24 +123,24 @@
 							></span>
 						</div>
 						<div class="queue-metrics">
-							<span class="queue-metric"
-								><span class="metric-label"
-									>{m.settings_admin_dashboard_queue_waiting()}</span
-								>
-								{q.waiting}</span
-							>
-							<span class="queue-metric"
-								><span class="metric-label"
-									>{m.settings_admin_dashboard_queue_active()}</span
-								>
-								{q.active}</span
-							>
-							<span class="queue-metric metric--danger"
-								><span class="metric-label"
-									>{m.settings_admin_dashboard_queue_failed()}</span
-								>
-								{q.failed}</span
-							>
+							<span class="queue-metric">
+								<span class="metric-label">
+									{m.settings_admin_dashboard_queue_waiting()}
+								</span>
+								{q.waiting}
+							</span>
+							<span class="queue-metric">
+								<span class="metric-label">
+									{m.settings_admin_dashboard_queue_active()}
+								</span>
+								{q.active}
+							</span>
+							<span class="queue-metric metric--danger">
+								<span class="metric-label">
+									{m.settings_admin_dashboard_queue_failed()}
+								</span>
+								{q.failed}
+							</span>
 						</div>
 					</div>
 				{/each}

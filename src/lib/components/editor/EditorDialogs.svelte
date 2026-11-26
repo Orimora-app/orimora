@@ -136,9 +136,9 @@
 			{m.editor_dialog_embed_title()}
 		</h2>
 		<p class="embed-url-dialog__hint">{m.editor_dialog_embed_hint()}</p>
-		<label class="embed-url-dialog__label" for="embed-url-field"
-			>{m.editor_dialog_url_label()}</label
-		>
+		<label class="embed-url-dialog__label" for="embed-url-field">
+			{m.editor_dialog_url_label()}
+		</label>
 		<input
 			id="embed-url-field"
 			type="url"
@@ -156,9 +156,9 @@
 			>
 				{m.cancel()}
 			</button>
-			<button type="submit" class="embed-url-dialog__btn embed-url-dialog__btn--primary"
-				>{m.editor_dialog_insert()}</button
-			>
+			<button type="submit" class="embed-url-dialog__btn embed-url-dialog__btn--primary">
+				{m.editor_dialog_insert()}
+			</button>
 		</div>
 	</form>
 </dialog>
@@ -184,9 +184,9 @@
 			{m.editor_dialog_link_title()}
 		</h2>
 		<p class="embed-url-dialog__hint">{m.editor_dialog_link_hint()}</p>
-		<label class="embed-url-dialog__label" for="link-url-field"
-			>{m.editor_dialog_url_label()}</label
-		>
+		<label class="embed-url-dialog__label" for="link-url-field">
+			{m.editor_dialog_url_label()}
+		</label>
 		<input
 			id="link-url-field"
 			type="text"
@@ -234,9 +234,9 @@
 			>
 				{m.cancel()}
 			</button>
-			<button type="submit" class="embed-url-dialog__btn embed-url-dialog__btn--primary"
-				>{m.editor_dialog_apply()}</button
-			>
+			<button type="submit" class="embed-url-dialog__btn embed-url-dialog__btn--primary">
+				{m.editor_dialog_apply()}
+			</button>
 		</div>
 	</form>
 </dialog>

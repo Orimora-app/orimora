@@ -111,16 +111,20 @@
 					onclick={() => {
 						providerType = 'oidc';
 						showForm = true;
-					}}>{m.identity_btn_add_oidc()}</button
+					}}
 				>
+					{m.identity_btn_add_oidc()}
+				</button>
 				<button
 					type="button"
 					class="btn-sm"
 					onclick={() => {
 						providerType = 'saml';
 						showForm = true;
-					}}>{m.identity_btn_add_saml()}</button
+					}}
 				>
+					{m.identity_btn_add_saml()}
+				</button>
 			</div>
 		{:else if providerType === 'oidc'}
 			<h2 class="card-title">{m.identity_oidc_heading()}</h2>
@@ -161,9 +165,9 @@
 					<button type="button" class="btn-sm" onclick={() => (showForm = false)}>
 						{m.identity_btn_cancel()}
 					</button>
-					<button type="submit" class="btn-primary"
-						>{m.identity_btn_create_provider()}</button
-					>
+					<button type="submit" class="btn-primary">
+						{m.identity_btn_create_provider()}
+					</button>
 				</div>
 			</form>
 		{:else}
@@ -210,8 +214,7 @@
 						name="idpCertPem"
 						rows="5"
 						placeholder="-----BEGIN CERTIFICATE-----…"
-						required
-					></textarea>
+						required></textarea>
 				</label>
 				<label class="field">
 					<span class="field-label">{m.identity_saml_field_nameid_format()}</span>
@@ -230,9 +233,9 @@
 					<button type="button" class="btn-sm" onclick={() => (showForm = false)}>
 						{m.identity_btn_cancel()}
 					</button>
-					<button type="submit" class="btn-primary"
-						>{m.identity_btn_create_provider()}</button
-					>
+					<button type="submit" class="btn-primary">
+						{m.identity_btn_create_provider()}
+					</button>
 				</div>
 			</form>
 		{/if}
@@ -281,9 +284,9 @@
 						</div>
 						<form method="POST" action="?/revokeScimToken" use:enhance>
 							<input type="hidden" name="id" value={t.id} />
-							<button type="submit" class="btn-sm btn-danger"
-								>{m.identity_scim_btn_revoke()}</button
-							>
+							<button type="submit" class="btn-sm btn-danger">
+								{m.identity_scim_btn_revoke()}
+							</button>
 						</form>
 					</li>
 				{/each}

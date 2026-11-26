@@ -129,9 +129,9 @@
 				class:segmented-dot--published={isPublished}
 				aria-hidden="true"
 			></span>
-			<span class="status-pill__label"
-				>{isPublished ? m.doc_published_badge() : m.doc_draft_badge()}</span
-			>
+			<span class="status-pill__label">
+				{isPublished ? m.doc_published_badge() : m.doc_draft_badge()}
+			</span>
 			<svg
 				class="status-pill__caret"
 				width="10"
@@ -142,8 +142,10 @@
 				stroke-width="2.5"
 				stroke-linecap="round"
 				stroke-linejoin="round"
-				aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg
+				aria-hidden="true"
 			>
+				<polyline points="6 9 12 15 18 9" />
+			</svg>
 		</button>
 
 		{#if statusOpen}
@@ -360,10 +362,11 @@
 						stroke-width="2"
 						stroke-linecap="round"
 						aria-hidden="true"
-						><path
-							d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 0-2 2h-3"
-						/></svg
 					>
+						<path
+							d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 0-2 2h-3"
+						/>
+					</svg>
 					{isFullWidth ? m.doc_width_normal_title() : m.doc_width_full_title()}
 				</button>
 				<div class="menu-divider" role="separator"></div>
@@ -383,10 +386,11 @@
 						stroke="currentColor"
 						stroke-width="2"
 						aria-hidden="true"
-						><rect x="9" y="9" width="13" height="13" rx="2" /><path
-							d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-						/></svg
 					>
+						<rect x="9" y="9" width="13" height="13" rx="2" /><path
+							d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+						/>
+					</svg>
 					{m.doc_duplicate()}
 				</button>
 				<button
@@ -404,8 +408,10 @@
 						fill="none"
 						stroke="currentColor"
 						stroke-width="2"
-						aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg
+						aria-hidden="true"
 					>
+						<path d="M5 12h14M12 5l7 7-7 7" />
+					</svg>
 					{m.doc_move_to()}
 				</button>
 				{#if isAdmin}
@@ -425,10 +431,11 @@
 							stroke="currentColor"
 							stroke-width="2"
 							aria-hidden="true"
-							><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
-								d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
-							/></svg
 						>
+							<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
+								d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
+							/>
+						</svg>
 						{m.req_read_assign_title()}
 					</button>
 				{/if}
@@ -447,10 +454,11 @@
 						stroke="currentColor"
 						stroke-width="2"
 						aria-hidden="true"
-						><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline
-							points="7 10 12 15 17 10"
-						/><line x1="12" y1="15" x2="12" y2="3" /></svg
 					>
+						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline
+							points="7 10 12 15 17 10"
+						/><line x1="12" y1="15" x2="12" y2="3" />
+					</svg>
 					{m.doc_export_markdown()}
 				</a>
 				<a
@@ -467,12 +475,11 @@
 						stroke="currentColor"
 						stroke-width="2"
 						aria-hidden="true"
-						><path
-							d="M21 8v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9z"
-						/><polyline points="13 2 13 9 20 9" /><path
-							d="M10 12h2v2h-2v2h2v2h-2v-2"
-						/></svg
 					>
+						<path
+							d="M21 8v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9z"
+						/><polyline points="13 2 13 9 20 9" /><path d="M10 12h2v2h-2v2h2v2h-2v-2" />
+					</svg>
 					{m.doc_export_zip()}
 				</a>
 				<a
@@ -488,8 +495,10 @@
 						fill="none"
 						stroke="currentColor"
 						stroke-width="2"
-						aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h7" /></svg
+						aria-hidden="true"
 					>
+						<path d="M4 6h16M4 12h16M4 18h7" />
+					</svg>
 					{m.doc_export_json()}
 				</a>
 				<button
@@ -509,10 +518,11 @@
 						stroke="currentColor"
 						stroke-width="2"
 						aria-hidden="true"
-						><polyline points="6 9 6 2 18 2 18 9" /><path
-							d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"
-						/><rect x="6" y="14" width="12" height="8" /></svg
 					>
+						<polyline points="6 9 6 2 18 2 18 9" /><path
+							d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"
+						/><rect x="6" y="14" width="12" height="8" />
+					</svg>
 					{m.doc_print()}
 				</button>
 				<div class="menu-divider" role="separator"></div>
@@ -532,13 +542,14 @@
 						stroke="currentColor"
 						stroke-width="2"
 						aria-hidden="true"
-						><polyline points="21 8 21 21 3 21 3 8" /><rect
+					>
+						<polyline points="21 8 21 21 3 21 3 8" /><rect
 							x="1"
 							y="3"
 							width="22"
 							height="5"
-						/><line x1="10" y1="12" x2="14" y2="12" /></svg
-					>
+						/><line x1="10" y1="12" x2="14" y2="12" />
+					</svg>
 					{m.doc_archive()}
 				</button>
 				<button
@@ -557,10 +568,11 @@
 						stroke="currentColor"
 						stroke-width="2"
 						aria-hidden="true"
-						><polyline points="3 6 5 6 21 6" /><path
-							d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
-						/></svg
 					>
+						<polyline points="3 6 5 6 21 6" /><path
+							d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+						/>
+					</svg>
 					{m.doc_delete()}
 				</button>
 			</div>

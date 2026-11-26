@@ -233,8 +233,9 @@
 				>
 					<MenuIcon name="cut" />
 					{m.editor_ctx_cut()}
-					<span class="ctx-shortcut" aria-hidden="true">{formatShortcut('mod', 'x')}</span
-					>
+					<span class="ctx-shortcut" aria-hidden="true">
+						{formatShortcut('mod', 'x')}
+					</span>
 				</ContextMenu.Item>
 				<ContextMenu.Item
 					class="ctx-menu__item"
@@ -243,14 +244,16 @@
 				>
 					<MenuIcon name="duplicate" />
 					{m.editor_ctx_copy()}
-					<span class="ctx-shortcut" aria-hidden="true">{formatShortcut('mod', 'c')}</span
-					>
+					<span class="ctx-shortcut" aria-hidden="true">
+						{formatShortcut('mod', 'c')}
+					</span>
 				</ContextMenu.Item>
 				<ContextMenu.Item class="ctx-menu__item" onSelect={() => void pasteFromClipboard()}>
 					<MenuIcon name="paste" />
 					{m.editor_ctx_paste()}
-					<span class="ctx-shortcut" aria-hidden="true">{formatShortcut('mod', 'v')}</span
-					>
+					<span class="ctx-shortcut" aria-hidden="true">
+						{formatShortcut('mod', 'v')}
+					</span>
 				</ContextMenu.Item>
 
 				<ContextMenu.Separator class="ctx-menu__separator" />
@@ -296,8 +299,9 @@
 							<ContextMenu.Item class="ctx-menu__item" onSelect={turnIntoParagraph}>
 								<span class="ctx-glyph">¶</span>
 								{m.editor_bubble_paragraph()}
-								{#if block.typeName === 'paragraph'}<span class="ctx-check">✓</span
-									>{/if}
+								{#if block.typeName === 'paragraph'}<span class="ctx-check">
+										✓
+									</span>{/if}
 							</ContextMenu.Item>
 							<ContextMenu.Item
 								class="ctx-menu__item"

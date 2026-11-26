@@ -69,9 +69,9 @@
 						<div class="doc-actions">
 							<form method="POST" action="?/unarchive" use:enhance>
 								<input type="hidden" name="id" value={doc.id} />
-								<button type="submit" class="btn-unarchive"
-									>{m.archive_restore()}</button
-								>
+								<button type="submit" class="btn-unarchive">
+									{m.archive_restore()}
+								</button>
 							</form>
 						</div>
 					{/if}

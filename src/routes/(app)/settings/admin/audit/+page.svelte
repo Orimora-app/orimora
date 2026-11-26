@@ -31,11 +31,11 @@
 						<tr>
 							<td class="audit-cell--time">{formatDate(event.createdAt)}</td>
 							<td><code>{event.action}</code></td>
-							<td
-								>{event.resourceType}{event.resourceId
+							<td>
+								{event.resourceType}{event.resourceId
 									? ` (${event.resourceId.slice(0, 8)}…)`
-									: ''}</td
-							>
+									: ''}
+							</td>
 							<td class="audit-cell--ip">{event.ipAddress ?? '—'}</td>
 						</tr>
 					{/each}

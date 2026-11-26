@@ -378,9 +378,10 @@
 						<span class="tag-pill-name">#{tag.name}</span>
 					</span>
 					<div class="tag-card-meta">
-						<span class="doc-count-label"
-							>{tag.documentCount} {m.settings_tags_col_documents()}</span
-						>
+						<span class="doc-count-label">
+							{tag.documentCount}
+							{m.settings_tags_col_documents()}
+						</span>
 						<div class="action-btns">
 							{#if canManageTagPermissions}
 								<button

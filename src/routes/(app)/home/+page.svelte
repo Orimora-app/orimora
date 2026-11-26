@@ -115,10 +115,11 @@
 							stroke="currentColor"
 							stroke-width="2"
 							aria-hidden="true"
-							><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline
-								points="7 10 12 15 17 10"
-							/><line x1="12" y1="15" x2="12" y2="3" /></svg
 						>
+							<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline
+								points="7 10 12 15 17 10"
+							/><line x1="12" y1="15" x2="12" y2="3" />
+						</svg>
 						{m.home_import_button()}
 					{/if}
 				</button>
@@ -158,9 +159,9 @@
 						</span>
 					{/each}
 					{#if data.gamification.badges.length > 6}
-						<a href="/leaderboard" class="badge-more"
-							>+{data.gamification.badges.length - 6}</a
-						>
+						<a href="/leaderboard" class="badge-more">
+							+{data.gamification.badges.length - 6}
+						</a>
 					{/if}
 				</div>
 			{/if}
@@ -203,25 +204,27 @@
 					</div>
 					<div class="kaizen-metrics">
 						<div class="kaizen-metric">
-							<span class="kaizen-metric-value"
-								>{data.gamification.kaizen.revisited}</span
-							>
+							<span class="kaizen-metric-value">
+								{data.gamification.kaizen.revisited}
+							</span>
 							<span class="kaizen-metric-label">{m.home_kaizen_visited()}</span>
 						</div>
 						<div class="kaizen-metric">
-							<span class="kaizen-metric-value"
-								>{data.gamification.kaizen.refined}</span
-							>
+							<span class="kaizen-metric-value">
+								{data.gamification.kaizen.refined}
+							</span>
 							<span class="kaizen-metric-label">{m.home_kaizen_refined()}</span>
 						</div>
 						<div class="kaizen-metric">
-							<span class="kaizen-metric-value">{data.gamification.kaizen.fresh}</span
-							>
+							<span class="kaizen-metric-value">
+								{data.gamification.kaizen.fresh}
+							</span>
 							<span class="kaizen-metric-label">{m.home_kaizen_fresh()}</span>
 						</div>
 						<div class="kaizen-metric kaizen-metric--stale">
-							<span class="kaizen-metric-value">{data.gamification.kaizen.stale}</span
-							>
+							<span class="kaizen-metric-value">
+								{data.gamification.kaizen.stale}
+							</span>
 							<span class="kaizen-metric-label">{m.home_kaizen_stale()}</span>
 						</div>
 					</div>

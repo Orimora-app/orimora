@@ -137,10 +137,11 @@
 			stroke="currentColor"
 			stroke-width="2"
 			aria-hidden="true"
-			><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
-				d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
-			/></svg
 		>
+			<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
+				d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
+			/>
+		</svg>
 		<span class="req-banner-text">{m.req_read_banner_text()}</span>
 		{#if status?.dueDate}
 			{@const due = new Date(status.dueDate)}
@@ -149,9 +150,9 @@
 				{isOverdue ? m.req_read_overdue() : due.toLocaleDateString()}
 			</span>
 		{/if}
-		<button class="req-banner-btn" disabled={bannerSubmitting} onclick={complete}
-			>{m.req_read_banner_button()}</button
-		>
+		<button class="req-banner-btn" disabled={bannerSubmitting} onclick={complete}>
+			{m.req_read_banner_button()}
+		</button>
 	</div>
 {/if}
 
@@ -165,10 +166,11 @@
 			stroke="currentColor"
 			stroke-width="2"
 			aria-hidden="true"
-			><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
-				d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
-			/></svg
 		>
+			<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path
+				d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
+			/>
+		</svg>
 		<span>{m.req_read_doc_badge_for({ scope: assignmentScopeLabel ?? '' })}</span>
 		{#if assignment.dueDate}
 			{@const due = new Date(assignment.dueDate)}
@@ -223,14 +225,16 @@
 		</div>
 	{/snippet}
 	{#snippet actions()}
-		<button class="btn-cancel" onclick={() => (assignOpen = false)}
-			>{m.req_read_assign_cancel()}</button
-		>
+		<button class="btn-cancel" onclick={() => (assignOpen = false)}>
+			{m.req_read_assign_cancel()}
+		</button>
 		<button
 			class="btn-confirm"
 			disabled={submitting || (scope === 'group' && groupIds.length === 0)}
-			onclick={assign}>{m.req_read_assign_save()}</button
+			onclick={assign}
 		>
+			{m.req_read_assign_save()}
+		</button>
 	{/snippet}
 </Modal>
 

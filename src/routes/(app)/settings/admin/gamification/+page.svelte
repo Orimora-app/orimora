@@ -193,9 +193,9 @@
 						(e.currentTarget as HTMLInputElement).closest('form')?.requestSubmit();
 					}}
 				/>
-				<span class="toggle-track" aria-hidden="true"
-					><span class="toggle-thumb"></span></span
-				>
+				<span class="toggle-track" aria-hidden="true">
+					<span class="toggle-thumb"></span>
+				</span>
 				<span class="toggle-text">{m.settings_admin_gami_toggle()}</span>
 			</label>
 		</form>
@@ -220,9 +220,9 @@
 					value="true"
 					bind:checked={expiryEnabled}
 				/>
-				<span class="toggle-track" aria-hidden="true"
-					><span class="toggle-thumb"></span></span
-				>
+				<span class="toggle-track" aria-hidden="true">
+					<span class="toggle-thumb"></span>
+				</span>
 				<span class="toggle-text">{m.settings_admin_gami_expiry_toggle()}</span>
 			</label>
 			<div class="expiry-days-row">
@@ -335,9 +335,9 @@
 				</div>
 				<div class="form-row">
 					<div class="field">
-						<label class="field-label" for="badge-name"
-							>{m.settings_admin_gami_badge_name()}</label
-						>
+						<label class="field-label" for="badge-name">
+							{m.settings_admin_gami_badge_name()}
+						</label>
 						<input
 							id="badge-name"
 							name="name"
@@ -348,9 +348,9 @@
 						/>
 					</div>
 					<div class="field">
-						<label class="field-label" for="badge-category"
-							>{m.settings_admin_gami_badge_category()}</label
-						>
+						<label class="field-label" for="badge-category">
+							{m.settings_admin_gami_badge_category()}
+						</label>
 						<input
 							id="badge-category"
 							name="category"
@@ -360,9 +360,9 @@
 					</div>
 				</div>
 				<div class="field">
-					<label class="field-label" for="badge-desc"
-						>{m.settings_admin_gami_badge_desc()}</label
-					>
+					<label class="field-label" for="badge-desc">
+						{m.settings_admin_gami_badge_desc()}
+					</label>
 					<input
 						id="badge-desc"
 						name="description"
@@ -374,35 +374,35 @@
 				</div>
 				<div class="form-row form-row--3col">
 					<div class="field">
-						<label class="field-label" for="badge-condition-type"
-							>{m.settings_admin_gami_condition()}</label
-						>
+						<label class="field-label" for="badge-condition-type">
+							{m.settings_admin_gami_condition()}
+						</label>
 						<select
 							id="badge-condition-type"
 							name="conditionType"
 							class="field-input"
 							bind:value={badgeFormConditionType}
 						>
-							<option value="manual"
-								>{m.settings_admin_gami_condition_manual()}</option
-							>
+							<option value="manual">
+								{m.settings_admin_gami_condition_manual()}
+							</option>
 							<option value="count">{m.settings_admin_gami_condition_count()}</option>
-							<option value="total_points"
-								>{m.settings_admin_gami_condition_total_points()}</option
-							>
-							<option value="streak"
-								>{m.settings_admin_gami_condition_streak()}</option
-							>
+							<option value="total_points">
+								{m.settings_admin_gami_condition_total_points()}
+							</option>
+							<option value="streak">
+								{m.settings_admin_gami_condition_streak()}
+							</option>
 						</select>
-						<span class="field-hint"
-							>{CONDITION_HELP[badgeFormConditionType]?.() ?? ''}</span
-						>
+						<span class="field-hint">
+							{CONDITION_HELP[badgeFormConditionType]?.() ?? ''}
+						</span>
 					</div>
 					{#if badgeFormConditionType === 'count'}
 						<div class="field">
-							<label class="field-label" for="badge-condition-event"
-								>{m.settings_admin_gami_condition_event()}</label
-							>
+							<label class="field-label" for="badge-condition-event">
+								{m.settings_admin_gami_condition_event()}
+							</label>
 							<select
 								id="badge-condition-event"
 								name="conditionEvent"
@@ -418,9 +418,9 @@
 						<input type="hidden" name="conditionEvent" value="" />
 					{/if}
 					<div class="field">
-						<label class="field-label" for="badge-threshold"
-							>{m.settings_admin_gami_threshold()}</label
-						>
+						<label class="field-label" for="badge-threshold">
+							{m.settings_admin_gami_threshold()}
+						</label>
 						<input
 							id="badge-threshold"
 							name="conditionThreshold"
@@ -434,9 +434,9 @@
 				</div>
 				<div class="form-row">
 					<div class="field">
-						<label class="field-label" for="badge-points"
-							>{m.settings_admin_gami_bonus_points()}</label
-						>
+						<label class="field-label" for="badge-points">
+							{m.settings_admin_gami_bonus_points()}
+						</label>
 						<input
 							id="badge-points"
 							name="bonusPoints"
@@ -459,12 +459,12 @@
 					<p class="form-msg form-msg--error" role="alert">{form.badgeError}</p>
 				{/if}
 				<div class="form-actions">
-					<button type="button" class="btn-secondary" onclick={closeBadgeForm}
-						>{m.settings_admin_gami_cancel()}</button
-					>
-					<button type="submit" class="btn-primary"
-						>{m.settings_admin_gami_save_badge()}</button
-					>
+					<button type="button" class="btn-secondary" onclick={closeBadgeForm}>
+						{m.settings_admin_gami_cancel()}
+					</button>
+					<button type="submit" class="btn-primary">
+						{m.settings_admin_gami_save_badge()}
+					</button>
 				</div>
 			</form>
 		{/if}
@@ -479,11 +479,11 @@
 			<table class="data-table">
 				<thead>
 					<tr>
-						<th></th><th>{m.settings_admin_gami_col_id()}</th><th
-							>{m.settings_admin_gami_col_name()}</th
-						><th>{m.settings_admin_gami_col_condition()}</th><th class="text-right"
-							>{m.settings_admin_gami_col_bonus()}</th
-						><th></th>
+						<th></th><th>{m.settings_admin_gami_col_id()}</th><th>
+							{m.settings_admin_gami_col_name()}
+						</th><th>{m.settings_admin_gami_col_condition()}</th><th class="text-right">
+							{m.settings_admin_gami_col_bonus()}
+						</th><th></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -508,19 +508,19 @@
 							</td>
 							<td>
 								{#if badge.conditionType === 'count'}
-									<span class="chip"
-										>{eventLabel(badge.conditionEvent)} &ge; {badge.conditionThreshold}</span
-									>
+									<span class="chip">
+										{eventLabel(badge.conditionEvent)} &ge; {badge.conditionThreshold}
+									</span>
 								{:else if badge.conditionType === 'total_points'}
-									<span class="chip"
-										>XP &ge; {badge.conditionThreshold.toLocaleString()}</span
-									>
+									<span class="chip">
+										XP &ge; {badge.conditionThreshold.toLocaleString()}
+									</span>
 								{:else if badge.conditionType === 'streak'}
-									<span class="chip"
-										>{m.settings_admin_gami_streak_chip({
+									<span class="chip">
+										{m.settings_admin_gami_streak_chip({
 											days: badge.conditionThreshold,
-										})}</span
-									>
+										})}
+									</span>
 								{:else}
 									<span class="muted">{m.settings_admin_gami_manual()}</span>
 								{/if}
@@ -545,8 +545,9 @@
 										type="submit"
 										class="btn-icon-danger"
 										aria-label={m.settings_admin_gami_delete_badge_aria()}
-										>&#x2715;</button
 									>
+										&#x2715;
+									</button>
 								</form>
 							</td>
 						</tr>
@@ -581,9 +582,9 @@
 			>
 				<div class="form-row">
 					<div class="field">
-						<label class="field-label" for="rule-action"
-							>{m.settings_admin_gami_rule_action()}</label
-						>
+						<label class="field-label" for="rule-action">
+							{m.settings_admin_gami_rule_action()}
+						</label>
 						<input
 							id="rule-action"
 							name="action"
@@ -596,9 +597,9 @@
 						/>
 					</div>
 					<div class="field">
-						<label class="field-label" for="rule-points"
-							>{m.settings_admin_gami_rule_points()}</label
-						>
+						<label class="field-label" for="rule-points">
+							{m.settings_admin_gami_rule_points()}
+						</label>
 						<input
 							id="rule-points"
 							name="points"
@@ -613,9 +614,9 @@
 				</div>
 				<div class="form-row">
 					<div class="field">
-						<label class="field-label" for="rule-cooldown"
-							>{m.settings_admin_gami_rule_cooldown()}</label
-						>
+						<label class="field-label" for="rule-cooldown">
+							{m.settings_admin_gami_rule_cooldown()}
+						</label>
 						<input
 							id="rule-cooldown"
 							name="cooldownMinutes"
@@ -627,9 +628,9 @@
 						/>
 					</div>
 					<div class="field">
-						<label class="field-label" for="rule-max"
-							>{m.settings_admin_gami_rule_max_day()}</label
-						>
+						<label class="field-label" for="rule-max">
+							{m.settings_admin_gami_rule_max_day()}
+						</label>
 						<input
 							id="rule-max"
 							name="maxPerDay"
@@ -642,9 +643,9 @@
 					</div>
 				</div>
 				<div class="field">
-					<label class="field-label" for="rule-desc"
-						>{m.settings_admin_gami_rule_desc()}</label
-					>
+					<label class="field-label" for="rule-desc">
+						{m.settings_admin_gami_rule_desc()}
+					</label>
 					<input
 						id="rule-desc"
 						name="description"
@@ -662,9 +663,9 @@
 					</p>
 				{/if}
 				<div class="form-actions">
-					<button type="button" class="btn-secondary" onclick={closeRuleForm}
-						>{m.settings_admin_gami_cancel()}</button
-					>
+					<button type="button" class="btn-secondary" onclick={closeRuleForm}>
+						{m.settings_admin_gami_cancel()}
+					</button>
 					<button type="submit" class="btn-primary">{m.save()}</button>
 				</div>
 			</form>
@@ -674,11 +675,13 @@
 			<table class="data-table">
 				<thead>
 					<tr>
-						<th>{m.settings_admin_gami_col_action()}</th><th class="text-right"
-							>{m.settings_admin_gami_col_points()}</th
-						><th class="text-right">{m.settings_admin_gami_col_cooldown()}</th><th
-							class="text-right">{m.settings_admin_gami_col_max_day()}</th
-						><th>{m.settings_admin_gami_col_desc()}</th><th></th>
+						<th>{m.settings_admin_gami_col_action()}</th><th class="text-right">
+							{m.settings_admin_gami_col_points()}
+						</th><th class="text-right">{m.settings_admin_gami_col_cooldown()}</th><th
+							class="text-right"
+						>
+							{m.settings_admin_gami_col_max_day()}
+						</th><th>{m.settings_admin_gami_col_desc()}</th><th></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -729,8 +732,10 @@
 										aria-label={m.settings_admin_gami_delete_rule_aria()}
 										onclick={(e) => {
 											if (!confirmDeleteRule(rule.action)) e.preventDefault();
-										}}>&#x2715;</button
+										}}
 									>
+										&#x2715;
+									</button>
 								</form>
 							</td>
 						</tr>
@@ -755,19 +760,19 @@
 		<div class="table-wrap">
 			<table class="data-table">
 				<thead>
-					<tr
-						><th>{m.settings_admin_gami_col_user()}</th><th class="text-right"
-							>{m.settings_admin_gami_col_xp()}</th
-						><th></th></tr
-					>
+					<tr>
+						<th>{m.settings_admin_gami_col_user()}</th><th class="text-right">
+							{m.settings_admin_gami_col_xp()}
+						</th><th></th>
+					</tr>
 				</thead>
 				<tbody>
 					{#each data.leaderboard as entry (entry.userId)}
 						<tr>
 							<td>
-								<span class="cell-primary"
-									>{entry.name || m.settings_members_unnamed()}</span
-								>
+								<span class="cell-primary">
+									{entry.name || m.settings_members_unnamed()}
+								</span>
 								<span class="cell-secondary">{entry.email}</span>
 							</td>
 							<td class="text-right"><strong>{formatXp(entry.totalXp)}</strong></td>
@@ -825,9 +830,9 @@
 											required
 											maxlength="128"
 										/>
-										<button type="submit" class="btn-primary award-submit"
-											>&#x2713;</button
-										>
+										<button type="submit" class="btn-primary award-submit">
+											&#x2713;
+										</button>
 									</form>
 								{/if}
 							</td>

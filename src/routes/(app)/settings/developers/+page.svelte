@@ -164,9 +164,9 @@
 					maxlength="100"
 					required
 				/>
-				<button class="btn-primary" type="submit"
-					>{m.settings_developers_generate_key()}</button
-				>
+				<button class="btn-primary" type="submit">
+					{m.settings_developers_generate_key()}
+				</button>
 			</div>
 			<fieldset class="scope-picker">
 				<legend class="scope-picker__legend">{m.settings_developers_permissions()}</legend>
@@ -277,9 +277,9 @@
 							/>
 							<form method="POST" action="?/revokeApiKey" use:enhance>
 								<input type="hidden" name="id" value={key.id} />
-								<button class="btn-danger" type="submit"
-									>{m.settings_developers_revoke()}</button
-								>
+								<button class="btn-danger" type="submit">
+									{m.settings_developers_revoke()}
+								</button>
 							</form>
 						</div>
 					</li>
@@ -496,9 +496,9 @@
 							</div>
 							<form method="POST" action="?/revokeAuthorizedApp" use:enhance>
 								<input type="hidden" name="clientId" value={app.clientId} />
-								<button type="submit" class="btn-danger btn-sm"
-									>{m.settings_authorized_apps_revoke()}</button
-								>
+								<button type="submit" class="btn-danger btn-sm">
+									{m.settings_authorized_apps_revoke()}
+								</button>
 							</form>
 						</li>
 					{/each}
@@ -534,9 +534,9 @@
 					/>
 				</div>
 				<fieldset class="event-picker">
-					<legend class="event-picker__legend"
-						>{m.settings_developers_subscribe_events()}</legend
-					>
+					<legend class="event-picker__legend">
+						{m.settings_developers_subscribe_events()}
+					</legend>
 					<div class="event-picker__grid">
 						{#each data.webhookEvents as evt}
 							<label class="event-label">
@@ -549,9 +549,9 @@
 						{m.settings_developers_webhook_notification_hint()}
 					</p>
 				</fieldset>
-				<button class="btn-primary" type="submit"
-					>{m.settings_developers_create_webhook()}</button
-				>
+				<button class="btn-primary" type="submit">
+					{m.settings_developers_create_webhook()}
+				</button>
 			</form>
 
 			{#if form?.webhookSuccess && form.webhookSecret}
@@ -599,9 +599,9 @@
 								</form>
 								<form method="POST" action="?/deleteWebhook" use:enhance>
 									<input type="hidden" name="id" value={wh.id} />
-									<button class="btn-danger" type="submit"
-										>{m.settings_developers_delete()}</button
-									>
+									<button class="btn-danger" type="submit">
+										{m.settings_developers_delete()}
+									</button>
 								</form>
 							</div>
 						</li>

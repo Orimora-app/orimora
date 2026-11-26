@@ -324,9 +324,9 @@
 
 				{#if addProvider !== ''}
 					<div class="field-group">
-						<label class="field-label" for="img-add-model"
-							>{m.settings_ai_image_model()}</label
-						>
+						<label class="field-label" for="img-add-model">
+							{m.settings_ai_image_model()}
+						</label>
 						{#if currentModelSuggestions.length > 0}
 							<select
 								id="img-add-model"
@@ -335,9 +335,9 @@
 								required
 							>
 								{#each currentModelSuggestions as sug (sug.value)}
-									<option value={sug.value}
-										>{sug.label}{sug.note ? ` – ${sug.note}` : ''}</option
-									>
+									<option value={sug.value}>
+										{sug.label}{sug.note ? ` – ${sug.note}` : ''}
+									</option>
 								{/each}
 								<option value={CUSTOM_VALUE}>{m.settings_ai_custom_model()}</option>
 							</select>
@@ -358,9 +358,9 @@
 					</div>
 
 					<div class="field-group">
-						<label class="field-label" for="img-add-key"
-							>{m.settings_ai_api_key()}</label
-						>
+						<label class="field-label" for="img-add-key">
+							{m.settings_ai_api_key()}
+						</label>
 						<input
 							id="img-add-key"
 							class="field-input"

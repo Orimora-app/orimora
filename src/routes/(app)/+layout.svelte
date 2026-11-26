@@ -477,9 +477,9 @@
 					></div>
 					<div class="user-menu__dropdown" role="menu">
 						<div class="user-menu__header">
-							<span class="user-menu__name"
-								>{data.user.name || m.nav_unnamed_user()}</span
-							>
+							<span class="user-menu__name">
+								{data.user.name || m.nav_unnamed_user()}
+							</span>
 							<span class="user-menu__email">{data.user.email}</span>
 						</div>
 						<div class="user-menu__divider"></div>

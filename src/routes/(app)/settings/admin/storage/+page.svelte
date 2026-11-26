@@ -286,12 +286,12 @@
 				<div class="quota-bar__fill"></div>
 			</div>
 			<div class="quota-bar-labels">
-				<span class="quota-bar-used"
-					>{m.settings_admin_storage_used({ used: teamStatus.usedFormatted })}</span
-				>
-				<span class="quota-bar-total"
-					>{m.settings_admin_storage_limit({ quota: teamStatus.quotaFormatted })}</span
-				>
+				<span class="quota-bar-used">
+					{m.settings_admin_storage_used({ used: teamStatus.usedFormatted })}
+				</span>
+				<span class="quota-bar-total">
+					{m.settings_admin_storage_limit({ quota: teamStatus.quotaFormatted })}
+				</span>
 			</div>
 		</div>
 
@@ -336,9 +336,9 @@
 			}}
 		>
 			<div class="form-field">
-				<label for="team-quota-gib" class="form-label"
-					>{m.settings_admin_storage_quota_in_gib()}</label
-				>
+				<label for="team-quota-gib" class="form-label">
+					{m.settings_admin_storage_quota_in_gib()}
+				</label>
 				<div class="input-row">
 					<input
 						id="team-quota-gib"
@@ -366,9 +366,9 @@
 						</button>
 					{/if}
 					{#if quotaSuccess}
-						<span class="success-note" aria-live="polite"
-							>{m.settings_admin_storage_saved_check()}</span
-						>
+						<span class="success-note" aria-live="polite">
+							{m.settings_admin_storage_saved_check()}
+						</span>
 					{/if}
 				</div>
 			</div>

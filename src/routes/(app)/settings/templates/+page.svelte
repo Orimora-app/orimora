@@ -191,9 +191,9 @@
 							<form class="edit-form" onsubmit={saveEdit}>
 								<p class="edit-form__title">{m.settings_templates_edit()}</p>
 								<div class="field">
-									<label for="edit-name-{t.id}" class="field-label"
-										>{m.settings_templates_name()}</label
-									>
+									<label for="edit-name-{t.id}" class="field-label">
+										{m.settings_templates_name()}
+									</label>
 									<input
 										id="edit-name-{t.id}"
 										class="field-input"
@@ -205,9 +205,9 @@
 									/>
 								</div>
 								<div class="field">
-									<label for="edit-title-{t.id}" class="field-label"
-										>{m.settings_templates_default_title()}</label
-									>
+									<label for="edit-title-{t.id}" class="field-label">
+										{m.settings_templates_default_title()}
+									</label>
 									<input
 										id="edit-title-{t.id}"
 										class="field-input"
@@ -218,23 +218,23 @@
 									/>
 								</div>
 								<div class="field">
-									<label for="edit-emoji-{t.id}" class="field-label"
-										>{m.settings_templates_emoji()}</label
-									>
+									<label for="edit-emoji-{t.id}" class="field-label">
+										{m.settings_templates_emoji()}
+									</label>
 									<EmojiPicker id="edit-emoji-{t.id}" bind:value={editEmoji} />
 								</div>
 								<div class="field">
-									<label for="edit-col-{t.id}" class="field-label"
-										>{m.settings_templates_collection()}</label
-									>
+									<label for="edit-col-{t.id}" class="field-label">
+										{m.settings_templates_collection()}
+									</label>
 									<select
 										id="edit-col-{t.id}"
 										class="field-input field-select"
 										bind:value={editCollectionId}
 									>
-										<option value=""
-											>{m.settings_templates_collection_none()}</option
-										>
+										<option value="">
+											{m.settings_templates_collection_none()}
+										</option>
 										{#each data.collections as col (col.id)}
 											<option value={col.id}>{col.name}</option>
 										{/each}
@@ -242,9 +242,13 @@
 								</div>
 								<p class="field-hint">{m.settings_templates_body_hint()}</p>
 								<div class="edit-form__actions">
-									<button type="button" class="btn-secondary" onclick={cancelEdit}
-										>{m.cancel()}</button
+									<button
+										type="button"
+										class="btn-secondary"
+										onclick={cancelEdit}
 									>
+										{m.cancel()}
+									</button>
 									<button
 										type="submit"
 										class="btn-primary"
@@ -256,16 +260,16 @@
 							</form>
 						{:else}
 							<div class="template-row">
-								<span class="template-emoji" aria-hidden="true"
-									>{t.emoji ?? '📋'}</span
-								>
+								<span class="template-emoji" aria-hidden="true">
+									{t.emoji ?? '📋'}
+								</span>
 								<div class="template-meta">
 									<span class="template-name">{t.name}</span>
-									<span class="template-title-hint"
-										>{m.settings_templates_default_title_hint({
+									<span class="template-title-hint">
+										{m.settings_templates_default_title_hint({
 											title: t.title,
-										})}</span
-									>
+										})}
+									</span>
 								</div>
 								{#if data.canWrite}
 									<div class="template-actions">
@@ -322,9 +326,9 @@
 					<span class="field-hint">{m.settings_templates_name_hint()}</span>
 				</div>
 				<div class="field">
-					<label for="tpl-title" class="field-label"
-						>{m.settings_templates_default_title()}</label
-					>
+					<label for="tpl-title" class="field-label">
+						{m.settings_templates_default_title()}
+					</label>
 					<input
 						id="tpl-title"
 						class="field-input"
@@ -336,14 +340,15 @@
 					/>
 				</div>
 				<div class="field">
-					<label for="tpl-emoji" class="field-label">{m.settings_templates_emoji()}</label
-					>
+					<label for="tpl-emoji" class="field-label">
+						{m.settings_templates_emoji()}
+					</label>
 					<EmojiPicker id="tpl-emoji" bind:value={emoji} />
 				</div>
 				<div class="field">
-					<label for="tpl-collection" class="field-label"
-						>{m.settings_templates_collection()}</label
-					>
+					<label for="tpl-collection" class="field-label">
+						{m.settings_templates_collection()}
+					</label>
 					<select
 						id="tpl-collection"
 						class="field-input field-select"

@@ -210,8 +210,10 @@
 					stroke="currentColor"
 					stroke-width="2"
 					stroke-linecap="round"
-					aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg
+					aria-hidden="true"
 				>
+					<polyline points="15 18 9 12 15 6"></polyline>
+				</svg>
 
 				{m.settings_nav_back()}
 			</a>
@@ -424,7 +426,8 @@
 								stroke-linecap="round"
 								stroke-linejoin="round"
 								aria-hidden="true"
-								><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"
+							>
+								<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"
 								></path><path d="M5 3l.9 2.1L8 6l-2.1.9L5 9l-.9-2.1L2 6l2.1-.9z"
 								></path><path
 									d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"
@@ -534,9 +537,9 @@
 						{/if}
 						{item.label()}
 						{#if item.adminOnly}
-							<span class="settings-nav__admin-badge"
-								>{m.settings_nav_admin_badge()}</span
-							>
+							<span class="settings-nav__admin-badge">
+								{m.settings_nav_admin_badge()}
+							</span>
 						{/if}
 					</a>
 				{/each}

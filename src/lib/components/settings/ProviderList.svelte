@@ -59,9 +59,9 @@
 					</form>
 					<form method="POST" action="?/delete" use:enhance>
 						<input type="hidden" name="id" value={p.id} />
-						<button type="submit" class="btn-sm btn-danger"
-							>{m.identity_btn_delete()}</button
-						>
+						<button type="submit" class="btn-sm btn-danger">
+							{m.identity_btn_delete()}
+						</button>
 					</form>
 				</div>
 				{#if editingId === p.id}

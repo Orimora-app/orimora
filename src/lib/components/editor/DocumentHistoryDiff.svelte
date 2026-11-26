@@ -213,12 +213,12 @@
 				<span class="revision-diff-banner__versions">
 					<span class="revision-diff-banner__rev">
 						<span class="revision-diff-banner__rev-num">{fromLabel}</span>
-						{#if fromAuthor}<span class="revision-diff-banner__rev-author"
-								>{fromAuthor}</span
-							>{/if}
-						{#if fromDate}<span class="revision-diff-banner__rev-time"
-								>{formatDate(fromDate)}</span
-							>{/if}
+						{#if fromAuthor}<span class="revision-diff-banner__rev-author">
+								{fromAuthor}
+							</span>{/if}
+						{#if fromDate}<span class="revision-diff-banner__rev-time">
+								{formatDate(fromDate)}
+							</span>{/if}
 					</span>
 					<span class="revision-diff-banner__arrow" aria-hidden="true">
 						<svg
@@ -237,17 +237,18 @@
 					<span class="revision-diff-banner__rev">
 						<span
 							class="revision-diff-banner__rev-num revision-diff-banner__rev-num--current"
-							>{toLabel}</span
 						>
-						<span class="revision-diff-banner__rev-current-badge"
-							>{m.diff_badge_current()}</span
-						>
-						{#if toAuthor}<span class="revision-diff-banner__rev-author"
-								>{toAuthor}</span
-							>{/if}
-						{#if toDate}<span class="revision-diff-banner__rev-time"
-								>{formatDate(toDate)}</span
-							>{/if}
+							{toLabel}
+						</span>
+						<span class="revision-diff-banner__rev-current-badge">
+							{m.diff_badge_current()}
+						</span>
+						{#if toAuthor}<span class="revision-diff-banner__rev-author">
+								{toAuthor}
+							</span>{/if}
+						{#if toDate}<span class="revision-diff-banner__rev-time">
+								{formatDate(toDate)}
+							</span>{/if}
 					</span>
 				</span>
 			</div>
@@ -315,18 +316,18 @@
 				{#if diffStats.added > 0 || diffStats.removed > 0}
 					<span class="revision-diff-banner__stats">
 						{#if diffStats.added > 0}
-							<span class="revision-diff-stat revision-diff-stat--add"
-								>+{diffStats.added}</span
-							>
+							<span class="revision-diff-stat revision-diff-stat--add">
+								+{diffStats.added}
+							</span>
 						{/if}
 						{#if diffStats.removed > 0}
-							<span class="revision-diff-stat revision-diff-stat--remove"
-								>−{diffStats.removed}</span
-							>
+							<span class="revision-diff-stat revision-diff-stat--remove">
+								−{diffStats.removed}
+							</span>
 						{/if}
-						<span class="revision-diff-stat revision-diff-stat--label"
-							>{m.diff_stats_words()}</span
-						>
+						<span class="revision-diff-stat revision-diff-stat--label">
+							{m.diff_stats_words()}
+						</span>
 					</span>
 				{/if}
 			</div>
@@ -362,9 +363,9 @@
 						<span class="revision-diff-split__head-author">{fromAuthor}</span>
 					{/if}
 					{#if fromDate}
-						<time class="revision-diff-split__head-time" datetime={fromDate}
-							>{formatDate(fromDate)}</time
-						>
+						<time class="revision-diff-split__head-time" datetime={fromDate}>
+							{formatDate(fromDate)}
+						</time>
 					{/if}
 				</header>
 				<div class="revision-diff-split__body">
@@ -395,9 +396,9 @@
 						<span class="revision-diff-split__head-author">{toAuthor}</span>
 					{/if}
 					{#if toDate}
-						<time class="revision-diff-split__head-time" datetime={toDate}
-							>{formatDate(toDate)}</time
-						>
+						<time class="revision-diff-split__head-time" datetime={toDate}>
+							{formatDate(toDate)}
+						</time>
 					{/if}
 				</header>
 				<div class="revision-diff-split__body">

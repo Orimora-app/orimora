@@ -266,9 +266,9 @@
 					/>
 				{/if}
 				{#if !avatarUrl || avatarImageBroken}
-					<span class="avatar-initials" aria-hidden="true"
-						>{getInitials(displayName || data.user.name)}</span
-					>
+					<span class="avatar-initials" aria-hidden="true">
+						{getInitials(displayName || data.user.name)}
+					</span>
 				{/if}
 				{#if avatarUploading}
 					<div class="avatar-uploading-overlay" aria-hidden="true">
@@ -336,9 +336,9 @@
 				}}
 		>
 			<div class="field">
-				<label class="field-label" for="profile-name"
-					>{m.settings_profile_display_name()}</label
-				>
+				<label class="field-label" for="profile-name">
+					{m.settings_profile_display_name()}
+				</label>
 				<input
 					id="profile-name"
 					class="field-input"
@@ -351,9 +351,9 @@
 			</div>
 
 			<div class="field">
-				<span class="field-label" id="profile-email-label"
-					>{m.settings_profile_email_label()}</span
-				>
+				<span class="field-label" id="profile-email-label">
+					{m.settings_profile_email_label()}
+				</span>
 				<input
 					class="field-input"
 					type="email"
@@ -364,9 +364,9 @@
 			</div>
 
 			<div class="field">
-				<span class="field-label" id="profile-role-label"
-					>{m.settings_profile_role_label()}</span
-				>
+				<span class="field-label" id="profile-role-label">
+					{m.settings_profile_role_label()}
+				</span>
 				<p
 					class="role-value"
 					id="profile-role"
@@ -378,9 +378,9 @@
 			</div>
 
 			<div class="field">
-				<label class="field-label" for="profile-timezone"
-					>{m.settings_profile_timezone()}</label
-				>
+				<label class="field-label" for="profile-timezone">
+					{m.settings_profile_timezone()}
+				</label>
 				<select
 					id="profile-timezone"
 					class="field-input"
@@ -394,9 +394,9 @@
 			</div>
 
 			<div class="field">
-				<label class="field-label" for="profile-locale"
-					>{m.settings_profile_language()}</label
-				>
+				<label class="field-label" for="profile-locale">
+					{m.settings_profile_language()}
+				</label>
 				<select id="profile-locale" class="field-input" name="locale" bind:value={locale}>
 					{#each LOCALE_OPTIONS as [code, label]}
 						<option value={code}>{label}</option>
@@ -520,9 +520,9 @@
 				<p class="field-hint">{m.settings_profile_theme_hint()}</p>
 			</div>
 			<div class="form-actions">
-				<button type="submit" class="btn-primary"
-					>{m.settings_profile_save_appearance()}</button
-				>
+				<button type="submit" class="btn-primary">
+					{m.settings_profile_save_appearance()}
+				</button>
 			</div>
 			{#if form?.appearanceSuccess}
 				<p class="form-msg form-msg--success" role="status">
@@ -573,8 +573,9 @@
 				{m.settings_profile_block_focus_hint()}
 			</p>
 			<div class="form-actions">
-				<button type="submit" class="btn-primary">{m.settings_profile_save_editor()}</button
-				>
+				<button type="submit" class="btn-primary">
+					{m.settings_profile_save_editor()}
+				</button>
 			</div>
 			{#if form?.editorPrefsSuccess}
 				<p class="form-msg form-msg--success" role="status">
@@ -637,8 +638,9 @@
 				</label>
 			</fieldset>
 			<div class="form-actions">
-				<button type="submit" class="btn-primary">{m.settings_profile_save_layout()}</button
-				>
+				<button type="submit" class="btn-primary">
+					{m.settings_profile_save_layout()}
+				</button>
 			</div>
 			{#if form?.layoutPrefsSuccess}
 				<p class="form-msg form-msg--success" role="status">

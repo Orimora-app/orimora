@@ -191,8 +191,9 @@
 			class="form-stack"
 		>
 			<div class="field">
-				<label for="team-name" class="field-label">{m.settings_workspace_team_name()}</label
-				>
+				<label for="team-name" class="field-label">
+					{m.settings_workspace_team_name()}
+				</label>
 				<input
 					id="team-name"
 					name="name"
@@ -204,9 +205,9 @@
 				/>
 			</div>
 			<div class="field">
-				<label for="allowed-domains" class="field-label"
-					>{m.settings_workspace_allowed_domains()}</label
-				>
+				<label for="allowed-domains" class="field-label">
+					{m.settings_workspace_allowed_domains()}
+				</label>
 				<input
 					id="allowed-domains"
 					name="allowedDomains"
@@ -218,9 +219,9 @@
 				<span class="field-hint">{m.settings_workspace_allowed_domains_hint()}</span>
 			</div>
 			<div class="field">
-				<label for="default-collection" class="field-label"
-					>{m.settings_workspace_default_collection()}</label
-				>
+				<label for="default-collection" class="field-label">
+					{m.settings_workspace_default_collection()}
+				</label>
 				<select
 					id="default-collection"
 					name="defaultCollectionId"
@@ -253,9 +254,9 @@
 		<p class="card-description">{m.settings_history_desc()}</p>
 		<form method="POST" action="?/updatePreferences" use:enhance class="form-stack">
 			<div class="field">
-				<label for="history-versions" class="field-label"
-					>{m.settings_history_versions_label()}</label
-				>
+				<label for="history-versions" class="field-label">
+					{m.settings_history_versions_label()}
+				</label>
 				<input
 					id="history-versions"
 					name="historyVersionsKept"
@@ -307,8 +308,9 @@
 			class="form-stack"
 		>
 			<div class="field">
-				<label for="brand-color" class="field-label">{m.settings_team_accent_color()}</label
-				>
+				<label for="brand-color" class="field-label">
+					{m.settings_team_accent_color()}
+				</label>
 				<div class="brand-color-row">
 					<!--
 						The submitted field is the TEXT input, not the color picker:
@@ -368,9 +370,9 @@
 						alt={m.settings_team_logo_alt()}
 						class="brand-logo-preview"
 					/>
-					<button type="button" class="brand-color-reset" onclick={removeLogo}
-						>{m.settings_team_logo_remove()}</button
-					>
+					<button type="button" class="brand-color-reset" onclick={removeLogo}>
+						{m.settings_team_logo_remove()}
+					</button>
 				{:else}
 					<div class="brand-logo-placeholder">
 						<svg
@@ -381,12 +383,13 @@
 							stroke="currentColor"
 							stroke-width="1.5"
 							aria-hidden="true"
-							><rect x="3" y="3" width="18" height="18" rx="4" /><circle
+						>
+							<rect x="3" y="3" width="18" height="18" rx="4" /><circle
 								cx="9"
 								cy="9"
 								r="1.5"
-							/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg
-						>
+							/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+						</svg>
 					</div>
 				{/if}
 				<label class="btn-secondary brand-logo-upload-btn">
@@ -399,10 +402,11 @@
 						stroke-width="2"
 						stroke-linecap="round"
 						aria-hidden="true"
-						><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline
-							points="17 8 12 3 7 8"
-						/><line x1="12" y1="3" x2="12" y2="15" /></svg
 					>
+						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline
+							points="17 8 12 3 7 8"
+						/><line x1="12" y1="3" x2="12" y2="15" />
+					</svg>
 					{logoUploading
 						? m.settings_team_logo_uploading()
 						: m.settings_team_logo_upload()}
@@ -436,11 +440,11 @@
 		<div class="mfa-enforce-row">
 			<span class="mfa-enforce-state">
 				{m.settings_team_mfa_status_label()}
-				<strong
-					>{mfaEnabled
+				<strong>
+					{mfaEnabled
 						? m.settings_team_mfa_status_required()
-						: m.settings_team_mfa_status_optional()}</strong
-				>
+						: m.settings_team_mfa_status_optional()}
+				</strong>
 			</span>
 			<button
 				type="button"
@@ -514,9 +518,9 @@
 					>
 						<option value="" disabled>{m.settings_team_transfer_select()}</option>
 						{#each data.transferableAdmins as admin (admin.id)}
-							<option value={admin.id}
-								>{admin.name || admin.email} ({admin.email})</option
-							>
+							<option value={admin.id}>
+								{admin.name || admin.email} ({admin.email})
+							</option>
 						{/each}
 					</select>
 					<button

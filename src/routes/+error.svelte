@@ -44,8 +44,9 @@
 
 		<div class="actions">
 			<a href="/" class="btn-primary">{m.error_go_home()}</a>
-			<button class="btn-secondary" onclick={() => history.back()}>{m.error_go_back()}</button
-			>
+			<button class="btn-secondary" onclick={() => history.back()}>
+				{m.error_go_back()}
+			</button>
 		</div>
 	</div>
 </div>

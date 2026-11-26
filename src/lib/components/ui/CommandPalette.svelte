@@ -382,9 +382,9 @@
 							onclick={() => activate(idx)}
 							onmouseenter={() => (activeIndex = idx)}
 						>
-							<span class="palette-item-icon" aria-hidden="true"
-								>{tmpl.emoji ?? '📋'}</span
-							>
+							<span class="palette-item-icon" aria-hidden="true">
+								{tmpl.emoji ?? '📋'}
+							</span>
 							<span class="palette-item-label">{tmpl.name}</span>
 							<span class="palette-item-hint">{tmpl.title}</span>
 						</button>
@@ -408,9 +408,9 @@
 							onclick={() => activate(idx)}
 							onmouseenter={() => (activeIndex = idx)}
 						>
-							<span class="palette-item-icon" aria-hidden="true"
-								>{col.icon ?? '📁'}</span
-							>
+							<span class="palette-item-icon" aria-hidden="true">
+								{col.icon ?? '📁'}
+							</span>
 							<span class="palette-item-label">{col.name}</span>
 						</button>
 					{/each}
@@ -436,9 +436,9 @@
 							onclick={() => activate(idx)}
 							onmouseenter={() => (activeIndex = idx)}
 						>
-							<span class="palette-item-icon" aria-hidden="true"
-								>{doc.emoji ?? '📄'}</span
-							>
+							<span class="palette-item-icon" aria-hidden="true">
+								{doc.emoji ?? '📄'}
+							</span>
 							<span class="palette-item-label">{doc.title ?? m.cmd_untitled()}</span>
 						</button>
 					{/each}

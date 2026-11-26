@@ -354,16 +354,16 @@
 				<span class="backup-value">
 					{#if latestDb || latestUploads}
 						<span class="backup-last-types">
-							<span
-								>{m.backup_type_db()}:
+							<span>
+								{m.backup_type_db()}:
 								{#if latestDb}
 									{formatDate(latestDb.createdAt)} ({formatBytes(
 										latestDb.sizeBytes
 									)})
 								{:else}<span class="text-muted">{m.backup_never()}</span>{/if}
 							</span>
-							<span
-								>{m.backup_type_uploads()}:
+							<span>
+								{m.backup_type_uploads()}:
 								{#if latestUploads}
 									{formatDate(latestUploads.createdAt)} ({formatBytes(
 										latestUploads.sizeBytes
@@ -425,9 +425,9 @@
 				<p class="recovery-warn">{m.backup_enc_recovery_warn()}</p>
 				<code class="recovery-code">{recoveryCode}</code>
 				<div class="recovery-actions">
-					<button class="btn btn--secondary" type="button" onclick={copyRecovery}
-						>{m.backup_enc_recovery_copy()}</button
-					>
+					<button class="btn btn--secondary" type="button" onclick={copyRecovery}>
+						{m.backup_enc_recovery_copy()}
+					</button>
 				</div>
 				<label class="recovery-ack">
 					<input type="checkbox" bind:checked={ackStored} />
@@ -437,8 +437,10 @@
 					class="btn btn--primary"
 					type="button"
 					disabled={!ackStored}
-					onclick={dismissRecovery}>{m.backup_enc_recovery_done()}</button
+					onclick={dismissRecovery}
 				>
+					{m.backup_enc_recovery_done()}
+				</button>
 			</div>
 		{:else}
 			<div class="backup-status-card">
@@ -464,8 +466,9 @@
 									class="badge"
 									class:badge--ok={status.lastEgress.offsite === 'ok'}
 									class:badge--warn={status.lastEgress.offsite !== 'ok'}
-									>{status.lastEgress.offsite}</span
 								>
+									{status.lastEgress.offsite}
+								</span>
 								<span class="text-muted">{formatDate(status.lastEgress.at)}</span>
 							{:else}
 								<span class="text-muted">{m.backup_offsite_pending()}</span>
@@ -483,28 +486,35 @@
 						class="btn btn--secondary"
 						type="button"
 						disabled={settingUp}
-						onclick={() => setupEncryption(true)}>{m.backup_enc_rotate()}</button
+						onclick={() => setupEncryption(true)}
 					>
+						{m.backup_enc_rotate()}
+					</button>
 					<button
 						class="btn btn--secondary"
 						type="button"
 						disabled={downloading !== null}
-						onclick={() => downloadBackup('db')}>{m.backup_dl_db()}</button
+						onclick={() => downloadBackup('db')}
 					>
+						{m.backup_dl_db()}
+					</button>
 					<button
 						class="btn btn--secondary"
 						type="button"
 						disabled={downloading !== null}
-						onclick={() => downloadBackup('uploads')}>{m.backup_dl_uploads()}</button
+						onclick={() => downloadBackup('uploads')}
 					>
+						{m.backup_dl_uploads()}
+					</button>
 				{:else}
 					<button
 						class="btn btn--primary"
 						type="button"
 						disabled={settingUp}
 						onclick={() => setupEncryption(false)}
-						>{settingUp ? m.backup_enc_setting_up() : m.backup_enc_setup()}</button
 					>
+						{settingUp ? m.backup_enc_setting_up() : m.backup_enc_setup()}
+					</button>
 					<p class="text-muted">{m.backup_dl_needs_encryption()}</p>
 				{/if}
 			</div>
@@ -515,9 +525,9 @@
 					<h3>{m.backup_offsite_label()}</h3>
 					<div class="offsite-head-actions">
 						{#if data.offsite.configured}
-							<button class="btn btn--secondary" type="button" onclick={clearOffsite}
-								>{m.backup_offsite_remove()}</button
-							>
+							<button class="btn btn--secondary" type="button" onclick={clearOffsite}>
+								{m.backup_offsite_remove()}
+							</button>
 						{/if}
 						<button
 							class="btn btn--secondary"
@@ -547,94 +557,94 @@
 						</label>
 
 						{#if offProvider === 'b2'}
-							<label class="field"
-								><span>Account / Key ID</span><input
+							<label class="field">
+								<span>Account / Key ID</span><input
 									class="field-input"
 									bind:value={offFields.account}
-								/></label
-							>
-							<label class="field"
-								><span>Application Key</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Application Key</span><input
 									class="field-input"
 									type="password"
 									bind:value={offFields.key}
-								/></label
-							>
-							<label class="field"
-								><span>Bucket</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Bucket</span><input
 									class="field-input"
 									bind:value={offFields.bucket}
-								/></label
-							>
+								/>
+							</label>
 						{:else if offProvider === 'sftp'}
-							<label class="field"
-								><span>Host</span><input
+							<label class="field">
+								<span>Host</span><input
 									class="field-input"
 									bind:value={offFields.host}
-								/></label
-							>
-							<label class="field"
-								><span>Port</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Port</span><input
 									class="field-input"
 									placeholder="22"
 									bind:value={offFields.port}
-								/></label
-							>
-							<label class="field"
-								><span>User</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>User</span><input
 									class="field-input"
 									bind:value={offFields.user}
-								/></label
-							>
-							<label class="field"
-								><span>Passwort</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Passwort</span><input
 									class="field-input"
 									type="password"
 									bind:value={offFields.pass}
-								/></label
-							>
-							<label class="field"
-								><span>Pfad</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Pfad</span><input
 									class="field-input"
 									placeholder="orimora-backups"
 									bind:value={offFields.path}
-								/></label
-							>
+								/>
+							</label>
 						{:else}
-							<label class="field"
-								><span>WebDAV-URL</span><input
+							<label class="field">
+								<span>WebDAV-URL</span><input
 									class="field-input"
 									placeholder="https://cloud.example.com/remote.php/dav/files/orimora/"
 									bind:value={offFields.url}
-								/></label
-							>
-							<label class="field"
-								><span>Vendor</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Vendor</span><input
 									class="field-input"
 									placeholder="nextcloud"
 									bind:value={offFields.vendor}
-								/></label
-							>
-							<label class="field"
-								><span>User</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>User</span><input
 									class="field-input"
 									bind:value={offFields.user}
-								/></label
-							>
-							<label class="field"
-								><span>Passwort</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Passwort</span><input
 									class="field-input"
 									type="password"
 									bind:value={offFields.pass}
-								/></label
-							>
-							<label class="field"
-								><span>Pfad</span><input
+								/>
+							</label>
+							<label class="field">
+								<span>Pfad</span><input
 									class="field-input"
 									placeholder="orimora-backups"
 									bind:value={offFields.path}
-								/></label
-							>
+								/>
+							</label>
 						{/if}
 
 						{#if offTestResult}
@@ -649,16 +659,17 @@
 								type="button"
 								disabled={offTesting}
 								onclick={testOffsite}
-								>{offTesting
-									? m.backup_offsite_testing()
-									: m.backup_offsite_test()}</button
 							>
+								{offTesting ? m.backup_offsite_testing() : m.backup_offsite_test()}
+							</button>
 							<button
 								class="btn btn--primary"
 								type="button"
 								disabled={offSaving}
-								onclick={saveOffsite}>{m.backup_offsite_save()}</button
+								onclick={saveOffsite}
 							>
+								{m.backup_offsite_save()}
+							</button>
 						</div>
 						<p class="text-muted offsite-note">{m.backup_offsite_encrypted_note()}</p>
 					</div>
@@ -698,9 +709,9 @@
 			<div class="restore-cmd">
 				<div class="restore-cmd-head">
 					<span class="restore-cmd-label">{m.backup_restore_cmd_label()}</span>
-					<button class="btn btn--secondary" type="button" onclick={copyRestore}
-						>{m.backup_enc_recovery_copy()}</button
-					>
+					<button class="btn btn--secondary" type="button" onclick={copyRestore}>
+						{m.backup_enc_recovery_copy()}
+					</button>
 				</div>
 				<pre class="restore-pre">{restoreCmd}</pre>
 			</div>
@@ -712,8 +723,9 @@
 					type="button"
 					disabled={verifying}
 					onclick={verifyLatest}
-					>{verifying ? m.backup_verify_running() : m.backup_verify()}</button
 				>
+					{verifying ? m.backup_verify_running() : m.backup_verify()}
+				</button>
 				{#if verifyResult}
 					<span class="offsite-test" class:offsite-test--ok={verifyResult.ok}>
 						{verifyResult.ok ? '✓ ' : '✗ '}{verifyResult.message}

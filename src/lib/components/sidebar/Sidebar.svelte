@@ -989,8 +989,10 @@
 												style={tag.color
 													? `--tag-c: ${tag.color}`
 													: undefined}
-												onclick={(e) => e.stopPropagation()}>#{tag.name}</a
+												onclick={(e) => e.stopPropagation()}
 											>
+												#{tag.name}
+											</a>
 										{/each}
 									</div>
 								{/if}

@@ -155,8 +155,10 @@
 				onclick={() => {
 					ai.contextMode = 'none';
 				}}
-				aria-pressed={ai.contextMode === 'none'}>{m.ai_context_none()}</button
+				aria-pressed={ai.contextMode === 'none'}
 			>
+				{m.ai_context_none()}
+			</button>
 			<button
 				type="button"
 				class="ai-panel__chip"
@@ -166,8 +168,9 @@
 				}}
 				aria-pressed={ai.contextMode === 'selection'}
 				title={!hasSelection ? m.ai_context_select_first() : undefined}
-				>{hasSelection ? m.ai_context_selection_ok() : m.ai_context_selection()}</button
 			>
+				{hasSelection ? m.ai_context_selection_ok() : m.ai_context_selection()}
+			</button>
 			<button
 				type="button"
 				class="ai-panel__chip"
@@ -175,19 +178,21 @@
 				onclick={() => {
 					ai.contextMode = 'document';
 				}}
-				aria-pressed={ai.contextMode === 'document'}>{m.ai_context_full_doc()}</button
+				aria-pressed={ai.contextMode === 'document'}
 			>
+				{m.ai_context_full_doc()}
+			</button>
 		</div>
 	</div>
 
 	<!-- Context preview -->
 	{#if ai.contextMode !== 'none' && contextPreview}
 		<div class="ai-panel__context-preview" aria-label={m.ai_context_preview()}>
-			<span class="ai-panel__context-preview__label"
-				>{ai.contextMode === 'selection'
+			<span class="ai-panel__context-preview__label">
+				{ai.contextMode === 'selection'
 					? m.ai_context_label_selection()
-					: m.ai_context_label_document()}</span
-			>
+					: m.ai_context_label_document()}
+			</span>
 			<span class="ai-panel__context-preview__text">{contextPreview}</span>
 		</div>
 	{:else if ai.contextMode === 'selection' && !hasSelection}
@@ -204,8 +209,10 @@
 					type="button"
 					class="ai-panel__quick-chip"
 					onclick={() => applyQuickPrompt(qp.prompt)}
-					title={qp.prompt}>{qp.label}</button
+					title={qp.prompt}
 				>
+					{qp.label}
+				</button>
 			{/each}
 		</div>
 	{/if}
@@ -294,9 +301,9 @@
 				{#if errorMessage.toLowerCase().includes('provider') || errorMessage
 						.toLowerCase()
 						.includes('configured')}
-					<a href="/settings/ai" class="ai-panel__error-link"
-						>{m.ai_configure_providers()}</a
-					>
+					<a href="/settings/ai" class="ai-panel__error-link">
+						{m.ai_configure_providers()}
+					</a>
 				{/if}
 			</span>
 		</div>
@@ -314,8 +321,7 @@
 				disabled={isBusy}
 				onkeydown={handleKeydown}
 				oninput={handleInput}
-				aria-label={m.ai_placeholder()}
-			></textarea>
+				aria-label={m.ai_placeholder()}></textarea>
 			<span
 				class="ai-panel__char-count"
 				aria-label={m.ai_char_count({ current: charCount, max: MAX_CHARS })}

@@ -83,9 +83,10 @@
 						total: data.reading.total,
 					})}
 					{#if data.reading.overdue > 0}
-						· <span class="rr-overdue-count"
-							>{data.reading.overdue} {m.req_read_overdue()}</span
-						>
+						· <span class="rr-overdue-count">
+							{data.reading.overdue}
+							{m.req_read_overdue()}
+						</span>
 					{/if}
 				</span>
 			</div>

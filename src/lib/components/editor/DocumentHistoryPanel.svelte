@@ -155,14 +155,17 @@
 									oncomparecheckpoint?.(cp.label, cp.atSeq, currentMaxSeq)}
 								disabled={busy || cp.atSeq >= currentMaxSeq}
 								title={m.doc_history_changes_since()}
-								>{m.doc_history_changes_since()}</button
 							>
+								{m.doc_history_changes_since()}
+							</button>
 							<button
 								class="hp-btn hp-btn--sm"
 								type="button"
 								onclick={() => runRestore(() => restoreToCheckpoint(cp.id))}
-								disabled={busy}>{m.doc_history_checkpoint_restore()}</button
+								disabled={busy}
 							>
+								{m.doc_history_checkpoint_restore()}
+							</button>
 							<button
 								class="hp-btn hp-btn--icon"
 								type="button"
@@ -206,9 +209,9 @@
 			{#each entries as e, i (keyOf(e))}
 				<li class="tl__item">
 					<div class="tl__head">
-						<span class="tl__author"
-							>{e.authorName ?? m.doc_history_unknown_author()}</span
-						>
+						<span class="tl__author">
+							{e.authorName ?? m.doc_history_unknown_author()}
+						</span>
 						<span class="tl__badge tl__badge--{e.origin}">{originLabel(e.origin)}</span>
 					</div>
 					<div class="tl__meta">
@@ -230,8 +233,10 @@
 							class="hp-btn hp-btn--sm"
 							type="button"
 							onclick={() => runRestore(() => restoreToSeq(documentId, e.toSeq))}
-							disabled={busy}>{m.doc_history_restore()}</button
+							disabled={busy}
 						>
+							{m.doc_history_restore()}
+						</button>
 					</div>
 				</li>
 			{/each}

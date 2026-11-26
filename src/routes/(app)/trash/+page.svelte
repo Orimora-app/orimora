@@ -124,8 +124,10 @@
 								class="btn-purge"
 								onclick={(e) => {
 									if (!confirm(m.trash_confirm_purge())) e.preventDefault();
-								}}>{m.trash_delete_permanently()}</button
+								}}
 							>
+								{m.trash_delete_permanently()}
+							</button>
 						</form>
 					</div>
 				</li>

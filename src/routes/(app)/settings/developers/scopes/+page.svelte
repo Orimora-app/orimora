@@ -165,8 +165,9 @@
 			{:else if saveStatus === 'saved'}
 				<span class="save-indicator save-indicator--saved">{m.api_scopes_saved()}</span>
 			{:else if saveStatus === 'error'}
-				<span class="save-indicator save-indicator--error">{m.api_scopes_save_error()}</span
-				>
+				<span class="save-indicator save-indicator--error">
+					{m.api_scopes_save_error()}
+				</span>
 			{/if}
 		</div>
 
@@ -233,9 +234,9 @@
 					<ul class="override-list">
 						{#each documentOverrides as override (override.documentId)}
 							<li class="override-row">
-								<span class="override-id" title={override.documentId}
-									>{override.documentId.slice(0, 8)}…</span
-								>
+								<span class="override-id" title={override.documentId}>
+									{override.documentId.slice(0, 8)}…
+								</span>
 								<select
 									class="access-select"
 									value={override.access}

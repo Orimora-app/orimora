@@ -101,9 +101,9 @@
 				{@render iconNested()}
 				{m.nested_docs_title()}
 				{#if documents.length > 0}
-					<span class="nested-docs__count" aria-label="({documents.length})"
-						>{documents.length}</span
-					>
+					<span class="nested-docs__count" aria-label="({documents.length})">
+						{documents.length}
+					</span>
 				{/if}
 			</h2>
 
@@ -164,14 +164,14 @@
 										</svg>
 									{/if}
 								</span>
-								<span class="nested-docs__card-title"
-									>{doc.title || m.sidebar_untitled()}</span
-								>
+								<span class="nested-docs__card-title">
+									{doc.title || m.sidebar_untitled()}
+								</span>
 							</div>
 							{#if textPreview(doc.text)}
-								<span class="nested-docs__card-preview"
-									>{textPreview(doc.text)}</span
-								>
+								<span class="nested-docs__card-preview">
+									{textPreview(doc.text)}
+								</span>
 							{/if}
 							<span class="nested-docs__card-meta">
 								{m.nested_docs_updated({ time: formatRelativeTime(doc.updatedAt) })}
@@ -207,9 +207,9 @@
 									</svg>
 								{/if}
 							</span>
-							<span class="nested-docs__row-title"
-								>{doc.title || m.sidebar_untitled()}</span
-							>
+							<span class="nested-docs__row-title">
+								{doc.title || m.sidebar_untitled()}
+							</span>
 							<span class="nested-docs__row-meta">
 								{formatRelativeTime(doc.updatedAt)}
 							</span>

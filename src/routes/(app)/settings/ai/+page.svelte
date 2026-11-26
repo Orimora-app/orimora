@@ -493,9 +493,9 @@
 					</div>
 
 					<div class="field-group">
-						<label class="field-label" for="add-provider"
-							>{m.settings_ai_provider()}</label
-						>
+						<label class="field-label" for="add-provider">
+							{m.settings_ai_provider()}
+						</label>
 						<select
 							id="add-provider"
 							class="field-input"
@@ -511,9 +511,9 @@
 
 					{#if addProvider !== ''}
 						<div class="field-group">
-							<label class="field-label" for="add-model"
-								>{m.settings_ai_model()}</label
-							>
+							<label class="field-label" for="add-model">
+								{m.settings_ai_model()}
+							</label>
 							{#if modelOptions.length > 0}
 								<select
 									id="add-model"
@@ -522,13 +522,13 @@
 									required
 								>
 									{#each modelOptions as opt (opt.value)}
-										<option value={opt.value}
-											>{opt.label}{opt.note ? ` – ${opt.note}` : ''}</option
-										>
+										<option value={opt.value}>
+											{opt.label}{opt.note ? ` – ${opt.note}` : ''}
+										</option>
 									{/each}
-									<option value={CUSTOM_VALUE}
-										>{m.settings_ai_custom_model()}</option
-									>
+									<option value={CUSTOM_VALUE}>
+										{m.settings_ai_custom_model()}
+									</option>
 								</select>
 							{/if}
 							{#if showCustomModelInput || modelOptions.length === 0}
@@ -556,16 +556,16 @@
 										: m.settings_ai_load_models()}
 								</button>
 								{#if loadedModels}
-									<span class="field-hint"
-										>{m.settings_ai_models_loaded({
+									<span class="field-hint">
+										{m.settings_ai_models_loaded({
 											count: String(loadedModels.length),
-										})}</span
-									>
+										})}
+									</span>
 								{/if}
 								{#if loadModelsError}
-									<span class="field-hint field-hint--error"
-										>{loadModelsError}</span
-									>
+									<span class="field-hint field-hint--error">
+										{loadModelsError}
+									</span>
 								{/if}
 							{/if}
 						</div>
@@ -573,9 +573,9 @@
 
 					{#if showBaseUrl}
 						<div class="field-group">
-							<label class="field-label" for="add-base-url"
-								>{m.settings_ai_base_url()}</label
-							>
+							<label class="field-label" for="add-base-url">
+								{m.settings_ai_base_url()}
+							</label>
 							<input
 								id="add-base-url"
 								class="field-input"
@@ -589,9 +589,9 @@
 
 					{#if addProvider !== ''}
 						<div class="field-group">
-							<label class="field-label" for="add-api-key"
-								>{m.settings_ai_api_key()}</label
-							>
+							<label class="field-label" for="add-api-key">
+								{m.settings_ai_api_key()}
+							</label>
 							<input
 								id="add-api-key"
 								class="field-input"
@@ -611,9 +611,9 @@
 
 					{#if addProvider !== ''}
 						<div class="field-group">
-							<label class="field-label" for="add-max-tokens"
-								>{m.settings_ai_max_tokens()}</label
-							>
+							<label class="field-label" for="add-max-tokens">
+								{m.settings_ai_max_tokens()}
+							</label>
 							<input
 								id="add-max-tokens"
 								class="field-input"
@@ -709,16 +709,17 @@
 										{PROVIDER_LABELS[cfg.provider]}
 									</span>
 									{#if cfg.isDefault}
-										<span class="default-badge"
-											>{m.settings_ai_badge_default()}</span
-										>
+										<span class="default-badge">
+											{m.settings_ai_badge_default()}
+										</span>
 									{/if}
 									{#if !cfg.hasKey && cfg.provider !== 'ollama'}
 										<span
 											class="no-key-badge"
 											title={m.settings_ai_badge_no_key_title()}
-											>{m.settings_ai_badge_no_key()}</span
 										>
+											{m.settings_ai_badge_no_key()}
+										</span>
 									{/if}
 								</div>
 							</div>
@@ -778,43 +779,43 @@
 
 						<div class="config-card__details">
 							<span class="config-detail">
-								<span class="config-detail__key"
-									>{m.settings_ai_detail_model()}</span
-								>
+								<span class="config-detail__key">
+									{m.settings_ai_detail_model()}
+								</span>
 								<code class="config-detail__val">{cfg.model}</code>
 							</span>
 							{#if cfg.baseUrl}
 								<span class="config-detail">
-									<span class="config-detail__key"
-										>{m.settings_ai_detail_base_url()}</span
-									>
+									<span class="config-detail__key">
+										{m.settings_ai_detail_base_url()}
+									</span>
 									<code class="config-detail__val">{cfg.baseUrl}</code>
 								</span>
 							{/if}
 							<span class="config-detail">
-								<span class="config-detail__key"
-									>{m.settings_ai_detail_api_key()}</span
-								>
+								<span class="config-detail__key">
+									{m.settings_ai_detail_api_key()}
+								</span>
 								<span class="config-detail__val">
 									{#if cfg.provider === 'ollama'}
-										<span class="key-hint key-hint--na"
-											>{m.settings_ai_key_not_required()}</span
-										>
+										<span class="key-hint key-hint--na">
+											{m.settings_ai_key_not_required()}
+										</span>
 									{:else if cfg.hasKey}
-										<span class="key-hint key-hint--set"
-											>{m.settings_ai_key_configured()}</span
-										>
+										<span class="key-hint key-hint--set">
+											{m.settings_ai_key_configured()}
+										</span>
 									{:else}
-										<span class="key-hint key-hint--missing"
-											>{m.settings_ai_key_not_set()}</span
-										>
+										<span class="key-hint key-hint--missing">
+											{m.settings_ai_key_not_set()}
+										</span>
 									{/if}
 								</span>
 							</span>
 							<span class="config-detail">
-								<span class="config-detail__key"
-									>{m.settings_ai_detail_max_tokens()}</span
-								>
+								<span class="config-detail__key">
+									{m.settings_ai_detail_max_tokens()}
+								</span>
 								<code class="config-detail__val">
 									{cfg.maxTokens ?? m.settings_ai_max_tokens_default()}
 								</code>
@@ -831,8 +832,10 @@
 									stroke="currentColor"
 									stroke-width="2.5"
 									stroke-linecap="round"
-									aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg
+									aria-hidden="true"
 								>
+									<polyline points="20 6 9 17 4 12" />
+								</svg>
 								{m.settings_ai_test_ok({ ms: String(testState.ms) })}
 							</p>
 						{:else if testState.status === 'error'}
@@ -846,13 +849,14 @@
 									stroke-width="2.5"
 									stroke-linecap="round"
 									aria-hidden="true"
-									><line x1="18" y1="6" x2="6" y2="18" /><line
+								>
+									<line x1="18" y1="6" x2="6" y2="18" /><line
 										x1="6"
 										y1="6"
 										x2="18"
 										y2="18"
-									/></svg
-								>
+									/>
+								</svg>
 								{testState.message}
 							</p>
 						{/if}

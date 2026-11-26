@@ -46,12 +46,12 @@
 			<input type="hidden" name="scope" value={data.params.scope} />
 			<input type="hidden" name="state" value={data.params.state} />
 
-			<button type="submit" formaction="?/deny" class="btn btn-secondary"
-				>{m.oauth_consent_deny()}</button
-			>
-			<button type="submit" formaction="?/approve" class="btn btn-primary"
-				>{m.oauth_consent_approve()}</button
-			>
+			<button type="submit" formaction="?/deny" class="btn btn-secondary">
+				{m.oauth_consent_deny()}
+			</button>
+			<button type="submit" formaction="?/approve" class="btn btn-primary">
+				{m.oauth_consent_approve()}
+			</button>
 		</form>
 
 		<p class="consent-foot">{m.oauth_consent_foot()}</p>

@@ -178,9 +178,9 @@
 					aria-label={m.settings_typography_line_height_aria()}
 				/>
 				<div class="setting-range-labels">
-					<span>1.3 ({m.settings_typography_tight()})</span><span
-						>1.8 ({m.settings_typography_open()})</span
-					>
+					<span>1.3 ({m.settings_typography_tight()})</span><span>
+						1.8 ({m.settings_typography_open()})
+					</span>
 				</div>
 			</div>
 			<div
@@ -209,9 +209,9 @@
 					aria-label={m.settings_typography_line_length_aria()}
 				/>
 				<div class="setting-range-labels">
-					<span>50ch ({m.settings_typography_narrow()})</span><span
-						>85ch ({m.settings_typography_wide()})</span
-					>
+					<span>50ch ({m.settings_typography_narrow()})</span><span>
+						85ch ({m.settings_typography_wide()})
+					</span>
 				</div>
 			</div>
 			<div
@@ -236,9 +236,9 @@
 			<div class="setting-control">
 				<div class="setting-label">
 					<span>{m.settings_typography_letter_spacing()}</span>
-					<span class="setting-value"
-						>{letterSpacing >= 0 ? '+' : ''}{letterSpacing.toFixed(3)}em</span
-					>
+					<span class="setting-value">
+						{letterSpacing >= 0 ? '+' : ''}{letterSpacing.toFixed(3)}em
+					</span>
 				</div>
 				<input
 					type="range"
@@ -275,9 +275,9 @@
 					{/each}
 				</select>
 				<div class="setting-range-labels">
-					<span>{m.settings_typography_scale_smaller()}</span><span
-						>{m.settings_typography_scale_larger()}</span
-					>
+					<span>{m.settings_typography_scale_smaller()}</span><span>
+						{m.settings_typography_scale_larger()}
+					</span>
 				</div>
 			</div>
 			<div

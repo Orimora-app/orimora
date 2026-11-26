@@ -392,9 +392,9 @@
 								<div class="group-name-row">
 									<span class="group-name">{group.name}</span>
 									{#if group.isSystem}
-										<span class="badge badge--system"
-											>{m.groups_badge_system()}</span
-										>
+										<span class="badge badge--system">
+											{m.groups_badge_system()}
+										</span>
 									{/if}
 								</div>
 								{#if groupDescription(group)}
@@ -512,9 +512,9 @@
 			</div>
 
 			<div class="field-group">
-				<label class="field-label" for="group-description"
-					>{m.groups_modal_description_label()}</label
-				>
+				<label class="field-label" for="group-description">
+					{m.groups_modal_description_label()}
+				</label>
 				<textarea
 					id="group-description"
 					name="description"
@@ -522,8 +522,7 @@
 					placeholder={m.groups_modal_description_placeholder()}
 					maxlength="500"
 					rows="2"
-					bind:value={formDescription}
-				></textarea>
+					bind:value={formDescription}></textarea>
 			</div>
 
 			<div class="field-group">
@@ -558,9 +557,9 @@
 			{/if}
 
 			<div class="modal-footer">
-				<button type="button" class="btn-ghost" onclick={() => (groupModalOpen = false)}
-					>{m.groups_modal_cancel()}</button
-				>
+				<button type="button" class="btn-ghost" onclick={() => (groupModalOpen = false)}>
+					{m.groups_modal_cancel()}
+				</button>
 				<button type="submit" class="btn-primary">
 					{groupModalMode === 'create'
 						? m.groups_modal_create_btn()
@@ -631,9 +630,9 @@
 			{/if}
 
 			<div class="modal-footer">
-				<button type="button" class="btn-ghost" onclick={() => (deleteDialogOpen = false)}
-					>{m.groups_modal_cancel()}</button
-				>
+				<button type="button" class="btn-ghost" onclick={() => (deleteDialogOpen = false)}>
+					{m.groups_modal_cancel()}
+				</button>
 				<button type="submit" class="btn-danger-solid">{m.groups_delete_confirm()}</button>
 			</div>
 		</form>
@@ -826,12 +825,12 @@
 														member.email)[0]?.toUpperCase()}
 												</div>
 												<div class="member-option-info">
-													<span class="member-option-name"
-														>{member.name ?? '—'}</span
-													>
-													<span class="member-option-email"
-														>{member.email}</span
-													>
+													<span class="member-option-name">
+														{member.name ?? '—'}
+													</span>
+													<span class="member-option-email">
+														{member.email}
+													</span>
 												</div>
 											</button>
 										{/each}
@@ -876,8 +875,9 @@
 												member.userEmail)[0]?.toUpperCase()}
 										</div>
 										<div class="member-info">
-											<span class="member-name">{member.userName ?? '—'}</span
-											>
+											<span class="member-name">
+												{member.userName ?? '—'}
+											</span>
 											<span class="member-email">{member.userEmail}</span>
 										</div>
 										<button

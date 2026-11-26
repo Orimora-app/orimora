@@ -154,8 +154,9 @@
 									<span
 										class="owner-badge"
 										title={m.settings_members_owner_hint()}
-										>{m.settings_members_owner_badge()}</span
 									>
+										{m.settings_members_owner_badge()}
+									</span>
 								{/if}
 							</span>
 							<span class="member-email">{member.email}</span>
@@ -191,15 +192,15 @@
 											name: member.name || member.email,
 										})}
 									>
-										<option value="admin"
-											>{m.settings_members_role_admin()}</option
-										>
-										<option value="member"
-											>{m.settings_members_role_member()}</option
-										>
-										<option value="viewer"
-											>{m.settings_members_role_viewer()}</option
-										>
+										<option value="admin">
+											{m.settings_members_role_admin()}
+										</option>
+										<option value="member">
+											{m.settings_members_role_member()}
+										</option>
+										<option value="viewer">
+											{m.settings_members_role_viewer()}
+										</option>
 									</select>
 								</form>
 							{:else}
@@ -207,11 +208,11 @@
 									{memberRole ? ROLE_LABELS[memberRole]?.() : '—'}
 								</span>
 							{/if}
-							<span class="member-joined"
-								>{m.settings_members_joined({
+							<span class="member-joined">
+								{m.settings_members_joined({
 									date: formatDate(member.createdAt),
-								})}</span
-							>
+								})}
+							</span>
 							{#if data.canManageGroups && member.id !== data.user.id}
 								<button
 									type="button"
@@ -331,9 +332,9 @@
 												{/if}
 												<span class="group-check-name">{group.name}</span>
 												{#if group.isSystem}
-													<span class="system-badge"
-														>{m.groups_badge_system()}</span
-													>
+													<span class="system-badge">
+														{m.groups_badge_system()}
+													</span>
 												{/if}
 												{#if isUpdating}
 													<span
@@ -396,9 +397,9 @@
 						<option value="member">{m.settings_members_role_member()}</option>
 						<option value="viewer">{m.settings_members_role_viewer()}</option>
 					</select>
-					<button type="submit" class="btn-primary" disabled={!data.smtpConfigured}
-						>{m.settings_members_invite_send()}</button
-					>
+					<button type="submit" class="btn-primary" disabled={!data.smtpConfigured}>
+						{m.settings_members_invite_send()}
+					</button>
 				</div>
 				{#if form?.inviteError}
 					<p class="form-msg form-msg--error" role="alert">{form.inviteError}</p>
@@ -436,17 +437,17 @@
 								</div>
 								<div class="pending-meta">
 									{#if invite.invitedByName}
-										<span
-											>{m.settings_members_pending_by({
+										<span>
+											{m.settings_members_pending_by({
 												name: invite.invitedByName,
-											})}</span
-										>
+											})}
+										</span>
 									{/if}
-									<span
-										>{m.settings_members_pending_expires({
+									<span>
+										{m.settings_members_pending_expires({
 											date: formatDate(invite.expiresAt),
-										})}</span
-									>
+										})}
+									</span>
 								</div>
 								<div class="pending-actions">
 									<form method="POST" action="?/resendInvite" use:enhance>

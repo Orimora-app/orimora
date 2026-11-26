@@ -109,9 +109,9 @@
 						dropdownOpen = false;
 					}}
 				>
-					<span class="dropdown-check" aria-hidden="true"
-						>{sortMode === 'name' ? '✓' : ''}</span
-					>
+					<span class="dropdown-check" aria-hidden="true">
+						{sortMode === 'name' ? '✓' : ''}
+					</span>
 					{m.sidebar_tags_sort_name_asc()}
 				</button>
 				<button
@@ -123,9 +123,9 @@
 						dropdownOpen = false;
 					}}
 				>
-					<span class="dropdown-check" aria-hidden="true"
-						>{sortMode === 'docs' ? '✓' : ''}</span
-					>
+					<span class="dropdown-check" aria-hidden="true">
+						{sortMode === 'docs' ? '✓' : ''}
+					</span>
 					{m.sidebar_tags_sort_docs_desc()}
 				</button>
 				<div class="dropdown-divider" role="separator"></div>

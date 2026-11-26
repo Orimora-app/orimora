@@ -79,9 +79,9 @@
 	aria-label={m.math_edit_label()}
 >
 	<div class="math-popover__header">
-		<span class="math-popover__label"
-			>{type === 'block' ? m.math_block_label() : m.math_inline_label()}</span
-		>
+		<span class="math-popover__label">
+			{type === 'block' ? m.math_block_label() : m.math_inline_label()}
+		</span>
 		<button
 			type="button"
 			class="math-popover__close"
@@ -112,15 +112,15 @@
 		autocapitalize="off"
 		placeholder={m.math_placeholder()}
 		onkeydown={onKeydown}
-		onblur={onBlur}
-	></textarea>
+		onblur={onBlur}></textarea>
 	<div class="math-popover__preview" aria-live="polite">
 		<span class="math-popover__preview-label">{m.math_preview_label()}</span>
 		{#if preview === null}
 			<span class="math-popover__hint">{m.math_empty_hint()}</span>
 		{:else if 'error' in preview}
-			<span class="math-popover__hint math-popover__hint--error">{m.math_invalid_hint()}</span
-			>
+			<span class="math-popover__hint math-popover__hint--error">
+				{m.math_invalid_hint()}
+			</span>
 		{:else if cssReady}
 			<div class="math-popover__rendered" class:block={type === 'block'}>
 				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -130,9 +130,9 @@
 	</div>
 	<div class="math-popover__footer">
 		<span class="math-popover__hint">{m.math_keyboard_hint()}</span>
-		<button type="button" class="math-popover__save" onclick={() => onsave(draft.trim())}
-			>{m.save()}</button
-		>
+		<button type="button" class="math-popover__save" onclick={() => onsave(draft.trim())}>
+			{m.save()}
+		</button>
 	</div>
 </div>
 

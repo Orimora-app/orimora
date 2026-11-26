@@ -85,9 +85,9 @@
 						</label>
 						{#if newToken?.transferId === t.id}
 							<div class="new-token">
-								<span class="new-token__label"
-									>{m.settings_developers_transfer_new_token_title()}</span
-								>
+								<span class="new-token__label">
+									{m.settings_developers_transfer_new_token_title()}
+								</span>
 								<code>{newToken.token}</code>
 								<button class="btn-sm" type="button" onclick={copyToken}>⧉</button>
 							</div>

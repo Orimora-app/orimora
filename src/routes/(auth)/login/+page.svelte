@@ -133,9 +133,9 @@
 		{#if data.oauthGoogle || data.oauthOidc}
 			<div class="oauth-actions">
 				{#if data.oauthGoogle}
-					<a class="btn-oauth" href={oauthHref('/auth/google')}
-						>{m.login_continue_google()}</a
-					>
+					<a class="btn-oauth" href={oauthHref('/auth/google')}>
+						{m.login_continue_google()}
+					</a>
 				{/if}
 				{#if data.oauthOidc}
 					<a class="btn-oauth btn-oauth-secondary" href={oauthHref('/auth/oidc')}>
