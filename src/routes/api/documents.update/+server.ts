@@ -4,28 +4,15 @@ import {
 	parseBody,
 	ok,
 	fail,
-	buildGamificationMeta,
 	toServiceActor,
 	mapAppError,
 } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { UpdateDocumentSchema } from '#lib/server/schemas/documents.ts';
-import {
-	saveDocumentContent,
-	renameDocument,
-	updateDocument,
-} from '#lib/server/services/documents.ts';
+import { renameDocument, updateDocument } from '#lib/server/services/documents.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
-import { notify, dispatchDocumentUpdatedNotifications } from '#lib/server/services/notify.ts';
-import { listDocumentReaderIds } from '#lib/server/services/access-control.ts';
-import { awardPoints } from '#lib/server/gamification/gamification-engine.ts';
-import {
-	GAMIFICATION_ACTIONS,
-	resolveDocumentUpdateAction,
-	type GamificationAction,
-} from '#lib/server/gamification/actions.ts';
+import { dispatchDocumentUpdatedNotifications } from '#lib/server/services/notify.ts';
 import { emitDocumentContentUpdated } from '#lib/server/services/document-events.ts';
-import { resolveNewMentions } from '#lib/server/services/mentions.ts';
 
 export const POST: RequestHandler = async (event) => {
 	// Document content/title/fullWidth mutations need the same write capability
@@ -49,50 +36,12 @@ export const POST: RequestHandler = async (event) => {
 		return fail(parsed.error.issues[0]?.message ?? 'Validation error');
 	}
 
-	const { id, title, emoji, content, text, fullWidth } = parsed.data;
+	// The body is not written here (design v3): it reaches the server only over
+	// the collaboration connection, and the store hook commits it together with
+	// its side effects (`collaboration/collab-store.ts`).
+	const { id, title, emoji, fullWidth } = parsed.data;
 	const db = event.locals.db;
-	let meta;
-	let notifyContentOrTitle = false;
-	let mentionDiff: Awaited<ReturnType<typeof resolveNewMentions>> = [];
-
-	if (content !== undefined) {
-		const before = await findDocument(db, id, user.teamId);
-		const prevContent = before?.content ?? null;
-
-		let updated;
-		try {
-			updated = await saveDocumentContent(db, toServiceActor(event), id, content, text ?? '');
-		} catch (err) {
-			const mapped = mapAppError(err, event);
-			if (mapped) return fail(mapped.message, mapped.status);
-			throw err;
-		}
-		if (!updated) return fail('Document not found', 404);
-		// One edit awards exactly one action (no point stacking) — resolved from the
-		// pre-edit row (`before`: createdById + updatedAt). Falls back to a plain
-		// update if the pre-edit row could not be loaded.
-		const updateAction: GamificationAction = before
-			? resolveDocumentUpdateAction({
-					actorId: user.id,
-					ownerId: before.createdById,
-					lastUpdatedAt: before.updatedAt,
-				})
-			: GAMIFICATION_ACTIONS.DOCUMENT_UPDATED;
-		const award = await awardPoints(db, user.id, user.teamId, updateAction, id, 'document');
-		meta = buildGamificationMeta(award);
-		// A3-H-20: backlink maintenance now lives inside saveDocumentContent — no
-		// per-route call needed (and it is now atomic with the content write).
-		emitDocumentContentUpdated(db, user.teamId, user.id, id);
-
-		// N-3: skip the reader fan-out + mention diff for a no-op save (autosave
-		// re-sends identical content on focus churn). The server-side cooldown is
-		// the hard guard; this trims the obvious no-ops at the source.
-		if (updated.contentChanged) {
-			notifyContentOrTitle = true;
-			// Diff mentions: only newly-added user mentions trigger a ping.
-			mentionDiff = await resolveNewMentions(db, user.teamId, user.id, prevContent, content);
-		}
-	}
+	let notifyTitle = false;
 
 	if (title !== undefined) {
 		try {
@@ -104,7 +53,7 @@ export const POST: RequestHandler = async (event) => {
 			throw err;
 		}
 		emitDocumentContentUpdated(db, user.teamId, user.id, id);
-		notifyContentOrTitle = true;
+		notifyTitle = true;
 	}
 
 	if (fullWidth !== undefined) {
@@ -129,45 +78,16 @@ export const POST: RequestHandler = async (event) => {
 		}
 	}
 
-	if (notifyContentOrTitle) {
+	if (notifyTitle) {
 		const doc = await findDocument(db, id, user.teamId);
-		const docTitle = doc?.title ?? 'Untitled';
-		const actorLabel = user.name?.trim() || user.email;
 		dispatchDocumentUpdatedNotifications(db, {
 			teamId: user.teamId,
 			actorId: user.id,
-			actorLabel,
+			actorLabel: user.name?.trim() || user.email,
 			documentId: id,
-			documentTitle: docTitle,
+			documentTitle: doc?.title ?? 'Untitled',
 		});
-
-		// A3-M-19: only ping mentioned users who can read the document — a mention
-		// must not leak a restricted-collection doc's title to someone excluded
-		// from the collection. (Reader scoping mirrors the team fan-out above.)
-		const mentionReaderIds = doc
-			? new Set(await listDocumentReaderIds(db, user.teamId, doc))
-			: new Set<string>();
-
-		// Direct ping for each newly mentioned user (separate from the team fan-out,
-		// so that the mentioned person on their own team also sees the notification
-		// as a "mention" in the bell feed – not only as "document_updated").
-		for (const target of mentionDiff) {
-			if (!mentionReaderIds.has(target.userId)) continue;
-			void notify(db, {
-				userId: target.userId,
-				teamId: user.teamId,
-				template: {
-					type: 'mention',
-					actorLabel,
-					documentTitle: docTitle,
-				},
-				entityId: id,
-				entityType: 'document',
-				actorId: user.id,
-				url: `/doc/${id}`,
-			});
-		}
 	}
 
-	return ok({ id }, 200, meta);
+	return ok({ id }, 200);
 };

@@ -89,6 +89,8 @@ export interface BodyCommitResult {
 	revision: number | null;
 	/** Users mentioned now who were not mentioned before this commit. */
 	newMentionUserIds: string[];
+	/** When the document last changed before this commit; set only when `changed`. */
+	previousUpdatedAt: Date | null;
 }
 
 const nothing = (status: BodyCommitStatus): BodyCommitResult => ({
@@ -96,6 +98,7 @@ const nothing = (status: BodyCommitStatus): BodyCommitResult => ({
 	changed: false,
 	revision: null,
 	newMentionUserIds: [],
+	previousUpdatedAt: null,
 });
 
 /**
@@ -122,7 +125,11 @@ async function commitInTransaction(tx: DbOrTx, input: BodyCommitInput): Promise<
 	await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
 
 	const [current] = await tx
-		.select({ content: documents.content, deletedAt: documents.deletedAt })
+		.select({
+			content: documents.content,
+			deletedAt: documents.deletedAt,
+			updatedAt: documents.updatedAt,
+		})
 		.from(documents)
 		.where(and(eq(documents.id, documentId), eq(documents.teamId, teamId)))
 		.for('no key update');
@@ -149,6 +156,7 @@ async function commitInTransaction(tx: DbOrTx, input: BodyCommitInput): Promise<
 		changed: true,
 		revision: updated?.revision ?? null,
 		newMentionUserIds,
+		previousUpdatedAt: current.updatedAt,
 	};
 }
 

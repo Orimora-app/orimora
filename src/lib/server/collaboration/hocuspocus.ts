@@ -21,6 +21,7 @@ import { isMfaGateBlocking } from '../services/mfa-enforcement';
 import { registerCollabConnection, unregisterCollabConnection } from './connection-registry';
 import { isAllowedOrigin } from '../utils/origin';
 import { storeCollabDocument } from './collab-store';
+import { collabAuthorHooks } from './collab-authors';
 
 const SESSION_COOKIE_NAME = 'session';
 
@@ -320,6 +321,10 @@ export function getCollaborationServer(): Server {
 			const userId = (data.context as { user?: { id?: string } } | undefined)?.user?.id;
 			if (userId) registerCollabConnection(userId, data.socketId, data.connection);
 		},
+
+		// Who edited since the last store (design v3, §4.4); the store credits them.
+		onChange: collabAuthorHooks.onChange,
+		afterUnloadDocument: collabAuthorHooks.afterUnloadDocument,
 
 		async onDisconnect(data) {
 			const userId = (data.context as { user?: { id?: string } } | undefined)?.user?.id;

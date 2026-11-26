@@ -89,8 +89,6 @@ export const UpdateDocumentSchema = z.object({
 	title: z.string().max(255).optional(),
 	/** Single emoji/glyph shown in the title and doctree. `null` clears it. */
 	emoji: z.string().max(32).nullable().optional(),
-	content: documentContentSchema.optional(),
-	text: documentTextSchema.optional(),
 	fullWidth: z.boolean().optional(),
 });
 
