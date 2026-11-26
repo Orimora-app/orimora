@@ -36,7 +36,7 @@ import { ValidationError } from '#lib/server/errors.ts';
 import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
-import { commitBody, snapshotYDoc, type BodyCommitResult } from './body-commit';
+import { commitBody, snapshotYDoc, type BodyCommitResult, type BodySnapshot } from './body-commit';
 import { publishBodyChanged } from './body-effects';
 import { announceStored, storeCollabDocument } from './collab-store';
 import { hasPendingAuthors } from './collab-authors';
@@ -277,7 +277,7 @@ async function applyAndCommit(
 		schema: Schema;
 		origin: DocumentUpdateOrigin;
 	}
-): Promise<{ projected: ProjectedBody; result: BodyCommitResult; state: Buffer } | null> {
+): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
 	// A Hocuspocus "local" origin: broadcast to editors and stored like any
 	// change, attributed to nobody (no user context).
 	const portOrigin = { source: 'local', context: {} };
@@ -294,7 +294,7 @@ async function applyAndCommit(
 			undo.undo();
 			return null;
 		}
-		announceStored(live, committed.state);
+		announceStored(live, committed.snapshot);
 		return committed;
 	} catch (err) {
 		undo.undo();
@@ -319,7 +319,7 @@ async function commitPortWrite(
 	doc: YDoc,
 	modules: { Y: typeof import('yjs'); ypm: typeof YProsemirror },
 	origin: DocumentUpdateOrigin
-): Promise<{ projected: ProjectedBody; result: BodyCommitResult; state: Buffer } | null> {
+): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
 	const { Y } = modules;
 	const loggedSV = await getLoggedStateVector(db, documentId, actor.teamId);
 	const snapshot = snapshotYDoc(doc, modules);
@@ -346,7 +346,7 @@ async function commitPortWrite(
 			throw new ValidationError('Document body could not be stored');
 		}
 		if (result.changed) await recordPortHistory(tx, actor, documentId, historyDelta, origin);
-		return { projected: snapshot.projected, result, state: snapshot.state };
+		return { projected: snapshot.projected, result, snapshot };
 	});
 }
 

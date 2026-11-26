@@ -345,9 +345,12 @@ describe('storeCollabDocument (Integration)', () => {
 			.select()
 			.from(yjsDocuments)
 			.where(eq(yjsDocuments.documentId, created.id));
-		expect(message?.stateVector).toBe(
-			Buffer.from(Y.encodeStateVectorFromUpdate(row!.state)).toString('base64')
-		);
+		// A snapshot, with the deletions: a state vector alone misses changes that only delete.
+		const announced = Y.decodeSnapshot(Buffer.from(message!.snapshot, 'base64'));
+		const stored = new Y.Doc();
+		Y.applyUpdate(stored, row!.state);
+		expect(Y.equalSnapshots(announced, Y.snapshot(stored))).toBe(true);
+		stored.destroy();
 	});
 
 	it('should announce nothing when the state could not be stored', async () => {

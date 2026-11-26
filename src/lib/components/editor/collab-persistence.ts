@@ -1,12 +1,16 @@
 /**
  * What of this editor's document the server has stored in its database
- * (design v3; review 2, finding 3).
+ * (design v3; review 2, finding 3; review 3, finding A).
  *
  * The provider's "unsynced changes" only say the server has *received* an
  * update. It stores a few seconds later, and longer when a store has to be
- * retried. The server announces each successful store as a Yjs state vector;
- * a change is safe once that vector covers it. The save indicator, the local
- * buffer and the logout check all ask this tracker, not the provider.
+ * retried. The server announces each successful store as a Yjs snapshot
+ * (state vector and delete set); a local change is safe once that snapshot
+ * contains it. A state vector alone is not enough: a change that only deletes
+ * creates no new structs and would count as stored at once.
+ *
+ * The save indicator, the local buffer and the logout check all ask this
+ * tracker, not the provider.
  */
 import * as Y from 'yjs';
 
@@ -17,65 +21,49 @@ export interface PersistenceProvider {
 	off(event: 'unsyncedChanges', fn: () => void): void;
 }
 
-export type StateVector = Map<number, number>;
-
-/** Decodes the server's base64 state vector. */
-export function decodeStoredVector(base64: string): StateVector {
+/** Decodes the server's base64 snapshot. */
+export function decodeStoredSnapshot(base64: string): Y.Snapshot {
 	const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-	return Y.decodeStateVector(bytes);
+	return Y.decodeSnapshot(bytes);
 }
 
 /**
- * How far `update` reaches, per client: the end clock of its structs. Not
- * `Y.encodeStateVectorFromUpdate`, which is empty for an update that does not
- * start at clock 0, i.e. for every change but a client's first.
+ * Local updates kept unmerged up to this count; beyond it they are merged into
+ * one, so a long offline session does not keep every keystroke separately.
  */
-export function reachOf(update: Uint8Array): StateVector {
-	const reach: StateVector = new Map();
-	for (const struct of Y.decodeUpdate(update).structs) {
-		const end = struct.id.clock + struct.length;
-		if ((reach.get(struct.id.client) ?? 0) < end) reach.set(struct.id.client, end);
-	}
-	return reach;
-}
-
-/** Every client clock in `vector` is reached by `stored`. */
-export function covers(stored: StateVector, vector: StateVector): boolean {
-	for (const [client, clock] of vector) if ((stored.get(client) ?? 0) < clock) return false;
-	return true;
-}
+const MERGE_AT = 64;
 
 export class PersistenceTracker {
 	#ydoc: Y.Doc;
 	#provider: PersistenceProvider;
-	#stored: StateVector = new Map();
+	#stored: Y.Snapshot | null = null;
+	/** Local updates the announced snapshots do not contain yet. */
+	#unstored: Uint8Array[] = [];
 	#listeners = new Set<() => void>();
 
 	constructor(ydoc: Y.Doc, provider: PersistenceProvider) {
 		this.#ydoc = ydoc;
 		this.#provider = provider;
 		provider.on('unsyncedChanges', this.#emit);
-		ydoc.on('update', this.#emit);
+		ydoc.on('update', this.#onUpdate);
 	}
 
-	/** Records a store the server announced; vectors only grow. */
-	markStored(vector: StateVector): void {
-		for (const [client, clock] of vector) {
-			if ((this.#stored.get(client) ?? 0) < clock) this.#stored.set(client, clock);
-		}
+	/** Records a store the server announced; what is stored only grows. */
+	markStored(snapshot: Y.Snapshot): void {
+		this.#stored = this.#stored ? union(this.#stored, snapshot) : snapshot;
+		const stored = this.#stored;
+		this.#unstored = this.#unstored.filter((u) => !Y.snapshotContainsUpdate(stored, u));
 		this.#emit();
 	}
 
-	/** Whether everything in `vector` is in the server's database. */
-	isStored(vector: StateVector): boolean {
-		return covers(this.#stored, vector);
+	/** Whether a change made in this editor is not in the database yet. */
+	get hasUnstoredChanges(): boolean {
+		return this.#unstored.length > 0;
 	}
 
 	/** True while this editor's own changes are not all in the database. */
 	get saving(): boolean {
-		if (this.#provider.hasUnsyncedChanges) return true;
-		const own = Y.decodeStateVector(Y.encodeStateVector(this.#ydoc)).get(this.#ydoc.clientID);
-		return own !== undefined && !this.isStored(new Map([[this.#ydoc.clientID, own]]));
+		return this.#provider.hasUnsyncedChanges || this.hasUnstoredChanges;
 	}
 
 	on(fn: () => void): void {
@@ -88,11 +76,28 @@ export class PersistenceTracker {
 
 	destroy(): void {
 		this.#provider.off('unsyncedChanges', this.#emit);
-		this.#ydoc.off('update', this.#emit);
+		this.#ydoc.off('update', this.#onUpdate);
 		this.#listeners.clear();
 	}
+
+	#onUpdate = (update: Uint8Array, origin: unknown): void => {
+		// Updates from the server are on the server; everything else is local
+		// (typing, undo, updates a local buffer adopted).
+		if (origin !== this.#provider) {
+			this.#unstored.push(update);
+			if (this.#unstored.length > MERGE_AT) this.#unstored = [Y.mergeUpdates(this.#unstored)];
+		}
+		this.#emit();
+	};
 
 	#emit = (): void => {
 		for (const fn of this.#listeners) fn();
 	};
+}
+
+/** Both snapshots together: the larger clock per client, all deletions. */
+function union(a: Y.Snapshot, b: Y.Snapshot): Y.Snapshot {
+	const sv = new Map(a.sv);
+	for (const [client, clock] of b.sv) if ((sv.get(client) ?? 0) < clock) sv.set(client, clock);
+	return Y.createSnapshot(Y.mergeDeleteSets([a.ds, b.ds]), sv);
 }

@@ -7,7 +7,7 @@ import {
 } from '#lib/shared/collab-messages.ts';
 import {
 	PersistenceTracker,
-	decodeStoredVector,
+	decodeStoredSnapshot,
 	type PersistenceProvider,
 } from './collab-persistence';
 import { logger } from '#lib/logger.ts';
@@ -298,12 +298,20 @@ export async function createCollaborationConnection(
 		const announced = parseCollabGenerationMessage(payload);
 		if (announced) {
 			resolveGeneration(announced.generation);
-			if (announced.stateVector)
-				persistence.markStored(decodeStoredVector(announced.stateVector));
+			markStored(announced.snapshot);
 		}
 		const stored = parseCollabStoredMessage(payload);
-		if (stored) persistence.markStored(decodeStoredVector(stored.stateVector));
+		if (stored) markStored(stored.snapshot);
 	});
+
+	function markStored(base64: string): void {
+		try {
+			persistence.markStored(decodeStoredSnapshot(base64));
+		} catch (err) {
+			// Unreadable: nothing counts as stored, the local copy stays.
+			logger.warn('Could not read a store confirmation', { error: err });
+		}
+	}
 
 	provider.awareness?.setLocalStateField('user', {
 		name: user.name,
