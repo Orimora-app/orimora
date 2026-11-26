@@ -519,6 +519,8 @@ export async function dispatchCommentNotifications(
 export interface DocumentNotificationsInput {
 	teamId: string;
 	actorId: string;
+	/** Further users not to notify, e.g. everyone who edited in the same save window. */
+	excludeUserIds?: readonly string[];
 	actorLabel: string;
 	documentId: string;
 	documentTitle: string;
@@ -598,7 +600,9 @@ async function dispatchDocumentReaderFanout(
 			.limit(1);
 		if (!doc) return;
 
-		const recipients = await listDocumentReaderIds(db, input.teamId, doc, input.actorId);
+		const excluded = new Set(input.excludeUserIds);
+		const readers = await listDocumentReaderIds(db, input.teamId, doc, input.actorId);
+		const recipients = readers.filter((id) => !excluded.has(id));
 		if (recipients.length === 0) return;
 
 		await notifyMany(db, recipients, {
@@ -622,9 +626,7 @@ async function dispatchDocumentReaderFanout(
 	}
 }
 
-/**
- * Notifies teammates (who can read the document) that it was updated.
- */
+/** Notifies teammates (who can read the document) that it was updated. */
 export function dispatchDocumentUpdatedNotifications(
 	db: Db,
 	input: DocumentNotificationsInput
@@ -678,9 +680,7 @@ export async function dispatchDocumentUpdatedForActor(
 	}
 }
 
-/**
- * Notifies teammates (who can read the document) that it was published.
- */
+/** Notifies teammates (who can read the document) that it was published. */
 export function dispatchDocumentPublishedNotifications(
 	db: Db,
 	input: DocumentNotificationsInput
@@ -696,9 +696,7 @@ export interface CollectionNotificationsInput {
 	collectionName: string;
 }
 
-/**
- * Notifies teammates that a collection was updated (name, icon, settings).
- */
+/** Notifies teammates that a collection was updated (name, icon, settings). */
 export function dispatchCollectionUpdatedNotifications(
 	db: Db,
 	input: CollectionNotificationsInput

@@ -1,12 +1,21 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { prosemirrorJSONToYDoc } from 'y-prosemirror';
 import type { Doc as YDoc } from 'yjs';
 import { getEditorSchema } from '#lib/editor-schema.ts';
-import { documents, yjsDocuments } from '#lib/server/db/schema/index.ts';
+import {
+	documents,
+	notifications,
+	pointEvents,
+	users,
+	yjsDocuments,
+} from '#lib/server/db/schema/index.ts';
+import { seedBadges } from '#lib/server/gamification/gamification-config.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
+import { COLLAB_AWARD_MESSAGE } from '#lib/shared/collab-messages.ts';
 import { storeCollabDocument } from './collab-store';
+import { collabAuthorHooks, forgetAuthors } from './collab-authors';
 
 const simpleDoc = (text: string) => ({
 	type: 'doc',
@@ -17,11 +26,19 @@ describe('storeCollabDocument (Integration)', () => {
 	const { getDb } = useTestTransaction();
 	let teamId: string;
 	let userId: string;
+	let coUserId: string;
 
 	beforeAll(async () => {
 		const seeded = await seedTestTeam('collab-store-' + Date.now(), getDb());
 		teamId = seeded.team.id;
 		userId = seeded.user.id;
+		const db = getDb();
+		await seedBadges(db);
+		const [second] = await db
+			.insert(users)
+			.values({ email: `co-${Date.now()}@example.com`, name: 'Co', teamId })
+			.returning();
+		coUserId = second!.id;
 	}, 30_000);
 
 	const ydocFrom = (json: Record<string, unknown>): YDoc =>
@@ -34,17 +51,52 @@ describe('storeCollabDocument (Integration)', () => {
 		return { doc: d, yjs: y ?? null };
 	}
 
-	async function store(id: string, json: Record<string, unknown>, storingUser: string | null) {
-		const document = ydocFrom(json);
-		try {
-			return await storeCollabDocument(getDb(), {
+	type FakeConnection = { context: unknown; sent: string[]; sendStateless(p: string): void };
+	const connectionOf = (id: string | null): FakeConnection => {
+		const conn: FakeConnection = {
+			context: id ? { user: { id } } : {},
+			sent: [],
+			sendStateless: (p) => conn.sent.push(p),
+		};
+		return conn;
+	};
+
+	/** Notes `authors` as editors of this window (what onChange does), then stores. */
+	async function store(
+		id: string,
+		json: Record<string, unknown>,
+		authors: string[],
+		connections: FakeConnection[] = []
+	) {
+		forgetAuthors(id);
+		for (const author of authors) {
+			await collabAuthorHooks.onChange({
 				documentName: id,
-				document,
-				lastContext: storingUser ? { user: { id: storingUser } } : undefined,
+				context: { user: { id: author } },
 			});
+		}
+		const document = Object.assign(ydocFrom(json), { getConnections: () => connections });
+		try {
+			return await storeCollabDocument(getDb(), { documentName: id, document });
 		} finally {
 			document.destroy();
 		}
+	}
+
+	/** A fresh teammate: points have a per-user cooldown, so each award test needs its own. */
+	async function newTeammate(): Promise<string> {
+		const [created] = await getDb()
+			.insert(users)
+			.values({ email: `mate-${crypto.randomUUID()}@example.com`, name: 'Mate', teamId })
+			.returning();
+		return created!.id;
+	}
+
+	async function pointsOf(user: string, documentId: string) {
+		return getDb()
+			.select({ id: pointEvents.id })
+			.from(pointEvents)
+			.where(and(eq(pointEvents.userId, user), eq(pointEvents.entityId, documentId)));
 	}
 
 	it('should store state, projection and a revision for a change, credited to the storing user', async () => {
@@ -65,7 +117,7 @@ describe('storeCollabDocument (Integration)', () => {
 					{ type: 'image', attrs: { src } },
 				],
 			},
-			userId
+			[userId]
 		);
 
 		expect(result).toMatchObject({ status: 'committed', changed: true });
@@ -86,7 +138,7 @@ describe('storeCollabDocument (Integration)', () => {
 			content: simpleDoc('same'),
 		});
 
-		const result = await store(created.id, simpleDoc('same'), userId);
+		const result = await store(created.id, simpleDoc('same'), [userId]);
 
 		expect(result).toMatchObject({ status: 'committed', changed: false });
 		const after = await row(created.id);
@@ -108,7 +160,7 @@ describe('storeCollabDocument (Integration)', () => {
 			.set({ deletedAt: new Date() })
 			.where(eq(documents.id, created.id));
 
-		const result = await store(created.id, simpleDoc('should not land'), userId);
+		const result = await store(created.id, simpleDoc('should not land'), [userId]);
 
 		expect(result).toBeNull();
 		const after = await row(created.id);
@@ -117,6 +169,86 @@ describe('storeCollabDocument (Integration)', () => {
 	});
 
 	it('should skip a document that does not exist', async () => {
-		expect(await store(crypto.randomUUID(), simpleDoc('x'), userId)).toBeNull();
+		expect(await store(crypto.randomUUID(), simpleDoc('x'), [userId])).toBeNull();
+	});
+
+	it('should credit everyone who edited, tell only them, and leave a passive tab out', async () => {
+		const first = await newTeammate();
+		const last = await newTeammate();
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Two authors',
+			content: simpleDoc('start'),
+		});
+		const firstTab = connectionOf(first);
+		const lastTab = connectionOf(last);
+		const passive = connectionOf(await newTeammate());
+
+		await store(
+			created.id,
+			simpleDoc('edited by two'),
+			[first, last],
+			[firstTab, lastTab, passive]
+		);
+
+		expect((await row(created.id)).doc.lastModifiedById).toBe(last);
+		expect(await pointsOf(first, created.id)).not.toHaveLength(0);
+		expect(await pointsOf(last, created.id)).not.toHaveLength(0);
+		expect(firstTab.sent.map((m) => JSON.parse(m).type)).toEqual([COLLAB_AWARD_MESSAGE]);
+		expect(lastTab.sent).toHaveLength(1);
+		expect(passive.sent).toHaveLength(0);
+	});
+
+	it('should award nothing and tell nobody when nobody edited', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'No author',
+			content: simpleDoc('start'),
+		});
+		const watcher = connectionOf(userId);
+
+		await store(created.id, simpleDoc('changed without a user'), [], [watcher]);
+
+		expect(await pointsOf(userId, created.id)).toHaveLength(0);
+		expect(watcher.sent).toHaveLength(0);
+	});
+
+	it('should ping a newly mentioned teammate once, not on the next store', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Mention target',
+			content: simpleDoc('start'),
+		});
+		const withMention = {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [{ type: 'mention', attrs: { id: `user:${coUserId}`, label: 'Co' } }],
+				},
+			],
+		};
+		const mentionsOf = async () =>
+			getDb()
+				.select({ id: notifications.id })
+				.from(notifications)
+				.where(
+					and(
+						eq(notifications.userId, coUserId),
+						eq(notifications.entityId, created.id),
+						eq(notifications.type, 'document_mentioned')
+					)
+				);
+
+		await store(created.id, withMention, [userId]);
+		await expect.poll(mentionsOf, { timeout: 4000, interval: 25 }).toHaveLength(1);
+
+		await store(created.id, withMention, [userId]);
+		// The fan-out is fire-and-forget; give a second ping the same chance to land.
+		await new Promise((r) => setTimeout(r, 300));
+		expect(await mentionsOf()).toHaveLength(1);
 	});
 });

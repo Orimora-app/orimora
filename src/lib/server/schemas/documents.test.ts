@@ -50,19 +50,17 @@ describe('document content bounds (M-2)', () => {
 			expect(documentContentSchema.safeParse(big).success).toBe(false);
 		});
 
-		it('UpdateDocumentSchema enforces the bounds on its content/text fields', () => {
-			const valid = UpdateDocumentSchema.safeParse({
+		it('UpdateDocumentSchema carries no body: content and text are dropped', () => {
+			// Design v3: the body reaches the server only over the collaboration
+			// connection. An old client that still sends it must not write it.
+			const parsed = UpdateDocumentSchema.safeParse({
 				id: '11111111-1111-4111-8111-111111111111',
 				content: { type: 'doc' },
-				text: 'fine',
-			});
-			expect(valid.success).toBe(true);
-
-			const invalid = UpdateDocumentSchema.safeParse({
-				id: '11111111-1111-4111-8111-111111111111',
 				text: 'z'.repeat(MAX_DOCUMENT_TEXT_LENGTH + 1),
 			});
-			expect(invalid.success).toBe(false);
+			expect(parsed.success).toBe(true);
+			expect(parsed.data).not.toHaveProperty('content');
+			expect(parsed.data).not.toHaveProperty('text');
 		});
 
 		it('UpdateDocumentSchema accepts an emoji and an explicit null to clear it', () => {

@@ -36,7 +36,8 @@ import { ValidationError } from '#lib/server/errors.ts';
 import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
-import { commitBody, snapshotYDoc } from './body-commit';
+import { commitBody, snapshotYDoc, type BodyCommitResult } from './body-commit';
+import { publishBodyChanged } from './body-effects';
 import { config } from '#lib/server/config.ts';
 
 /** ProseMirror document JSON (`{ type: 'doc', content: [...] }`). */
@@ -200,7 +201,7 @@ export async function applyBodyCommand(
 		// the store hook. Taken before the mutation, not after: otherwise a store
 		// due in between would commit the port's change as an editor edit, credit
 		// it to the last editor and log it as an editor delta.
-		const projected = await live.saveMutex.runExclusive(async () => {
+		const committed = await live.saveMutex.runExclusive(async () => {
 			let applied = false;
 			await conn.transact((doc) => {
 				applyContentToYDoc(doc, ypm, schema, mutate);
@@ -209,6 +210,9 @@ export async function applyBodyCommand(
 			if (!applied) throw new ValidationError('Body command produced no result');
 			return commitPortWrite(db, actor, documentId, live, { Y, ypm }, opts?.origin ?? 'rest');
 		});
+
+		if (!committed) return null;
+		await publishPortChange(db, actor, documentId, committed.result);
 
 		// Bound the replay window: snapshot once enough deltas have accrued.
 		// Best-effort — the write is already committed above.
@@ -220,9 +224,32 @@ export async function applyBodyCommand(
 				error: err,
 			});
 		}
-		return projected;
+		return committed.projected;
 	} finally {
 		await conn.disconnect();
+	}
+}
+
+/**
+ * Side effects of a port change: mention pings (decision E3). The surfaces
+ * (MCP, REST v1) fire the webhook and the reader fan-out themselves.
+ */
+async function publishPortChange(
+	db: DbOrTx,
+	actor: ServiceActor,
+	documentId: string,
+	result: BodyCommitResult
+): Promise<void> {
+	try {
+		await publishBodyChanged(db, {
+			documentId,
+			teamId: actor.teamId,
+			result,
+			authorUserIds: [actor.userId],
+			origin: 'port',
+		});
+	} catch (err) {
+		logger.error('Side effects of a body command failed', { documentId, error: err });
 	}
 }
 
@@ -241,7 +268,7 @@ async function commitPortWrite(
 	doc: YDoc,
 	modules: { Y: typeof import('yjs'); ypm: typeof YProsemirror },
 	origin: DocumentUpdateOrigin
-): Promise<ProjectedBody | null> {
+): Promise<{ projected: ProjectedBody; result: BodyCommitResult } | null> {
 	const { Y } = modules;
 	const loggedSV = await getLoggedStateVector(db, documentId, actor.teamId);
 	const snapshot = snapshotYDoc(doc, modules);
@@ -268,7 +295,7 @@ async function commitPortWrite(
 			throw new ValidationError('Document body could not be stored');
 		}
 		if (result.changed) await recordPortHistory(tx, actor, documentId, historyDelta, origin);
-		return snapshot.projected;
+		return { projected: snapshot.projected, result };
 	});
 }
 

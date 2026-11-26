@@ -1,5 +1,7 @@
 import type { Plugin } from '@tiptap/pm/state';
 import { registerYjsHistoryHandlers } from './yjs-history-registry';
+import { parseCollabAwardMessage } from '#lib/shared/collab-messages.ts';
+import { showGamificationToasts } from '#lib/utils/api.ts';
 
 export interface CollaborationUser {
 	name: string;
@@ -238,6 +240,15 @@ export async function createCollaborationConnection(
 	// The caller may destroy the editor before ever awaiting — never surface an
 	// unhandled rejection for the terminal-denial case.
 	whenSynced.catch(() => {});
+
+	// The server credits edits when it stores them, not in an HTTP response, and
+	// tells the author's editor what they earned over this connection.
+	provider.on('stateless', (data?: unknown) => {
+		const award = parseCollabAwardMessage(
+			(data as { payload?: string } | undefined)?.payload ?? ''
+		);
+		if (award) showGamificationToasts({ ok: true, meta: award.meta }, { quiet: true });
+	});
 
 	provider.awareness?.setLocalStateField('user', {
 		name: user.name,

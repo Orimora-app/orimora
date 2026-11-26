@@ -14,6 +14,7 @@ import { Database } from '@hocuspocus/extension-database';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import { loadCollabInitialState } from '#lib/server/collaboration/collab-load.ts';
 import { storeCollabDocument } from '#lib/server/collaboration/collab-store.ts';
+import { collabAuthorHooks } from '#lib/server/collaboration/collab-authors.ts';
 
 /** Builds a no-listen Hocuspocus server whose persistence uses `db`. */
 export function makeTestCollabServer(db: DbOrTx): Server {
@@ -21,6 +22,8 @@ export function makeTestCollabServer(db: DbOrTx): Server {
 		debounce: 0,
 		maxDebounce: 0,
 		quiet: true,
+		onChange: collabAuthorHooks.onChange,
+		afterUnloadDocument: collabAuthorHooks.afterUnloadDocument,
 		extensions: [
 			new Database({
 				fetch: (payload: fetchPayload) => loadCollabInitialState(db, payload.documentName),

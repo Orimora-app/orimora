@@ -16,6 +16,7 @@ import { logAuditEvent } from '#lib/server/services/audit.ts';
 import type { AuditOutcome, AuditSeverity } from '#lib/server/db/schema/index.ts';
 import type { AuditAction } from '#lib/server/services/audit-actions.ts';
 import { logger } from '#lib/server/logger.ts';
+import { buildGamificationMeta, type AwardMeta } from '#lib/server/gamification/award-meta.ts';
 import type { ZodType } from 'zod';
 
 type AuthenticatedUser = SessionUser & { teamId: string };
@@ -329,10 +330,7 @@ export async function parseBody<T = Record<string, unknown>>(event: RequestEvent
 	}
 }
 
-export interface ApiMeta {
-	badgesEarned?: Array<{ id: string; name: string; emoji: string; bonusPoints: number }>;
-	streakDays?: number;
-	pointsAwarded?: number;
+export interface ApiMeta extends AwardMeta {
 	/**
 	 * F-03-021: surfaced exactly once per soft-limit breach window.
 	 * The route the user just hit (`attachments.upload`,
@@ -344,19 +342,7 @@ export interface ApiMeta {
 	storageNotice?: { scope: 'user'; state: 'warn' };
 }
 
-/** Builds API meta from an AwardResult (only included if something interesting happened). */
-export function buildGamificationMeta(award: {
-	pointsAwarded: number;
-	streakDays: number;
-	badgesEarned: Array<{ id: string; name: string; emoji: string; bonusPoints: number }>;
-}): ApiMeta | undefined {
-	if (award.pointsAwarded === 0 && award.badgesEarned.length === 0) return undefined;
-	return {
-		pointsAwarded: award.pointsAwarded,
-		streakDays: award.streakDays,
-		...(award.badgesEarned.length > 0 ? { badgesEarned: award.badgesEarned } : {}),
-	};
-}
+export { buildGamificationMeta };
 
 export const ok = (data: unknown, status = 200, meta?: ApiMeta) =>
 	Response.json(
