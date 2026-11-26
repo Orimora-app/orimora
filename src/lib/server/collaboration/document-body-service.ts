@@ -32,7 +32,7 @@ import {
 } from '#lib/server/services/document-history.ts';
 import { logger } from '#lib/server/logger.ts';
 import type { DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
-import { ValidationError } from '#lib/server/errors.ts';
+import { InfrastructureError, ValidationError } from '#lib/server/errors.ts';
 import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
@@ -202,17 +202,14 @@ export async function applyBodyCommand(
 		// Design v3 §4.4: everything under the document's save mutex, like the
 		// store hook, so the two never write this body at the same time.
 		const committed = await live.saveMutex.runExclusive(async () => {
-			// Editor changes that arrived before this command are committed first,
-			// through the store path, so they are credited to their authors and not
-			// swept into the port's commit under the API actor (review finding 3).
-			if (hasPendingAuthors(documentId)) {
-				await storeCollabDocument(db, { documentName: documentId, document: live });
-			}
+			const loggedSV = await settleEditorChanges(db, actor.teamId, documentId, live);
+			// No await from here to the snapshot: see `settleEditorChanges`.
 			return applyAndCommit(db, actor, documentId, live, mutate, {
 				Y,
 				ypm,
 				schema,
 				origin: opts?.origin ?? 'rest',
+				loggedSV,
 			});
 		});
 
@@ -233,6 +230,41 @@ export async function applyBodyCommand(
 	} finally {
 		await conn.disconnect();
 	}
+}
+
+/** Rounds `settleEditorChanges` waits for the editors to pause before it gives up. */
+const MAX_SETTLE_ROUNDS = 5;
+
+/**
+ * Commits editor changes that arrived before this command through the store
+ * path, credited to their authors, then reads the history log's state vector.
+ * Repeats while editors keep sending during those awaits, so that it returns
+ * with nothing of theirs uncommitted. The caller applies the mutation and takes
+ * the snapshot right after, without an await, so no editor change lands in the
+ * port's commit under the API actor (review 3, finding C).
+ *
+ * Hocuspocus records an update's author (`onChange`) in the microtask after it
+ * applies the update, so the check after each await sees every update applied
+ * before it.
+ */
+async function settleEditorChanges(
+	db: DbOrTx,
+	teamId: string,
+	documentId: string,
+	live: YDoc
+): Promise<Uint8Array | null> {
+	for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
+		if (hasPendingAuthors(documentId)) {
+			await storeCollabDocument(db, { documentName: documentId, document: live });
+		}
+		const loggedSV = await getLoggedStateVector(db, documentId, teamId);
+		if (!hasPendingAuthors(documentId)) return loggedSV;
+	}
+	// Editors never paused, or their changes could not be stored: the port
+	// does not write over them. The caller may retry.
+	throw new InfrastructureError('db', {
+		message: 'Document has editor changes that could not be committed first',
+	});
 }
 
 /**
@@ -276,6 +308,8 @@ async function applyAndCommit(
 		ypm: typeof YProsemirror;
 		schema: Schema;
 		origin: DocumentUpdateOrigin;
+		/** The history log's state vector, read under the mutex (`settleEditorChanges`). */
+		loggedSV: Uint8Array | null;
 	}
 ): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
 	// A Hocuspocus "local" origin: broadcast to editors and stored like any
@@ -287,7 +321,18 @@ async function applyAndCommit(
 	});
 	try {
 		live.transact(() => applyContentToYDoc(live, ctx.ypm, ctx.schema, mutate), portOrigin);
-		const committed = await commitPortWrite(db, actor, documentId, live, ctx, ctx.origin);
+		// Same tick as the mutation: nothing an editor sends can land in between.
+		const snapshot = snapshotYDoc(live, ctx);
+		const historyDelta = Buffer.from(
+			ctx.loggedSV
+				? ctx.Y.encodeStateAsUpdate(live, ctx.loggedSV)
+				: ctx.Y.encodeStateAsUpdate(live)
+		);
+		const committed = await commitPortWrite(db, actor, documentId, {
+			snapshot,
+			historyDelta,
+			origin: ctx.origin,
+		});
 		if (!committed) {
 			// Trashed between the early check and the row lock: nothing was stored,
 			// so the mutation must not stay in the live document either (review 2, #4).
@@ -306,27 +351,18 @@ async function applyAndCommit(
 
 /**
  * Commits the port's change through the single writer and records it in the
- * history log, in one transaction. Caller holds the document's save mutex.
- *
- * The history delta is taken against the log as read here, under the mutex, and
- * in the same tick as the snapshot: read earlier, a store in between could have
+ * history log, in one transaction. Caller holds the document's save mutex and
+ * took `snapshot` and `historyDelta` in the same tick as the mutation, against
+ * the log as read under the mutex: read earlier, a store in between could have
  * logged part of it already and the delta would count it twice.
  */
 async function commitPortWrite(
 	db: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	doc: YDoc,
-	modules: { Y: typeof import('yjs'); ypm: typeof YProsemirror },
-	origin: DocumentUpdateOrigin
+	write: { snapshot: BodySnapshot; historyDelta: Buffer; origin: DocumentUpdateOrigin }
 ): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
-	const { Y } = modules;
-	const loggedSV = await getLoggedStateVector(db, documentId, actor.teamId);
-	const snapshot = snapshotYDoc(doc, modules);
-	const historyDelta = Buffer.from(
-		loggedSV ? Y.encodeStateAsUpdate(doc, loggedSV) : Y.encodeStateAsUpdate(doc)
-	);
-
+	const { snapshot, historyDelta, origin } = write;
 	return db.transaction(async (tx) => {
 		const result = await commitBody(tx, {
 			documentId,
