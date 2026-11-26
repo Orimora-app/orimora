@@ -5,6 +5,7 @@ import { open } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import dgram from 'node:dgram';
 import net from 'node:net';
+import type postgres from 'postgres';
 import type { DbOrTx, DB } from '#lib/server/db/index.ts';
 import { auditEvents, auditExportCursor, type AuditEvent } from '#lib/server/db/schema/index.ts';
 import { config } from '#lib/server/config.ts';
@@ -327,6 +328,31 @@ export async function drainOnce(
 	return { exported, batches };
 }
 
+/** SQLSTATE `admin_shutdown`: what a connection gets back when it ends its own backend. */
+const OWN_BACKEND_TERMINATED = '57P01';
+
+/**
+ * Ends a reserved connection for good, so Postgres drops every session-level
+ * lock it still holds. A reserved connection has no `end()` of its own, and
+ * releasing it would hand the next query a connection that still holds the lock.
+ * So the connection ends its own backend; the pool opens a fresh one on demand.
+ */
+export async function terminateReservedConnection(reserved: postgres.ReservedSql): Promise<void> {
+	try {
+		await reserved`select pg_terminate_backend(pg_backend_pid())`;
+	} catch (err) {
+		// Ending its own backend fails the query that asked for it. Anything else
+		// means the connection may live on with the lock: say so.
+		if ((err as { code?: string }).code !== OWN_BACKEND_TERMINATED) {
+			logger.error('audit-export could not end its locked connection', {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	} finally {
+		reserved.release();
+	}
+}
+
 /**
  * Production entry point: gated on configured sinks, guarded by a Postgres
  * **session** advisory lock so only one instance drains at a time.
@@ -380,9 +406,9 @@ export async function runAuditExport(db: DB): Promise<{ exported: number; batche
 		}
 	} finally {
 		if (lockHeld && unlockFailed) {
-			// Close the connection so Postgres drops its session-level advisory lock
-			// — `release()` would pool it WITH the still-held lock.
-			await reserved.end().catch(() => {});
+			// End the connection so Postgres drops its session-level advisory lock
+			// — `release()` alone would pool it WITH the still-held lock.
+			await terminateReservedConnection(reserved);
 		} else {
 			reserved.release();
 		}

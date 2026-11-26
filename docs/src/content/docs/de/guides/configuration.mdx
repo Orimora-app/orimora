@@ -28,10 +28,10 @@ Orimora wird **vollständig über Umgebungsvariablen** konfiguriert (sowie über
 <details class="env-details">
 <summary>Datenbank und Redis</summary>
 
-| Variable       | Pflicht | Beschreibung                                           |
-| -------------- | ------- | ------------------------------------------------------ |
-| `DATABASE_URL` | **Ja**  | PostgreSQL-16+-Verbindungsstring.                      |
-| `REDIS_URL`    | **Ja**  | Für Sessions, Rate Limiting, Queues und BullMQ-Worker. |
+| Variable       | Pflicht | Beschreibung                                                                                                                   |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL` | **Ja**  | PostgreSQL-16+-Verbindungsstring. Ein `sslmode` in der URL wird beachtet: `sslmode=require` setzt einen Server mit TLS voraus. |
+| `REDIS_URL`    | **Ja**  | Für Sessions, Rate Limiting, Queues und BullMQ-Worker.                                                                         |
 
 </details>
 
