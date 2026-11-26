@@ -43,6 +43,14 @@ describe('Git-mirror folder connections (Integration)', () => {
 	let userId: string;
 	let collectionId: string;
 
+	// The sync loads the Markdown serializer (the whole TipTap stack) lazily on its
+	// first call. Cold, that takes ~2.5 s and over 5 s on a busy machine, which put
+	// the first sync test past the per-test timeout. Load it here instead, under a
+	// hook budget sized for a cold import.
+	beforeAll(async () => {
+		await import('#lib/utils/markdown.ts');
+	}, 30_000);
+
 	beforeAll(async () => {
 		const db = getDb();
 		const { team, user } = await seedTestTeam('gitmirror-' + Date.now(), db);
