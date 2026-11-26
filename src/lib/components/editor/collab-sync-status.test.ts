@@ -9,18 +9,18 @@ vi.hoisted(() => {
 import {
 	CollabSyncStatus,
 	SAVED_VISIBLE_MS,
-	type UnsyncedChangesSource,
+	type SaveStateSource,
 } from './collab-sync-status.svelte';
 
-function fakeProvider() {
+function fakeSource() {
 	const listeners = new Set<() => void>();
-	const source: UnsyncedChangesSource & { set(v: boolean): void; listeners: Set<() => void> } = {
-		hasUnsyncedChanges: false,
-		on: (_event, fn) => listeners.add(fn),
-		off: (_event, fn) => listeners.delete(fn),
+	const source: SaveStateSource & { set(v: boolean): void; listeners: Set<() => void> } = {
+		saving: false,
+		on: (fn) => void listeners.add(fn),
+		off: (fn) => void listeners.delete(fn),
 		listeners,
 		set(v) {
-			source.hasUnsyncedChanges = v;
+			(source as { saving: boolean }).saving = v;
 			for (const fn of listeners) fn();
 		},
 	};
@@ -28,21 +28,23 @@ function fakeProvider() {
 }
 
 describe('CollabSyncStatus', () => {
-	it('should follow the provider and stop after cleanup', () => {
-		const status = new CollabSyncStatus();
-		const provider = fakeProvider();
+	afterEach(() => vi.useRealTimers());
 
-		const stop = status.watch(provider);
-		provider.set(true);
+	it('should follow the source and stop after cleanup', () => {
+		const status = new CollabSyncStatus();
+		const source = fakeSource();
+
+		const stop = status.watch(source);
+		source.set(true);
 		expect(status.hasUnsyncedChanges).toBe(true);
-		provider.set(false);
+		source.set(false);
 		expect(status.hasUnsyncedChanges).toBe(false);
 
 		stop();
-		expect(provider.listeners.size).toBe(0);
+		expect(source.listeners.size).toBe(0);
 	});
 
-	it('should report nothing unsynced without a connection', () => {
+	it('should report nothing unsaved without a connection', () => {
 		const status = new CollabSyncStatus();
 
 		status.watch(null);
@@ -50,29 +52,34 @@ describe('CollabSyncStatus', () => {
 		expect(status.hasUnsyncedChanges).toBe(false);
 	});
 
-	afterEach(() => vi.useRealTimers());
-
-	it('should say "saved" for a moment once everything is confirmed', () => {
+	it('should say "saved" for a moment once everything is stored', () => {
 		vi.useFakeTimers();
 		const status = new CollabSyncStatus();
-		const provider = fakeProvider();
-		status.watch(provider);
+		const source = fakeSource();
+		status.watch(source);
 
-		provider.set(true);
+		source.set(true);
 		expect(status.justSaved).toBe(false);
-		provider.set(false);
+		source.set(false);
 		expect(status.justSaved).toBe(true);
 		vi.advanceTimersByTime(SAVED_VISIBLE_MS);
 		expect(status.justSaved).toBe(false);
 	});
 
-	it('should not say "saved" when nothing was pending', () => {
+	it('should warn on unload only when unsaved changes are not kept on the device', () => {
 		const status = new CollabSyncStatus();
-		const provider = fakeProvider();
-		status.watch(provider);
+		const source = fakeSource();
+		status.watch(source);
+		source.set(true);
+		const event = () => ({ preventDefault: vi.fn() }) as unknown as BeforeUnloadEvent;
 
-		provider.set(false);
+		const unprotected = event();
+		status.guardUnload(unprotected);
+		status.keptOnDevice = true;
+		const kept = event();
+		status.guardUnload(kept);
 
-		expect(status.justSaved).toBe(false);
+		expect(unprotected.preventDefault).toHaveBeenCalled();
+		expect(kept.preventDefault).not.toHaveBeenCalled();
 	});
 });

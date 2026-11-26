@@ -9,8 +9,6 @@ import {
 	type BufferConflict,
 } from './local-buffer';
 
-const QUIET = 40;
-
 /** In-memory `localStorage` and, where Node lacks them, Web Locks. */
 beforeAll(() => {
 	const data = new Map<string, string>();
@@ -44,14 +42,18 @@ beforeAll(() => {
 	}
 });
 
-function fakeProvider() {
+/** The server's announced stores, as the buffer sees them. */
+function fakePersistence() {
+	const stored = new Map<number, number>();
 	const listeners = new Set<() => void>();
 	return {
-		hasUnsyncedChanges: false,
-		on: (_e: 'unsyncedChanges', fn: () => void) => void listeners.add(fn),
-		off: (_e: 'unsyncedChanges', fn: () => void) => void listeners.delete(fn),
-		set(unsynced: boolean) {
-			this.hasUnsyncedChanges = unsynced;
+		isStored: (vector: Map<number, number>) =>
+			[...vector].every(([client, clock]) => (stored.get(client) ?? 0) >= clock),
+		on: (fn: () => void) => void listeners.add(fn),
+		off: (fn: () => void) => void listeners.delete(fn),
+		/** The server stored `doc` as it is now. */
+		storedNow(doc: Y.Doc) {
+			for (const [c, k] of Y.decodeStateVector(Y.encodeStateVector(doc))) stored.set(c, k);
 			for (const fn of listeners) fn();
 		},
 	};
@@ -74,20 +76,21 @@ describe('LocalBuffer', () => {
 
 	async function start(
 		ydoc: Y.Doc,
-		provider = fakeProvider(),
 		generation = 'g1',
 		onConflict: (c: BufferConflict) => void = () => {}
 	) {
+		const provider = {};
+		const persistence = fakePersistence();
 		const buffer = await LocalBuffer.start({
 			userId: 'u1',
 			documentId,
 			generation,
 			ydoc,
 			provider,
+			persistence,
 			onConflict,
-			quietMs: QUIET,
 		});
-		return { buffer, provider };
+		return { buffer, provider, persistence };
 	}
 
 	it('should keep local updates and skip those from the server', async () => {
@@ -97,7 +100,6 @@ describe('LocalBuffer', () => {
 		ydoc.transact(() => ydoc.getText('t').insert(0, 'from server'), provider);
 		expect(await bufferNames()).toEqual([]);
 
-		provider.set(true);
 		ydoc.getText('t').insert(0, 'typed ');
 		await wait(20);
 		expect(await bufferNames()).toHaveLength(1);
@@ -105,24 +107,26 @@ describe('LocalBuffer', () => {
 		await buffer.discard();
 	});
 
-	it('should clear once the server confirmed everything and the quiet time passed', async () => {
+	it('should clear only once the server announced a store covering the buffer', async () => {
 		const ydoc = new Y.Doc();
-		const { buffer, provider } = await start(ydoc);
-		provider.set(true);
+		const { buffer, persistence } = await start(ydoc);
 		ydoc.getText('t').insert(0, 'typed');
 		await wait(20);
+		// Received is not stored: nothing announced yet, the buffer stays.
+		await wait(50);
+		expect(await bufferNames()).toHaveLength(1);
 
-		provider.set(false);
-		await wait(QUIET * 3);
+		persistence.storedNow(ydoc);
+		await wait(20);
 
 		expect(await bufferNames()).toEqual([]);
+		expect(buffer.holdsUnsentChanges).toBe(false);
 		await buffer.dispose();
 	});
 
-	it('should keep the buffer when closed with unsent changes, for the next tab to adopt', async () => {
+	it('should keep the buffer when closed before the store, for the next tab to adopt', async () => {
 		const first = new Y.Doc();
-		const { buffer, provider } = await start(first);
-		provider.set(true);
+		const { buffer } = await start(first);
 		first.getText('t').insert(0, 'unsent');
 		await wait(20);
 		await buffer.dispose();
@@ -140,15 +144,14 @@ describe('LocalBuffer', () => {
 
 	it('should not merge a buffer of another generation and offer it instead', async () => {
 		const first = new Y.Doc();
-		const { buffer, provider } = await start(first, fakeProvider(), 'old');
-		provider.set(true);
+		const { buffer } = await start(first, 'old');
 		first.getText('t').insert(0, 'for the old state');
 		await wait(20);
 		await buffer.dispose();
 
 		const conflicts: BufferConflict[] = [];
 		const second = new Y.Doc();
-		const next = await start(second, fakeProvider(), 'new', (c) => conflicts.push(c));
+		const next = await start(second, 'new', (c) => conflicts.push(c));
 
 		expect(second.getText('t').toString()).toBe('');
 		expect(conflicts.map((c) => c.text)).toEqual(['for the old state']);
@@ -159,8 +162,7 @@ describe('LocalBuffer', () => {
 
 	it('should report and delete this tab’s own unsent changes at logout', async () => {
 		const ydoc = new Y.Doc();
-		const { provider } = await start(ydoc);
-		provider.set(true);
+		await start(ydoc);
 		ydoc.getText('t').insert(0, 'typed before logout');
 		await wait(20);
 
@@ -171,10 +173,21 @@ describe('LocalBuffer', () => {
 		expect(await hasUnsentChangesOnDevice()).toBe(false);
 	});
 
+	it('should not report stored changes as unsent at logout', async () => {
+		const ydoc = new Y.Doc();
+		const { buffer, persistence } = await start(ydoc);
+		ydoc.getText('t').insert(0, 'stored already');
+		await wait(20);
+		persistence.storedNow(ydoc);
+		await wait(20);
+
+		expect(await hasUnsentChangesOnDevice()).toBe(false);
+		await buffer.dispose();
+	});
+
 	it('should delete a document’s unowned buffers when access is denied', async () => {
 		const ydoc = new Y.Doc();
-		const { buffer, provider } = await start(ydoc);
-		provider.set(true);
+		const { buffer } = await start(ydoc);
 		ydoc.getText('t').insert(0, 'x');
 		await wait(20);
 		await buffer.dispose();
@@ -186,11 +199,10 @@ describe('LocalBuffer', () => {
 
 	it('should stop listening once discarded', async () => {
 		const ydoc = new Y.Doc();
-		const { buffer, provider } = await start(ydoc);
+		const { buffer } = await start(ydoc);
 		await buffer.discard();
 		const spy = vi.spyOn(indexedDB, 'open');
 
-		provider.set(true);
 		ydoc.getText('t').insert(0, 'after discard');
 		await wait(20);
 

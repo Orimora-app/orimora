@@ -3,14 +3,19 @@ import { registerYjsHistoryHandlers } from './yjs-history-registry';
 import {
 	parseCollabAwardMessage,
 	parseCollabGenerationMessage,
+	parseCollabStoredMessage,
 } from '#lib/shared/collab-messages.ts';
+import {
+	PersistenceTracker,
+	decodeStoredVector,
+	type PersistenceProvider,
+} from './collab-persistence';
 import { logger } from '#lib/logger.ts';
 import {
 	LocalBuffer,
 	deleteBuffers,
 	localBufferSupported,
 	type BufferConflict,
-	type BufferedProvider,
 } from './local-buffer/local-buffer';
 
 /** How long to wait for the server's generation before editing unbuffered. */
@@ -62,6 +67,8 @@ export interface CollaborationConnection {
 	provider: CollabProvider;
 	ydoc: YDoc;
 	plugins: Plugin[];
+	/** What of this document the server has stored; drives the save indicator. */
+	persistence: PersistenceTracker;
 	/**
 	 * Starts the local buffer for changes the server has not stored yet (design
 	 * v3, §6). Call after the first sync. Resolves `false` where the browser
@@ -252,6 +259,7 @@ export async function createCollaborationConnection(
 	const generation = new Promise<string>((resolve) => (resolveGeneration = resolve));
 	let localBuffer: LocalBuffer | null = null;
 	let destroyed = false;
+	const persistence = new PersistenceTracker(ydoc, provider as unknown as PersistenceProvider);
 
 	// OC-3/OC-4: expose the initial-sync barrier and make an auth rejection
 	// terminal. Listeners are attached synchronously after construction, before
@@ -286,10 +294,15 @@ export async function createCollaborationConnection(
 			(data as { payload?: string } | undefined)?.payload ?? ''
 		);
 		if (award) showGamificationToasts({ ok: true, meta: award.meta }, { quiet: true });
-		const announced = parseCollabGenerationMessage(
-			(data as { payload?: string } | undefined)?.payload ?? ''
-		);
-		if (announced) resolveGeneration(announced.generation);
+		const payload = (data as { payload?: string } | undefined)?.payload ?? '';
+		const announced = parseCollabGenerationMessage(payload);
+		if (announced) {
+			resolveGeneration(announced.generation);
+			if (announced.stateVector)
+				persistence.markStored(decodeStoredVector(announced.stateVector));
+		}
+		const stored = parseCollabStoredMessage(payload);
+		if (stored) persistence.markStored(decodeStoredVector(stored.stateVector));
 	});
 
 	provider.awareness?.setLocalStateField('user', {
@@ -311,6 +324,7 @@ export async function createCollaborationConnection(
 		ydoc: ydoc as unknown as YDoc,
 		plugins,
 		whenSynced,
+		persistence,
 		async startLocalBuffer(onConflict) {
 			const generationOrNull = await Promise.race([
 				generation,
@@ -325,7 +339,8 @@ export async function createCollaborationConnection(
 					documentId,
 					generation: generationOrNull,
 					ydoc,
-					provider: provider as unknown as BufferedProvider,
+					provider,
+					persistence,
 					onConflict,
 				});
 				// The editor may have gone while the buffer was starting (waiting for
@@ -344,7 +359,8 @@ export async function createCollaborationConnection(
 		destroy() {
 			destroyed = true;
 			// Before the provider goes: the buffer decides from its unsynced count.
-			void localBuffer?.dispose();
+			void localBuffer?.dispose().finally(() => persistence.destroy());
+			if (!localBuffer) persistence.destroy();
 			provider.destroy();
 			ydoc.destroy();
 		},

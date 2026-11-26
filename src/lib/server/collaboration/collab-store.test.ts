@@ -14,7 +14,13 @@ import { seedBadges } from '#lib/server/gamification/gamification-config.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
 import { listDocumentUpdates } from '#lib/server/services/document-history.ts';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
-import { COLLAB_AWARD_MESSAGE } from '#lib/shared/collab-messages.ts';
+import {
+	COLLAB_AWARD_MESSAGE,
+	COLLAB_STORED_MESSAGE,
+	parseCollabStoredMessage,
+} from '#lib/shared/collab-messages.ts';
+import * as Y from 'yjs';
+import { config } from '#lib/server/config.ts';
 import { storeCollabDocument } from './collab-store';
 import { collabAuthorHooks, forgetAuthors, takeAuthors } from './collab-authors';
 
@@ -196,9 +202,13 @@ describe('storeCollabDocument (Integration)', () => {
 		expect((await row(created.id)).doc.lastModifiedById).toBe(last);
 		expect(await pointsOf(first, created.id)).not.toHaveLength(0);
 		expect(await pointsOf(last, created.id)).not.toHaveLength(0);
-		expect(firstTab.sent.map((m) => JSON.parse(m).type)).toEqual([COLLAB_AWARD_MESSAGE]);
-		expect(lastTab.sent).toHaveLength(1);
-		expect(passive.sent).toHaveLength(0);
+		expect(firstTab.sent.map((m) => JSON.parse(m).type)).toEqual([
+			COLLAB_STORED_MESSAGE,
+			COLLAB_AWARD_MESSAGE,
+		]);
+		expect(lastTab.sent).toHaveLength(2);
+		// A passive tab hears that the document is stored, but gets no award.
+		expect(passive.sent.map((m) => JSON.parse(m).type)).toEqual([COLLAB_STORED_MESSAGE]);
 	});
 
 	it('should award nothing and tell nobody when nobody edited', async () => {
@@ -213,7 +223,7 @@ describe('storeCollabDocument (Integration)', () => {
 		await store(created.id, simpleDoc('changed without a user'), [], [watcher]);
 
 		expect(await pointsOf(userId, created.id)).toHaveLength(0);
-		expect(watcher.sent).toHaveLength(0);
+		expect(watcher.sent.map((m) => JSON.parse(m).type)).toEqual([COLLAB_STORED_MESSAGE]);
 	});
 
 	it('should ping a newly mentioned teammate once, not on the next store', async () => {
@@ -315,5 +325,48 @@ describe('storeCollabDocument (Integration)', () => {
 
 		const log = await listDocumentUpdates(getDb(), created.id, teamId);
 		expect(log.map((entry) => entry.authorUserId)).toContain(userId);
+	});
+
+	it('should tell every editor which state is now stored', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Stored vector',
+			content: simpleDoc('before'),
+		});
+		const tab = connectionOf(userId);
+		const json = simpleDoc('stored text');
+
+		await store(created.id, json, [userId], [tab]);
+
+		const message = parseCollabStoredMessage(tab.sent[0]!);
+		const [row] = await getDb()
+			.select()
+			.from(yjsDocuments)
+			.where(eq(yjsDocuments.documentId, created.id));
+		expect(message?.stateVector).toBe(
+			Buffer.from(Y.encodeStateVectorFromUpdate(row!.state)).toString('base64')
+		);
+	});
+
+	it('should announce nothing when the state could not be stored', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Too large',
+			content: simpleDoc('before'),
+		});
+		const tab = connectionOf(userId);
+		const limits = config as unknown as { collabMaxYjsStateBytes: number };
+		const limit = limits.collabMaxYjsStateBytes;
+		limits.collabMaxYjsStateBytes = 1;
+		try {
+			const result = await store(created.id, simpleDoc('too much'), [userId], [tab]);
+			expect(result?.status).toBe('too_large');
+		} finally {
+			limits.collabMaxYjsStateBytes = limit;
+		}
+
+		expect(tab.sent).toHaveLength(0);
 	});
 });

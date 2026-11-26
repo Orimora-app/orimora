@@ -335,7 +335,7 @@
 		setEditorEditable(editor, collabGate.canEdit(editable));
 	});
 
-	$effect(() => syncStatus.watch(collabConnection?.provider ?? null));
+	$effect(() => syncStatus.watch(collabConnection?.persistence ?? null));
 
 	$effect(() => {
 		if (!editor) {

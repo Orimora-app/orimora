@@ -38,7 +38,7 @@ import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
 import { commitBody, snapshotYDoc, type BodyCommitResult } from './body-commit';
 import { publishBodyChanged } from './body-effects';
-import { storeCollabDocument } from './collab-store';
+import { announceStored, storeCollabDocument } from './collab-store';
 import { hasPendingAuthors } from './collab-authors';
 import { config } from '#lib/server/config.ts';
 
@@ -277,7 +277,7 @@ async function applyAndCommit(
 		schema: Schema;
 		origin: DocumentUpdateOrigin;
 	}
-): Promise<{ projected: ProjectedBody; result: BodyCommitResult } | null> {
+): Promise<{ projected: ProjectedBody; result: BodyCommitResult; state: Buffer } | null> {
 	// A Hocuspocus "local" origin: broadcast to editors and stored like any
 	// change, attributed to nobody (no user context).
 	const portOrigin = { source: 'local', context: {} };
@@ -287,7 +287,15 @@ async function applyAndCommit(
 	});
 	try {
 		live.transact(() => applyContentToYDoc(live, ctx.ypm, ctx.schema, mutate), portOrigin);
-		return await commitPortWrite(db, actor, documentId, live, ctx, ctx.origin);
+		const committed = await commitPortWrite(db, actor, documentId, live, ctx, ctx.origin);
+		if (!committed) {
+			// Trashed between the early check and the row lock: nothing was stored,
+			// so the mutation must not stay in the live document either (review 2, #4).
+			undo.undo();
+			return null;
+		}
+		announceStored(live, committed.state);
+		return committed;
 	} catch (err) {
 		undo.undo();
 		throw err;
@@ -311,7 +319,7 @@ async function commitPortWrite(
 	doc: YDoc,
 	modules: { Y: typeof import('yjs'); ypm: typeof YProsemirror },
 	origin: DocumentUpdateOrigin
-): Promise<{ projected: ProjectedBody; result: BodyCommitResult } | null> {
+): Promise<{ projected: ProjectedBody; result: BodyCommitResult; state: Buffer } | null> {
 	const { Y } = modules;
 	const loggedSV = await getLoggedStateVector(db, documentId, actor.teamId);
 	const snapshot = snapshotYDoc(doc, modules);
@@ -338,7 +346,7 @@ async function commitPortWrite(
 			throw new ValidationError('Document body could not be stored');
 		}
 		if (result.changed) await recordPortHistory(tx, actor, documentId, historyDelta, origin);
-		return { projected: snapshot.projected, result };
+		return { projected: snapshot.projected, result, state: snapshot.state };
 	});
 }
 

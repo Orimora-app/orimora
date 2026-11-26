@@ -15,24 +15,25 @@
  *     open tab still needs; a buffer whose lock is free belongs to a closed or
  *     crashed tab and is adopted by the next tab that opens the document.
  *
- * The buffer is cleared once the server has confirmed every change and nothing
- * was typed for longer than the server's longest store delay, so the server
- * has stored it, not just received it.
+ * The buffer is cleared once the server has announced that its database holds
+ * everything the buffer holds (`PersistenceTracker`); having merely received
+ * it is not enough, a store can fail and be retried.
  */
 import * as Y from 'yjs';
 import { logger } from '#lib/logger.ts';
+import { reachOf } from '../collab-persistence';
 import { appendUpdate, deleteBufferDb, openBufferDb, readUpdates } from './idb';
 import { BUFFER_TTL_MS, BufferRegistry, bufferName, type BufferEntry } from './registry';
 import { unsentText } from './unsent-text';
 
-/** Over the server's maximum store debounce (10 s). */
-export const QUIET_BEFORE_CLEAR_MS = 15_000;
+/** The provider, only to tell its (server) updates from local ones. */
+export type BufferedProvider = object;
 
-/** What the buffer needs from the Hocuspocus provider. */
-export interface BufferedProvider {
-	readonly hasUnsyncedChanges: boolean;
-	on(event: 'unsyncedChanges', fn: () => void): void;
-	off(event: 'unsyncedChanges', fn: () => void): void;
+/** What the buffer needs to know about the server's database. */
+export interface BufferPersistence {
+	isStored(vector: Map<number, number>): boolean;
+	on(fn: () => void): void;
+	off(fn: () => void): void;
 }
 
 /** Unsent typing from a buffer that no longer fits the document (decision E5). */
@@ -47,9 +48,8 @@ export interface LocalBufferOptions {
 	generation: string;
 	ydoc: Y.Doc;
 	provider: BufferedProvider;
+	persistence: BufferPersistence;
 	onConflict(conflict: BufferConflict): void;
-	/** Quiet time before clearing; {@link QUIET_BEFORE_CLEAR_MS} unless a test shortens it. */
-	quietMs?: number;
 }
 
 /** Whether this browser can keep a buffer: IndexedDB, Web Locks and storage. */
@@ -138,8 +138,8 @@ export class LocalBuffer {
 	#db: IDBDatabase | null = null;
 	#queue: Promise<void> = Promise.resolve();
 	#releaseLock: () => void = () => {};
-	#clearTimer: ReturnType<typeof setTimeout> | null = null;
-	#lastLocalAt = 0;
+	/** How far the buffered updates reach, per Yjs client. */
+	#pending = new Map<number, number>();
 	#disposed = false;
 
 	private constructor(options: LocalBufferOptions) {
@@ -161,28 +161,22 @@ export class LocalBuffer {
 		// Listen first: adopted updates must land in this tab's buffer before the
 		// orphan they came from is deleted.
 		options.ydoc.on('update', buffer.#onUpdate);
-		options.provider.on('unsyncedChanges', buffer.#scheduleClear);
+		options.persistence.on(buffer.#clearIfStored);
 		await buffer.#adoptOrphans();
 		return buffer;
 	}
 
-	/** Whether this tab's buffer holds changes the server may not have stored. */
+	/** Whether this tab's buffer holds changes the server has not stored. */
 	get holdsUnsentChanges(): boolean {
-		return this.#options.provider.hasUnsyncedChanges || this.#db !== null;
+		return this.#db !== null && !this.#options.persistence.isStored(this.#pending);
 	}
 
-	/**
-	 * Stops buffering. Keeps the buffer unless the server confirmed everything and
-	 * has had time to store it; a kept buffer is adopted by the next tab.
-	 */
+	/** Stops buffering. Keeps the buffer if the server has not stored all of it. */
 	async dispose(): Promise<void> {
-		const keep =
-			this.#options.provider.hasUnsyncedChanges ||
-			Date.now() - this.#lastLocalAt < this.#quietMs;
-		await this.#stop(!keep);
+		await this.#stop(!this.holdsUnsentChanges);
 	}
 
-	/** Stops buffering and deletes the buffer, sent or not (logout). */
+	/** Stops buffering and deletes the buffer, stored or not (logout). */
 	async discard(): Promise<void> {
 		await this.#stop(true);
 	}
@@ -192,8 +186,7 @@ export class LocalBuffer {
 		this.#disposed = true;
 		active.delete(this);
 		this.#options.ydoc.off('update', this.#onUpdate);
-		this.#options.provider.off('unsyncedChanges', this.#scheduleClear);
-		if (this.#clearTimer) clearTimeout(this.#clearTimer);
+		this.#options.persistence.off(this.#clearIfStored);
 		this.#enqueue(async () => {
 			this.#db?.close();
 			this.#db = null;
@@ -238,7 +231,8 @@ export class LocalBuffer {
 					});
 				}
 				// Applied as local updates: they reach the server and land in this
-				// tab's own buffer before the orphan is deleted.
+				// tab's own buffer before the orphan is deleted. Updates the server
+				// already has change nothing and are simply dropped.
 				Y.transact(ydoc, () => updates.forEach((u) => Y.applyUpdate(ydoc, u)), this);
 				await this.#queue;
 				return deleteEntry(entry, this.#index);
@@ -249,33 +243,27 @@ export class LocalBuffer {
 	#onUpdate = (update: Uint8Array, origin: unknown): void => {
 		// Updates from the server are on the server; everything else is ours.
 		if (origin === this.#options.provider) return;
-		this.#lastLocalAt = Date.now();
+		for (const [client, clock] of reachOf(update)) {
+			if ((this.#pending.get(client) ?? 0) < clock) this.#pending.set(client, clock);
+		}
 		this.#enqueue(async () => {
 			this.#db ??= await openBufferDb(this.#entry.name);
 			await appendUpdate(this.#db, update);
 			this.#index.touch({ ...this.#entry, touchedAt: Date.now() });
 		});
-		this.#scheduleClear();
 	};
 
-	#scheduleClear = (): void => {
-		if (this.#clearTimer) clearTimeout(this.#clearTimer);
-		if (this.#options.provider.hasUnsyncedChanges || !this.#db) return;
-		const wait = Math.max(0, this.#lastLocalAt + this.#quietMs - Date.now());
-		this.#clearTimer = setTimeout(() => {
-			if (this.#options.provider.hasUnsyncedChanges || this.#disposed) return;
-			if (Date.now() - this.#lastLocalAt < this.#quietMs) return this.#scheduleClear();
-			this.#enqueue(async () => {
-				this.#db?.close();
-				this.#db = null;
-				await deleteEntry(this.#entry, this.#index);
-			});
-		}, wait);
+	#clearIfStored = (): void => {
+		if (this.#disposed || !this.#options.persistence.isStored(this.#pending)) return;
+		this.#enqueue(async () => {
+			// Re-checked in the queue: an update written meanwhile may not be stored.
+			if (!this.#db || !this.#options.persistence.isStored(this.#pending)) return;
+			this.#db.close();
+			this.#db = null;
+			this.#pending = new Map();
+			await deleteEntry(this.#entry, this.#index);
+		});
 	};
-
-	get #quietMs(): number {
-		return this.#options.quietMs ?? QUIET_BEFORE_CLEAR_MS;
-	}
 
 	#enqueue(task: () => Promise<void>): void {
 		// One write at a time; a failed write must not stop the ones after it.
