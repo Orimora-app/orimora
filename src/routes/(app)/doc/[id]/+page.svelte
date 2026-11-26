@@ -34,6 +34,7 @@
 	import { zen } from '#lib/stores/zen.svelte.ts';
 	import { DocViewMode } from '#lib/stores/viewMode.svelte.ts';
 	import { DocumentSave } from '#lib/stores/documentSave.svelte.ts';
+	import { CollabSyncStatus } from '#lib/components/editor/collab-sync-status.svelte.ts';
 	import { DocPanel, type PanelView } from '#lib/stores/docPanel.svelte.ts';
 	import { resolveInitialPanelTab, isPanelView } from '#lib/stores/docPanel.ts';
 	import { ResizablePanel } from '#lib/stores/resizablePanel.svelte.ts';
@@ -65,21 +66,7 @@
 		lastPersistedTab = isPanelView(persistedTab) ? persistedTab : null;
 		panelHydrated = true;
 
-		// Save via sendBeacon when page is hidden or unloaded — the debounced
-		// fetch may never fire if the user closes the tab quickly.
-		function handlePageHide() {
-			docSave.sendBeacon();
-		}
-		function handleVisibilityChange() {
-			if (document.visibilityState === 'hidden') {
-				docSave.sendBeacon();
-			}
-		}
-		window.addEventListener('pagehide', handlePageHide);
-		document.addEventListener('visibilitychange', handleVisibilityChange);
 		return () => {
-			window.removeEventListener('pagehide', handlePageHide);
-			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			desktopMq.removeEventListener('change', onDesktopChange);
 			// Flush a pending tab-persist so a change <500ms before SPA-nav isn't lost.
 			persistPanelTab.flush();
@@ -283,12 +270,13 @@
 	let emoji = $state(data.document.emoji ?? '');
 	let showDeleteConfirm = $state(false);
 	let showMoveModal = $state(false);
-	// Debounced title/content persistence, the in-flight sequence guard, the
-	// pagehide beacon and Cmd/Ctrl+S force-save live in DocumentSave.
+	// Debounced title persistence and Cmd/Ctrl+S live in DocumentSave. The body is
+	// saved over the collaboration connection; `syncStatus` says whether it has.
 	const docSave = new DocumentSave(data.document.id);
-	// Read-only alias so template/derived reads stay `pendingContent`; writes go
-	// through docSave (queueContent/forceSave/reset).
-	const pendingContent = $derived(docSave.pendingContent);
+	const syncStatus = new CollabSyncStatus();
+	// Body text as the editor shows it, for the reading time (null until edited).
+	let editorText = $state<string | null>(null);
+	$effect(() => syncStatus.watch(collabConnection?.provider ?? null));
 	let starredOverride = $state<boolean | null>(null);
 	let starLoading = $state(false);
 	let publishedAt = $state<Date | string | null>(data.document.publishedAt);
@@ -346,7 +334,7 @@
 
 	const starred = $derived(starredOverride !== null ? starredOverride : data.starred);
 
-	const bodyTextForReading = $derived((pendingContent?.text ?? data.document.text ?? '').trim());
+	const bodyTextForReading = $derived((editorText ?? data.document.text ?? '').trim());
 	const readingMinutes = $derived(estimateReadingMinutes(bodyTextForReading));
 	const readingTimeLabel = $derived(
 		readingMinutes === 0
@@ -369,6 +357,7 @@
 			docViewMode.syncTo(data.document.id, !!data.document.publishedAt);
 			zen.exit();
 			docSave.reset(data.document.id);
+			editorText = null;
 			// The side-panel view (which tab is open / closed) is a GLOBAL, persisted
 			// preference — keep it across document navigation. Do NOT close here:
 			// closing fired the persist effect with `null` and wiped the saved tab for
@@ -473,8 +462,8 @@
 		}
 	}
 
-	function handleEditorUpdate(content: object, text: string) {
-		docSave.queueContent(content, text);
+	function handleEditorUpdate(_content: object, text: string) {
+		editorText = text;
 	}
 
 	function handleForceSave() {
@@ -630,7 +619,7 @@
 		{#if zen.active}
 			<div class="zen-controls">
 				<span class="zen-save-status">
-					{#if pendingContent}
+					{#if syncStatus.hasUnsyncedChanges}
 						{m.editor_saving()}
 					{:else}
 						{m.editor_saved()}

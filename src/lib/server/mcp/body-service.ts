@@ -15,7 +15,10 @@
 import type { Server } from '@hocuspocus/server';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import type { ServiceActor } from '#lib/server/services/access-control.ts';
-import { saveDocumentContent } from '#lib/server/services/documents.ts';
+import {
+	CollaborativeBodyError,
+	saveDocumentContent,
+} from '#lib/server/services/legacy-body-write.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
 import { hasCollabState } from '#lib/server/collaboration/collab-state.ts';
 import { analyzeMarkdownFidelity } from '#lib/server/utils/markdown-fidelity.ts';
@@ -191,14 +194,20 @@ export function createGuardedLegacyBodyService(db: DbOrTx): McpBodyService {
 		id: string,
 		content: DocJson
 	): Promise<BodyWriteOutcome> {
-		const saved = await saveDocumentContent(
-			db,
-			actor,
-			id,
-			content,
-			tiptapJsonToPlainText(content)
-		);
-		return saved ? OK : NOT_FOUND;
+		try {
+			const saved = await saveDocumentContent(
+				db,
+				actor,
+				id,
+				content,
+				tiptapJsonToPlainText(content)
+			);
+			return saved ? OK : NOT_FOUND;
+		} catch (err) {
+			// Became collaborative after the early check below: refuse, do not overwrite.
+			if (err instanceof CollaborativeBodyError) return COLLABORATIVE;
+			throw err;
+		}
 	}
 
 	async function editMarkdown(
