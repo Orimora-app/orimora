@@ -85,6 +85,12 @@ export interface CollaborationConnection {
 	 * retry loop is already stopped at that point (OC-4).
 	 */
 	whenSynced: Promise<void>;
+	/**
+	 * Resolves if the server refuses the connection after the first sync (access
+	 * revoked while the document was open; it rejects the reconnect). The retry
+	 * loop is stopped and the local copies are gone by then (review 3, finding H).
+	 */
+	deniedAfterSync: Promise<CollabAccessDeniedError>;
 	destroy: () => void;
 }
 
@@ -177,7 +183,11 @@ export function startCollaboration(
 		onSynced: (conn: CollaborationConnection) => void;
 		onDenied: (err: CollabAccessDeniedError) => void;
 		onError: (err: unknown) => void;
-		/** The local buffer is running (`true`) or not available (`false`). */
+		/**
+		 * The local buffer is running (`true`) or not (`false`). May come after
+		 * the editor was torn down: ignore it then, so it does not overwrite the
+		 * state of the editor that replaced it (review 3, finding L).
+		 */
 		onLocalBuffer?: (active: boolean) => void;
 		/** Unsent typing from a buffer that no longer fits the document (E5). */
 		onBufferConflict?: (conflict: BufferConflict) => void;
@@ -189,6 +199,11 @@ export function startCollaboration(
 			conn.whenSynced
 				.then(() => {
 					hooks.onSynced(conn);
+					void conn.deniedAfterSync.then((err) => {
+						// The buffer is gone with the access (review 3, finding H).
+						hooks.onLocalBuffer?.(false);
+						hooks.onDenied(err);
+					});
 					void conn
 						.startLocalBuffer((c) => hooks.onBufferConflict?.(c))
 						.then((active) => hooks.onLocalBuffer?.(active));
@@ -259,6 +274,7 @@ export async function createCollaborationConnection(
 	const generation = new Promise<string>((resolve) => (resolveGeneration = resolve));
 	let localBuffer: LocalBuffer | null = null;
 	let destroyed = false;
+	let denied = false;
 	const persistence = new PersistenceTracker(ydoc, provider as unknown as PersistenceProvider);
 
 	// OC-3/OC-4: expose the initial-sync barrier and make an auth rejection
@@ -271,6 +287,7 @@ export async function createCollaborationConnection(
 		};
 		function onSynced() {
 			cleanup();
+			provider.on('authenticationFailed', onDeniedAfterSync);
 			resolve();
 		}
 		function onAuthFailed(data: { reason?: string }) {
@@ -286,6 +303,32 @@ export async function createCollaborationConnection(
 	// The caller may destroy the editor before ever awaiting — never surface an
 	// unhandled rejection for the terminal-denial case.
 	whenSynced.catch(() => {});
+
+	let resolveDeniedAfterSync: (err: CollabAccessDeniedError) => void = () => {};
+	const deniedAfterSync = new Promise<CollabAccessDeniedError>(
+		(resolve) => (resolveDeniedAfterSync = resolve)
+	);
+	function onDeniedAfterSync(data: { reason?: string }) {
+		provider.off('authenticationFailed', onDeniedAfterSync);
+		denied = true;
+		// As at the first connect: no retry storm against a refusing server.
+		provider.disconnect();
+		// No access any more: what this browser kept for the document goes, this
+		// tab's running buffer included (it holds its lock, `deleteBuffers` skips it).
+		void dropLocalCopies();
+		resolveDeniedAfterSync(new CollabAccessDeniedError(data?.reason ?? ''));
+	}
+	async function dropLocalCopies(): Promise<void> {
+		try {
+			await localBuffer?.discard();
+			localBuffer = null;
+			if (opts.userId) await deleteBuffers(opts.userId, documentId);
+		} catch (err) {
+			logger.warn('Could not delete the local copies after access was denied', {
+				error: err,
+			});
+		}
+	}
 
 	// The server credits edits when it stores them, not in an HTTP response, and
 	// tells the author's editor what they earned over this connection.
@@ -332,6 +375,7 @@ export async function createCollaborationConnection(
 		ydoc: ydoc as unknown as YDoc,
 		plugins,
 		whenSynced,
+		deniedAfterSync,
 		persistence,
 		async startLocalBuffer(onConflict) {
 			const generationOrNull = await Promise.race([
@@ -355,6 +399,11 @@ export async function createCollaborationConnection(
 				// its lock, adopting orphans): stop it at once instead of leaking it.
 				if (destroyed) {
 					await started.dispose();
+					return false;
+				}
+				// Access was revoked meanwhile: nothing of the document may stay here.
+				if (denied) {
+					await started.discard();
 					return false;
 				}
 				localBuffer = started;

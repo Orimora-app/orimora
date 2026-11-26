@@ -56,6 +56,9 @@ export class CollabSyncStatus {
 		return () => {
 			source.off(update);
 			if (this.#savedTimer) clearTimeout(this.#savedTimer);
+			// The page keeps one status across documents: the next one is not
+			// buffered until its own buffer runs (review 3, finding L).
+			this.keptOnDevice = false;
 		};
 	}
 

@@ -272,6 +272,29 @@ describe('LocalBuffer', () => {
 		await running.buffer.discard();
 	});
 
+	it('should keep and offer a buffer that builds on changes the server does not have', async () => {
+		const server = new Y.Doc();
+		server.getText('t').insert(0, 'base ');
+		const first = new Y.Doc();
+		const { buffer, provider } = await start(first);
+		Y.applyUpdate(first, Y.encodeStateAsUpdate(server), provider);
+		first.getText('t').insert(5, 'typed on top');
+		await wait(20);
+		await buffer.dispose();
+
+		// Restored to a state without "base", same generation.
+		const conflicts: BufferConflict[] = [];
+		const second = new Y.Doc();
+		const next = await start(second, 'g1', (c) => conflicts.push(c));
+
+		expect(second.getText('t').toString()).toBe('');
+		expect(conflicts.map((c) => c.text)).toEqual(['typed on top']);
+		expect((await bufferNames()).length).toBeGreaterThanOrEqual(1);
+		await conflicts[0]!.discard();
+		await next.buffer.discard();
+		expect(await bufferNames()).toEqual([]);
+	});
+
 	it('should stop listening once discarded', async () => {
 		const ydoc = new Y.Doc();
 		const { buffer } = await start(ydoc);

@@ -69,7 +69,7 @@
 		min-block-size: 44px;
 		padding-inline: var(--space-3);
 		border: 1px solid var(--color-border);
-		border-radius: var(--radius-sm, 4px);
+		border-radius: var(--radius-sm);
 		background: var(--color-surface);
 		color: var(--color-text);
 		font: inherit;

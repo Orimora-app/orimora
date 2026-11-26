@@ -311,7 +311,7 @@
 						collabGate.failed();
 						logger.error('Collaboration setup failed, editor set read-only', { err });
 					},
-					onLocalBuffer: (active) => (syncStatus.keptOnDevice = !destroyed && active),
+					onLocalBuffer: (active) => destroyed || (syncStatus.keptOnDevice = active),
 					onBufferConflict: (conflict) => (bufferConflict = destroyed ? null : conflict),
 				}
 			);

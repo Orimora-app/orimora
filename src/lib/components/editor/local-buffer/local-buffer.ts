@@ -71,6 +71,11 @@ function registry(): BufferRegistry {
 	}
 }
 
+/** Yjs holds updates back whose base it lacks, until the base arrives. */
+function hasPending(ydoc: Y.Doc): boolean {
+	return ydoc.store.pendingStructs !== null || ydoc.store.pendingDs !== null;
+}
+
 /** Runs `fn` only if no tab holds `name`'s lock, i.e. its owner is gone. */
 function ifUnowned<T>(name: string, fn: () => Promise<T>): Promise<T | null> {
 	return navigator.locks.request(name, { mode: 'exclusive', ifAvailable: true }, (lock) =>
@@ -254,8 +259,21 @@ export class LocalBuffer {
 				// Applied as local updates: they reach the server and land in this
 				// tab's own buffer before the orphan is deleted. Updates the server
 				// already has change nothing and are simply dropped.
+				const pendingBefore = hasPending(ydoc);
 				Y.transact(ydoc, () => updates.forEach((u) => Y.applyUpdate(ydoc, u)), this);
 				await this.#queue;
+				if (!pendingBefore && hasPending(ydoc)) {
+					// Part of it builds on changes the server does not have (a restore
+					// that kept the generation): Yjs holds that part back, it reaches
+					// neither the document nor this tab's buffer. Keep the orphan and
+					// offer its text instead of deleting it (review 3, finding I).
+					return this.#options.onConflict({
+						text: unsentText(updates),
+						discard: async () => {
+							await ifUnowned(entry.name, () => deleteEntry(entry, this.#index));
+						},
+					});
+				}
 				return deleteEntry(entry, this.#index);
 			});
 		}
