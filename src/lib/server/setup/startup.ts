@@ -9,6 +9,7 @@ import { reportFirstAccountAtStartup } from './firstAccountNotice';
 import { logger } from '#lib/server/logger.ts';
 import { seedBadges } from '#lib/server/gamification/gamification-config.ts';
 import { bootstrapSystemGroups } from './bootstrapSystemGroups';
+import { removeRetiredSchedulers } from '#lib/server/queues/retired-schedulers.ts';
 
 export function runStartupTasks(db: DbOrTx): void {
 	bootstrapSystemGroups(db).catch((err) =>
@@ -24,4 +25,7 @@ export function runStartupTasks(db: DbOrTx): void {
 	reportFirstAccountAtStartup(db).catch((err) =>
 		logger.error('First-account startup check failed', { error: err })
 	);
+
+	// Schedulers an earlier release registered stay in Redis until removed.
+	void removeRetiredSchedulers();
 }
