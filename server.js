@@ -127,10 +127,15 @@ httpServer.listen(PORT, HOST, () => {
 // Yjs Hocuspocus connections that drop without sync-flush.
 //
 // The drain sequence:
-//   1. Stop accepting new HTTP requests (httpServer.close).
-//   2. Run the bridged shutdown (closes BullMQ workers + nodemailer
+//   1. Store every open collaborative document and close the collab sockets
+//      (__collabShutdown, design v3 §5). First, because an open upgraded socket
+//      keeps httpServer.close waiting and the pending stores would never run.
+//   2. Stop accepting new HTTP requests (httpServer.close). Idle keep-alive
+//      sockets close at once; long streams (SSE for MCP and AI chat) get
+//      CONNECTION_DRAIN_MS, then they are cut so the shutdown can go on.
+//   3. Run the bridged shutdown (closes BullMQ workers + nodemailer
 //      pool). Workers' close() blocks until the active job completes.
-//   3. Exit cleanly so the orchestrator records a successful shutdown.
+//   4. Exit cleanly so the orchestrator records a successful shutdown.
 //
 // SHUTDOWN_TIMEOUT_MS caps the drain so a stuck job cannot block the
 // deploy forever. After the timeout we hard-exit — operator pain is
@@ -139,6 +144,7 @@ httpServer.listen(PORT, HOST, () => {
 // to 60 s; the docker-compose default of 10 s is too short for an
 // in-progress pg_dump).
 const SHUTDOWN_TIMEOUT_MS = parseInt(process.env.SHUTDOWN_TIMEOUT_MS ?? '60000', 10);
+const CONNECTION_DRAIN_MS = 5000;
 let shuttingDown = false;
 
 /** @param {NodeJS.Signals} signal */
@@ -156,7 +162,29 @@ async function gracefulShutdown(signal) {
 	hardExit.unref(); // don't keep the event loop alive just for the timer
 
 	try {
-		await new Promise((resolve) => httpServer.close(resolve));
+		/** @type {(() => Promise<void>) | undefined} */
+		const collabShutdown = globalThis.__collabShutdown;
+		if (collabShutdown) {
+			try {
+				await collabShutdown();
+				log('info', 'Collaboration server drained');
+			} catch (err) {
+				log('error', 'Collaboration shutdown failed', {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			}
+		} else {
+			log(
+				'warn',
+				'__collabShutdown not registered — open documents may lose their last edits'
+			);
+		}
+
+		await new Promise((resolve) => {
+			httpServer.close(resolve);
+			httpServer.closeIdleConnections();
+			setTimeout(() => httpServer.closeAllConnections(), CONNECTION_DRAIN_MS).unref();
+		});
 		log('info', 'HTTP server closed');
 
 		/** @type {(() => Promise<void>) | undefined} */

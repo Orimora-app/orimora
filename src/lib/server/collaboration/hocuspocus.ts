@@ -356,7 +356,7 @@ export function getCollaborationServer(): Server {
 	return server;
 }
 
-function getWss(): WebSocketServer {
+export function getCollabWss(): WebSocketServer {
 	const g = globalThis as Record<symbol, unknown>;
 	if (g[WSS_KEY]) return g[WSS_KEY] as WebSocketServer;
 
@@ -384,7 +384,7 @@ function getWss(): WebSocketServer {
  * a misbehaving client cannot keep the connection open or read sensitive
  * headers.
  */
-function rejectUpgrade(socket: Duplex, status: number, reason: string): void {
+export function rejectUpgrade(socket: Duplex, status: number, reason: string): void {
 	if (!socket.writable) {
 		try {
 			socket.destroy();
@@ -436,7 +436,7 @@ export function handleCollabUpgrade(request: IncomingMessage, socket: Duplex, he
 		origin,
 		socketWritable: socket.writable,
 	});
-	const wss = getWss();
+	const wss = getCollabWss();
 	const server = getCollaborationServer();
 
 	wss.handleUpgrade(request, socket, head, (ws) => {
