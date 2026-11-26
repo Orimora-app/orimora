@@ -23,6 +23,7 @@ import {
 import { captureEditorUpdate } from './history-capture';
 import { publishBodyChanged } from './body-effects';
 import { restoreAuthors, takeAuthors } from './collab-authors';
+import { redactDbError } from './db-error';
 import { COLLAB_AWARD_MESSAGE, COLLAB_STORED_MESSAGE } from '#lib/shared/collab-messages.ts';
 
 /** What the store needs from a live Hocuspocus document; a plain Y.Doc in tests. */
@@ -130,9 +131,10 @@ export async function storeCollabDocument(
 			mainAuthor ? { user: { id: mainAuthor } } : undefined
 		);
 	} catch (err) {
+		// Redacted: the history insert's parameters are the Yjs update (review 3, D).
 		logger.error('Failed to capture editor update into history log', {
 			documentId,
-			error: err,
+			error: redactDbError('History capture', err),
 		});
 	}
 

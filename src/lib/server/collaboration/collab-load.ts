@@ -6,6 +6,7 @@ import { COLLAB_LOAD_FAILED_REASON } from '#lib/shared/collab-reasons.ts';
 import { DomainError, InfrastructureError } from '#lib/server/errors.ts';
 import { logger } from '#lib/server/logger.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { redactDbError } from '#lib/server/collaboration/db-error.ts';
 
 /**
  * The stored body of a document could not be turned into a Yjs state. Thrown
@@ -97,16 +98,22 @@ async function convertOrFail(documentId: string, content: unknown): Promise<Buff
 	try {
 		return await contentToYState(content);
 	} catch (err) {
+		// Only the error's name: a schema error quotes the offending nodes, with
+		// their text (review 3, finding D). `findUnloadableDocuments` shows admins
+		// which document fails.
+		const failure = new Error(
+			`Content conversion failed: ${err instanceof Error ? err.name : 'unknown error'}`
+		);
 		logger.error('Failed to convert document content to Yjs state', {
 			documentId,
-			error: err instanceof Error ? err.message : String(err),
+			error: failure.message,
 		});
-		getErrorTracker().captureException(err, {
+		getErrorTracker().captureException(failure, {
 			level: 'fatal',
 			transaction: 'collab.loadInitialState',
 			tags: { subsystem: 'collab' },
 		});
-		throw new CollabLoadError({ cause: err });
+		throw new CollabLoadError({ cause: failure });
 	}
 }
 
@@ -114,15 +121,17 @@ async function storeInitialState(tx: DbOrTx, documentId: string, state: Buffer):
 	try {
 		await tx.insert(yjsDocuments).values({ documentId, state, updatedAt: new Date() });
 	} catch (err) {
+		// Redacted: the insert's parameters are the Yjs state (review 3, finding D).
+		const failure = redactDbError('Storing the initial Yjs state', err);
 		logger.error('Failed to store the initial Yjs state', {
 			documentId,
-			error: err instanceof Error ? err.message : String(err),
+			error: failure.message,
 		});
-		getErrorTracker().captureException(err, {
+		getErrorTracker().captureException(failure, {
 			level: 'fatal',
 			transaction: 'collab.loadInitialState',
 			tags: { subsystem: 'db' },
 		});
-		throw new InfrastructureError('db', { cause: err });
+		throw new InfrastructureError('db', { cause: failure });
 	}
 }
