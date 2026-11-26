@@ -62,6 +62,12 @@ updates:
           - dependency-name: '@types/node'
             update-types:
                 - 'version-update:semver-major'
+          # TypeScript 7 is the native compiler and ships no JavaScript API.
+          # svelte-check (peer: typescript ^5 || ^6) needs that API, so the
+          # major waits until svelte-check supports it.
+          - dependency-name: 'typescript'
+            update-types:
+                - 'version-update:semver-major'
 
     # Starlight docs site — separate package.json + yarn.lock under docs/
     - package-ecosystem: npm
