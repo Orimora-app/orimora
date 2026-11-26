@@ -267,17 +267,21 @@ export interface ContentUpdateResult {
  * Point-in-time history is owned by the collaborative append-log
  * (`document-history.ts` / `document_updates`), captured at the collab store hook
  * and the Body-Command Port — this function no longer snapshots a revision.
+ *
+ * `actor.userId` may be `null` for a change nobody can be credited with (a
+ * collaborative store whose updates carried no user): the revision and backlinks
+ * still move, `lastModifiedById` stays as it was.
  */
 export async function recordContentUpdate(
 	tx: Db,
-	actor: ServiceActor,
+	actor: Pick<ServiceActor, 'teamId'> & { userId: string | null },
 	id: string,
 	content: object
 ): Promise<ContentUpdateResult | null> {
 	const [updated] = await tx
 		.update(documents)
 		.set({
-			lastModifiedById: actor.userId,
+			...(actor.userId === null ? {} : { lastModifiedById: actor.userId }),
 			revision: sql`${documents.revision} + 1`,
 			updatedAt: new Date(),
 		})
