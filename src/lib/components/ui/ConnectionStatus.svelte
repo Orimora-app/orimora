@@ -10,9 +10,11 @@
 			on: (event: string, fn: (data?: unknown) => void) => void;
 			off: (event: string, fn: (data?: unknown) => void) => void;
 		} | null;
+		/** Whether unsent changes are kept on this device (local buffer), to say so. */
+		syncStatus?: { keptOnDevice: boolean } | null;
 	}
 
-	let { provider }: Props = $props();
+	let { provider, syncStatus = null }: Props = $props();
 	let status = $state<ConnectionState>('connecting');
 	let visible = $state(false);
 
@@ -74,7 +76,7 @@
 		{#if status === 'connecting'}
 			{m.ui_reconnecting()}
 		{:else if status === 'disconnected'}
-			{m.ui_offline()}
+			{syncStatus?.keptOnDevice ? m.ui_offline_buffered() : m.ui_offline()}
 		{:else if status === 'denied'}
 			{m.ui_collab_access_denied()}
 		{:else if status === 'load_failed'}

@@ -2198,5 +2198,10 @@
 	"diagram_fullscreen_zoom_in": "Zoom in",
 	"diagram_fullscreen_zoom_out": "Zoom out",
 	"diagram_fullscreen_reset": "Reset view",
-	"diagram_fullscreen_hint": "Scroll to zoom, drag to move, double-click to reset"
+	"diagram_fullscreen_hint": "Scroll to zoom, drag to move, double-click to reset",
+	"editor_buffer_conflict_text": "This device holds typing for an earlier version of this document that never reached the server. It can no longer be merged automatically.",
+	"editor_buffer_conflict_save": "Save as file",
+	"editor_buffer_conflict_discard": "Discard",
+	"ui_offline_buffered": "Offline. Changes are kept on this device and sent once the connection is back.",
+	"logout_unsent_changes_confirm": "This device still holds changes that never reached the server. Logging out deletes them. Log out anyway? To keep them, cancel and open the document again while online."
 }

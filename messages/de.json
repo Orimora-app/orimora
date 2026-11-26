@@ -2198,5 +2198,10 @@
 	"diagram_fullscreen_zoom_in": "Vergrößern",
 	"diagram_fullscreen_zoom_out": "Verkleinern",
 	"diagram_fullscreen_reset": "Ansicht zurücksetzen",
-	"diagram_fullscreen_hint": "Scrollen zum Zoomen, Ziehen zum Bewegen, Doppelklick zum Zurücksetzen"
+	"diagram_fullscreen_hint": "Scrollen zum Zoomen, Ziehen zum Bewegen, Doppelklick zum Zurücksetzen",
+	"editor_buffer_conflict_text": "Auf diesem Gerät liegen Eingaben zu einer früheren Fassung dieses Dokuments, die den Server nie erreicht haben. Sie lassen sich nicht mehr automatisch einfügen.",
+	"editor_buffer_conflict_save": "Als Datei sichern",
+	"editor_buffer_conflict_discard": "Verwerfen",
+	"ui_offline_buffered": "Offline. Änderungen liegen auf diesem Gerät und werden übertragen, sobald die Verbindung wieder steht.",
+	"logout_unsent_changes_confirm": "Auf diesem Gerät liegen noch Änderungen, die den Server nicht erreicht haben. Beim Abmelden werden sie gelöscht. Trotzdem abmelden? Um sie zu behalten, abbrechen und das Dokument mit Verbindung erneut öffnen."
 }

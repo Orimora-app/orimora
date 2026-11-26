@@ -16,6 +16,9 @@
 	import { startCollaboration, type CollaborationConnection } from './collaboration-provider';
 	import { CollabGate } from './collab-gate.svelte';
 	import CollabGateNotice from './CollabGateNotice.svelte';
+	import LocalBufferConflictNotice from './LocalBufferConflictNotice.svelte';
+	import { CollabSyncStatus } from './collab-sync-status.svelte';
+	import type { BufferConflict } from './local-buffer/local-buffer';
 	import {
 		TableBubbleMenu,
 		bubbleMenuOptions,
@@ -50,7 +53,7 @@
 		/** WebSocket URL for Hocuspocus collaboration server. When set, enables real-time editing. */
 		collabUrl?: string | null;
 		/** Current user info for collaboration cursors. */
-		collabUser?: { name: string; color: string } | null;
+		collabUser?: { id: string; name: string; color: string } | null;
 		/** Built-in time-based "Saving…/Saved" indicator. Disable when the parent
 		 *  surfaces its own (real) save state to avoid conflicting signals. */
 		showSaveIndicator?: boolean;
@@ -61,6 +64,8 @@
 		editor?: Editor | null;
 		/** Exposed for parent to bind and pass to PresenceAvatars / ConnectionStatus. */
 		collabConnection?: CollaborationConnection | null;
+		/** Confirmation state of the collaborative body; the page reads it too. */
+		syncStatus?: CollabSyncStatus;
 	}
 
 	let {
@@ -78,6 +83,7 @@
 		onCommentClick,
 		editor = $bindable(null),
 		collabConnection = $bindable(null),
+		syncStatus = new CollabSyncStatus(),
 	}: Props = $props();
 
 	let editorEl: HTMLDivElement | undefined = $state();
@@ -127,9 +133,8 @@
 	const collabGate = new CollabGate();
 	let docWords = $state(0);
 	let docChars = $state(0);
-	let saveStatus: 'idle' | 'saving' | 'saved' = $state('idle');
-	let saveTimeout: ReturnType<typeof setTimeout> | null = null;
-	let savedTimeout: ReturnType<typeof setTimeout> | null = null;
+	// "Saving" means the server has not confirmed every change yet (design v3).
+	let bufferConflict = $state<BufferConflict | null>(null);
 
 	async function openLinkDialog() {
 		if (!editor) return;
@@ -141,18 +146,6 @@
 	function openEmbedDialog() {
 		if (!editor) return;
 		void insertEmbedIntoEditor(editor);
-	}
-
-	function triggerSaveIndicator() {
-		saveStatus = 'saving';
-		if (saveTimeout) clearTimeout(saveTimeout);
-		if (savedTimeout) clearTimeout(savedTimeout);
-		saveTimeout = setTimeout(() => {
-			saveStatus = 'saved';
-			savedTimeout = setTimeout(() => {
-				saveStatus = 'idle';
-			}, 2000);
-		}, 1000);
 	}
 
 	/** True when the document holds an inline/block math node (needs KaTeX CSS). */
@@ -252,7 +245,6 @@
 				}
 
 				onUpdate?.(json, text);
-				if (showSaveIndicator) triggerSaveIndicator();
 			},
 		});
 
@@ -287,6 +279,7 @@
 					documentId: documentId!,
 					collabUrl: collabUrl!,
 					user: collabUser!,
+					userId: collabUser!.id,
 					signal: collabAbort.signal,
 				},
 				{
@@ -318,6 +311,8 @@
 						collabGate.failed();
 						logger.error('Collaboration setup failed, editor set read-only', { err });
 					},
+					onLocalBuffer: (active) => (syncStatus.keptOnDevice = !destroyed && active),
+					onBufferConflict: (conflict) => (bufferConflict = destroyed ? null : conflict),
 				}
 			);
 		}
@@ -328,8 +323,6 @@
 			collabAbort.abort();
 			collabGate.dispose();
 			allowTick = false;
-			if (saveTimeout) clearTimeout(saveTimeout);
-			if (savedTimeout) clearTimeout(savedTimeout);
 			connection?.destroy();
 			collabConnection = null;
 			editor?.destroy();
@@ -341,6 +334,8 @@
 		if (!editor) return;
 		setEditorEditable(editor, collabGate.canEdit(editable));
 	});
+
+	$effect(() => syncStatus.watch(collabConnection?.provider ?? null));
 
 	$effect(() => {
 		if (!editor) {
@@ -356,10 +351,13 @@
 	});
 </script>
 
+<svelte:window onbeforeunload={(e) => syncStatus.guardUnload(e)} />
+
 <div class="editor-wrapper" class:editor-wrapper--no-block-focus={!blockFocusHighlight}>
 	{#if editable && collabGate.notice}
 		<CollabGateNotice kind={collabGate.notice} />
 	{/if}
+	<LocalBufferConflictNotice bind:conflict={bufferConflict} {documentId} />
 	{#if editable && !collabGate.closed}
 		<div
 			class="toolbar-area"
@@ -497,13 +495,13 @@
 	{#if showSaveIndicator}
 		<div
 			class="save-indicator"
-			class:visible={saveStatus !== 'idle'}
+			class:visible={syncStatus.hasUnsyncedChanges || syncStatus.justSaved}
 			aria-live="polite"
 			aria-atomic="true"
 		>
-			{#if saveStatus === 'saving'}
+			{#if syncStatus.hasUnsyncedChanges}
 				{m.editor_saving()}
-			{:else if saveStatus === 'saved'}
+			{:else if syncStatus.justSaved}
 				{m.editor_saved()}
 			{/if}
 		</div>

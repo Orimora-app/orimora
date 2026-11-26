@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 // The vitest setup does not compile runes in `.svelte.ts` (see collab-gate.test.ts);
 // the class only uses `$state` as a field holder.
@@ -6,7 +6,11 @@ vi.hoisted(() => {
 	(globalThis as Record<string, unknown>).$state = <T>(value: T): T => value;
 });
 
-import { CollabSyncStatus, type UnsyncedChangesSource } from './collab-sync-status.svelte';
+import {
+	CollabSyncStatus,
+	SAVED_VISIBLE_MS,
+	type UnsyncedChangesSource,
+} from './collab-sync-status.svelte';
 
 function fakeProvider() {
 	const listeners = new Set<() => void>();
@@ -44,5 +48,31 @@ describe('CollabSyncStatus', () => {
 		status.watch(null);
 
 		expect(status.hasUnsyncedChanges).toBe(false);
+	});
+
+	afterEach(() => vi.useRealTimers());
+
+	it('should say "saved" for a moment once everything is confirmed', () => {
+		vi.useFakeTimers();
+		const status = new CollabSyncStatus();
+		const provider = fakeProvider();
+		status.watch(provider);
+
+		provider.set(true);
+		expect(status.justSaved).toBe(false);
+		provider.set(false);
+		expect(status.justSaved).toBe(true);
+		vi.advanceTimersByTime(SAVED_VISIBLE_MS);
+		expect(status.justSaved).toBe(false);
+	});
+
+	it('should not say "saved" when nothing was pending', () => {
+		const status = new CollabSyncStatus();
+		const provider = fakeProvider();
+		status.watch(provider);
+
+		provider.set(false);
+
+		expect(status.justSaved).toBe(false);
 	});
 });

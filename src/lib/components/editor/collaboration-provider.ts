@@ -1,6 +1,20 @@
 import type { Plugin } from '@tiptap/pm/state';
 import { registerYjsHistoryHandlers } from './yjs-history-registry';
-import { parseCollabAwardMessage } from '#lib/shared/collab-messages.ts';
+import {
+	parseCollabAwardMessage,
+	parseCollabGenerationMessage,
+} from '#lib/shared/collab-messages.ts';
+import { logger } from '#lib/logger.ts';
+import {
+	LocalBuffer,
+	deleteBuffers,
+	localBufferSupported,
+	type BufferConflict,
+	type BufferedProvider,
+} from './local-buffer/local-buffer';
+
+/** How long to wait for the server's generation before editing unbuffered. */
+const GENERATION_WAIT_MS = 10_000;
 import { showGamificationToasts } from '#lib/utils/api.ts';
 
 export interface CollaborationUser {
@@ -47,8 +61,13 @@ interface YDoc {
 export interface CollaborationConnection {
 	provider: CollabProvider;
 	ydoc: YDoc;
-	indexedDb: null;
 	plugins: Plugin[];
+	/**
+	 * Starts the local buffer for changes the server has not stored yet (design
+	 * v3, §6). Call after the first sync. Resolves `false` where the browser
+	 * cannot buffer or the server sent no generation; editing works regardless.
+	 */
+	startLocalBuffer: (onConflict: (conflict: BufferConflict) => void) => Promise<boolean>;
 	/**
 	 * Resolves after the FIRST successful sync with the server — only then is
 	 * the Y.Doc the authoritative document state. Callers MUST NOT register
@@ -66,6 +85,8 @@ export interface ConnectOptions {
 	documentId: string;
 	collabUrl: string;
 	user: CollaborationUser;
+	/** Owner of the local buffer; without it the editor runs unbuffered. */
+	userId?: string;
 	/** Pass an AbortSignal to cancel the connection attempt before the WebSocket is created. */
 	signal?: AbortSignal;
 }
@@ -149,16 +170,28 @@ export function startCollaboration(
 		onSynced: (conn: CollaborationConnection) => void;
 		onDenied: (err: CollabAccessDeniedError) => void;
 		onError: (err: unknown) => void;
+		/** The local buffer is running (`true`) or not available (`false`). */
+		onLocalBuffer?: (active: boolean) => void;
+		/** Unsent typing from a buffer that no longer fits the document (E5). */
+		onBufferConflict?: (conflict: BufferConflict) => void;
 	}
 ): void {
 	createCollaborationConnection(opts)
 		.then((conn) => {
 			hooks.onConnection(conn);
 			conn.whenSynced
-				.then(() => hooks.onSynced(conn))
+				.then(() => {
+					hooks.onSynced(conn);
+					void conn
+						.startLocalBuffer((c) => hooks.onBufferConflict?.(c))
+						.then((active) => hooks.onLocalBuffer?.(active));
+				})
 				.catch((err: unknown) => {
 					// whenSynced rejects exclusively with CollabAccessDeniedError.
-					if (err instanceof CollabAccessDeniedError) hooks.onDenied(err);
+					if (!(err instanceof CollabAccessDeniedError)) return;
+					hooks.onDenied(err);
+					// No access any more: what this browser kept for the document goes.
+					if (opts.userId) void deleteBuffers(opts.userId, opts.documentId);
 				});
 		})
 		.catch((err: unknown) => {
@@ -215,6 +248,11 @@ export async function createCollaborationConnection(
 		token: 'cookie-auth',
 	});
 
+	let resolveGeneration: (generation: string) => void = () => {};
+	const generation = new Promise<string>((resolve) => (resolveGeneration = resolve));
+	let localBuffer: LocalBuffer | null = null;
+	let destroyed = false;
+
 	// OC-3/OC-4: expose the initial-sync barrier and make an auth rejection
 	// terminal. Listeners are attached synchronously after construction, before
 	// the websocket can have produced either event — no race.
@@ -248,6 +286,10 @@ export async function createCollaborationConnection(
 			(data as { payload?: string } | undefined)?.payload ?? ''
 		);
 		if (award) showGamificationToasts({ ok: true, meta: award.meta }, { quiet: true });
+		const announced = parseCollabGenerationMessage(
+			(data as { payload?: string } | undefined)?.payload ?? ''
+		);
+		if (announced) resolveGeneration(announced.generation);
 	});
 
 	provider.awareness?.setLocalStateField('user', {
@@ -267,10 +309,35 @@ export async function createCollaborationConnection(
 	return {
 		provider: provider as unknown as CollabProvider,
 		ydoc: ydoc as unknown as YDoc,
-		indexedDb: null,
 		plugins,
 		whenSynced,
+		async startLocalBuffer(onConflict) {
+			const generationOrNull = await Promise.race([
+				generation,
+				new Promise<null>((resolve) => setTimeout(() => resolve(null), GENERATION_WAIT_MS)),
+			]);
+			if (!opts.userId || !generationOrNull || !localBufferSupported() || destroyed) {
+				return false;
+			}
+			try {
+				localBuffer = await LocalBuffer.start({
+					userId: opts.userId,
+					documentId,
+					generation: generationOrNull,
+					ydoc,
+					provider: provider as unknown as BufferedProvider,
+					onConflict,
+				});
+				return true;
+			} catch (err) {
+				logger.warn('Local buffer could not start; editing without it', { error: err });
+				return false;
+			}
+		},
 		destroy() {
+			destroyed = true;
+			// Before the provider goes: the buffer decides from its unsynced count.
+			void localBuffer?.dispose();
 			provider.destroy();
 			ydoc.destroy();
 		},
