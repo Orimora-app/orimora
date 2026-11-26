@@ -44,6 +44,16 @@ describe('CollabSyncStatus', () => {
 		expect(source.listeners.size).toBe(0);
 	});
 
+	it("should forget the previous document's buffer when the connection goes", () => {
+		const status = new CollabSyncStatus();
+		const stop = status.watch(fakeSource());
+		status.keptOnDevice = true;
+
+		stop();
+
+		expect(status.keptOnDevice).toBe(false);
+	});
+
 	it('should report nothing unsaved without a connection', () => {
 		const status = new CollabSyncStatus();
 

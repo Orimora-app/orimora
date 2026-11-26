@@ -15,8 +15,26 @@ export function openBufferDb(name: string): Promise<IDBDatabase> {
 	return request(req);
 }
 
+/** Resolves once the transaction is committed: a request's success comes before that. */
+function committed(tx: IDBTransaction): Promise<void> {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () =>
+			reject(tx.error ?? new DOMException('Transaction aborted', 'AbortError'));
+	});
+}
+
+/**
+ * Appends `update` and resolves once it is on disk. The buffer exists for a
+ * crash; an update counts as kept only when its transaction committed
+ * (review 3, finding N).
+ */
 export async function appendUpdate(db: IDBDatabase, update: Uint8Array): Promise<void> {
-	await request(db.transaction(STORE, 'readwrite').objectStore(STORE).add(update));
+	const tx = db.transaction(STORE, 'readwrite');
+	const done = committed(tx);
+	tx.objectStore(STORE).add(update);
+	await done;
 }
 
 export async function readUpdates(db: IDBDatabase): Promise<Uint8Array[]> {
