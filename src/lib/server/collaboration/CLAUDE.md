@@ -29,10 +29,11 @@ durch den Guard.
   Transaktion), dann in der Transaktion die `documents`-Zeile `FOR NO KEY UPDATE`, erst danach
   `yjs_documents`. Nie `FOR UPDATE`: Das verklemmt sich mit den Fremdschlüssel-Sperren der
   Backlinks (Test: `body-commit.race.test.ts`).
-- **Port:** unter der Mutex zuerst ausstehende Editor-Änderungen über `storeCollabDocument`
-  committen (sie gehören ihren Autoren), dann die eigene Mutation unter eigener Kennung anwenden.
-  Scheitert der Commit, macht ein `Y.UndoManager` genau diese Mutation rückgängig; sonst würde
-  der nächste Store sie als Editor-Änderung verbuchen.
+- **Port** (`port-commit.ts`): unter der Mutex zuerst ausstehende Editor-Änderungen über
+  `storeCollabDocument` committen (sie gehören ihren Autoren), **wiederholt, solange Editoren
+  während der `await`s weiter senden** (`settleEditorChanges`). Danach Mutation, Schnappschuss
+  und Historien-Delta **ohne `await` dazwischen**; sonst landet Getipptes im Commit des
+  API-Akteurs. Scheitert der Commit, macht ein `Y.UndoManager` genau diese Mutation rückgängig.
 - Zustand und Projektion stammen aus **einem** synchronen Schnappschuss (`snapshotYDoc`), kein
   `await` dazwischen.
 - Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
@@ -60,13 +61,17 @@ durch den Guard.
 - `yjs_documents.generation` wird beim Anlegen der Zeile gesetzt und nie geändert. Wer die Zeile
   löscht und neu aufbaut, erzeugt eine neue Generation. Der Server schickt sie dem Editor nach
   dem Verbinden (`collab-generation.ts`).
-- Nach jedem erfolgreichen Store (und beim Verbinden) meldet der Server den gespeicherten
-  Zustandsvektor (`orimora:stored`, `announceStored`). Nur das heißt „gespeichert": Puffer,
-  Speicheranzeige und Abmelde-Rückfrage fragen den `PersistenceTracker`, nie „vom Server
-  empfangen".
+- Nach jedem erfolgreichen Store (und beim Verbinden) meldet der Server einen **Yjs-Snapshot**
+  des Gespeicherten (Zustandsvektor **und** Delete-Set; `orimora:stored`, `announceStored`). Ein
+  Zustandsvektor allein reicht nicht: Reine Löschungen bewegen keine Clock. Nur das heißt
+  „gespeichert": Puffer, Speicheranzeige und Abmelde-Rückfrage fragen den `PersistenceTracker`
+  (`Y.snapshotContainsUpdate`), nie „vom Server empfangen".
 - Der Browser puffert nur lokal getippte Updates, je Tab, unter einer Web-Lock
   (`components/editor/local-buffer/`). Ein Puffer anderer Generation wird **nie** gemischt
   (sonst verdoppelt sich der Text), sondern dem Nutzer als Datei angeboten.
+- Der Puffer schreibt gebündelt (eine IndexedDB-Transaktion je Schub) und fragt beim Schließen,
+  solange etwas ungeschrieben ist. Index: ein `localStorage`-Key pro Puffer. Abgelaufene Puffer
+  (30 Tage) löscht der App-Start; ein Zugriffsentzug, auch nach dem Sync, löscht sie sofort.
 
 ## Herunterfahren
 

@@ -426,5 +426,51 @@ Alle E2E-Prüfungen zusätzlich bei 375 px Breite.
   Versuch und sendet eine verborgene Kopie des Formulars samt Button-Feldern per `submit()` (8);
   das Original erneut abzuschicken scheiterte im echten Menü (Chromium sendete den zweiten
   Submit des noch eingehängten Formulars nicht). Commits `7122254`, `158fccc`, `b35e6cf`.
+- **Review 3, 2026-11-26 (`/code-review high --max-findings all` und eine unabhängige Prüfung
+  gegen P1–P10; 19 Befunde nach Abgleich, 17 behoben, M und O bewusst nicht).**
+    - **A:** Store-Bestätigungen sind jetzt Yjs-Snapshots (Zustandsvektor und Delete-Set),
+      geprüft mit `Y.snapshotContainsUpdate`. Mit dem Zustandsvektor allein galt eine reine
+      Löschung sofort als gespeichert.
+    - **B:** Der Puffer hält eine Änderung ab dem Update, nicht erst, wenn seine Datenbank offen
+      ist.
+    - **C:** Der Port committet ausstehende Editor-Änderungen in einer Schleife und nimmt
+      Mutation, Schnappschuss und Historien-Delta in einem Tick (`port-commit.ts`).
+    - **D:** DB-Fehler verlassen den Body-Schreibpfad nur redigiert (`db-error.ts`). Drizzle
+      schrieb den Dokumenttext in die Fehlermeldung, und von dort gelangte er in den
+      Error-Tracker.
+    - **E:** Ein `localStorage`-Key pro Puffer statt einer gemeinsamen Liste.
+    - **F:** Abgelaufene Puffer werden beim App-Start gelöscht. Die Doku sagte „spätestens nach
+      30 Tagen“ und sagt jetzt, wann das tatsächlich passiert.
+    - **G:** `bodiesEqual` füllt die Schema-Standardwerte auf.
+    - **H:** Der Zugriffsentzug nach dem Sync löscht die Puffer und sperrt den Editor.
+    - **I:** Ein Puffer, dessen Basis fehlt, wird behalten und angeboten.
+    - **J:** `state_only` im Port ist ein Infrastrukturfehler.
+    - **K:** Der Retry-Zähler wird zurückgesetzt.
+    - **L:** Der Pufferstatus wird beim Dokumentwechsel zurückgesetzt.
+    - **N:** IndexedDB-Schreibvorgänge warten auf den Commit.
+    - **R/P:** Konventionen.
+    - **S:** `lock_timeout` auch beim Laden.
+    - **Nicht geändert:** M (die Abmelde-Rückfrage darf einmal zu oft fragen) und O. Die
+      Migration `0106` schreibt wegen des volatilen Defaults `gen_random_uuid()` die Tabelle
+      `yjs_documents` neu, unter ACCESS EXCLUSIVE. Bei der heutigen Größe sind das Sekunden.
+      Die Datei bleibt unverändert, weil der Migrations-Runner per Inhalts-Hash zählt.
+    - **Beim E2E-Test zu P8 gefunden:** Ein Update pro IndexedDB-Transaktion fiel bei schnellem
+      Tippen zurück. Ein sofort geschlossener Tab verlor die Warteschlange. Jetzt wird gebündelt
+      geschrieben, und der Puffer fragt vor dem Schließen, solange etwas ungeschrieben ist.
+    - **Bekannte Grenze für P10:** `scripts/collab-divergence-report.mjs` normalisiert ohne
+      Schema. Fehlende Standard-Attribute im Altbestand zeigt es als Abweichung, `bodiesEqual`
+      nicht mehr.
+    - **Wo die Prüfungen jetzt festgehalten sind:**
+        - P1: `body-commit.race.test.ts`
+        - P2: `body-commit.test.ts`, inklusive dessen, was beim Error-Tracker ankommt
+        - P3: `body-equality.test.ts`, mit Paaren über Yjs
+        - P4: `document-body-service.integration.test.ts`, inklusive Tippen während des Befehls
+        - P5: `collab-attribution.integration.test.ts`, über echte WebSockets
+        - P6 und P8: `e2e/collab-body.spec.ts` (375 px: Ausfall, zwei Tabs) und
+          `local-buffer.test.ts` (Generation, Verfall, fehlende Basis)
+        - P7: `yarn check:collab-shutdown` gegen den gebauten `server.js`, Teil des
+          Release-Smoke-Tests
+        - P9: `registry.test.ts`, `local-buffer.test.ts`
+        - P10 bleibt der Divergenz-Bericht auf Produktion.
 - **Schritt 8b, Test-Werkzeug.** Playwrights `setOffline` trennt eine bestehende WebSocket-
   Verbindung nicht. Ausfälle wurden deshalb durch Anhalten des Servers nachgestellt.
