@@ -25,7 +25,6 @@ import { documents } from '#lib/server/db/schema/index.ts';
 import { getEditorSchema } from '#lib/editor-schema.ts';
 import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
 import { assertResourceAccess, type ServiceActor } from '#lib/server/services/access-control.ts';
-import { persistContent, recordContentUpdate } from '#lib/server/services/documents.ts';
 import {
 	appendDocumentUpdate,
 	getLoggedStateVector,
@@ -36,7 +35,9 @@ import type { DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
 import { ValidationError } from '#lib/server/errors.ts';
 import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
-import { deriveContentFromJSON, persistYState, type ProjectedBody } from './body-projection';
+import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
+import { commitBody, snapshotYDoc } from './body-commit';
+import { config } from '#lib/server/config.ts';
 
 /** ProseMirror document JSON (`{ type: 'doc', content: [...] }`). */
 export type DocJson = Record<string, unknown>;
@@ -189,73 +190,24 @@ export async function applyBodyCommand(
 	const Y = await import('yjs');
 	const schema = getEditorSchema();
 
-	// History delta must be relative to what is already LOGGED (not the doc's
-	// loaded base), so the log stays self-contained: `null` → this is the first
-	// entry, record the full genesis state; else record only the new delta.
-	const loggedSV = await getLoggedStateVector(db, documentId, actor.teamId);
-
 	const server = opts?.server ?? getCollaborationServer();
 	const conn = await server.hocuspocus.openDirectConnection(documentId);
-	let projected: ProjectedBody | undefined;
-	let stateBuf: Buffer | undefined;
-	let deltaBuf: Buffer | undefined;
 	try {
-		await conn.transact((doc) => {
-			projected = applyContentToYDoc(doc, ypm, schema, mutate);
-			stateBuf = Buffer.from(Y.encodeStateAsUpdate(doc));
-			// Delta vs the logged cumulative state (full genesis state if log empty).
-			deltaBuf = Buffer.from(
-				loggedSV ? Y.encodeStateAsUpdate(doc, loggedSV) : Y.encodeStateAsUpdate(doc)
-			);
-		});
-		if (!projected || !stateBuf || !deltaBuf) {
-			throw new ValidationError('Body command produced no result');
-		}
+		const live = conn.document;
+		if (!live) throw new ValidationError('Body command produced no result');
 
-		// Dual-flush (E1), fully atomic: the CRDT state, the content projection, the
-		// revision bump and the history append all commit together in ONE transaction
-		// (L-AUDIT-1 / A-02). persistYState runs INSIDE the tx so a later failure rolls
-		// back the yjs_documents write too — no partial-apply window where the CRDT
-		// state is ahead of `documents.content` and the history log.
-		const projectedBody = projected;
-		const historyDelta = deltaBuf;
-		const persistedState = stateBuf;
-		await db.transaction(async (tx) => {
-			const sizeCheck = await persistYState(tx, documentId, persistedState);
-			if (!sizeCheck.ok) {
-				throw new ValidationError(
-					`Document body exceeds the ${sizeCheck.limit}-byte collaborative state limit`
-				);
-			}
-			// Content via the projection writer (single owner) — fresh for C6 — then
-			// the metadata bump on the same tx.
-			await persistContent(tx, documentId, projectedBody.content, projectedBody.text);
-			await recordContentUpdate(tx, actor, documentId, projectedBody.content);
-			// Collaborative history (Option C): record this external write as an
-			// attributed delta. Exact author (the actor) + origin — no double-count
-			// (the editor store-hook capture coordinates via the shared SV cursor).
-			const appendRes = await appendDocumentUpdate(tx, {
-				documentId,
-				teamId: actor.teamId,
-				update: historyDelta,
-				authorUserId: actor.userId,
-				origin: opts?.origin ?? 'rest',
+		// Design v3 §4.4: mutation and commit under the document's save mutex, like
+		// the store hook. Taken before the mutation, not after: otherwise a store
+		// due in between would commit the port's change as an editor edit, credit
+		// it to the last editor and log it as an editor delta.
+		const projected = await live.saveMutex.runExclusive(async () => {
+			let applied = false;
+			await conn.transact((doc) => {
+				applyContentToYDoc(doc, ypm, schema, mutate);
+				applied = true;
 			});
-			if (!appendRes.ok) {
-				if (appendRes.reason === 'invalid') {
-					// An undecodable delta is an internal bug — fail the whole write
-					// (rolls back state+content+metadata) rather than persist a change
-					// we cannot record in history.
-					throw new ValidationError('Body command produced an invalid history update');
-				}
-				// too_large (M-4): the write is valid but exceeds the history size
-				// limit. Keep the write; surface the dropped-history gap for alerting
-				// instead of losing it silently.
-				logger.error(
-					'External body write exceeds the history size limit — persisted but NOT recorded in history',
-					{ documentId, origin: opts?.origin ?? 'rest', limitBytes: appendRes.limit }
-				);
-			}
+			if (!applied) throw new ValidationError('Body command produced no result');
+			return commitPortWrite(db, actor, documentId, live, { Y, ypm }, opts?.origin ?? 'rest');
 		});
 
 		// Bound the replay window: snapshot once enough deltas have accrued.
@@ -268,11 +220,86 @@ export async function applyBodyCommand(
 				error: err,
 			});
 		}
+		return projected;
 	} finally {
 		await conn.disconnect();
 	}
+}
 
-	return projected;
+/**
+ * Commits the port's change through the single writer and records it in the
+ * history log, in one transaction. Caller holds the document's save mutex.
+ *
+ * The history delta is taken against the log as read here, under the mutex, and
+ * in the same tick as the snapshot: read earlier, a store in between could have
+ * logged part of it already and the delta would count it twice.
+ */
+async function commitPortWrite(
+	db: DbOrTx,
+	actor: ServiceActor,
+	documentId: string,
+	doc: YDoc,
+	modules: { Y: typeof import('yjs'); ypm: typeof YProsemirror },
+	origin: DocumentUpdateOrigin
+): Promise<ProjectedBody | null> {
+	const { Y } = modules;
+	const loggedSV = await getLoggedStateVector(db, documentId, actor.teamId);
+	const snapshot = snapshotYDoc(doc, modules);
+	const historyDelta = Buffer.from(
+		loggedSV ? Y.encodeStateAsUpdate(doc, loggedSV) : Y.encodeStateAsUpdate(doc)
+	);
+
+	return db.transaction(async (tx) => {
+		const result = await commitBody(tx, {
+			documentId,
+			teamId: actor.teamId,
+			snapshot,
+			authorUserId: actor.userId,
+		});
+		if (result.status === 'gone') return null;
+		if (result.status === 'too_large') {
+			throw new ValidationError(
+				`Document body exceeds the ${config.collabMaxYjsStateBytes}-byte collaborative state limit`
+			);
+		}
+		// The projection could not be written. The port fails as a whole: the
+		// caller gets an error instead of a body that export and search never see.
+		if (result.status === 'state_only') {
+			throw new ValidationError('Document body could not be stored');
+		}
+		if (result.changed) await recordPortHistory(tx, actor, documentId, historyDelta, origin);
+		return snapshot.projected;
+	});
+}
+
+/** Appends the port's delta to the history log (Option C), exact author and origin. */
+async function recordPortHistory(
+	tx: DbOrTx,
+	actor: ServiceActor,
+	documentId: string,
+	update: Buffer,
+	origin: DocumentUpdateOrigin
+): Promise<void> {
+	const appendRes = await appendDocumentUpdate(tx, {
+		documentId,
+		teamId: actor.teamId,
+		update,
+		authorUserId: actor.userId,
+		origin,
+	});
+	if (appendRes.ok) return;
+	if (appendRes.reason === 'invalid') {
+		// An undecodable delta is an internal bug — fail the whole write (rolls
+		// back state, content and metadata) rather than persist a change we
+		// cannot record in history.
+		throw new ValidationError('Body command produced an invalid history update');
+	}
+	// too_large (M-4): the write is valid but exceeds the history size limit.
+	// Keep the write; surface the dropped-history gap for alerting.
+	logger.error(
+		'External body write exceeds the history size limit — persisted but NOT recorded in history',
+		{ documentId, origin, limitBytes: appendRes.limit }
+	);
 }
 
 /** Replaces the entire body with the given ProseMirror JSON. */
