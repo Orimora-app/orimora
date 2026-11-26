@@ -1,6 +1,7 @@
 # Editor und Yjs, Version 3: ein Schreiber, sauberes Herunterfahren, lokaler Puffer
 
-Stand: 2026-11-26. Status: **Entwurf zur Freigabe. Kein Code geschrieben.** Bezug: Issue #52, PR #64.
+Stand: 2026-11-26. Status: **Freigegeben am 2026-11-26 (E1 bis E6 wie empfohlen). Umsetzung offen.**
+Bezug: Issue #52, PR #64. Unabhängige Prüfungen, die während der Umsetzung fällig werden: Abschnitt 12.
 
 Version 3 ersetzt Version 2 (`2026-11-22-editor-save-yjs-design.md`) und setzt die Stufen 2 und 3
 des im Juni freigegebenen Zielbilds um (`2026-06-27-mcp-collab-write-yjs-design.md`, Abschnitt 6).
@@ -342,3 +343,27 @@ Verlust.
    trägt. Für 4.9.0 gelesen (`Hocuspocus.handleDocumentUpdate`, Feld `context`), nicht gemessen.
 8. Mehrere App-Instanzen bleiben außen vor (Mutex und geladene Dokumente sind prozesslokal). Bei
    horizontaler Skalierung neu bewerten, wie im Juni als Stufe 4 festgehalten.
+
+## 12. Unabhängige Prüfungen während der Umsetzung
+
+Der Entwurf wurde mit Claude Fable 5.2 geschrieben, die Umsetzung läuft mit Claude Opus 5.5. Die
+Schritte unten sind die, bei denen ein Fehler stillen Datenverlust bedeutet und Tests grün bleiben
+können, obwohl etwas falsch ist. Für jeden ist nach dem Bau eine Prüfung durch eine zweite,
+nicht am Bau beteiligte Instanz fällig (Fable, sobald verfügbar, sonst `/code-review` auf Stufe
+`high` mit diesem Abschnitt als Auftrag). Ein Schritt gilt erst als fertig, wenn seine Prüfung
+ohne Befund der Stufe hoch zurückkommt.
+
+| Nr. | Nach Schritt | Was zu prüfen ist                                                                                                                                                                                                                     | Test, der es festhalten muss                                                                                                                                                 |
+| --- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | 2            | Sperrreihenfolge: erst Mutex, dann Transaktion; in der Transaktion `FOR NO KEY UPDATE` auf `documents` vor jedem Zugriff auf `yjs_documents`; `lock_timeout` gesetzt. Kein Pfad, der umgekehrt sperrt (Alt-Schreibpfad, Laden, Port). | Zwei festgeschriebene Verbindungen: gleichzeitiger Commit auf dasselbe Dokument; zwei Dokumente, die sich gegenseitig verlinken, gleichzeitig.                               |
+| P2  | 2            | Schnappschuss synchron: Zustand und Projektion im selben Tick, kein `await` dazwischen. Notausgang schreibt den Zustand allein, nie die Projektion allein.                                                                            | Dokument, dessen Projektion sich nicht schreiben lässt (NUL-Zeichen im Text): Zustand gespeichert, Projektion unverändert, `fatal` gemeldet.                                 |
+| P3  | 2            | `bodiesEqual`: Formunterschied zwischen Editor-JSON und Yjs-Projektion zählt nicht als Änderung; `null` gleich leerem Dokument.                                                                                                       | Tabelle mit Paaren, die gleich bzw. ungleich sein müssen, darunter Altbestand in Editor-Form.                                                                                |
+| P4  | 4            | Port: Delta und Schnappschuss unter der Mutex gebildet; der Store nach `disconnect()` findet `changed = false` und löst keine zweiten Nebenwirkungen aus.                                                                             | Port-Schreiben, danach Store: genau eine Revision, ein Webhook.                                                                                                              |
+| P5  | 5            | Nebenwirkungen nur bei `changed`; Autoren aus `onChange` korrekt, passiver Tab bekommt nichts; Updates ohne Nutzerkontext zählen nicht. Mention-Differenz gegen den alten Spalteninhalt.                                              | Zwei Verbindungen, nur eine tippt: Punkte und `lastModifiedById` nur für sie. Erwähnung hinzufügen löst genau einen Ping aus, erneutes Speichern keinen.                     |
+| P6  | 6            | Kein Fenster ohne Nebenwirkungen: Schritt 6 erst, wenn 5 live ist. Route lehnt `content`/`text` ab; Alt-Schreibpfad prüft „keine Zeile in `yjs_documents`" in der Transaktion.                                                        | E2E: Tippen ohne HTTP-Save erzeugt Revision und Backlink.                                                                                                                    |
+| P7  | 7            | Herunterfahren: Sockets werden wirklich geschlossen (nicht nur `closeConnections`); gewartet wird, bis kein Dokument mehr geladen ist; Zeitgrenze greift; danach endet `httpServer.close` auch mit offener SSE-Verbindung.            | Gegen echte Sockets und das echte `server.js`: Änderung tippen, SIGTERM innerhalb der Speicherfrist, Neustart, Änderung ist in der Datenbank.                                |
+| P8  | 8            | Puffer: wird erst nach dem ersten Server-Sync geöffnet und gemischt; Generation passt, sonst kein Mischen; Löschen nur unter exklusiver Web-Lock; Abmelden und `denied` löschen; nichts Unübertragenes geht beim Aufräumen verloren.  | E2E: getrennt tippen, Tab schließen, neu öffnen, Text da und beim Server. Zwei Tabs, einer räumt auf: Puffer des anderen bleibt. Generation geändert: Hinweis statt Mischen. |
+| P9  | 8            | Datenschutz: Datenbankname enthält Nutzer-ID; kein Inhalt in Logs; verwaiste Puffer verfallen nach 30 Tagen; Text der Datenschutzerklärung liegt bei.                                                                                 | Unit-Test für Namensbildung und Verfall.                                                                                                                                     |
+| P10 | 9            | Gesamtschau gegen die Invarianten I1 bis I3 aus Abschnitt 3, einschließlich Divergenz-Skript vor und nach dem Deploy (Erwartung: 0 Abweichungen).                                                                                     | Divergenz-Bericht auf Produktion vor und nach dem Deploy.                                                                                                                    |
+
+Alle E2E-Prüfungen zusätzlich bei 375 px Breite.
