@@ -20,7 +20,7 @@ import { loadUserCapabilities } from '../services/capabilities';
 import { isMfaGateBlocking } from '../services/mfa-enforcement';
 import { registerCollabConnection, unregisterCollabConnection } from './connection-registry';
 import { isAllowedOrigin } from '../utils/origin';
-import { storeCollabDocument } from './collab-store';
+import { forgetStoreRetries, storeCollabDocument } from './collab-store';
 import { collabAuthorHooks } from './collab-authors';
 import { announceGeneration } from './collab-generation';
 
@@ -326,7 +326,10 @@ export function getCollaborationServer(): Server {
 
 		// Who edited since the last store (design v3, §4.4); the store credits them.
 		onChange: collabAuthorHooks.onChange,
-		afterUnloadDocument: collabAuthorHooks.afterUnloadDocument,
+		async afterUnloadDocument(data) {
+			forgetStoreRetries(data.documentName);
+			await collabAuthorHooks.afterUnloadDocument(data);
+		},
 
 		async onDisconnect(data) {
 			const userId = (data.context as { user?: { id?: string } } | undefined)?.user?.id;

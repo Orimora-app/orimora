@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest';
 import * as Y from 'yjs';
-import { ValidationError } from '#lib/server/errors.ts';
+import { InfrastructureError, ValidationError } from '#lib/server/errors.ts';
 import { eq } from 'drizzle-orm';
 import {
 	applyBodyCommand,
@@ -481,6 +481,33 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		const log = await listDocumentUpdates(db, created.id, teamId);
 		expect(log.find((entry) => entry.origin === 'mcp')?.authorUserId).toBe(userId);
 		expect(log.some((entry) => entry.authorUserId === editorId)).toBe(true);
+	});
+
+	it('should fail as a server error, not invalid input, when the body cannot be stored', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Projection fails',
+			content: doc(p('kept')),
+		});
+
+		const failure = await applyBodyCommand(
+			db,
+			makeTestActor({ userId, teamId, isSystemAdmin: true }),
+			created.id,
+			// Postgres refuses NUL in text and jsonb: the projection write fails.
+			(current) => appendContent(current, doc(p('a\u0000b'))),
+			{ server }
+		).catch((err: unknown) => err);
+
+		expect(failure).toBeInstanceOf(InfrastructureError);
+		const after = takeFirst(
+			await db.select().from(documents).where(eq(documents.id, created.id))
+		);
+		expect(after.text).toBe('kept');
 	});
 
 	it('should undo a command whose document went to the trash before its commit', async () => {

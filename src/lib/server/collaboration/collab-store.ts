@@ -98,6 +98,8 @@ export async function storeCollabDocument(
 	} catch (err) {
 		restoreAuthors(documentId, authors);
 		if (isTransientDbError(err) && scheduleRetry(payload)) return null;
+		// Given up or not transient: the next failure starts a fresh count.
+		retries.delete(documentId);
 		throw err;
 	}
 	retries.delete(documentId);
@@ -151,6 +153,14 @@ export function announceStored(document: StoredDocument, stored: BodySnapshot): 
 	const snapshot = stored.coverage.toString('base64');
 	const message = JSON.stringify({ type: COLLAB_STORED_MESSAGE, snapshot });
 	for (const connection of document.getConnections?.() ?? []) connection.sendStateless(message);
+}
+
+/**
+ * Forgets `documentName`'s retry count once it is unloaded, so a later load
+ * starts with every attempt (review 3, finding K). Hocuspocus `afterUnloadDocument`.
+ */
+export function forgetStoreRetries(documentName: string): void {
+	retries.delete(documentName);
 }
 
 /** Schedules another store through Hocuspocus; `false` once the attempts are used up. */

@@ -395,8 +395,9 @@ function commitPortTransaction(
 		}
 		// The projection could not be written. The port fails as a whole: the
 		// caller gets an error instead of a body that export and search never see.
+		// A server failure (503), not invalid input (review 3, finding J).
 		if (result.status === 'state_only') {
-			throw new ValidationError('Document body could not be stored');
+			throw new InfrastructureError('db', { message: 'Document body could not be stored' });
 		}
 		if (result.changed) await recordPortHistory(tx, actor, documentId, historyDelta, origin);
 		return { projected: snapshot.projected, result, snapshot };

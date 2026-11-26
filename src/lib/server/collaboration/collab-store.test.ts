@@ -22,7 +22,7 @@ import {
 } from '#lib/shared/collab-messages.ts';
 import * as Y from 'yjs';
 import { config } from '#lib/server/config.ts';
-import { storeCollabDocument } from './collab-store';
+import { MAX_STORE_RETRIES, forgetStoreRetries, storeCollabDocument } from './collab-store';
 import { collabAuthorHooks, forgetAuthors, takeAuthors } from './collab-authors';
 
 const simpleDoc = (text: string) => ({
@@ -399,6 +399,60 @@ describe('storeCollabDocument (Integration)', () => {
 
 		expect(result).toBeNull();
 		expect(storeDocumentHooks).toHaveBeenCalledTimes(1);
+	});
+
+	describe('retry count', () => {
+		const lockTimeout = () => Object.assign(new Error('lock timeout'), { code: '55P03' });
+
+		/** One store of `documentId` while the database answers with `failure`. */
+		async function storeFailing(documentId: string, failure: Error, failures = 1) {
+			const db = getDb();
+			const spy = vi.spyOn(db, 'transaction');
+			for (let i = 0; i < failures; i++) spy.mockRejectedValueOnce(failure);
+			const storeDocumentHooks = vi.fn();
+			const document = ydocFrom(simpleDoc('typed'));
+			const outcome = await storeCollabDocument(db, {
+				documentName: documentId,
+				document,
+				instance: { storeDocumentHooks },
+			}).catch((err: unknown) => err);
+			document.destroy();
+			spy.mockRestore();
+			return { scheduled: storeDocumentHooks.mock.calls.length > 0, outcome };
+		}
+
+		async function nearlyUsedUp() {
+			const created = await createDocument(getDb(), {
+				teamId,
+				createdById: userId,
+				title: 'Retries',
+				content: simpleDoc('before'),
+			});
+			for (let i = 0; i < MAX_STORE_RETRIES - 1; i++) {
+				expect((await storeFailing(created.id, lockTimeout())).scheduled).toBe(true);
+			}
+			return created.id;
+		}
+
+		it('should start counting afresh after a failure that is not retried', async () => {
+			const documentId = await nearlyUsedUp();
+			// Not transient: the commit and its state-only fallback both fail.
+			const broken = Object.assign(new Error('check'), { code: '23514' });
+			const { outcome } = await storeFailing(documentId, broken, 2);
+			expect(outcome).toMatchObject({ code: '23514' });
+
+			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);
+			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);
+		});
+
+		it('should start counting afresh once the document was unloaded', async () => {
+			const documentId = await nearlyUsedUp();
+
+			forgetStoreRetries(documentId);
+
+			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);
+			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);
+		});
 	});
 
 	it('should not claim to give up when it was never asked to retry', async () => {
