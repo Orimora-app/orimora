@@ -110,7 +110,7 @@ export const POST: RequestHandler = async (event) => {
 	await step('purgedAttachments', () => purgeOrphanedAttachments(db));
 	// Dereferenced-attachment GC (live). Marks attachments whose URL is no longer
 	// referenced by any document/revision content and deletes them after the 48h
-	// grace observed across runs (fail-safe: file before row). `mirrorYStateToDocumentContent`
+	// grace observed across runs (fail-safe: file before row). The collab store hook
 	// keeps documents.content current so live Yjs edits are never wrongly swept.
 	await step('sweptDereferencedAttachments', () => sweepDereferencedAttachments(db));
 	// T8: sweep storage objects no DB row references (only on S3 — a best-effort

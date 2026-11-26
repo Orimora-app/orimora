@@ -57,8 +57,8 @@ export interface SweepDereferencedReport {
  * rows from permanently-deleted documents.
  *
  * Correctness depends on `documents.content` being current. The collab store
- * mirror (`mirrorYStateToDocumentContent`) guarantees that — without it the live
- * Yjs state could hold an image this sweep would wrongly consider unreferenced.
+ * hook (`storeCollabDocument`, through `commitBody`) keeps it so — without it the
+ * live Yjs state could hold an image this sweep would wrongly consider unreferenced.
  *
  * Two phases, fail-safe (in doubt: keep the file):
  *  - Mark: build a team-wide reference set from all documents (incl. trash +
