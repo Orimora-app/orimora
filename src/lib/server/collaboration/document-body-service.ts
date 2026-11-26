@@ -25,23 +25,16 @@ import { documents } from '#lib/server/db/schema/index.ts';
 import { getEditorSchema } from '#lib/editor-schema.ts';
 import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
 import { assertResourceAccess, type ServiceActor } from '#lib/server/services/access-control.ts';
-import {
-	appendDocumentUpdate,
-	getLoggedStateVector,
-	maybeCreateSnapshot,
-} from '#lib/server/services/document-history.ts';
+import { maybeCreateSnapshot } from '#lib/server/services/document-history.ts';
 import { logger } from '#lib/server/logger.ts';
 import type { DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
-import { InfrastructureError, ValidationError } from '#lib/server/errors.ts';
+import { ValidationError } from '#lib/server/errors.ts';
 import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
-import { commitBody, snapshotYDoc, type BodyCommitResult, type BodySnapshot } from './body-commit';
+import type { BodyCommitResult } from './body-commit';
 import { publishBodyChanged } from './body-effects';
-import { redactDbError } from './db-error';
-import { announceStored, storeCollabDocument } from './collab-store';
-import { hasPendingAuthors } from './collab-authors';
-import { config } from '#lib/server/config.ts';
+import { applyAndCommit, settleEditorChanges } from './port-commit';
 
 /** ProseMirror document JSON (`{ type: 'doc', content: [...] }`). */
 export type DocJson = Record<string, unknown>;
@@ -205,13 +198,14 @@ export async function applyBodyCommand(
 		const committed = await live.saveMutex.runExclusive(async () => {
 			const loggedSV = await settleEditorChanges(db, actor.teamId, documentId, live);
 			// No await from here to the snapshot: see `settleEditorChanges`.
-			return applyAndCommit(db, actor, documentId, live, mutate, {
-				Y,
-				ypm,
-				schema,
-				origin: opts?.origin ?? 'rest',
-				loggedSV,
-			});
+			return applyAndCommit(
+				db,
+				actor,
+				documentId,
+				live,
+				(doc) => applyContentToYDoc(doc, ypm, schema, mutate),
+				{ Y, ypm, origin: opts?.origin ?? 'rest', loggedSV }
+			);
 		});
 
 		if (!committed) return null;
@@ -231,41 +225,6 @@ export async function applyBodyCommand(
 	} finally {
 		await conn.disconnect();
 	}
-}
-
-/** Rounds `settleEditorChanges` waits for the editors to pause before it gives up. */
-const MAX_SETTLE_ROUNDS = 5;
-
-/**
- * Commits editor changes that arrived before this command through the store
- * path, credited to their authors, then reads the history log's state vector.
- * Repeats while editors keep sending during those awaits, so that it returns
- * with nothing of theirs uncommitted. The caller applies the mutation and takes
- * the snapshot right after, without an await, so no editor change lands in the
- * port's commit under the API actor (review 3, finding C).
- *
- * Hocuspocus records an update's author (`onChange`) in the microtask after it
- * applies the update, so the check after each await sees every update applied
- * before it.
- */
-async function settleEditorChanges(
-	db: DbOrTx,
-	teamId: string,
-	documentId: string,
-	live: YDoc
-): Promise<Uint8Array | null> {
-	for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
-		if (hasPendingAuthors(documentId)) {
-			await storeCollabDocument(db, { documentName: documentId, document: live });
-		}
-		const loggedSV = await getLoggedStateVector(db, documentId, teamId);
-		if (!hasPendingAuthors(documentId)) return loggedSV;
-	}
-	// Editors never paused, or their changes could not be stored: the port
-	// does not write over them. The caller may retry.
-	throw new InfrastructureError('db', {
-		message: 'Document has editor changes that could not be committed first',
-	});
 }
 
 /**
@@ -289,149 +248,6 @@ async function publishPortChange(
 	} catch (err) {
 		logger.error('Side effects of a body command failed', { documentId, error: err });
 	}
-}
-
-/**
- * Applies the mutation to the live document and commits it. If the commit
- * fails, exactly this mutation is undone: left in the document, the next store
- * would commit it as an editor change, credited to whoever edited last, while
- * the caller was told the write failed (review finding 2). The undo tracks only
- * this command's transaction, so editor changes that arrived meanwhile stay.
- */
-async function applyAndCommit(
-	db: DbOrTx,
-	actor: ServiceActor,
-	documentId: string,
-	live: YDoc,
-	mutate: BodyMutation,
-	ctx: {
-		Y: typeof import('yjs');
-		ypm: typeof YProsemirror;
-		schema: Schema;
-		origin: DocumentUpdateOrigin;
-		/** The history log's state vector, read under the mutex (`settleEditorChanges`). */
-		loggedSV: Uint8Array | null;
-	}
-): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
-	// A Hocuspocus "local" origin: broadcast to editors and stored like any
-	// change, attributed to nobody (no user context).
-	const portOrigin = { source: 'local', context: {} };
-	const undo = new ctx.Y.UndoManager(live.getXmlFragment('prosemirror'), {
-		trackedOrigins: new Set([portOrigin]),
-		captureTimeout: 0,
-	});
-	try {
-		live.transact(() => applyContentToYDoc(live, ctx.ypm, ctx.schema, mutate), portOrigin);
-		// Same tick as the mutation: nothing an editor sends can land in between.
-		const snapshot = snapshotYDoc(live, ctx);
-		const historyDelta = Buffer.from(
-			ctx.loggedSV
-				? ctx.Y.encodeStateAsUpdate(live, ctx.loggedSV)
-				: ctx.Y.encodeStateAsUpdate(live)
-		);
-		const committed = await commitPortWrite(db, actor, documentId, {
-			snapshot,
-			historyDelta,
-			origin: ctx.origin,
-		});
-		if (!committed) {
-			// Trashed between the early check and the row lock: nothing was stored,
-			// so the mutation must not stay in the live document either (review 2, #4).
-			undo.undo();
-			return null;
-		}
-		announceStored(live, committed.snapshot);
-		return committed;
-	} catch (err) {
-		undo.undo();
-		throw err;
-	} finally {
-		undo.destroy();
-	}
-}
-
-/**
- * Commits the port's change through the single writer and records it in the
- * history log, in one transaction. Caller holds the document's save mutex and
- * took `snapshot` and `historyDelta` in the same tick as the mutation, against
- * the log as read under the mutex: read earlier, a store in between could have
- * logged part of it already and the delta would count it twice.
- */
-async function commitPortWrite(
-	db: DbOrTx,
-	actor: ServiceActor,
-	documentId: string,
-	write: { snapshot: BodySnapshot; historyDelta: Buffer; origin: DocumentUpdateOrigin }
-): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
-	const { snapshot, historyDelta, origin } = write;
-	try {
-		return await commitPortTransaction(db, actor, documentId, snapshot, historyDelta, origin);
-	} catch (err) {
-		// The history insert's parameters are the Yjs update (review 3, finding D).
-		throw redactDbError('Body command commit', err);
-	}
-}
-
-function commitPortTransaction(
-	db: DbOrTx,
-	actor: ServiceActor,
-	documentId: string,
-	snapshot: BodySnapshot,
-	historyDelta: Buffer,
-	origin: DocumentUpdateOrigin
-): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
-	return db.transaction(async (tx) => {
-		const result = await commitBody(tx, {
-			documentId,
-			teamId: actor.teamId,
-			snapshot,
-			authorUserId: actor.userId,
-		});
-		if (result.status === 'gone') return null;
-		if (result.status === 'too_large') {
-			throw new ValidationError(
-				`Document body exceeds the ${config.collabMaxYjsStateBytes}-byte collaborative state limit`
-			);
-		}
-		// The projection could not be written. The port fails as a whole: the
-		// caller gets an error instead of a body that export and search never see.
-		// A server failure (503), not invalid input (review 3, finding J).
-		if (result.status === 'state_only') {
-			throw new InfrastructureError('db', { message: 'Document body could not be stored' });
-		}
-		if (result.changed) await recordPortHistory(tx, actor, documentId, historyDelta, origin);
-		return { projected: snapshot.projected, result, snapshot };
-	});
-}
-
-/** Appends the port's delta to the history log (Option C), exact author and origin. */
-async function recordPortHistory(
-	tx: DbOrTx,
-	actor: ServiceActor,
-	documentId: string,
-	update: Buffer,
-	origin: DocumentUpdateOrigin
-): Promise<void> {
-	const appendRes = await appendDocumentUpdate(tx, {
-		documentId,
-		teamId: actor.teamId,
-		update,
-		authorUserId: actor.userId,
-		origin,
-	});
-	if (appendRes.ok) return;
-	if (appendRes.reason === 'invalid') {
-		// An undecodable delta is an internal bug — fail the whole write (rolls
-		// back state, content and metadata) rather than persist a change we
-		// cannot record in history.
-		throw new ValidationError('Body command produced an invalid history update');
-	}
-	// too_large (M-4): the write is valid but exceeds the history size limit.
-	// Keep the write; surface the dropped-history gap for alerting.
-	logger.error(
-		'External body write exceeds the history size limit — persisted but NOT recorded in history',
-		{ documentId, origin, limitBytes: appendRes.limit }
-	);
 }
 
 /** Replaces the entire body with the given ProseMirror JSON. */

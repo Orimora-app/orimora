@@ -24,7 +24,7 @@ import {
 	getCollabWss,
 	handleCollabUpgrade,
 	rejectUpgrade,
-} from './hocuspocus';
+} from '#lib/server/collaboration/hocuspocus.ts';
 
 /** WebSocket close code 1012, "Service Restart": the client should reconnect. */
 export const SERVICE_RESTART_CODE = 1012;
