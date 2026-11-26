@@ -179,6 +179,37 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		expect(tiptapJsonToPlainText(atGenesis!)).not.toContain('second edit');
 	});
 
+	it('should move no revision and log no history for a command that changes nothing', async () => {
+		const db = getDb();
+		const server = makeTestCollabServer(db);
+		const created = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'No-op target',
+			content: doc(p('unchanged')),
+		});
+		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
+		const revisionOf = async () =>
+			takeFirst(
+				await db
+					.select({ revision: documents.revision })
+					.from(documents)
+					.where(eq(documents.id, created.id))
+			).revision;
+		const before = await revisionOf();
+
+		const projected = await applyBodyCommand(db, actor, created.id, (current) => current, {
+			server,
+		});
+
+		expect(projected).not.toBeNull();
+		expect(await revisionOf()).toBe(before);
+		// The store hook may log the document's genesis state; the port logs nothing.
+		const log = await listDocumentUpdates(db, created.id, teamId);
+		expect(log.filter((entry) => entry.origin === 'rest')).toHaveLength(0);
+	});
+
 	it('returns null for a non-existent document', async () => {
 		const db = getDb();
 		const server = makeTestCollabServer(db);
