@@ -7,7 +7,6 @@
  * `services/documents.ts` (`persistContent`) — collaboration depends on services,
  * not the other way round.
  */
-import type { Doc as YDoc } from 'yjs';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import { yjsDocuments } from '#lib/server/db/schema/index.ts';
 import { config } from '#lib/server/config.ts';
@@ -18,13 +17,6 @@ import { checkYjsStateSize, type YjsStateSizeCheck } from './yjs-state-size-guar
 export interface ProjectedBody {
 	content: Record<string, unknown>;
 	text: string;
-}
-
-/** Derives the projected body from a live Y.Doc (used by the store mirror). */
-export async function deriveContentFromYDoc(ydoc: YDoc): Promise<ProjectedBody> {
-	const { yDocToProsemirrorJSON } = await import('y-prosemirror');
-	const content = yDocToProsemirrorJSON(ydoc, 'prosemirror');
-	return { content, text: tiptapJsonToPlainText(content) };
 }
 
 /** Derives the projected body from already-materialised ProseMirror JSON. */

@@ -13,8 +13,7 @@ import type { fetchPayload, storePayload } from '@hocuspocus/server';
 import { Database } from '@hocuspocus/extension-database';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import { loadCollabInitialState } from '#lib/server/collaboration/collab-load.ts';
-import { mirrorYStateToDocumentContent } from '#lib/server/collaboration/hocuspocus.ts';
-import { persistYState } from '#lib/server/collaboration/body-projection.ts';
+import { storeCollabDocument } from '#lib/server/collaboration/collab-store.ts';
 
 /** Builds a no-listen Hocuspocus server whose persistence uses `db`. */
 export function makeTestCollabServer(db: DbOrTx): Server {
@@ -25,9 +24,9 @@ export function makeTestCollabServer(db: DbOrTx): Server {
 		extensions: [
 			new Database({
 				fetch: (payload: fetchPayload) => loadCollabInitialState(db, payload.documentName),
+				// The production store hook, not a rebuild of it.
 				store: async (payload: storePayload) => {
-					await persistYState(db, payload.documentName, Buffer.from(payload.state));
-					await mirrorYStateToDocumentContent(db, payload.documentName, payload.document);
+					await storeCollabDocument(db, payload);
 				},
 			}),
 		],

@@ -3,13 +3,12 @@ import { Database } from '@hocuspocus/extension-database';
 import { Throttle } from '@hocuspocus/extension-throttle';
 import { eq } from 'drizzle-orm';
 import type { onAuthenticatePayload, fetchPayload, storePayload } from '@hocuspocus/server';
-import type { Doc as YDoc } from 'yjs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { config } from '../config';
 import { logger } from '../logger';
-import { getDb, type DbOrTx } from '../db';
+import { getDb } from '../db';
 import { users, sessions, teams } from '../db/schema';
 import { loadCollabInitialState } from './collab-load';
 import {
@@ -21,9 +20,7 @@ import { loadUserCapabilities } from '../services/capabilities';
 import { isMfaGateBlocking } from '../services/mfa-enforcement';
 import { registerCollabConnection, unregisterCollabConnection } from './connection-registry';
 import { isAllowedOrigin } from '../utils/origin';
-import { deriveContentFromYDoc, persistYState } from './body-projection';
-import { persistContent } from '../services/documents';
-import { captureEditorUpdate } from './history-capture';
+import { storeCollabDocument } from './collab-store';
 
 const SESSION_COOKIE_NAME = 'session';
 
@@ -126,31 +123,6 @@ export function userIdToColor(userId: string): string {
 	const idx = Math.abs(hash) % COLLAB_USER_PALETTE.length;
 	// Modulo into a known-non-empty palette literal — narrow with `!`.
 	return COLLAB_USER_PALETTE[idx]!;
-}
-
-/**
- * C2: keeps the canonical ProseMirror JSON in `documents.content` current from the
- * live Yjs state. Hocuspocus persists only the binary Yjs state in `yjs_documents`,
- * and `loadCollabInitialState` prefers that binary state over `documents.content`
- * (see above) — so without this mirror, `documents.content` silently lags behind
- * every collaborative edit. Anything that treats `documents.content` as the source
- * of truth (markdown/zip export, git-mirror, search index, and the dereferenced-
- * attachment GC) would then act on stale content and could, for instance, delete an
- * image that is still live in the session.
- *
- * We write `content` + `text` ONLY — deliberately without bumping the `revision`
- * counter, snapshotting a revision, or rebuilding the backlink index. Those remain
- * owned by the debounced client save through `saveDocumentContent`; the mirror is a
- * pure freshness safety-net, so it must not create revision/backlink churn every
- * store debounce.
- */
-export async function mirrorYStateToDocumentContent(
-	db: DbOrTx,
-	documentId: string,
-	ydoc: YDoc
-): Promise<void> {
-	const derived = await deriveContentFromYDoc(ydoc);
-	await persistContent(db, documentId, derived.content, derived.text);
 }
 
 // HMR-safe singletons via globalThis (Vite re-evaluates modules on HMR)
@@ -360,59 +332,10 @@ export function getCollaborationServer(): Server {
 					return loadCollabInitialState(db, payload.documentName);
 				},
 
+				// Design v3: state, projection and metadata through the single
+				// writer, in one transaction (`collab-store.ts`).
 				async store(payload: storePayload) {
-					const buf = Buffer.from(payload.state);
-
-					// F-07-004: pre-INSERT size guard. The DB constraint
-					// `yjs_documents_state_max_size` is the second line of
-					// defence — this branch keeps a malicious update from
-					// even reaching the round-trip and prevents a noisy
-					// constraint-violation in the Postgres log per write.
-					const sizeCheck = await persistYState(db, payload.documentName, buf);
-					if (!sizeCheck.ok) {
-						logger.warn('Yjs state exceeds size limit, dropping update', {
-							documentId: payload.documentName,
-							sizeBytes: sizeCheck.size,
-							limitBytes: sizeCheck.limit,
-						});
-						return;
-					}
-
-					// C2: mirror the live Yjs state into the canonical `documents.content`
-					// so readers (export, git-mirror, search, attachment GC) never act on
-					// stale content. Best-effort: the binary state above is already safely
-					// persisted, so a mirror failure must not fail the store.
-					try {
-						await mirrorYStateToDocumentContent(
-							db,
-							payload.documentName,
-							payload.document
-						);
-					} catch (err) {
-						logger.error('Failed to mirror Yjs state to documents.content', {
-							documentId: payload.documentName,
-							error: err,
-						});
-					}
-
-					// Collaborative history (Option C): record the editor's delta since
-					// the last logged state, attributed to the storing user. Best-effort —
-					// the CRDT state is already safely persisted, so a history failure must
-					// not fail the store. Diffs against the DB log, so it never double-counts
-					// changes the Body-Command Port already recorded.
-					try {
-						await captureEditorUpdate(
-							db,
-							payload.documentName,
-							payload.document,
-							payload.lastContext
-						);
-					} catch (err) {
-						logger.error('Failed to capture editor update into history log', {
-							documentId: payload.documentName,
-							error: err,
-						});
-					}
+					await storeCollabDocument(db, payload);
 				},
 			}),
 
