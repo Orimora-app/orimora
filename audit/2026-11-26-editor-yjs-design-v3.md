@@ -402,5 +402,14 @@ Alle E2E-Prüfungen zusätzlich bei 375 px Breite.
   Puffer eines noch offenen Tabs bleibt dabei unberührt.
 - **Schritt 8b, mehrere Konflikte.** Hat ein Dokument mehrere unpassende Puffer, zeigt der
   Editor einen Hinweis zur Zeit; die übrigen erscheinen beim nächsten Öffnen.
+- **Review 2026-11-26 (`/code-review high`, 10 Befunde, alle behoben):** Store plant nach
+  vorübergehenden Fehlern selbst neu (Hocuspocus 4.9 tut es nicht, Dokument wäre sonst beim
+  Entladen verloren); Port committet ausstehende Editor-Änderungen vorab und macht eine
+  gescheiterte Mutation per `Y.UndoManager` rückgängig; Laden legt die Yjs-Zeile unter der
+  Zeilensperre auch für leere Dokumente an (der vorgeschlagene Fix „Zeile aus dem Inhalt beim
+  Verbinden" hätte das leer geladene Dokument im Speicher nicht korrigiert); Abmelden verwirft
+  auch den Puffer des eigenen Tabs; ein beim Abbau noch startender Puffer wird aufgelöst; hängende
+  Sockets werden beim Herunterfahren getrennt; Autoren bei `state_only` und der Historien-Autor
+  korrigiert; Tests für Puffer, Nebenwirkungen und Abmelden. Commits `e6cce92` bis `1839320`.
 - **Schritt 8b, Test-Werkzeug.** Playwrights `setOffline` trennt eine bestehende WebSocket-
   Verbindung nicht. Ausfälle wurden deshalb durch Anhalten des Servers nachgestellt.

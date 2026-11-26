@@ -28,8 +28,11 @@ durch den Guard.
 - **Sperrreihenfolge, für jeden Schreiber:** erst `document.saveMutex` (außerhalb jeder
   Transaktion), dann in der Transaktion die `documents`-Zeile `FOR NO KEY UPDATE`, erst danach
   `yjs_documents`. Nie `FOR UPDATE`: Das verklemmt sich mit den Fremdschlüssel-Sperren der
-  Backlinks (Test: `body-commit.race.test.ts`). Der Port nimmt die Mutex **vor** seiner
-  Mutation, sonst verbucht ein dazwischen fälliger Store seine Änderung als Editor-Änderung.
+  Backlinks (Test: `body-commit.race.test.ts`).
+- **Port:** unter der Mutex zuerst ausstehende Editor-Änderungen über `storeCollabDocument`
+  committen (sie gehören ihren Autoren), dann die eigene Mutation unter eigener Kennung anwenden.
+  Scheitert der Commit, macht ein `Y.UndoManager` genau diese Mutation rückgängig; sonst würde
+  der nächste Store sie als Editor-Änderung verbuchen.
 - Zustand und Projektion stammen aus **einem** synchronen Schnappschuss (`snapshotYDoc`), kein
   `await` dazwischen.
 - Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
@@ -38,12 +41,17 @@ durch den Guard.
 - Der Editor schickt **keinen** Text per HTTP. `POST /api/documents.update` nimmt nur Titel,
   Emoji und Breite.
 - Lässt sich die Projektion nicht schreiben, wird der Zustand allein gespeichert und `fatal`
-  gemeldet; vorübergehende Fehler (Deadlock, Lock-Timeout) werden weitergeworfen. Geloggt wird
-  nur der SQLSTATE, nie der Fehler samt Query-Parametern (Dokumenttext).
+  gemeldet. Geloggt wird nur der SQLSTATE, nie der Fehler samt Query-Parametern (Dokumenttext).
+- **Vorübergehende Fehler** (Deadlock, Lock-Timeout) plant der Store-Hook selbst neu
+  (`storeDocumentHooks`, max. 30 Versuche). Hocuspocus 4.9 tut das **nicht**: Ein gescheiterter
+  Store wird nur geloggt, und ohne ausstehenden Store entlädt es das Dokument und verwirft das
+  Ungespeicherte.
 - Kein Vertrauen in Client-gelieferte Awareness/Metadaten für Autorisierung.
 
 ## Generation und lokaler Puffer
 
+- `loadCollabInitialState` legt die Zeile in `yjs_documents` unter der Zeilensperre an, **auch
+  für leere Dokumente**. Ab dem Laden lehnt der Alt-Schreibpfad das Dokument ab.
 - `yjs_documents.generation` wird beim Anlegen der Zeile gesetzt und nie geändert. Wer die Zeile
   löscht und neu aufbaut, erzeugt eine neue Generation. Der Server schickt sie dem Editor nach
   dem Verbinden (`collab-generation.ts`).
@@ -55,8 +63,9 @@ durch den Guard.
 
 `server.js` ruft `__collabShutdown` (`collab-shutdown.ts`) **vor** `httpServer.close`: neue
 Verbindungen 503, alle Collab-Sockets schließen (Code 1012), ausstehende Stores ausführen,
-warten bis kein Dokument mehr geladen ist (max. 15 s). `hocuspocus.closeConnections()` reicht
-dafür nicht, es schließt die Sockets nicht.
+warten bis kein Dokument mehr geladen ist (max. 15 s). Sockets, die den Close-Handshake nach
+1 s nicht beendet haben, werden hart getrennt. `hocuspocus.closeConnections()` reicht nicht, es
+schließt die Sockets nicht.
 
 ## Laden: nie leer statt kaputt
 
