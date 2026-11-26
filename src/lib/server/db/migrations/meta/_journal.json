@@ -645,6 +645,13 @@
       "when": 1795613038109,
       "tag": "0105_identity_provider_provisioning",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795709283210,
+      "tag": "0106_yjs_document_generation",
+      "breakpoints": true
     }
   ]
 }

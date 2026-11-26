@@ -29,6 +29,12 @@ export const yjsDocuments = pgTable('yjs_documents', {
 		.references(() => documents.id, { onDelete: 'cascade' }),
 	state: bytea('state').notNull(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+	/**
+	 * Origin of the Yjs state, set when the row is created and never changed. A
+	 * browser's local buffer from another generation must not be merged (design
+	 * v3, §6.3): its updates would duplicate the text of a rebuilt state.
+	 */
+	generation: uuid('generation').notNull().defaultRandom(),
 });
 
 export type YjsDocument = typeof yjsDocuments.$inferSelect;
