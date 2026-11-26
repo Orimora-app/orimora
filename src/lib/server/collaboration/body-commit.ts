@@ -1,0 +1,193 @@
+/**
+ * The single writer of a collaborative document body (design v3, §4.2,
+ * `audit/2026-11-26-editor-yjs-design-v3.md`).
+ *
+ * `documents.content`/`text` is a projection of the Yjs state in
+ * `yjs_documents`. Only {@link commitBody} writes it, always together with the
+ * state it was derived from, in one transaction. Because nothing else writes the
+ * projection, the column before a commit is exactly the body the side effects
+ * last ran for: comparing against it tells whether this commit changed anything.
+ *
+ * Locking rules, for every caller:
+ *   1. Take the document's `saveMutex` before calling, never inside a transaction.
+ *   2. Inside, the `documents` row is locked `FOR NO KEY UPDATE` before
+ *      `yjs_documents` is touched. Not `FOR UPDATE`: that conflicts with the
+ *      foreign-key locks of backlink inserts, and two documents linking each
+ *      other would deadlock when saved at the same time.
+ */
+import { and, eq, sql } from 'drizzle-orm';
+import type { Doc as YDoc } from 'yjs';
+import type { DbOrTx } from '#lib/server/db/index.ts';
+import { documents } from '#lib/server/db/schema/index.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { bodiesEqual } from '#lib/server/services/body-equality.ts';
+import { persistContent, recordContentUpdate } from '#lib/server/services/documents.ts';
+import { extractMentionUserIds } from '#lib/server/services/mentions.ts';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
+import { persistYState, type ProjectedBody } from './body-projection';
+
+/** How long a commit waits for the row lock before it gives up and is retried. */
+const LOCK_TIMEOUT = '5s';
+
+/**
+ * Postgres SQLSTATEs of failures that pass on their own: lock timeout,
+ * deadlock, serialisation failure. They are rethrown, not answered by storing
+ * the state alone: the store hook keeps the document in memory and retries.
+ */
+const TRANSIENT_CODES = new Set(['55P03', '40P01', '40001']);
+
+/** A Yjs state and the projection derived from it, taken in one synchronous step. */
+export interface BodySnapshot {
+	state: Buffer;
+	projected: ProjectedBody;
+}
+
+/** The two libraries a snapshot needs, loaded ahead so the snapshot itself is synchronous. */
+export interface SnapshotModules {
+	Y: { encodeStateAsUpdate: (doc: YDoc) => Uint8Array };
+	ypm: { yDocToProsemirrorJSON: (doc: YDoc, field: string) => Record<string, unknown> };
+}
+
+export async function loadSnapshotModules(): Promise<SnapshotModules> {
+	const [Y, ypm] = await Promise.all([import('yjs'), import('y-prosemirror')]);
+	return { Y, ypm };
+}
+
+/**
+ * Takes state and projection of `doc` in the same tick. Nothing may `await`
+ * between the two, or an update arriving in between would make the projection
+ * newer than the state it is stored with.
+ */
+export function snapshotYDoc(doc: YDoc, { Y, ypm }: SnapshotModules): BodySnapshot {
+	const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+	const content = ypm.yDocToProsemirrorJSON(doc, 'prosemirror');
+	return { state, projected: { content, text: tiptapJsonToPlainText(content) } };
+}
+
+export interface BodyCommitInput {
+	documentId: string;
+	teamId: string;
+	snapshot: BodySnapshot;
+	/** Credited as last editor; `null` when no user made the change. */
+	authorUserId: string | null;
+}
+
+export type BodyCommitStatus =
+	/** State written; projection and metadata too if the body changed. */
+	| 'committed'
+	/** Document missing, in another team or in the trash. Nothing written. */
+	| 'gone'
+	/** State over the size limit. Nothing written. */
+	| 'too_large'
+	/** The projection could not be written; the state was stored alone. */
+	| 'state_only';
+
+export interface BodyCommitResult {
+	status: BodyCommitStatus;
+	changed: boolean;
+	revision: number | null;
+	/** Users mentioned now who were not mentioned before this commit. */
+	newMentionUserIds: string[];
+}
+
+const nothing = (status: BodyCommitStatus): BodyCommitResult => ({
+	status,
+	changed: false,
+	revision: null,
+	newMentionUserIds: [],
+});
+
+/**
+ * Writes the snapshot. State always (unless the document is gone or the state
+ * too large); projection, revision, last editor and backlinks only when the body
+ * changed. Side effects outside the database are the caller's job, driven by
+ * the result.
+ *
+ * When the projection cannot be written the state is stored on its own and the
+ * failure reported: the projection may lag the state, never lead it, and the
+ * state (the actual document) is never lost because of a derived column.
+ */
+export async function commitBody(db: DbOrTx, input: BodyCommitInput): Promise<BodyCommitResult> {
+	try {
+		return await db.transaction((tx) => commitInTransaction(tx, input));
+	} catch (err) {
+		if (TRANSIENT_CODES.has(postgresCode(err) ?? '')) throw err;
+		return storeStateAlone(db, input, err);
+	}
+}
+
+async function commitInTransaction(tx: DbOrTx, input: BodyCommitInput): Promise<BodyCommitResult> {
+	const { documentId, teamId, snapshot, authorUserId } = input;
+	await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
+
+	const [current] = await tx
+		.select({ content: documents.content, deletedAt: documents.deletedAt })
+		.from(documents)
+		.where(and(eq(documents.id, documentId), eq(documents.teamId, teamId)))
+		.for('no key update');
+	if (!current || current.deletedAt) return nothing('gone');
+
+	const sizeCheck = await persistYState(tx, documentId, snapshot.state);
+	if (!sizeCheck.ok) return nothing('too_large');
+
+	const { content, text } = snapshot.projected;
+	if (bodiesEqual(current.content, content)) return nothing('committed');
+
+	await persistContent(tx, documentId, content, text);
+	const updated = await recordContentUpdate(
+		tx,
+		{ userId: authorUserId, teamId },
+		documentId,
+		content
+	);
+
+	const before = extractMentionUserIds(current.content);
+	const newMentionUserIds = [...extractMentionUserIds(content)].filter((id) => !before.has(id));
+	return {
+		status: 'committed',
+		changed: true,
+		revision: updated?.revision ?? null,
+		newMentionUserIds,
+	};
+}
+
+/** SQLSTATE of a Postgres error, also when wrapped by Drizzle. */
+function postgresCode(err: unknown): string | null {
+	const direct = (err as { code?: unknown }).code;
+	if (typeof direct === 'string') return direct;
+	const nested = (err as { cause?: { code?: unknown } }).cause?.code;
+	return typeof nested === 'string' ? nested : null;
+}
+
+async function storeStateAlone(
+	db: DbOrTx,
+	input: BodyCommitInput,
+	cause: unknown
+): Promise<BodyCommitResult> {
+	const { documentId, teamId, snapshot } = input;
+	const result = await db.transaction(async (tx) => {
+		await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
+		const [current] = await tx
+			.select({ deletedAt: documents.deletedAt })
+			.from(documents)
+			.where(and(eq(documents.id, documentId), eq(documents.teamId, teamId)))
+			.for('no key update');
+		if (!current || current.deletedAt) return nothing('gone');
+		const sizeCheck = await persistYState(tx, documentId, snapshot.state);
+		return sizeCheck.ok ? nothing('state_only') : nothing('too_large');
+	});
+
+	// Not the error itself: a failed query carries its parameters, i.e. the
+	// document body, and the logger does not redact (observability/CLAUDE.md).
+	logger.error('Body projection could not be written; stored the Yjs state alone', {
+		documentId,
+		errorCode: postgresCode(cause),
+	});
+	getErrorTracker().captureException(cause, {
+		level: 'fatal',
+		transaction: 'collab.commitBody',
+		tags: { subsystem: 'collab' },
+	});
+	return result;
+}
