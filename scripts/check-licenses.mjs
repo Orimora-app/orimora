@@ -15,6 +15,10 @@
  *   - docs: EPL-2.0 (elkjs, via Mermaid's ELK layout — client-bundled, weak
  *     copyleft, aggregated; attribution carried in THIRD_PARTY_NOTICES) and
  *     LGPL-3.0-or-later (sharp/libvips — build-time image optimisation only).
+ *   - app: elkjs (EPL-2.0 OR GPL-3.0-or-later), a hard dependency of Mermaid 12
+ *     and shipped as a lazy client chunk. Used under its GPL-3.0-or-later
+ *     option, which GPLv3 §13 / AGPLv3 §13 allow combining with AGPL-3.0;
+ *     attribution carried in THIRD_PARTY_NOTICES.
  *
  * Exit code 1 on any disallowed license (CI gate).
  */
@@ -55,9 +59,9 @@ const ALIAS = { Apache2: 'Apache-2.0' };
 
 /**
  * Documented per-ecosystem package name exceptions (matched by name, any version).
- * None needed now that only the app + docs site are scanned here.
+ * Each one is explained in the header above.
  */
-const PKG_EXCEPTIONS = {};
+const PKG_EXCEPTIONS = { '.': new Set(['elkjs']) };
 
 /** @type {{dir:string,label:string,production:boolean,extra:string[]}[]} */
 const ECOSYSTEMS = [
@@ -122,7 +126,7 @@ for (const eco of ECOSYSTEMS) {
 	const except = PKG_EXCEPTIONS[eco.dir] ?? new Set();
 	const violations = [];
 	for (const [pkg, info] of Object.entries(json)) {
-		if (except.has(pkgName(pkg))) continue; // documented, not-redistributed
+		if (except.has(pkgName(pkg))) continue; // documented exception
 		const lic = String(info.licenses ?? 'UNKNOWN');
 		if (!isAllowed(lic, allowed)) violations.push(`${pkg} → ${lic}`);
 	}

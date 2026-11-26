@@ -151,7 +151,7 @@
 		"markdown-it-sub": "^2.0.0",
 		"markdown-it-sup": "^2.0.0",
 		"markdown-it-task-lists": "^2.1.1",
-		"mermaid": "^11.17.2",
+		"mermaid": "^12.3.0",
 		"nodemailer": "^10.6.0",
 		"otpauth": "^9.5.1",
 		"p-limit": "^7.3.0",

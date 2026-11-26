@@ -84,6 +84,9 @@ lines.push(
 	'- **elkjs** (client-bundled into the docs site via `@mermaid-js/layout-elk`) — **EPL-2.0**. Source: https://github.com/kieler/elkjs. Distributed under the Eclipse Public License 2.0; the corresponding source is available at that URL.'
 );
 lines.push(
+	'- **elkjs** (shipped with the app as a lazy client chunk of `mermaid` 12) — dual-licensed **EPL-2.0 OR GPL-3.0-or-later**, used here under GPL-3.0-or-later. Source: https://github.com/kieler/elkjs.'
+);
+lines.push(
 	'- **Fonts** (`@fontsource*` / `@fontsource-variable*`: Inter, JetBrains Mono, Cormorant Garamond, IBM Plex Sans/Serif/Mono, Literata, Plus Jakarta Sans, Source Serif 4) — the font files are licensed under the **SIL Open Font License 1.1 (OFL-1.1)**; the npm packaging is MIT. Reserved font names per OFL apply.'
 );
 lines.push('');

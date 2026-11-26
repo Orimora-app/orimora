@@ -38,6 +38,10 @@ async function getMermaid() {
 			securityLevel: 'antiscript',
 			theme: 'base',
 			themeVariables: currentMermaidThemeVariables(),
+			// Mermaid 12 lays out with ELK by default, which rearranges existing
+			// diagrams. dagre keeps them where their authors put them; the `neo`
+			// look (the v12 default) only restyles the shapes.
+			layout: 'dagre',
 		});
 		initializedThemeKey = themeKey;
 	}
