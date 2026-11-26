@@ -48,6 +48,8 @@ export interface LocalBufferOptions {
 	ydoc: Y.Doc;
 	provider: BufferedProvider;
 	onConflict(conflict: BufferConflict): void;
+	/** Quiet time before clearing; {@link QUIET_BEFORE_CLEAR_MS} unless a test shortens it. */
+	quietMs?: number;
 }
 
 /** Whether this browser can keep a buffer: IndexedDB, Web Locks and storage. */
@@ -97,9 +99,13 @@ export async function deleteBuffers(userId: string, documentId: string): Promise
 	}
 }
 
-/** Whether any buffer no open tab holds still contains unsent changes. */
-export async function hasUnownedUnsentChanges(): Promise<boolean> {
+/** Buffers running in this tab; logout must reach them too (they hold their locks). */
+const active = new Set<LocalBuffer>();
+
+/** Whether this browser holds changes that never reached the server: in this tab or left by others. */
+export async function hasUnsentChangesOnDevice(): Promise<boolean> {
 	if (!localBufferSupported()) return false;
+	if ([...active].some((buffer) => buffer.holdsUnsentChanges)) return true;
 	for (const entry of registry().list()) {
 		const unsent = await ifUnowned(
 			entry.name,
@@ -115,8 +121,12 @@ export async function hasUnownedUnsentChanges(): Promise<boolean> {
  * signing-out user's: another account's buffer can only be left here by a
  * logout that should have deleted it, and a shared device is the case to cover.
  */
-export async function deleteAllUnownedBuffers(): Promise<void> {
+export async function deleteAllBuffersOnDevice(): Promise<void> {
 	if (!localBufferSupported()) return;
+	// This tab's own buffers first: they hold their locks, so the loop below
+	// would skip them, and a logout form unloads the page without the editor's
+	// teardown ever running.
+	await Promise.all([...active].map((buffer) => buffer.discard()));
 	const index = registry();
 	for (const entry of index.list()) await ifUnowned(entry.name, () => deleteEntry(entry, index));
 }
@@ -147,6 +157,7 @@ export class LocalBuffer {
 	static async start(options: LocalBufferOptions): Promise<LocalBuffer> {
 		const buffer = new LocalBuffer(options);
 		await buffer.#holdLock();
+		active.add(buffer);
 		// Listen first: adopted updates must land in this tab's buffer before the
 		// orphan they came from is deleted.
 		options.ydoc.on('update', buffer.#onUpdate);
@@ -155,23 +166,38 @@ export class LocalBuffer {
 		return buffer;
 	}
 
+	/** Whether this tab's buffer holds changes the server may not have stored. */
+	get holdsUnsentChanges(): boolean {
+		return this.#options.provider.hasUnsyncedChanges || this.#db !== null;
+	}
+
 	/**
 	 * Stops buffering. Keeps the buffer unless the server confirmed everything and
 	 * has had time to store it; a kept buffer is adopted by the next tab.
 	 */
 	async dispose(): Promise<void> {
+		const keep =
+			this.#options.provider.hasUnsyncedChanges ||
+			Date.now() - this.#lastLocalAt < this.#quietMs;
+		await this.#stop(!keep);
+	}
+
+	/** Stops buffering and deletes the buffer, sent or not (logout). */
+	async discard(): Promise<void> {
+		await this.#stop(true);
+	}
+
+	async #stop(deleteBuffer: boolean): Promise<void> {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		active.delete(this);
 		this.#options.ydoc.off('update', this.#onUpdate);
 		this.#options.provider.off('unsyncedChanges', this.#scheduleClear);
 		if (this.#clearTimer) clearTimeout(this.#clearTimer);
-		const keep =
-			this.#options.provider.hasUnsyncedChanges ||
-			Date.now() - this.#lastLocalAt < QUIET_BEFORE_CLEAR_MS;
 		this.#enqueue(async () => {
 			this.#db?.close();
 			this.#db = null;
-			if (!keep) await deleteEntry(this.#entry, this.#index);
+			if (deleteBuffer) await deleteEntry(this.#entry, this.#index);
 		});
 		await this.#queue;
 		this.#releaseLock();
@@ -235,11 +261,10 @@ export class LocalBuffer {
 	#scheduleClear = (): void => {
 		if (this.#clearTimer) clearTimeout(this.#clearTimer);
 		if (this.#options.provider.hasUnsyncedChanges || !this.#db) return;
-		const wait = Math.max(0, this.#lastLocalAt + QUIET_BEFORE_CLEAR_MS - Date.now());
+		const wait = Math.max(0, this.#lastLocalAt + this.#quietMs - Date.now());
 		this.#clearTimer = setTimeout(() => {
 			if (this.#options.provider.hasUnsyncedChanges || this.#disposed) return;
-			if (Date.now() - this.#lastLocalAt < QUIET_BEFORE_CLEAR_MS)
-				return this.#scheduleClear();
+			if (Date.now() - this.#lastLocalAt < this.#quietMs) return this.#scheduleClear();
 			this.#enqueue(async () => {
 				this.#db?.close();
 				this.#db = null;
@@ -247,6 +272,10 @@ export class LocalBuffer {
 			});
 		}, wait);
 	};
+
+	get #quietMs(): number {
+		return this.#options.quietMs ?? QUIET_BEFORE_CLEAR_MS;
+	}
 
 	#enqueue(task: () => Promise<void>): void {
 		// One write at a time; a failed write must not stop the ones after it.
