@@ -44,6 +44,7 @@ const BASE = new Set([
 	'BlueOak-1.0.0',
 	'OFL-1.1',
 	'Python-2.0',
+	'PSF-2.0', // the PSF licence on its own, permissive and GPL-compatible (argparse 3 via markdown-it)
 	'MPL-2.0',
 	'Zlib',
 	'WTFPL',

@@ -13,9 +13,7 @@
  * parsed, never rendered — rendering is the editor's job.
  */
 
-import type MarkdownIt from 'markdown-it';
-import type StateBlock from 'markdown-it/lib/rules_block/state_block.mjs';
-import type StateInline from 'markdown-it/lib/rules_inline/state_inline.mjs';
+import type { MarkdownIt, StateBlock, StateInline } from 'markdown-it';
 
 const DOLLAR = 0x24;
 const NEWLINE = 0x0a;

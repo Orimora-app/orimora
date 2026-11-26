@@ -5,7 +5,7 @@
 		"src/lib/components/doc/NestedDocuments.svelte": 521,
 		"src/lib/components/editor/AiPanel.svelte": 967,
 		"src/lib/components/editor/CommentPanel.svelte": 1175,
-		"src/lib/components/editor/DocumentHistoryDiff.svelte": 968,
+		"src/lib/components/editor/DocumentHistoryDiff.svelte": 960,
 		"src/lib/components/editor/Editor.svelte": 1219,
 		"src/lib/components/editor/EditorToolbar.svelte": 663,
 		"src/lib/components/editor/slash-commands.ts": 576,

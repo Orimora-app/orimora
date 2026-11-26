@@ -16,6 +16,7 @@ import type { ProseMirrorNode, TiptapToMarkdownOptions } from './markdown-types'
 // Re-exported because callers have always imported this from `markdown.ts`.
 export type { TiptapToMarkdownOptions };
 import markdownit from 'markdown-it';
+import { fuzzyLinks } from '#lib/utils/markdown-linkify.ts';
 import { orimoraMathPlugin } from './markdown-math-plugin';
 // @ts-expect-error – markdown-it-task-lists ships no TypeScript declarations
 import taskLists from 'markdown-it-task-lists';
@@ -106,6 +107,7 @@ export const serverExtensions = [
 ];
 
 const serverMarkdownIt = markdownit({ html: false, linkify: true, breaks: false })
+	.use(fuzzyLinks)
 	.use(taskLists, {
 		enabled: true,
 		label: true,

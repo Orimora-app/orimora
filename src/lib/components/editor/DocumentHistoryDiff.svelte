@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as m from '#lib/paraglide/messages.js';
+	import { getRevisionMarkdown } from '#lib/components/editor/revision-markdown.ts';
 
 	export type RevisionInlinePart = { kind: 'equal' | 'add' | 'remove'; text: string };
 
@@ -43,15 +44,6 @@
 			localStorage.setItem(VIEWMODE_KEY, viewMode);
 		}
 	});
-
-	let md: { render: (s: string) => string } | null = null;
-
-	async function getMd() {
-		if (md) return md;
-		const MarkdownIt = (await import('markdown-it')).default;
-		md = new MarkdownIt({ html: false, linkify: true, typographer: true });
-		return md;
-	}
 
 	/**
 	 * Unicode Private Use Area markers that survive markdown-it rendering.
@@ -155,7 +147,7 @@
 
 		(async () => {
 			try {
-				const renderer = await getMd();
+				const renderer = await getRevisionMarkdown();
 				if (cancelled) return;
 				annotatedInlineHtml = replaceMarkers(
 					renderer.render(buildAnnotatedMarkdown(p, 'inline'))

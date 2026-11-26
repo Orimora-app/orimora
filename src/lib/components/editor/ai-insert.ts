@@ -13,6 +13,7 @@
 
 import { AI_NOT_CONFIGURED } from '#lib/shared/ai-errors.ts';
 import MarkdownIt from 'markdown-it';
+import { fuzzyLinks } from '#lib/utils/markdown-linkify.ts';
 // @ts-expect-error – markdown-it-task-lists ships no TypeScript declarations
 import taskLists from 'markdown-it-task-lists';
 import DOMPurify from 'dompurify';
@@ -25,7 +26,9 @@ const mdRenderer = new MarkdownIt({
 	linkify: true,
 	typographer: false,
 	breaks: false,
-}).use(taskLists);
+})
+	.use(fuzzyLinks)
+	.use(taskLists);
 
 /**
  * Rewrites markdown-it-task-lists output (`li.task-list-item` + checkbox

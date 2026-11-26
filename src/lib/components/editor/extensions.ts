@@ -32,6 +32,7 @@ import { BlockActions } from './block-actions';
 import { BlockDragHandle } from './block-drag-handle';
 import { PasteSanitizer } from './paste-sanitizer';
 import { YjsHistory } from './yjs-history';
+import { MarkdownFuzzyLinks } from '#lib/utils/markdown-linkify.ts';
 import type { Extensions } from '@tiptap/core';
 
 const lowlight = createLowlight(common);
@@ -112,6 +113,7 @@ export function buildEditorExtensions(
 			transformCopiedText: true,
 			transformPastedText: true,
 		}),
+		MarkdownFuzzyLinks,
 		Typography,
 		Focus.configure({
 			className: 'has-block-focus',
