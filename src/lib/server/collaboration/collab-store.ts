@@ -18,11 +18,11 @@ import {
 	loadSnapshotModules,
 	snapshotYDoc,
 	type BodyCommitResult,
+	type BodySnapshot,
 } from './body-commit';
 import { captureEditorUpdate } from './history-capture';
 import { publishBodyChanged } from './body-effects';
 import { restoreAuthors, takeAuthors } from './collab-authors';
-import { encodeStateVectorFromUpdate } from 'yjs';
 import { COLLAB_AWARD_MESSAGE, COLLAB_STORED_MESSAGE } from '#lib/shared/collab-messages.ts';
 
 /** What the store needs from a live Hocuspocus document; a plain Y.Doc in tests. */
@@ -106,7 +106,7 @@ export async function storeCollabDocument(
 		return result;
 	}
 	if (result.status === 'committed' || result.status === 'state_only') {
-		announceStored(document, snapshot.state);
+		announceStored(document, snapshot);
 	}
 	if (result.status === 'state_only') {
 		// The projection lags: credit this window when it catches up.
@@ -141,13 +141,13 @@ export async function storeCollabDocument(
 }
 
 /**
- * Tells every editor of `document` that `state` is in the database, as a Yjs
- * state vector. Their local buffers drop what it covers, and their save
- * indicator says "saved" only for what it covers.
+ * Tells every editor of `document` that `stored` is in the database, as a Yjs
+ * snapshot. Their local buffers drop what it covers, and their save indicator
+ * says "saved" only for what it covers.
  */
-export function announceStored(document: StoredDocument, state: Uint8Array): void {
-	const stateVector = Buffer.from(encodeStateVectorFromUpdate(state)).toString('base64');
-	const message = JSON.stringify({ type: COLLAB_STORED_MESSAGE, stateVector });
+export function announceStored(document: StoredDocument, stored: BodySnapshot): void {
+	const snapshot = stored.coverage.toString('base64');
+	const message = JSON.stringify({ type: COLLAB_STORED_MESSAGE, snapshot });
 	for (const connection of document.getConnections?.() ?? []) connection.sendStateless(message);
 }
 

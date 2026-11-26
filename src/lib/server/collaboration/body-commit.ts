@@ -69,11 +69,17 @@ export function isTransientDbError(err: unknown): boolean {
 export interface BodySnapshot {
 	state: Buffer;
 	projected: ProjectedBody;
+	/**
+	 * Yjs snapshot (state vector and delete set) of `state`, announced to the
+	 * editors once stored. The delete set matters: a change that only deletes
+	 * moves no state vector (review 3, finding A).
+	 */
+	coverage: Buffer;
 }
 
 /** The two libraries a snapshot needs, loaded ahead so the snapshot itself is synchronous. */
 export interface SnapshotModules {
-	Y: { encodeStateAsUpdate: (doc: YDoc) => Uint8Array };
+	Y: Pick<typeof import('yjs'), 'encodeStateAsUpdate' | 'snapshot' | 'encodeSnapshot'>;
 	ypm: { yDocToProsemirrorJSON: (doc: YDoc, field: string) => Record<string, unknown> };
 }
 
@@ -89,8 +95,9 @@ export async function loadSnapshotModules(): Promise<SnapshotModules> {
  */
 export function snapshotYDoc(doc: YDoc, { Y, ypm }: SnapshotModules): BodySnapshot {
 	const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+	const coverage = Buffer.from(Y.encodeSnapshot(Y.snapshot(doc)));
 	const content = ypm.yDocToProsemirrorJSON(doc, 'prosemirror');
-	return { state, projected: { content, text: tiptapJsonToPlainText(content) } };
+	return { state, coverage, projected: { content, text: tiptapJsonToPlainText(content) } };
 }
 
 export interface BodyCommitInput {

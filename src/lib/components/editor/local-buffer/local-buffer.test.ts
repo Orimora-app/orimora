@@ -8,6 +8,7 @@ import {
 	hasUnsentChangesOnDevice,
 	type BufferConflict,
 } from './local-buffer';
+import { PersistenceTracker } from '../collab-persistence';
 
 /** In-memory `localStorage` and, where Node lacks them, Web Locks. */
 beforeAll(() => {
@@ -42,21 +43,20 @@ beforeAll(() => {
 	}
 });
 
-/** The server's announced stores, as the buffer sees them. */
-function fakePersistence() {
-	const stored = new Map<number, number>();
-	const listeners = new Set<() => void>();
-	return {
-		isStored: (vector: Map<number, number>) =>
-			[...vector].every(([client, clock]) => (stored.get(client) ?? 0) >= clock),
-		on: (fn: () => void) => void listeners.add(fn),
-		off: (fn: () => void) => void listeners.delete(fn),
-		/** The server stored `doc` as it is now. */
+/**
+ * The real tracker on a stand-in provider (the same object tells the buffer
+ * which updates came from the server). `storedNow` is the server announcing a
+ * store of `doc` as it is now.
+ */
+function connection(ydoc: Y.Doc) {
+	const provider = { hasUnsyncedChanges: false, on: () => {}, off: () => {} };
+	const tracker = new PersistenceTracker(ydoc, provider);
+	const persistence = Object.assign(tracker, {
 		storedNow(doc: Y.Doc) {
-			for (const [c, k] of Y.decodeStateVector(Y.encodeStateVector(doc))) stored.set(c, k);
-			for (const fn of listeners) fn();
+			tracker.markStored(Y.snapshot(doc));
 		},
-	};
+	});
+	return { provider, persistence };
 }
 
 async function bufferNames(): Promise<string[]> {
@@ -79,8 +79,7 @@ describe('LocalBuffer', () => {
 		generation = 'g1',
 		onConflict: (c: BufferConflict) => void = () => {}
 	) {
-		const provider = {};
-		const persistence = fakePersistence();
+		const { provider, persistence } = connection(ydoc);
 		const buffer = await LocalBuffer.start({
 			userId: 'u1',
 			documentId,
@@ -195,6 +194,55 @@ describe('LocalBuffer', () => {
 		await deleteBuffers('u1', documentId);
 
 		expect(await bufferNames()).toEqual([]);
+	});
+
+	it('should keep a keystroke when the tab closes right after it', async () => {
+		const ydoc = new Y.Doc();
+		const { buffer } = await start(ydoc);
+
+		ydoc.getText('t').insert(0, 'k');
+		expect(buffer.holdsUnsentChanges).toBe(true);
+		await buffer.dispose();
+
+		expect(await bufferNames()).toHaveLength(1);
+	});
+
+	it('should keep a keystroke typed right after the buffer was cleared', async () => {
+		const ydoc = new Y.Doc();
+		const { buffer, persistence } = await start(ydoc);
+		ydoc.getText('t').insert(0, 'stored');
+		await wait(20);
+		persistence.storedNow(ydoc);
+		await wait(20);
+		expect(await bufferNames()).toEqual([]);
+
+		ydoc.getText('t').insert(0, 'k');
+		await buffer.dispose();
+
+		expect(await bufferNames()).toHaveLength(1);
+	});
+
+	it('should keep a change that only deletes until a store contains it', async () => {
+		const ydoc = new Y.Doc();
+		const { buffer, persistence } = await start(ydoc);
+		ydoc.getText('t').insert(0, 'a paragraph');
+		await wait(20);
+		persistence.storedNow(ydoc);
+		await wait(20);
+		const storedBefore = Y.snapshot(ydoc);
+
+		ydoc.getText('t').delete(0, 2);
+		await wait(20);
+		persistence.markStored(storedBefore);
+		await wait(20);
+		expect(buffer.holdsUnsentChanges).toBe(true);
+		expect(await bufferNames()).toHaveLength(1);
+		expect(await hasUnsentChangesOnDevice()).toBe(true);
+
+		persistence.storedNow(ydoc);
+		await wait(20);
+		expect(await bufferNames()).toEqual([]);
+		await buffer.dispose();
 	});
 
 	it('should stop listening once discarded', async () => {

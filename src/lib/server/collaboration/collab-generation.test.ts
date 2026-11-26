@@ -7,7 +7,16 @@ import { parseCollabGenerationMessage } from '#lib/shared/collab-messages.ts';
 import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { persistYState } from './body-projection';
 import { loadCollabInitialState } from './collab-load';
-import { announceGeneration, getGeneration } from './collab-generation';
+import { announceGeneration, getGeneration, snapshotOfState } from './collab-generation';
+
+/** The snapshot of a stored state, taken independently: load it into a document. */
+function snapshotOfStored(state: Uint8Array): Y.Snapshot {
+	const doc = new Y.Doc();
+	Y.applyUpdate(doc, state);
+	const snapshot = Y.snapshot(doc);
+	doc.destroy();
+	return snapshot;
+}
 
 describe('Yjs generation (Integration)', () => {
 	const { getDb } = useTestTransaction();
@@ -74,9 +83,8 @@ describe('Yjs generation (Integration)', () => {
 			.select()
 			.from(yjsDocuments)
 			.where(eq(yjsDocuments.documentId, created.id));
-		expect(message?.stateVector).toBe(
-			Buffer.from(Y.encodeStateVectorFromUpdate(row!.state)).toString('base64')
-		);
+		const announced = Y.decodeSnapshot(Buffer.from(message!.snapshot, 'base64'));
+		expect(Y.equalSnapshots(announced, snapshotOfStored(row!.state))).toBe(true);
 	});
 
 	it('should send nothing for a document without a state', async () => {
@@ -93,5 +101,21 @@ describe('Yjs generation (Integration)', () => {
 		});
 
 		expect(sent).toHaveLength(0);
+	});
+});
+
+describe('snapshotOfState', () => {
+	it('should carry the deletions of the state, not only its state vector', () => {
+		const doc = new Y.Doc({ gc: true });
+		doc.getText('t').insert(0, 'a paragraph');
+		const before = Y.encodeStateAsUpdate(doc);
+		doc.getText('t').delete(0, 2);
+		const after = Y.encodeStateAsUpdate(doc);
+
+		const ofBefore = Y.decodeSnapshot(snapshotOfState(before));
+		const ofAfter = Y.decodeSnapshot(snapshotOfState(after));
+
+		expect(Y.equalSnapshots(ofAfter, Y.snapshot(doc))).toBe(true);
+		expect(Y.equalSnapshots(ofBefore, ofAfter)).toBe(false);
 	});
 });

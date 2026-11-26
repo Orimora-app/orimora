@@ -41,8 +41,8 @@ export const COLLAB_GENERATION_MESSAGE = 'orimora:generation';
 export interface CollabGenerationMessage {
 	type: typeof COLLAB_GENERATION_MESSAGE;
 	generation: string;
-	/** Base64 Yjs state vector of what is stored in the database right now. */
-	stateVector?: string;
+	/** Base64 Yjs snapshot of what is stored in the database right now. */
+	snapshot: string;
 }
 
 /** Parses a stateless payload; `null` for anything that is not a generation message. */
@@ -53,7 +53,8 @@ export function parseCollabGenerationMessage(payload: string): CollabGenerationM
 			typeof data === 'object' &&
 			data !== null &&
 			(data as { type?: unknown }).type === COLLAB_GENERATION_MESSAGE &&
-			typeof (data as { generation?: unknown }).generation === 'string'
+			typeof (data as { generation?: unknown }).generation === 'string' &&
+			typeof (data as { snapshot?: unknown }).snapshot === 'string'
 		) {
 			return data as CollabGenerationMessage;
 		}
@@ -64,15 +65,16 @@ export function parseCollabGenerationMessage(payload: string): CollabGenerationM
 }
 
 /**
- * The server stored the document up to this Yjs state vector (base64). Sent to
- * every editor after each successful store: only then is a change safe, and
- * only then may the browser drop its local copy of it.
+ * The server stored the document as described by this Yjs snapshot (base64:
+ * state vector and delete set). Sent to every editor after each successful
+ * store: only then is a change safe, and only then may the browser drop its
+ * local copy of it. A state vector alone would miss changes that only delete.
  */
 export const COLLAB_STORED_MESSAGE = 'orimora:stored';
 
 export interface CollabStoredMessage {
 	type: typeof COLLAB_STORED_MESSAGE;
-	stateVector: string;
+	snapshot: string;
 }
 
 /** Parses a stateless payload; `null` for anything that is not a stored message. */
@@ -83,7 +85,7 @@ export function parseCollabStoredMessage(payload: string): CollabStoredMessage |
 			typeof data === 'object' &&
 			data !== null &&
 			(data as { type?: unknown }).type === COLLAB_STORED_MESSAGE &&
-			typeof (data as { stateVector?: unknown }).stateVector === 'string'
+			typeof (data as { snapshot?: unknown }).snapshot === 'string'
 		) {
 			return data as CollabStoredMessage;
 		}

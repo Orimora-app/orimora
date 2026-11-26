@@ -5,7 +5,13 @@
  * it, also for an empty body).
  */
 import { eq } from 'drizzle-orm';
-import { encodeStateVectorFromUpdate } from 'yjs';
+import {
+	createSnapshot,
+	decodeStateVector,
+	decodeUpdate,
+	encodeSnapshot,
+	encodeStateVectorFromUpdate,
+} from 'yjs';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import { yjsDocuments } from '#lib/server/db/schema/index.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -35,14 +41,11 @@ export async function announceGeneration(
 		if (!stored) return;
 		// With what is stored already: changes a tab made and the server stored
 		// while the tab was away are confirmed to it here, not never.
-		const stateVector = Buffer.from(encodeStateVectorFromUpdate(stored.state)).toString(
-			'base64'
-		);
 		data.connection.sendStateless(
 			JSON.stringify({
 				type: COLLAB_GENERATION_MESSAGE,
 				generation: stored.generation,
-				stateVector,
+				snapshot: Buffer.from(snapshotOfState(stored.state)).toString('base64'),
 			})
 		);
 	} catch (err) {
@@ -52,4 +55,16 @@ export async function announceGeneration(
 			error: err,
 		});
 	}
+}
+
+/**
+ * The Yjs snapshot (state vector and delete set) of a stored state. Built from
+ * the encoded state: `encodeStateVectorFromUpdate` is exact here, because a
+ * full state starts at clock 0 for every client.
+ */
+export function snapshotOfState(state: Uint8Array): Uint8Array {
+	const { ds } = decodeUpdate(state);
+	return encodeSnapshot(
+		createSnapshot(ds, decodeStateVector(encodeStateVectorFromUpdate(state)))
+	);
 }

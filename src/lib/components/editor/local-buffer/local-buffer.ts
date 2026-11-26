@@ -21,7 +21,6 @@
  */
 import * as Y from 'yjs';
 import { logger } from '#lib/logger.ts';
-import { reachOf } from '../collab-persistence';
 import { appendUpdate, deleteBufferDb, openBufferDb, readUpdates } from './idb';
 import { BUFFER_TTL_MS, BufferRegistry, bufferName, type BufferEntry } from './registry';
 import { unsentText } from './unsent-text';
@@ -31,7 +30,8 @@ export type BufferedProvider = object;
 
 /** What the buffer needs to know about the server's database. */
 export interface BufferPersistence {
-	isStored(vector: Map<number, number>): boolean;
+	/** A local change is not in the server's database yet. */
+	readonly hasUnstoredChanges: boolean;
 	on(fn: () => void): void;
 	off(fn: () => void): void;
 }
@@ -138,8 +138,8 @@ export class LocalBuffer {
 	#db: IDBDatabase | null = null;
 	#queue: Promise<void> = Promise.resolve();
 	#releaseLock: () => void = () => {};
-	/** How far the buffered updates reach, per Yjs client. */
-	#pending = new Map<number, number>();
+	/** Updates were written (or queued) since the buffer was last cleared. */
+	#holds = false;
 	#disposed = false;
 
 	private constructor(options: LocalBufferOptions) {
@@ -166,9 +166,13 @@ export class LocalBuffer {
 		return buffer;
 	}
 
-	/** Whether this tab's buffer holds changes the server has not stored. */
+	/**
+	 * Whether this tab's buffer holds changes the server has not stored. Set
+	 * with the update, not once its write has opened the database: a tab closed
+	 * right after a keystroke must keep that keystroke (review 3, finding B).
+	 */
 	get holdsUnsentChanges(): boolean {
-		return this.#db !== null && !this.#options.persistence.isStored(this.#pending);
+		return this.#holds && this.#options.persistence.hasUnstoredChanges;
 	}
 
 	/** Stops buffering. Keeps the buffer if the server has not stored all of it. */
@@ -243,9 +247,7 @@ export class LocalBuffer {
 	#onUpdate = (update: Uint8Array, origin: unknown): void => {
 		// Updates from the server are on the server; everything else is ours.
 		if (origin === this.#options.provider) return;
-		for (const [client, clock] of reachOf(update)) {
-			if ((this.#pending.get(client) ?? 0) < clock) this.#pending.set(client, clock);
-		}
+		this.#holds = true;
 		this.#enqueue(async () => {
 			this.#db ??= await openBufferDb(this.#entry.name);
 			await appendUpdate(this.#db, update);
@@ -254,13 +256,14 @@ export class LocalBuffer {
 	};
 
 	#clearIfStored = (): void => {
-		if (this.#disposed || !this.#options.persistence.isStored(this.#pending)) return;
+		const { persistence } = this.#options;
+		if (this.#disposed || !this.#holds || persistence.hasUnstoredChanges) return;
 		this.#enqueue(async () => {
 			// Re-checked in the queue: an update written meanwhile may not be stored.
-			if (!this.#db || !this.#options.persistence.isStored(this.#pending)) return;
-			this.#db.close();
+			if (!this.#holds || persistence.hasUnstoredChanges) return;
+			this.#db?.close();
 			this.#db = null;
-			this.#pending = new Map();
+			this.#holds = false;
 			await deleteEntry(this.#entry, this.#index);
 		});
 	};
