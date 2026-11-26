@@ -38,6 +38,7 @@ import { getCollaborationServer } from './hocuspocus';
 import { deriveContentFromJSON, type ProjectedBody } from './body-projection';
 import { commitBody, snapshotYDoc, type BodyCommitResult, type BodySnapshot } from './body-commit';
 import { publishBodyChanged } from './body-effects';
+import { redactDbError } from './db-error';
 import { announceStored, storeCollabDocument } from './collab-store';
 import { hasPendingAuthors } from './collab-authors';
 import { config } from '#lib/server/config.ts';
@@ -363,6 +364,22 @@ async function commitPortWrite(
 	write: { snapshot: BodySnapshot; historyDelta: Buffer; origin: DocumentUpdateOrigin }
 ): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
 	const { snapshot, historyDelta, origin } = write;
+	try {
+		return await commitPortTransaction(db, actor, documentId, snapshot, historyDelta, origin);
+	} catch (err) {
+		// The history insert's parameters are the Yjs update (review 3, finding D).
+		throw redactDbError('Body command commit', err);
+	}
+}
+
+function commitPortTransaction(
+	db: DbOrTx,
+	actor: ServiceActor,
+	documentId: string,
+	snapshot: BodySnapshot,
+	historyDelta: Buffer,
+	origin: DocumentUpdateOrigin
+): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
 	return db.transaction(async (tx) => {
 		const result = await commitBody(tx, {
 			documentId,

@@ -22,6 +22,7 @@ import {
 	snapshotYDoc,
 	type BodySnapshot,
 } from './body-commit';
+import { BodyDbError } from './db-error';
 
 const para = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 const doc = (...content: unknown[]) => ({ type: 'doc', content });
@@ -216,18 +217,23 @@ describe('commitBody (Integration)', () => {
 
 	it('should rethrow a transient failure instead of storing the state alone', async () => {
 		const created = await newDoc(doc(para('Alt')));
-		const deadlock = Object.assign(new Error('deadlock detected'), { code: '40P01' });
+		const deadlock = Object.assign(new Error('deadlock detected, params: Neu'), {
+			code: '40P01',
+		});
 		const db = getDb();
 		vi.spyOn(db, 'transaction').mockRejectedValueOnce(deadlock);
 
-		await expect(
-			commitBody(db, {
-				documentId: created.id,
-				teamId,
-				snapshot: snapshotOf(doc(para('Neu'))),
-				authorUserId: userId,
-			})
-		).rejects.toBe(deadlock);
+		const failure = await commitBody(db, {
+			documentId: created.id,
+			teamId,
+			snapshot: snapshotOf(doc(para('Neu'))),
+			authorUserId: userId,
+		}).catch((err: unknown) => err);
+
+		// Still recognisable as transient, so the store retries; without the query.
+		expect(failure).toBeInstanceOf(BodyDbError);
+		expect(isTransientDbError(failure)).toBe(true);
+		expect((failure as Error).message).not.toContain('Neu');
 		expect((await row(created.id)).yjs).toBeNull();
 	});
 
@@ -235,7 +241,7 @@ describe('commitBody (Integration)', () => {
 		const created = await newDoc(doc(para('Alt')));
 		const capture = vi.spyOn(getErrorTracker(), 'captureException');
 		const logError = vi.spyOn(logger, 'error');
-		const snapshot = snapshotOf(doc(para('Neu')));
+		const snapshot = snapshotOf(doc(para('Geheimer Text')));
 
 		const result = await commitBody(getDb(), {
 			documentId: created.id,
@@ -253,9 +259,14 @@ describe('commitBody (Integration)', () => {
 			expect.anything(),
 			expect.objectContaining({ level: 'fatal' })
 		);
+		// The real Drizzle error names every query parameter, i.e. the body; neither
+		// the log nor the error tracker may get it (review 3, finding D).
+		const reported = capture.mock.calls[0]![0] as Error;
+		expect(`${reported.message} ${String(reported.cause ?? '')}`).not.toContain('Geheimer');
+		expect(reported.message).toContain('22021');
 		const logged = JSON.stringify(logError.mock.calls);
 		expect(logged).toContain('22021');
-		expect(logged).not.toContain('Neu');
+		expect(logged).not.toContain('Geheimer');
 	});
 
 	it('should report the projection failure even when storing the state alone fails too', async () => {
@@ -275,9 +286,9 @@ describe('commitBody (Integration)', () => {
 				snapshot: snapshotOf(doc(para('Neu'))),
 				authorUserId: userId,
 			})
-		).rejects.toBe(stateFailed);
+		).rejects.toMatchObject({ name: 'BodyDbError', code: '23514' });
 		expect(capture).toHaveBeenCalledWith(
-			projectionFailed,
+			expect.objectContaining({ name: 'BodyDbError', code: '22021' }),
 			expect.objectContaining({ level: 'fatal' })
 		);
 	});

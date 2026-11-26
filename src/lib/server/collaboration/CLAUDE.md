@@ -41,7 +41,11 @@ durch den Guard.
 - Der Editor schickt **keinen** Text per HTTP. `POST /api/documents.update` nimmt nur Titel,
   Emoji und Breite.
 - Lässt sich die Projektion nicht schreiben, wird der Zustand allein gespeichert und `fatal`
-  gemeldet. Geloggt wird nur der SQLSTATE, nie der Fehler samt Query-Parametern (Dokumenttext).
+  gemeldet.
+- **DB-Fehler verlassen den Body-Schreibpfad nur redigiert** (`redactDbError`, `db-error.ts`):
+  Drizzle schreibt alle Query-Parameter in die Message, hier also Dokumenttext und Yjs-Zustand.
+  Weder Logger noch Error-Tracker entfernen das, und Hocuspocus gibt Hook-Fehler per
+  `console.error` aus. Neue Schreibstellen (Commit, Historie, Laden) fangen und redigieren selbst.
 - **Vorübergehende Fehler** (Deadlock, Lock-Timeout, Serialisierung, DB-Neustart, abgerissene
   Verbindung; Liste: `isTransientDbError`) plant der Store-Hook selbst neu
   (`storeDocumentHooks`, max. 30 Versuche). Hocuspocus 4.9 tut das **nicht**: Ein gescheiterter

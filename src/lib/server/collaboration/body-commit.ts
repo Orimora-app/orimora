@@ -26,6 +26,7 @@ import { persistContent, recordContentUpdate } from '#lib/server/services/docume
 import { extractMentionUserIds } from '#lib/server/services/mentions.ts';
 import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 import { persistYState, type ProjectedBody } from './body-projection';
+import { dbErrorCode, redactDbError } from './db-error';
 
 /** How long a commit waits for the row lock before it gives up and is retried. */
 const LOCK_TIMEOUT = '5s';
@@ -61,7 +62,7 @@ const TRANSIENT_CODES = new Set([
  * class 08, connection exception). A store that fails this way is retried.
  */
 export function isTransientDbError(err: unknown): boolean {
-	const code = postgresCode(err) ?? '';
+	const code = dbErrorCode(err) ?? '';
 	return TRANSIENT_CODES.has(code) || /^08[0-9A-Z]{3}$/.test(code);
 }
 
@@ -150,8 +151,10 @@ export async function commitBody(db: DbOrTx, input: BodyCommitInput): Promise<Bo
 	try {
 		return await db.transaction((tx) => commitInTransaction(tx, input));
 	} catch (err) {
-		if (isTransientDbError(err)) throw err;
-		return storeStateAlone(db, input, err);
+		// Redacted first: the failed query carries the body (review 3, finding D).
+		const failure = redactDbError('Body commit', err);
+		if (isTransientDbError(failure)) throw failure;
+		return storeStateAlone(db, input, failure);
 	}
 }
 
@@ -195,42 +198,37 @@ async function commitInTransaction(tx: DbOrTx, input: BodyCommitInput): Promise<
 	};
 }
 
-/** SQLSTATE of a Postgres error, also when wrapped by Drizzle. */
-function postgresCode(err: unknown): string | null {
-	const direct = (err as { code?: unknown }).code;
-	if (typeof direct === 'string') return direct;
-	const nested = (err as { cause?: { code?: unknown } }).cause?.code;
-	return typeof nested === 'string' ? nested : null;
-}
-
 async function storeStateAlone(
 	db: DbOrTx,
 	input: BodyCommitInput,
-	cause: unknown
+	cause: Error
 ): Promise<BodyCommitResult> {
 	const { documentId, teamId, snapshot } = input;
 	// Reported before the fallback: if that fails too, its error propagates and
-	// this one would otherwise never be seen (review 2, finding 6).
-	// Not the error itself: a failed query carries its parameters, i.e. the
-	// document body, and the logger does not redact (observability/CLAUDE.md).
+	// this one would otherwise never be seen (review 2, finding 6). `cause` is
+	// redacted already; the logger gets only its code.
 	logger.error('Body projection could not be written; storing the Yjs state alone', {
 		documentId,
-		errorCode: postgresCode(cause),
+		errorCode: dbErrorCode(cause),
 	});
 	getErrorTracker().captureException(cause, {
 		level: 'fatal',
 		transaction: 'collab.commitBody',
 		tags: { subsystem: 'collab' },
 	});
-	return db.transaction(async (tx) => {
-		await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
-		const [current] = await tx
-			.select({ deletedAt: documents.deletedAt })
-			.from(documents)
-			.where(and(eq(documents.id, documentId), eq(documents.teamId, teamId)))
-			.for('no key update');
-		if (!current || current.deletedAt) return nothing('gone');
-		const sizeCheck = await persistYState(tx, documentId, snapshot.state);
-		return sizeCheck.ok ? nothing('state_only') : nothing('too_large');
-	});
+	try {
+		return await db.transaction(async (tx) => {
+			await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
+			const [current] = await tx
+				.select({ deletedAt: documents.deletedAt })
+				.from(documents)
+				.where(and(eq(documents.id, documentId), eq(documents.teamId, teamId)))
+				.for('no key update');
+			if (!current || current.deletedAt) return nothing('gone');
+			const sizeCheck = await persistYState(tx, documentId, snapshot.state);
+			return sizeCheck.ok ? nothing('state_only') : nothing('too_large');
+		});
+	} catch (err) {
+		throw redactDbError('Storing the body state alone', err);
+	}
 }
