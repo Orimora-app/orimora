@@ -4,9 +4,15 @@
  * The same body comes in different shapes: jsonb returns keys sorted, the
  * editor keeps insertion order, and the projection from Yjs carries `null`
  * attributes and empty containers the editor leaves out. None of that is a
- * change, so it must not bump a revision or fire side effects. The
+ * change, so it must not bump a revision or fire side effects.
+ *
+ * Bodies written outside the editor (Markdown import, MCP, REST) also leave out
+ * attributes at their default (`checked: false`, `colspan: 1`, a link's
+ * `target`), which the projection from Yjs spells out. Both sides therefore go
+ * through the editor schema first (review 3, finding G). The other
  * normalisation matches `normalize` in `scripts/collab-divergence-report.mjs`.
  */
+import { getEditorSchema } from '#lib/editor-schema.ts';
 
 /** JSON with object keys sorted at every level, for order-independent comparison. */
 export function stableStringify(value: unknown): string {
@@ -53,10 +59,23 @@ function isEmptyBody(normalized: unknown): boolean {
 	return isPlainObject(only) && only.type === 'paragraph' && Object.keys(only).length === 1;
 }
 
+/**
+ * `body` with every attribute the schema defaults filled in. A body the schema
+ * does not accept is compared as it is: unequal to anything the editor made.
+ */
+function withSchemaDefaults(body: unknown): unknown {
+	if (!isPlainObject(body)) return body;
+	try {
+		return getEditorSchema().nodeFromJSON(body).toJSON();
+	} catch {
+		return body; // Not a body of this schema: compared without its defaults.
+	}
+}
+
 /** Whether `a` and `b` are the same document, ignoring shape differences. */
 export function bodiesEqual(a: unknown, b: unknown): boolean {
-	const na = normalize(a);
-	const nb = normalize(b);
+	const na = normalize(withSchemaDefaults(a));
+	const nb = normalize(withSchemaDefaults(b));
 	if (isEmptyBody(na) || isEmptyBody(nb)) return isEmptyBody(na) && isEmptyBody(nb);
 	return stableStringify(na) === stableStringify(nb);
 }

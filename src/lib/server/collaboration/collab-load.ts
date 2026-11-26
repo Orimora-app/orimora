@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import { documents, yjsDocuments } from '#lib/server/db/schema/index.ts';
 import { getEditorSchema } from '#lib/editor-schema.ts';
@@ -7,6 +7,7 @@ import { DomainError, InfrastructureError } from '#lib/server/errors.ts';
 import { logger } from '#lib/server/logger.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import { redactDbError } from '#lib/server/collaboration/db-error.ts';
+import { LOCK_TIMEOUT } from '#lib/server/collaboration/body-commit.ts';
 
 /**
  * The stored body of a document could not be turned into a Yjs state. Thrown
@@ -59,6 +60,8 @@ export async function loadCollabInitialState(
 	// the stdio MCP process, which takes the same lock and refuses documents with a
 	// row, can never write a body the editor has just loaded as empty.
 	return db.transaction(async (tx) => {
+		// Like every body writer: wait for the row lock only so long (review 3, S).
+		await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
 		// A trashed document must never be loaded into the editor (P0-3). Checked
 		// before the cache lookup because soft-delete leaves the cached state in place.
 		const [doc] = await tx

@@ -29,7 +29,8 @@ import { persistYState, type ProjectedBody } from './body-projection';
 import { dbErrorCode, redactDbError } from './db-error';
 
 /** How long a commit waits for the row lock before it gives up and is retried. */
-const LOCK_TIMEOUT = '5s';
+/** How long a body writer waits for a row lock before it fails (and is retried). */
+export const LOCK_TIMEOUT = '5s';
 
 /**
  * Postgres SQLSTATEs of failures that pass on their own: lock timeout,
