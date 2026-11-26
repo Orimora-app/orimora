@@ -34,3 +34,29 @@ export function parseCollabAwardMessage(payload: string): CollabAwardMessage | n
 	}
 	return null;
 }
+
+/** The generation of the document's Yjs state, sent once after connecting. */
+export const COLLAB_GENERATION_MESSAGE = 'orimora:generation';
+
+export interface CollabGenerationMessage {
+	type: typeof COLLAB_GENERATION_MESSAGE;
+	generation: string;
+}
+
+/** Parses a stateless payload; `null` for anything that is not a generation message. */
+export function parseCollabGenerationMessage(payload: string): CollabGenerationMessage | null {
+	try {
+		const data: unknown = JSON.parse(payload);
+		if (
+			typeof data === 'object' &&
+			data !== null &&
+			(data as { type?: unknown }).type === COLLAB_GENERATION_MESSAGE &&
+			typeof (data as { generation?: unknown }).generation === 'string'
+		) {
+			return data as CollabGenerationMessage;
+		}
+	} catch {
+		return null; // Not JSON: not one of ours.
+	}
+	return null;
+}

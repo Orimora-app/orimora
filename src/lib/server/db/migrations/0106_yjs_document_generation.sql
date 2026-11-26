@@ -1,0 +1,12 @@
+-- The origin of a document's Yjs state (design v3, §6.3).
+--
+-- A browser keeps changes the server has not confirmed in a local buffer and
+-- merges them back on the next visit. That is only safe while the stored Yjs
+-- state descends from the same origin: if the row is deleted and rebuilt from
+-- the projection (repair, restore), the buffer's updates would be applied as
+-- new insertions and duplicate the whole text. The generation is set when the
+-- row is created and never changed; a buffer of another generation is not merged.
+--
+-- Additive. The default is evaluated per row, so each existing row gets its own
+-- generation. A code rollback leaves the column unused.
+ALTER TABLE "yjs_documents" ADD COLUMN IF NOT EXISTS "generation" uuid DEFAULT gen_random_uuid() NOT NULL;

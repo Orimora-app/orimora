@@ -22,6 +22,7 @@ import { registerCollabConnection, unregisterCollabConnection } from './connecti
 import { isAllowedOrigin } from '../utils/origin';
 import { storeCollabDocument } from './collab-store';
 import { collabAuthorHooks } from './collab-authors';
+import { announceGeneration } from './collab-generation';
 
 const SESSION_COOKIE_NAME = 'session';
 
@@ -320,6 +321,7 @@ export function getCollaborationServer(): Server {
 		async connected(data) {
 			const userId = (data.context as { user?: { id?: string } } | undefined)?.user?.id;
 			if (userId) registerCollabConnection(userId, data.socketId, data.connection);
+			await announceGeneration(db, data);
 		},
 
 		// Who edited since the last store (design v3, §4.4); the store credits them.
