@@ -13,12 +13,38 @@ Collaboration uses **Yjs** over a WebSocket connection to path **`/collab`** on 
 
 - Changes sync in near real time between all open editors
 - Each user's cursor and selection appear with a color-coded label
-- The document persists to PostgreSQL when editing pauses or on disconnect
+- The live connection is the only way text reaches the server. A document opens read-only and
+  becomes editable once that connection has loaded it
+- The server stores the document a few seconds after the last change, and immediately when the
+  last editor leaves or the server shuts down
 
 <Aside type="note">
 	In local development, Vite proxies the WebSocket upgrade. Ensure firewalls and reverse proxies
 	allow WebSocket connections to your `APP_URL`.
 </Aside>
+
+## Saving and working offline
+
+The editor shows **Saving…** while the server has not confirmed every change yet, and **Saved** once it has. There is no save button for the text.
+
+If the connection drops while you type, the editor keeps working:
+
+- Changes are **kept on this device** (in the browser's IndexedDB) and sent once the connection is back. The banner says so.
+- If you close the tab before that, the changes are still there the next time you open the document on the same device, and are sent then.
+- If the browser cannot keep them (private window, blocked site data), the banner says that changes stay only in the open tab, and closing the tab asks for confirmation.
+
+A document that was never loaded cannot be opened offline: editing starts only after the first connection.
+
+### What stays on the device
+
+Only changes the server has not stored yet, never the whole document. They are deleted as soon as the server has stored them, when you lose access to the document, when you log out, and after 30 days at the latest. Logging out asks first if changes are still waiting to be sent.
+
+<Aside type="caution">
+	On a shared computer, log out when you are done. Until then, unsent changes are readable by
+	anyone with access to this browser profile.
+</Aside>
+
+If a document was restored or rebuilt on the server while unsent changes were waiting, they can no longer be merged automatically. The editor then offers them as a text file (**Save as file**) or lets you discard them.
 
 ## Presence avatars
 
@@ -60,12 +86,13 @@ Set `EXTRA_ALLOWED_ORIGINS` when users reach the app through a staging domain or
 
 ## Troubleshooting
 
-| Symptom                                           | What to check                                                                |
-| ------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Edits do not sync                                 | WebSocket blocked? Browser dev tools → Network → WS to `/collab`             |
-| "Disconnected" banner                             | Network drop — refresh; check reverse proxy WS timeout                       |
-| Collab works on desktop but not mobile            | Same origin required; no mixed HTTP/HTTPS                                    |
-| Rate limits on login affect everyone behind proxy | Set `ADDRESS_HEADER` and `XFF_DEPTH` — see [Coolify Setup](/guides/coolify/) |
+| Symptom                                           | What to check                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Edits do not sync                                 | WebSocket blocked? Browser dev tools → Network → WS to `/collab`                                  |
+| "Offline" banner                                  | Network drop — changes are kept and sent on reconnect; check reverse proxy WS timeout             |
+| Notice about changes for an earlier version       | The document was restored while changes waited on this device — save them as a file, then discard |
+| Collab works on desktop but not mobile            | Same origin required; no mixed HTTP/HTTPS                                                         |
+| Rate limits on login affect everyone behind proxy | Set `ADDRESS_HEADER` and `XFF_DEPTH` — see [Coolify Setup](/guides/coolify/)                      |
 
 ## See also
 
