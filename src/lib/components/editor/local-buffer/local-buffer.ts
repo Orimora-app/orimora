@@ -22,7 +22,7 @@
 import * as Y from 'yjs';
 import { logger } from '#lib/logger.ts';
 import {
-	appendUpdate,
+	appendUpdates,
 	deleteBufferDb,
 	openBufferDb,
 	readUpdates,
@@ -79,6 +79,13 @@ function registry(): BufferRegistry {
 		logger.warn('Local buffer index unavailable', { action: 'open', error: err });
 		return new BufferRegistry(null);
 	}
+}
+
+/** Adds or removes a `beforeunload` listener where there is a window to listen on. */
+function listenForUnload(fn: (event: Event) => void, on: boolean): void {
+	if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+	if (on) window.addEventListener('beforeunload', fn);
+	else window.removeEventListener('beforeunload', fn);
 }
 
 /** Yjs holds updates back whose base it lacks, until the base arrives. */
@@ -172,6 +179,9 @@ export class LocalBuffer {
 	#releaseLock: () => void = () => {};
 	/** Updates were written (or queued) since the buffer was last cleared. */
 	#holds = false;
+	/** Updates typed but not yet written; written in batches (`#flush`). */
+	#unwritten: Uint8Array[] = [];
+	#flushScheduled = false;
 	#disposed = false;
 
 	private constructor(options: LocalBufferOptions) {
@@ -194,6 +204,7 @@ export class LocalBuffer {
 		// orphan they came from is deleted.
 		options.ydoc.on('update', buffer.#onUpdate);
 		options.persistence.on(buffer.#clearIfStored);
+		listenForUnload(buffer.#guardUnload, true);
 		await buffer.#adoptOrphans();
 		return buffer;
 	}
@@ -223,6 +234,7 @@ export class LocalBuffer {
 		active.delete(this);
 		this.#options.ydoc.off('update', this.#onUpdate);
 		this.#options.persistence.off(this.#clearIfStored);
+		listenForUnload(this.#guardUnload, false);
 		this.#enqueue(async () => {
 			this.#db?.close();
 			this.#db = null;
@@ -293,11 +305,37 @@ export class LocalBuffer {
 		// Updates from the server are on the server; everything else is ours.
 		if (origin === this.#options.provider) return;
 		this.#holds = true;
-		this.#enqueue(async () => {
+		this.#unwritten.push(update);
+		if (this.#flushScheduled) return;
+		this.#flushScheduled = true;
+		this.#enqueue(() => this.#flush());
+	};
+
+	/**
+	 * Writes every update typed since the last write in one transaction. One
+	 * transaction per keystroke fell behind fast typing, and a tab closed right
+	 * after lost what was still queued (review 3, found by the P8 end-to-end test).
+	 */
+	async #flush(): Promise<void> {
+		try {
 			this.#db ??= await openBufferDb(this.#entry.name);
-			await appendUpdate(this.#db, update);
+			const batch = this.#unwritten.slice();
+			await appendUpdates(this.#db, batch);
+			this.#unwritten.splice(0, batch.length);
 			this.#index.touch({ ...this.#entry, touchedAt: Date.now() });
-		});
+		} finally {
+			this.#flushScheduled = false;
+		}
+		// Typed while this batch was written: the next batch.
+		if (this.#unwritten.length > 0 && !this.#flushScheduled) {
+			this.#flushScheduled = true;
+			this.#enqueue(() => this.#flush());
+		}
+	}
+
+	/** Asks before the tab closes while typed updates are not on disk yet. */
+	#guardUnload = (event: Event): void => {
+		if (this.#unwritten.length > 0) event.preventDefault();
 	};
 
 	#clearIfStored = (): void => {
@@ -309,6 +347,8 @@ export class LocalBuffer {
 			this.#db?.close();
 			this.#db = null;
 			this.#holds = false;
+			// Stored, so nothing still waiting to be written is needed either.
+			this.#unwritten = [];
 			await deleteEntry(this.#entry, this.#index);
 		});
 	};

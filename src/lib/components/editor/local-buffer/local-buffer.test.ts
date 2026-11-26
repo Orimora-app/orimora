@@ -15,7 +15,9 @@ import { memoryStorage } from '../../../../tests/helpers/memory-storage';
 
 /** In-memory `localStorage` and, where Node lacks them, Web Locks. */
 beforeAll(() => {
-	(globalThis as Record<string, unknown>).window = { localStorage: memoryStorage() };
+	(globalThis as Record<string, unknown>).window = Object.assign(new EventTarget(), {
+		localStorage: memoryStorage(),
+	});
 	if (typeof navigator.locks?.request !== 'function') {
 		const held = new Set<string>();
 		const locks = {
@@ -293,6 +295,37 @@ describe('LocalBuffer', () => {
 		await conflicts[0]!.discard();
 		await next.buffer.discard();
 		expect(await bufferNames()).toEqual([]);
+	});
+
+	it('should ask before the tab closes while typed updates are not on disk', async () => {
+		const ydoc = new Y.Doc();
+		const { buffer } = await start(ydoc);
+		const closing = () => {
+			const event = new Event('beforeunload', { cancelable: true });
+			window.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+
+		for (const char of 'typed fast') ydoc.getText('t').insert(0, char);
+		expect(closing()).toBe(true);
+
+		await wait(30);
+		expect(closing()).toBe(false);
+		await buffer.discard();
+		expect(closing()).toBe(false);
+	});
+
+	it('should write a burst of typing in full', async () => {
+		const ydoc = new Y.Doc();
+		const { buffer } = await start(ydoc);
+		for (let i = 0; i < 50; i++) ydoc.getText('t').insert(i, 'x');
+		await buffer.dispose();
+
+		const next = new Y.Doc();
+		const adopted = await start(next);
+
+		expect(next.getText('t').toString()).toBe('x'.repeat(50));
+		await adopted.buffer.discard();
 	});
 
 	it('should stop listening once discarded', async () => {

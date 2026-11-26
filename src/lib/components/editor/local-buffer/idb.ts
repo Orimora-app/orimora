@@ -26,14 +26,15 @@ function committed(tx: IDBTransaction): Promise<void> {
 }
 
 /**
- * Appends `update` and resolves once it is on disk. The buffer exists for a
- * crash; an update counts as kept only when its transaction committed
- * (review 3, finding N).
+ * Appends `updates` in one transaction and resolves once they are on disk. The
+ * buffer exists for a crash; an update counts as kept only when its
+ * transaction committed (review 3, finding N).
  */
-export async function appendUpdate(db: IDBDatabase, update: Uint8Array): Promise<void> {
+export async function appendUpdates(db: IDBDatabase, updates: Uint8Array[]): Promise<void> {
 	const tx = db.transaction(STORE, 'readwrite');
 	const done = committed(tx);
-	tx.objectStore(STORE).add(update);
+	const store = tx.objectStore(STORE);
+	for (const update of updates) store.add(update);
 	await done;
 }
 
