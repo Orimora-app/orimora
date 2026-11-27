@@ -13,6 +13,13 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.30](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.29...v0.1.0-beta.30) (2026-11-27)
+
+
+### Changed
+
+* **ui:** one design token for the 44 px touch target ([140243f](https://github.com/Orimora-app/orimora/commit/140243fd1c4795d49d409dd6c349941db9acdd6f))
+
 ## [0.1.0-beta.29](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.28...v0.1.0-beta.29) (2026-11-27)
 
 
