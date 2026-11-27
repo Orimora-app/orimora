@@ -415,7 +415,7 @@
 	}
 
 	.custom-field__control input[type='color'] {
-		width: 44px;
+		width: var(--touch-target);
 		height: 36px;
 		padding: 0;
 		border: 1px solid var(--color-border-strong);

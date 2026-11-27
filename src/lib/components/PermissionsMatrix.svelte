@@ -279,7 +279,7 @@
 		background: none;
 		border: none;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		text-align: left;
 	}
 
@@ -326,7 +326,7 @@
 		padding: 0.75rem 0;
 		border-top: 1px solid var(--color-border-subtle, #f3f4f6);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.cap-row--disabled {
@@ -360,8 +360,8 @@
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 	}
 
 	.toggle-input {
@@ -441,7 +441,7 @@
 		background: var(--color-accent, #4f46e5);
 		color: #ffffff;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		min-width: 80px;
 		transition:
 			background 0.15s ease,

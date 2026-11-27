@@ -676,7 +676,7 @@
 
 	.field-input {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -727,7 +727,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-5);
 		border: none;
 		border-radius: var(--radius-md);
@@ -799,8 +799,8 @@
 	}
 
 	.brand-color-picker {
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		padding: 2px;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);

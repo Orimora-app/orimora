@@ -519,8 +519,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		padding: 0 8px;
 		border: none;
 		border-radius: 4px;
@@ -651,8 +651,8 @@
 		}
 
 		.toolbar-btn {
-			min-width: 44px;
-			min-height: 44px;
+			min-width: var(--touch-target);
+			min-height: var(--touch-target);
 			flex-shrink: 0;
 		}
 

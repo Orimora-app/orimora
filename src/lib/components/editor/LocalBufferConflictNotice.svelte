@@ -66,7 +66,7 @@
 	}
 
 	.buffer-conflict__actions button {
-		min-block-size: 44px;
+		min-block-size: var(--touch-target);
 		padding-inline: var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm);

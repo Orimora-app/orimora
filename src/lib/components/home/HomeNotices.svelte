@@ -162,7 +162,7 @@
 	.dismiss {
 		display: inline-flex;
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border-radius: var(--radius-md);
 		font: inherit;

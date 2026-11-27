@@ -975,7 +975,7 @@
 		align-items: flex-start;
 		gap: var(--space-3);
 		padding: var(--space-3);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		cursor: pointer;
@@ -1019,7 +1019,7 @@
 
 	.field-input {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1049,7 +1049,7 @@
 
 	.role-value {
 		margin: 0;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		display: flex;
 		align-items: center;
 		font-size: var(--text-sm);
@@ -1064,7 +1064,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-5);
 		border: none;
 		border-radius: var(--radius-md);
@@ -1104,7 +1104,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		cursor: pointer;
 		user-select: none;
 	}

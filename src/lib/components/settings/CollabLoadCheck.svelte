@@ -91,7 +91,7 @@
 	}
 
 	.btn {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-4);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -142,7 +142,7 @@
 	.item-title {
 		display: inline-flex;
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		font-size: var(--text-sm);
 		font-weight: var(--font-weight-medium);
 		color: var(--color-accent);

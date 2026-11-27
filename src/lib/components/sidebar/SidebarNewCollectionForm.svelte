@@ -149,7 +149,7 @@
 		align-items: center;
 		gap: 6px;
 		width: 100%;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 8px;
 		border: none;
 		border-radius: 6px;

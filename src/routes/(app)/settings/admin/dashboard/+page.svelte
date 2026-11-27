@@ -478,7 +478,7 @@
 		text-decoration: none;
 		font-size: var(--text-sm);
 		transition: background var(--transition-fast);
-		min-height: 44px;
+		min-height: var(--touch-target);
 
 		&:hover {
 			background: var(--color-bg-secondary);

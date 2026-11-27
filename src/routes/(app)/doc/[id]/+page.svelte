@@ -1381,8 +1381,8 @@
 	}
 
 	button.doc-title-emoji {
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		padding: 0;
 		cursor: pointer;
 	}
@@ -1560,7 +1560,7 @@
 	}
 
 	.doc-history-diff-retry {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-4);
 		border-radius: var(--radius-md);
 		border: 1px solid var(--color-border);
@@ -1635,8 +1635,8 @@
 		gap: 5px;
 		flex-shrink: 0;
 		padding: 6px 10px;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		border: none;
 		border-radius: 6px;
 		background: transparent;
@@ -1799,8 +1799,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		width: 32px;
 		height: 32px;
 		border: none;

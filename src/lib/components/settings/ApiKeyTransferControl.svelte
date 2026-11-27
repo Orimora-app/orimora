@@ -109,7 +109,7 @@
 		gap: var(--space-2, 0.5rem);
 	}
 	select {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
 		border: 1px solid var(--color-border, #d1d5db);
 		border-radius: var(--radius-sm, 6px);
@@ -129,7 +129,7 @@
 	}
 	.btn-sm,
 	.btn-link {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		cursor: pointer;
 		border-radius: var(--radius-sm, 6px);
 	}

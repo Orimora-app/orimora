@@ -587,7 +587,7 @@
 		width: fit-content;
 		margin-inline: auto;
 		margin-block-start: var(--space-4);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding-inline: var(--space-2);
 		border-radius: var(--radius-md);
 		font-size: var(--text-sm);
@@ -810,7 +810,7 @@
 		transition:
 			border-color var(--transition-fast),
 			box-shadow var(--transition-fast);
-		min-height: 44px;
+		min-height: var(--touch-target);
 
 		&:hover {
 			border-color: var(--color-accent);

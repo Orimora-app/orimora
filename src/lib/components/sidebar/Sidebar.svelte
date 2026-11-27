@@ -1523,7 +1523,7 @@
 		align-items: center;
 		gap: var(--space-2, 8px);
 		padding: var(--space-2, 8px) var(--space-3, 12px);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border-radius: var(--radius-md, 6px);
 		font-size: var(--text-sm, 13px);
 		color: var(--color-sidebar-text, #374151);

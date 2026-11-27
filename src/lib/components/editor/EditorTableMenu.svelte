@@ -208,8 +208,8 @@
 		/* WCAG 2.5.5 / project responsive rule: ≥ 44×44 px touch target on every
 		   surface (not just Mobile). The previous Desktop-override (32×32 px)
 		   violated the rule and made the buttons hard to hit on touchpads. */
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		padding: 0 10px;
 		border: none;
 		border-radius: 6px;

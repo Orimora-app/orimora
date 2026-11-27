@@ -53,6 +53,8 @@
 	/* Layout */
 	--sidebar-width: 260px;
 	--topbar-height: 48px;
+	/* Minimum size of anything tapped or clicked (WCAG 2.5.5, project rule). */
+	--touch-target: 44px;
 
 	/* Spacing scale */
 	--space-1: 4px;

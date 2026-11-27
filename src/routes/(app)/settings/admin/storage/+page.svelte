@@ -758,7 +758,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-4);
 		border-radius: var(--radius-md);
 		font-size: var(--text-sm);
@@ -815,8 +815,8 @@
 		cursor: pointer;
 		text-decoration: underline;
 		text-underline-offset: 2px;
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 
 		&:hover:not(:disabled) {
 			color: var(--color-accent-hover, color-mix(in srgb, var(--color-accent) 85%, black));
@@ -840,7 +840,7 @@
 		font-size: var(--text-xs);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: background var(--transition-fast);
 
 		&:hover:not(:disabled) {

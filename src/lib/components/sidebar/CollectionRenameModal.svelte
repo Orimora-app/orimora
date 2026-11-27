@@ -239,8 +239,8 @@
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		margin: -10px -10px -10px 0;
 		padding: 0;
 		border: none;
@@ -269,7 +269,7 @@
 	}
 	.name-input {
 		width: 100%;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border, #e8ebed);
 		border-radius: var(--radius-md, 6px);
@@ -290,7 +290,7 @@
 		margin-top: var(--space-3);
 	}
 	.btn {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border-radius: var(--radius-md, 6px);
 		font-size: var(--text-sm, 14px);

@@ -709,7 +709,7 @@
 	}
 
 	.field-input {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm);
@@ -777,7 +777,7 @@
 	}
 
 	.btn-primary {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border: none;
 		background: var(--color-accent);
@@ -792,7 +792,7 @@
 	}
 
 	.btn-secondary {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border: 1px solid var(--color-border);
 		background: var(--color-surface);
@@ -803,7 +803,7 @@
 	}
 
 	.btn-ghost {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border: 1px solid transparent;
 		background: transparent;
 		color: var(--color-text);
@@ -813,7 +813,7 @@
 	}
 	.btn-ghost--danger {
 		color: var(--color-danger, #d83737);
-		min-width: 44px;
+		min-width: var(--touch-target);
 		padding: 0 var(--space-2);
 	}
 	.btn-ghost--danger:hover:not(:disabled) {
@@ -821,7 +821,7 @@
 	}
 
 	.btn-danger {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border: 1px solid var(--color-danger, #d83737);
 		background: var(--color-danger, #d83737);
 		color: #fff;

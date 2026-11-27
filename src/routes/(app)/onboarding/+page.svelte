@@ -315,7 +315,7 @@
 		font-size: var(--text-base);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition:
 			background var(--transition-fast),
 			opacity var(--transition-fast);
@@ -350,7 +350,7 @@
 		font-size: var(--text-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition:
 			background var(--transition-fast),
 			color var(--transition-fast);

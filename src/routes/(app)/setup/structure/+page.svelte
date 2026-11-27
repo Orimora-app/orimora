@@ -125,7 +125,7 @@
 
 	.language select {
 		justify-self: start;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.language-hint {
@@ -147,7 +147,7 @@
 		display: flex;
 		align-items: flex-start;
 		gap: var(--space-3);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-4);
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
@@ -224,7 +224,7 @@
 	}
 
 	.actions button {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-5);
 		border-radius: var(--radius-md);
 		font: inherit;

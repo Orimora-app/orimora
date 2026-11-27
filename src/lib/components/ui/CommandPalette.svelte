@@ -571,7 +571,7 @@
 		gap: var(--space-3);
 		width: 100%;
 		padding: var(--space-2) var(--space-2);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border: none;
 		background: transparent;
 		border-radius: var(--radius-md);

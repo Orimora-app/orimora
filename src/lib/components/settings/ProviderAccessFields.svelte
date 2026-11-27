@@ -82,7 +82,7 @@
 	}
 
 	.field-input {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -102,7 +102,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		font-size: var(--text-sm);
 		color: var(--color-text);
 	}

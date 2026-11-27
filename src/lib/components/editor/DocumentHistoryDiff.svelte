@@ -596,7 +596,7 @@
 
 	.revision-diff-view-toggle__btn {
 		min-height: 30px;
-		min-width: 44px;
+		min-width: var(--touch-target);
 		padding: 0 var(--space-3, 12px);
 		border: none;
 		border-radius: var(--radius-sm, 6px);

@@ -857,7 +857,7 @@
 	.search-input {
 		box-sizing: border-box;
 		width: 100%;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3) 0 calc(var(--space-3) + 16px + var(--space-2));
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1077,8 +1077,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		border: none;
 		border-radius: var(--radius-md);
 		background: transparent;
@@ -1120,7 +1120,7 @@
 		font-weight: var(--font-weight-medium);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		white-space: nowrap;
 		transition: filter var(--transition-fast);
 
@@ -1144,7 +1144,7 @@
 		font-weight: var(--font-weight-medium);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition:
 			background var(--transition-fast),
 			border-color var(--transition-fast);
@@ -1170,7 +1170,7 @@
 		font-weight: var(--font-weight-medium);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: filter var(--transition-fast);
 
 		&:hover {
@@ -1187,7 +1187,7 @@
 	.field-input {
 		box-sizing: border-box;
 		width: 100%;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1342,7 +1342,7 @@
 	.preview-wrap {
 		display: flex;
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
@@ -1565,7 +1565,7 @@
 		font-size: var(--text-sm);
 		color: var(--color-text);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.acl-radio {

@@ -155,7 +155,7 @@
 
 	.btn-primary {
 		width: 100%;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 10px 18px;
 		border: none;
 		border-radius: var(--radius-sm, 6px);
@@ -178,7 +178,7 @@
 	}
 
 	.btn-secondary {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 10px 18px;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm, 6px);

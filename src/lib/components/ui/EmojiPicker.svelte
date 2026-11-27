@@ -241,7 +241,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		min-width: 88px;
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);

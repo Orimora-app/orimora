@@ -616,8 +616,8 @@
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		margin: -10px -10px -10px 0;
 		padding: 0;
 		border: none;
@@ -725,7 +725,7 @@
 	.copy-btn {
 		flex-shrink: 0;
 		padding: 0 var(--space-4);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border: 1px solid var(--color-border, #e8ebed);
 		border-radius: var(--radius-md, 6px);
 		background: var(--color-surface, #fff);
@@ -754,7 +754,7 @@
 	}
 
 	.target-select {
-		height: 44px;
+		height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border, #e8ebed);
 		border-radius: var(--radius-md, 6px);
@@ -779,7 +779,7 @@
 	}
 
 	.add-btn {
-		height: 44px;
+		height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border: none;
 		border-radius: var(--radius-md, 6px);
@@ -825,7 +825,7 @@
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-md, 6px);
 		background: var(--color-bg-secondary, #f8f9fa);
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.share-main {
@@ -873,8 +873,8 @@
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		padding: 0 var(--space-2);
 		border: none;
 		border-radius: var(--radius-sm, 4px);
@@ -910,7 +910,7 @@
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-md, 6px);
 		background: var(--color-bg-secondary, #f8f9fa);
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.git-main {

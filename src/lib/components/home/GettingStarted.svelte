@@ -211,7 +211,7 @@
 
 	.hide {
 		flex-shrink: 0;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0;
 		padding: 0 var(--space-3);
 		border: none;
@@ -311,7 +311,7 @@
 		justify-self: start;
 		display: inline-flex;
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm);

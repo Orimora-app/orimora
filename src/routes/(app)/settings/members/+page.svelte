@@ -536,7 +536,7 @@
 	/* ── Forms ── */
 	.field-input {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -583,7 +583,7 @@
 		font-weight: var(--font-weight-medium);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: filter var(--transition-fast);
 
 		&:hover {
@@ -605,7 +605,7 @@
 		color: var(--color-danger);
 		cursor: pointer;
 		font-family: inherit;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition:
 			background var(--transition-fast),
 			border-color var(--transition-fast);
@@ -624,7 +624,7 @@
 	/* ── Role ── */
 	.role-select {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -841,8 +841,8 @@
 
 	.btn-sm {
 		box-sizing: border-box;
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -864,7 +864,7 @@
 	}
 
 	.pending-actions .btn-danger {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 	}
 
@@ -892,8 +892,8 @@
 	.btn-manage-groups {
 		font-size: 11px;
 		padding: var(--space-1) var(--space-2);
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		color: var(--color-accent);
 		border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
 
@@ -980,7 +980,7 @@
 		cursor: pointer;
 		border-radius: var(--radius-sm);
 		font-size: var(--text-sm);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: background var(--transition-fast);
 
 		&:hover {
@@ -1040,8 +1040,8 @@
 	}
 
 	.btn-done {
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		font-size: var(--text-sm);
 		font-weight: var(--font-weight-medium);
 	}

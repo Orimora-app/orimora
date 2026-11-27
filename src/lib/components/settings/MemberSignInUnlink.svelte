@@ -89,7 +89,7 @@
 	.btn {
 		display: inline-flex;
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);

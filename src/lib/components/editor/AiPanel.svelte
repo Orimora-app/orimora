@@ -759,13 +759,13 @@
 			background 0.15s,
 			color 0.15s,
 			opacity 0.15s;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 	}
 
 	.ai-panel__btn--send {
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		background: var(--color-accent, #6366f1);
 		color: #fff;
 	}
@@ -780,7 +780,7 @@
 	}
 
 	.ai-panel__btn--cancel {
-		height: 44px;
+		height: var(--touch-target);
 		padding: 0 var(--space-3, 12px);
 		background: var(--color-error-bg, #fef2f2);
 		color: var(--color-error, #dc2626);
@@ -810,7 +810,7 @@
 	.ai-panel__action-btn {
 		flex: 1;
 		min-width: 120px;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2, 8px) var(--space-3, 12px);
 		border-radius: var(--radius-md, 8px);
 		font-size: 0.875rem;

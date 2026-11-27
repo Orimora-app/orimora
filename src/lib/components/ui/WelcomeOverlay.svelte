@@ -135,7 +135,7 @@
 		display: block;
 		width: 100%;
 		margin-top: 20px;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border: none;
 		border-radius: var(--radius-md, 8px);
 		background: var(--color-accent, #6366f1);

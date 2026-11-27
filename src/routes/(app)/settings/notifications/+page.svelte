@@ -249,8 +249,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		cursor: pointer;
 	}
 
@@ -326,7 +326,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-5);
 		border: none;
 		border-radius: var(--radius-md);

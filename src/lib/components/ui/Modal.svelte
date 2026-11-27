@@ -192,8 +192,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		flex-shrink: 0;
 		border: none;
 		border-radius: var(--radius-sm, 5px);

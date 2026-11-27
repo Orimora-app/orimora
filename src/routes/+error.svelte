@@ -106,7 +106,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-5);
 		background: var(--color-accent);
 		color: white;
@@ -126,7 +126,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-5);
 		background: var(--color-bg-tertiary);
 		color: var(--color-text);

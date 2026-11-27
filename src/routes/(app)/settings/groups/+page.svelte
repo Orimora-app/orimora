@@ -1212,7 +1212,7 @@
 		font-weight: var(--font-weight-medium);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: filter var(--transition-fast);
 		white-space: nowrap;
 
@@ -1243,7 +1243,7 @@
 		font-size: var(--text-sm);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: background var(--transition-fast);
 
 		&:hover {
@@ -1269,7 +1269,7 @@
 		font-weight: var(--font-weight-medium);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: filter var(--transition-fast);
 
 		&:hover {
@@ -1286,8 +1286,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1321,8 +1321,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		flex-shrink: 0;
 		border: none;
 		border-radius: var(--radius-md);
@@ -1352,7 +1352,7 @@
 	.btn-inline {
 		flex-shrink: 0;
 		padding: var(--space-2) var(--space-4);
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	/* ── Form fields ── */
@@ -1374,7 +1374,7 @@
 
 	.field-input {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1641,7 +1641,7 @@
 		font-size: var(--text-sm);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: color var(--transition-fast);
 		margin-bottom: -1px;
 
@@ -1943,8 +1943,8 @@
 		padding: 0;
 		color: var(--color-text-tertiary);
 		line-height: 0;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -1989,7 +1989,7 @@
 		border: none;
 		cursor: pointer;
 		text-align: left;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: background 0.1s;
 	}
 

@@ -588,7 +588,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-2);
 		margin-inline: calc(var(--space-2) * -1);
 		border-radius: var(--radius-md);
@@ -629,7 +629,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-2) var(--space-2);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border-radius: var(--radius-md);
 		font-size: var(--text-sm);
 		color: var(--color-text-secondary);
@@ -701,7 +701,7 @@
 		.settings-nav__item {
 			white-space: nowrap;
 			padding: var(--space-2) var(--space-3);
-			min-height: 44px;
+			min-height: var(--touch-target);
 			font-size: var(--text-sm);
 			border-radius: var(--radius-full);
 			flex-shrink: 0;

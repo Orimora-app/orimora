@@ -209,7 +209,7 @@
 		gap: var(--space-2, 0.5rem);
 	}
 	.btn-sm {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
 		cursor: pointer;
 		border: 1px solid var(--color-border, #d1d5db);

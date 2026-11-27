@@ -441,7 +441,7 @@
 		padding: var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.template-emoji {
@@ -489,8 +489,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -531,7 +531,7 @@
 	}
 
 	.btn-secondary {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -568,7 +568,7 @@
 		font-family: inherit;
 		color: var(--color-text);
 		background: var(--color-surface-raised);
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.field-select {
@@ -585,7 +585,7 @@
 	}
 
 	.btn-primary {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-5);
 		border: none;
 		border-radius: var(--radius-md);

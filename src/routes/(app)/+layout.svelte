@@ -814,8 +814,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		width: 36px;
 		height: 36px;
 		border: none;
@@ -875,8 +875,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		border-radius: var(--radius-full);
 		padding: var(--space-2);
 		border: none;
@@ -1226,7 +1226,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-2) var(--space-3);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		border-radius: var(--radius-md);
 		font-size: var(--text-sm);
 		color: var(--color-sidebar-text);

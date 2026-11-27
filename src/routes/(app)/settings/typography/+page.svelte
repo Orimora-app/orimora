@@ -389,7 +389,7 @@ console.log(greet('World')); // → Hello, World!</code
 		font-size: 0.875rem;
 		font-weight: 500;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		min-width: 100px;
 		transition:
 			background 0.15s,
@@ -447,7 +447,7 @@ console.log(greet('World')); // → Hello, World!</code
 		transition:
 			border-color 0.15s,
 			box-shadow 0.15s;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.preset-card:hover {

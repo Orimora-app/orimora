@@ -59,7 +59,7 @@
 		gap: var(--space-2);
 		flex: 1;
 		max-width: 320px;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0;
 		background: none;
 		border: none;
@@ -135,7 +135,7 @@
 
 	@media (max-width: 479px) {
 		.search-trigger {
-			flex: 0 0 44px;
+			flex: 0 0 var(--touch-target);
 			justify-content: center;
 			padding-inline: 0;
 			color: var(--color-text-secondary);

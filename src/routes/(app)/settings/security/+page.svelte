@@ -475,7 +475,7 @@
 		font-size: var(--text-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: background var(--transition-fast);
 		white-space: nowrap;
 	}

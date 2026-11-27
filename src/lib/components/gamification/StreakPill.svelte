@@ -46,7 +46,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		/* WCAG 2.5.5: ≥44px tap target via min-height + padding. */
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding-inline: var(--space-2);
 		border-radius: var(--radius-full, 999px);
 		text-decoration: none;

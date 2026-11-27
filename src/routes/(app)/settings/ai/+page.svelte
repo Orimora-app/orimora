@@ -988,7 +988,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border: none;
 		border-radius: var(--radius-md);
@@ -1020,7 +1020,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1109,7 +1109,7 @@
 
 	.field-input {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1179,7 +1179,7 @@
 		font-size: var(--text-sm);
 		color: var(--color-text);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 
 		& input[type='checkbox'] {
 			width: 16px;

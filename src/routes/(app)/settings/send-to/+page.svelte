@@ -236,7 +236,7 @@
 		}
 	}
 	.input {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border, #e8ebed);
 		border-radius: var(--radius-md, 6px);
@@ -253,7 +253,7 @@
 		box-shadow: 0 0 0 3px var(--color-accent-subtle, #e8f0fe);
 	}
 	.btn {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border-radius: var(--radius-md, 6px);
 		border: 1px solid var(--color-border, #e8ebed);

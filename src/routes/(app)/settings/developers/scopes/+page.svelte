@@ -281,7 +281,7 @@
 		font-size: var(--text-sm);
 		color: var(--color-accent);
 		text-decoration: none;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		display: inline-flex;
 		align-items: center;
 
@@ -363,7 +363,7 @@
 		align-items: flex-start;
 		gap: var(--space-3);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.toggle-row input[type='checkbox'] {
@@ -418,7 +418,7 @@
 		border-radius: var(--radius-md);
 		text-decoration: none;
 		color: var(--color-text);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		transition: background var(--transition-fast);
 
 		&:hover {
@@ -455,7 +455,7 @@
 		gap: var(--space-3);
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-md);
-		min-height: 44px;
+		min-height: var(--touch-target);
 
 		&:hover {
 			background: var(--color-bg-secondary);
@@ -513,7 +513,7 @@
 		padding: var(--space-2) var(--space-3);
 		background: var(--color-bg-secondary);
 		border-radius: var(--radius-md);
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.override-id {

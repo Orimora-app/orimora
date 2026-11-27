@@ -735,7 +735,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-4);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -759,8 +759,8 @@
 
 	.btn-icon-danger {
 		box-sizing: border-box;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid color-mix(in srgb, var(--color-danger) 40%, transparent);
 		border-radius: var(--radius-md);

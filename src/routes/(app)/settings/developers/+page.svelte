@@ -661,7 +661,7 @@
 	/* ── Shared form elements ── */
 	.field-input {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -724,7 +724,7 @@
 		gap: var(--space-1);
 		font-size: var(--text-sm);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-1) 0;
 	}
 
@@ -768,7 +768,7 @@
 		font-weight: var(--font-weight-medium);
 		font-family: inherit;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		white-space: nowrap;
 		transition: filter var(--transition-fast);
 
@@ -784,8 +784,8 @@
 
 	.btn-sm {
 		box-sizing: border-box;
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -826,7 +826,7 @@
 
 	.btn-danger {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1065,7 +1065,7 @@
 		font-size: var(--text-sm);
 		font-family: var(--font-mono);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	/* ── MCP toggle ── */
@@ -1078,7 +1078,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
-		min-height: 44px;
+		min-height: var(--touch-target);
 		cursor: pointer;
 	}
 
@@ -1184,7 +1184,7 @@
 
 	.mcp-clients__tab {
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-4);
 		border: none;
 		background: transparent;

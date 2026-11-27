@@ -1051,7 +1051,7 @@
 
 	.editor-content :global(.ProseMirror .block-embed--empty) {
 		aspect-ratio: auto;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-3);
 		font-size: var(--text-sm);
 		color: var(--color-text-tertiary);
@@ -1071,7 +1071,7 @@
 		flex-direction: column;
 		gap: var(--space-1);
 		/* 44px minimum touch target (WCAG 2.5.5). */
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-3);
 		text-decoration: none;
 		color: inherit;
@@ -1206,11 +1206,11 @@
 	/* ── Mobile responsive ── */
 	@media (max-width: 767px) {
 		.editor-content :global(.ProseMirror) {
-			padding: 16px 16px calc(44px + env(safe-area-inset-bottom, 0px));
+			padding: 16px 16px calc(var(--touch-target) + env(safe-area-inset-bottom, 0px));
 		}
 
 		.save-indicator {
-			bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+			bottom: calc(var(--touch-target) + env(safe-area-inset-bottom, 0px));
 			right: max(12px, env(safe-area-inset-right, 0px));
 		}
 	}

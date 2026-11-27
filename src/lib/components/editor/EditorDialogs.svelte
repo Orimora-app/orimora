@@ -283,7 +283,7 @@
 
 	.embed-url-dialog__input {
 		width: 100%;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--border, #e5e7eb);
 		border-radius: var(--radius-md, 6px);
@@ -359,8 +359,8 @@
 	}
 
 	.embed-url-dialog__btn {
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		padding: 0 var(--space-4);
 		border-radius: var(--radius-md, 6px);
 		font-size: var(--text-sm, 14px);

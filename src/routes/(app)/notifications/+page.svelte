@@ -327,7 +327,7 @@
 		transition:
 			background 0.1s,
 			border-color 0.1s;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.mark-all-btn:hover {
@@ -364,7 +364,7 @@
 			color 0.12s,
 			border-color 0.12s;
 		margin-bottom: -1px;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.filter-tab:hover {
@@ -536,7 +536,7 @@
 		transition:
 			background 0.1s,
 			border-color 0.1s;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.load-more-btn:hover:not(:disabled) {

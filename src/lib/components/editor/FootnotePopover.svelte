@@ -125,8 +125,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: var(--touch-target);
+		min-height: var(--touch-target);
 		border: none;
 		background: none;
 		cursor: pointer;
@@ -187,7 +187,7 @@
 		font-size: 0.8125rem;
 		font-weight: 500;
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.footnote-popover__save:hover {

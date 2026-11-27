@@ -174,8 +174,8 @@
 	}
 
 	.btn-unarchive {
-		min-height: 44px;
-		min-width: 44px;
+		min-height: var(--touch-target);
+		min-width: var(--touch-target);
 		padding: 0 14px;
 		font-size: 0.8125rem;
 		font-weight: 500;

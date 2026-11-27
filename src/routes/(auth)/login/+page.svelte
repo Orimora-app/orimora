@@ -302,7 +302,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		width: 100%;
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-md);

@@ -397,8 +397,8 @@
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		margin: -10px -10px -10px 0;
 		padding: 0;
 		border: none;
@@ -485,7 +485,7 @@
 		font-size: var(--text-sm, 14px);
 		color: var(--color-text-secondary, #4a5568);
 		cursor: pointer;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 	.auto-toggle input,
 	.dont-ask input {
@@ -494,7 +494,7 @@
 		cursor: pointer;
 	}
 	.btn {
-		min-height: 44px;
+		min-height: var(--touch-target);
 		padding: 0 var(--space-4);
 		border-radius: var(--radius-md, 6px);
 		font-size: var(--text-sm, 14px);

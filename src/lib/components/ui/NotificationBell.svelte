@@ -286,8 +286,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
+		width: var(--touch-target);
+		height: var(--touch-target);
 		padding: 0;
 		border: none;
 		border-radius: var(--radius-md, 8px);
@@ -408,7 +408,7 @@
 		font-weight: 500;
 		cursor: pointer;
 		line-height: 1;
-		min-height: 44px;
+		min-height: var(--touch-target);
 		display: inline-flex;
 		align-items: center;
 	}
@@ -497,7 +497,7 @@
 		text-align: left;
 		cursor: pointer;
 		transition: background 0.1s ease;
-		min-height: 44px;
+		min-height: var(--touch-target);
 	}
 
 	.notification-row:last-child {
