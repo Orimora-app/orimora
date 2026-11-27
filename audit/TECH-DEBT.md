@@ -8,21 +8,32 @@ Severity reflects user/operational impact, not effort.
 > label `tech-debt` from now on, so there is one list. This file stays as the record of TD-1 to
 > TD-7. See `audit/2026-11-22-issue-triage-agent-design.md`.
 
-| ID   | Item                                                     | Severity | Status          |
-| ---- | -------------------------------------------------------- | -------- | --------------- |
-| TD-1 | Container image is amd64-only (no arm64)                 | Low      | Open (deferred) |
-| TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Fixed (08-17)   |
-| TD-3 | Attachment GC does not protect history-only image refs   | Low      | Fixed (08-17)   |
-| TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Fixed (06-29)   |
-| TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Fixed (06-29)   |
-| TD-6 | dev:main back-merge commits break release-please         | Medium   | Fixed (06-29)   |
-| TD-7 | Dependency security was coupled to commit cadence        | Medium   | Fixed (08-12)   |
+| ID   | Item                                                     | Severity | Status        |
+| ---- | -------------------------------------------------------- | -------- | ------------- |
+| TD-1 | Container image is amd64-only (no arm64)                 | Low      | Fixed (11-27) |
+| TD-2 | Full Playwright E2E suite drifted from UI + not CI-gated | Medium   | Fixed (08-17) |
+| TD-3 | Attachment GC does not protect history-only image refs   | Low      | Fixed (08-17) |
+| TD-4 | MCP OAuth reuse-detection over-revokes (re-auth loops)   | Medium   | Fixed (06-29) |
+| TD-5 | MCP `list_documents` ignores collectionId on the list    | Medium   | Fixed (06-29) |
+| TD-6 | dev:main back-merge commits break release-please         | Medium   | Fixed (06-29) |
+| TD-7 | Dependency security was coupled to commit cadence        | Medium   | Fixed (08-12) |
 
 ---
 
 ## TD-1 — Container image is amd64-only (no arm64)
 
-**Opened:** 2026-06-23 · **Status:** Open (deferred) · **Severity:** Low
+**Opened:** 2026-06-23 · **Status:** Fixed (2026-11-27) · **Severity:** Low
+
+> **Resolution (2026-11-27):** the proper fix below, as described. `release.yml` builds
+> amd64 on `ubuntu-latest` and arm64 on a native arm64 runner, scans each image with
+> Trivy, pushes per-arch digests and merges them into one manifest that a final step
+> checks for both platforms (`9c461bd`). It first ran with `v0.1.0-beta.30`: the release
+> workflow had never started for a release-please tag (GITHUB_TOKEN events start no
+> workflows), so release-please now dispatches it on the new tag (`9c1cccc`). Verified:
+> `ghcr.io/orimora-app/orimora:0.1.0-beta.30` lists `linux/amd64` and `linux/arm64`; the
+> same Dockerfile built natively for arm64 ran the full stack (fresh migrations,
+> onboarding, collaborative editing, clean SIGTERM) at about 290 MB idle and 315 MB
+> under load (issue #53). The CI/CD guide and the self-hosting article describe it.
 
 ### What
 
