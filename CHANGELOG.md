@@ -13,6 +13,136 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.29](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.28...v0.1.0-beta.29) (2026-11-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* **editor:** the editor no longer saves its body through `POST /api/documents.update` (the endpoint already ignored it since the previous commit).
+* **editor:** `POST /api/documents.update` no longer accepts `content` or `text`; both are dropped. The endpoint is editor-only, external clients use `PATCH /api/v1/documents/{id}`.
+* **deps:** prettier-plugin-svelte 4 requires Svelte 5 and drops the `svelteBracketNewLine` and `svelteStrictMode` options (neither was set).
+* **deps:** paraglide-js 3 removes `additionalFiles` and `experimentalMiddlewareLocaleSplitting` (neither is used here).
+* **deps:** mermaid 12 targets ES2024 (Safari 17.4+) and changes the default look of diagrams.
+* **deps:** markdown-it 15 changes link detection defaults and removes `markdown-it/lib/*` imports.
+* **deps:** jsdom 31 requires Node.js 22.22.2 or newer (24.15+ on Node 24); the engines field and the README follow.
+* **deps:** bullmq 6 rejects legacy repeatable job metadata. A Redis that still holds repeatables created before the job scheduler API must be migrated before the upgrade.
+* **deps:** an `sslmode` in DATABASE_URL (or PGSSLMODE) is honoured now. `sslmode=require` fails against a PostgreSQL server without TLS; before, it was ignored.
+* **deps:** Node.js 22.17 or newer is required (the image ships Node 24).
+* **auth:** MICROSOFT_TENANT_ID, MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET are no longer read, and /auth/microsoft is gone. Configure Entra ID as OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0 with redirect {APP_URL}/auth/oidc/callback.
+* **config:** installations that never set ALLOW_REGISTRATION and relied on the previous code default `true` have a closed registration after the update. Set ALLOW_REGISTRATION=true to keep it open.
+* **auth:** on an instance without any account, entering an address in the login form no longer creates the first account. Set INITIAL_ADMIN_EMAIL or use scripts/login-link.mjs. ALLOW_REGISTRATION=true does not lift this.
+* **api:** `GET /api/v1/me` no longer includes `role`; gate on `capabilities` instead. `POST /api/users.updateRole` is removed; use `POST /api/users.updateSystemGroup`.
+
+### Added
+
+* **admin:** find documents the editor cannot open ([7ee8c70](https://github.com/Orimora-app/orimora/commit/7ee8c70811c9573aad64d533c0a3b03b297bc26f))
+* **api:** remove the legacy role field and the users.updateRole forwarder ([fda8d7c](https://github.com/Orimora-app/orimora/commit/fda8d7cfd0595edfc6eab39669698e2df1554afc))
+* **attachments:** accept SVG uploads with mandatory server-side sanitisation ([0a3a34c](https://github.com/Orimora-app/orimora/commit/0a3a34c5543113384b45d4be2c3466b1dbb716d1))
+* **auth:** bind the first account to the operator ([1bdeab6](https://github.com/Orimora-app/orimora/commit/1bdeab6a1df285d0f1bd245ed9358c0b308cc207))
+* **auth:** operator sign-in link for an instance whose mail is down ([ebd0142](https://github.com/Orimora-app/orimora/commit/ebd0142d07f2d2b61d9cc06959b118ccbab7ffa1))
+* **auth:** remove the Microsoft sign-in route; Entra ID goes through OIDC ([a72e17a](https://github.com/Orimora-app/orimora/commit/a72e17ac7015ab5207dad00929c44ea92e579353))
+* **auth:** sign in by issuer and subject, link by verified email only ([949f0a3](https://github.com/Orimora-app/orimora/commit/949f0a305d1347ed5a3f1e29bf76c7de45e36900))
+* **collab:** give each Yjs state a generation and tell the editor ([16a363e](https://github.com/Orimora-app/orimora/commit/16a363e3282e637b35ed84c2e028010c20fd16b3))
+* **collab:** store every open document before the server shuts down ([8356687](https://github.com/Orimora-app/orimora/commit/8356687300547acd220456225617e35f11d6a576))
+* **config:** close registration by default ([e5084d7](https://github.com/Orimora-app/orimora/commit/e5084d78aa73bc18da3771d9ff4af25e77287b5d))
+* **db:** add user_identities ([7342cc6](https://github.com/Orimora-app/orimora/commit/7342cc6b17e49bd4a02110340085f961a02847f1))
+* **deps:** ioredis 6 and bullmq 6 ([34ee991](https://github.com/Orimora-app/orimora/commit/34ee99135ca0d48bf35f358cb3d603cc2117844f))
+* **deps:** jsdom 31, isomorphic-dompurify 4, web-push 4 ([dddaf97](https://github.com/Orimora-app/orimora/commit/dddaf97dacdc51fc2f18441ab4779e0dac25952c))
+* **deps:** markdown-it 15, diff 9, pragmatic-drag-and-drop 4 ([e0275c3](https://github.com/Orimora-app/orimora/commit/e0275c337841891f618eee397375a800dd624813))
+* **deps:** mermaid 12 ([cff7aff](https://github.com/Orimora-app/orimora/commit/cff7aff8db08a4f0b61e7bb3d7dd6dff0be74da6))
+* **deps:** paraglide-js 3 ([086586e](https://github.com/Orimora-app/orimora/commit/086586e30389bf5c50d30ca346b441e4817985af))
+* **deps:** postgres.js 4 ([9808058](https://github.com/Orimora-app/orimora/commit/9808058bd6fe6da8ccf51e98632186ad17845638))
+* **deps:** SvelteKit 3, adapter-node 6, cookie 2 ([7490797](https://github.com/Orimora-app/orimora/commit/749079716a112e284ec8b77ba999c6d42e42a7c4))
+* **editor:** compare document bodies by content, not by shape ([e0fb092](https://github.com/Orimora-app/orimora/commit/e0fb0920a23eb2c94c4f11da6cdcc0d7381929ad))
+* **editor:** convert block-level Markdown pastes and .md drops into real blocks (UX-B/C) ([e0b20a0](https://github.com/Orimora-app/orimora/commit/e0b20a005defe2105e89e9f5d072b6f716a6c791))
+* **editor:** cut / copy / paste in the block context menu (UX-E) ([f99374b](https://github.com/Orimora-app/orimora/commit/f99374b25af855b0072640ec46e9bbec0fe74a6b))
+* **editor:** fullscreen viewer with zoom and pan for Mermaid diagrams ([487b4e2](https://github.com/Orimora-app/orimora/commit/487b4e2bbbae567264c006a6b3a1c65a9a0bac34))
+* **editor:** insert a link card when a URL cannot be framed ([1d96159](https://github.com/Orimora-app/orimora/commit/1d9615969f68029c9c22cb8508f6c7990e954702))
+* **editor:** keep unsent changes on the device and show the true save state ([7292220](https://github.com/Orimora-app/orimora/commit/7292220248e8b28d9929a3de81fa4fd4bf5263dd))
+* **editor:** mermaid diagrams follow the app theme (UX-D) ([a4db540](https://github.com/Orimora-app/orimora/commit/a4db540d4f5b767f8fc606133c3ef23e314181fb))
+* **editor:** one writer for a collaborative body and its projection ([28bf809](https://github.com/Orimora-app/orimora/commit/28bf80928c2cc7ae9a3bbc42f0984223dc04e367))
+* **editor:** side effects follow the stored change, credited to its authors ([8f1dfe9](https://github.com/Orimora-app/orimora/commit/8f1dfe92e38f5ce000fc2b6ff8e2c248252bb252))
+* **editor:** store collaborative documents through the single writer ([481a784](https://github.com/Orimora-app/orimora/commit/481a784857dcfdae21b6d1961a9b143b97053a6a))
+* **editor:** support Loom, Miro, Spotify, CodePen, Canva and Google Docs embeds ([3e6eba3](https://github.com/Orimora-app/orimora/commit/3e6eba3daa321fb7dbce3350534d16e82c525fdc))
+* **editor:** the editor stops sending the body over HTTP ([cc4ef57](https://github.com/Orimora-app/orimora/commit/cc4ef5769fa962d027dee4bf6406f3cb579a056e))
+* **editor:** write port commands through the single writer, under the save mutex ([43e0db7](https://github.com/Orimora-app/orimora/commit/43e0db7eca1032e0ec137902c9fa04c4fa978812))
+* **home:** choose the language of the starter structures ([87dad29](https://github.com/Orimora-app/orimora/commit/87dad29e3757814c7832487bf255937ed1c9e664))
+* **home:** setup list and a usable empty state on the home page ([2de03a6](https://github.com/Orimora-app/orimora/commit/2de03a66cc6a881e85bc4545573f00c44d7f22d7))
+* **home:** starter structures for a new workspace ([8177a61](https://github.com/Orimora-app/orimora/commit/8177a615f791fe6d2e27dbc341cd58439169d17c))
+* **markdown:** make callouts, formulas, mentions and embeds survive the round-trip (MD-1…MD-9) ([f3c4a23](https://github.com/Orimora-app/orimora/commit/f3c4a233faf1f8fdd7a2f25b588ea37ad49a5065))
+* **mcp:** add bodyVersion, the change counter every write path bumps (MCP-C) ([abb58d5](https://github.com/Orimora-app/orimora/commit/abb58d560b15395052f9a79869c1414baf2ce36e))
+* **mcp:** add patch_document — anchored, structural, conflict-detecting (MCP-B) ([4373257](https://github.com/Orimora-app/orimora/commit/4373257ba5539f491c759d0ae57f0e717f06ff87))
+* **mcp:** refuse lossy Markdown body replaces and disclose fidelity (MCP-A) ([62e54b1](https://github.com/Orimora-app/orimora/commit/62e54b1f1e3b585195f97710d3058c9a06718430))
+* **members:** let an admin remove a member's sign-in links ([8d56a11](https://github.com/Orimora-app/orimora/commit/8d56a11e2a4c694bcf7c9f46a7a0abba3c3a832d))
+* **mfa:** complete the recovery chain for a lost second factor ([e962e61](https://github.com/Orimora-app/orimora/commit/e962e6149a96c8e88a51282bb4c590f9b6a0e083))
+* **mfa:** reset a lost second factor from the server shell ([938e32c](https://github.com/Orimora-app/orimora/commit/938e32c569aea7862e53c937a1cae2c2684cf6b7))
+* **ops:** read-only report of documents whose Yjs state and content differ ([fd58c83](https://github.com/Orimora-app/orimora/commit/fd58c831cbbd3bb8ae9f5e06aeab978597388301))
+* **search:** one search entry point that opens the command palette ([4401d3c](https://github.com/Orimora-app/orimora/commit/4401d3c6b234cb803b7f6b30e35b90947657df8f))
+* **sidebar:** "New document" / "New sub-document" in both context and kebab menus (UX-A) ([a16061a](https://github.com/Orimora-app/orimora/commit/a16061ac0abe97b5add87b00fb2f574fbe54c54a))
+* **sso:** audit adding, switching and removing an identity provider ([0fe75cb](https://github.com/Orimora-app/orimora/commit/0fe75cb56a449f6a7a917694139108686f9e331b))
+* **sso:** create accounts on first sign-in per provider, with a default group ([654a696](https://github.com/Orimora-app/orimora/commit/654a696be1252ec2ff45282b6f8cf2f2e013e14c))
+* **sso:** edit an existing identity provider ([06b069e](https://github.com/Orimora-app/orimora/commit/06b069ec614112f891fbdd3dd38b99297c18a9d2))
+* **tour:** optional five-stop product tour ([e0af638](https://github.com/Orimora-app/orimora/commit/e0af6386ab20d023d39f82092f0a31fec7365d3e))
+
+
+### Fixed
+
+* **ai:** keep provider details from members, harden redirect check ([f0c6c88](https://github.com/Orimora-app/orimora/commit/f0c6c886587bf2e7922ea492571e339659c9d6bb))
+* **ai:** show a setup hint instead of "HTTP 422" when no provider is configured ([c2e0cd8](https://github.com/Orimora-app/orimora/commit/c2e0cd86f80f95bdc5e947af328483e7591f4d73))
+* **attachments:** protect history-only image refs from the dereference GC (TD-3) ([c44354a](https://github.com/Orimora-app/orimora/commit/c44354ab4ac9b938b0649d17fc8bca1f70e74c1b))
+* **auth:** ask for TOTP on every single-factor sign-in ([0a72f1a](https://github.com/Orimora-app/orimora/commit/0a72f1a4375ffb02548bf6b9c74cca320d2513f2))
+* **auth:** explain a closed registration on the login page instead of a bare 403 ([e27e28b](https://github.com/Orimora-app/orimora/commit/e27e28b914e93b9a4188505e0f57d8abbf731cd3))
+* **auth:** reject a sign-in whose ID token fails validation ([5ed474d](https://github.com/Orimora-app/orimora/commit/5ed474d27aa54e800a5c6302c47081a8a47f5e9e))
+* **auth:** say so when sign-in mail cannot be delivered ([546086e](https://github.com/Orimora-app/orimora/commit/546086ed7100beb00a356f1efaf2231f8ba8d8ec))
+* **collab:** confirm stores as Yjs snapshots, so deletions count too ([caeef3b](https://github.com/Orimora-app/orimora/commit/caeef3b9d019857f3a00744082cbc7f23dc3045b))
+* **collab:** confirm stores to the editor; drop local copies only once stored ([317c5d0](https://github.com/Orimora-app/orimora/commit/317c5d035e9f36a6b69e09f27572788c4cb1e434))
+* **collab:** create the Yjs row when loading, under the document row lock ([6dc2568](https://github.com/Orimora-app/orimora/commit/6dc2568d789d790a1615a3760d82b1c4c41e37b3))
+* **collab:** cut collab sockets that do not finish the close handshake ([57bbd18](https://github.com/Orimora-app/orimora/commit/57bbd18260dbc9aeed0441426d9c1137d0188901))
+* **collab:** fail the load instead of loading an empty document ([1f1f071](https://github.com/Orimora-app/orimora/commit/1f1f07119e75804a53c5007c0d4426e8fedb7a9f))
+* **collab:** fewer false changes, clearer errors, bounded waits ([1ebcef1](https://github.com/Orimora-app/orimora/commit/1ebcef121a799adde376b927178b78634a2af761))
+* **collab:** keep document text out of error reports and logs ([98ff7ff](https://github.com/Orimora-app/orimora/commit/98ff7ffe83b4596c65d4f0b54404ebc60775e96e))
+* **collab:** keep editor typing out of a body command's commit ([3dae700](https://github.com/Orimora-app/orimora/commit/3dae700457e1831a90c3f80f1e22af9df67be512))
+* **collab:** keep port commands from taking editor changes or leaving failed ones ([ba2f3ea](https://github.com/Orimora-app/orimora/commit/ba2f3ea5e5ef852eb3b545d7e7e193f2a22b8049))
+* **collab:** retry a store after a transient failure instead of losing it ([3332f7c](https://github.com/Orimora-app/orimora/commit/3332f7c95626abb25d9e0c998faa521b4ba2a733))
+* **collab:** retry stores when the database drops, and report the first failure ([50c729b](https://github.com/Orimora-app/orimora/commit/50c729bfe8638ed0716e8a9f6819a484f100958a))
+* **config:** require DATABASE_URL and REDIS_URL in production ([a52d0ba](https://github.com/Orimora-app/orimora/commit/a52d0baa68b128009ed871019902ca9e61bf345b))
+* **csp:** let block embeds actually load instead of blocking every iframe ([a3cd4c0](https://github.com/Orimora-app/orimora/commit/a3cd4c059cf2f63efaab0d62274fe7a93ab7c14e))
+* **editor:** apply critic-pass findings across the UX packages ([3388a95](https://github.com/Orimora-app/orimora/commit/3388a9594ee293cc7e54d9c97ac5b7eb2e5b13a0))
+* **editor:** check every logout and send it with a copy of the form ([0f58f62](https://github.com/Orimora-app/orimora/commit/0f58f625ec919869c98a73da841cd7023dc03787))
+* **editor:** draw diagram labels in the font they are measured in ([d9ff908](https://github.com/Orimora-app/orimora/commit/d9ff908d618cf3b65702a06c2c7d535ecbd098e9))
+* **editor:** drop local copies on a late denial; keep what cannot be adopted ([0cddac3](https://github.com/Orimora-app/orimora/commit/0cddac3c18e12ce97c523e6171e8bfdaf037a0b4))
+* **editor:** keep a pending save with the document it was typed in ([464d54d](https://github.com/Orimora-app/orimora/commit/464d54d0b43efe9794d71c874648b8c2b56377f6))
+* **editor:** keep diagram edge labels on the page surface in dark mode ([7e33b0e](https://github.com/Orimora-app/orimora/commit/7e33b0ee29cb4479345b3a410c2f57b59a6a5636))
+* **editor:** keep the editor read-only until the first collaboration sync ([1b4dca7](https://github.com/Orimora-app/orimora/commit/1b4dca7c5f105a3930daef8b7705934fa22ebe7c))
+* **editor:** keep the formatting menu and drag handle out of reading mode ([cc1cb49](https://github.com/Orimora-app/orimora/commit/cc1cb4901744789f4ad2190e7a2040817db82965))
+* **editor:** logout clears this tab's buffer too; no leaked buffer on teardown ([95f04c9](https://github.com/Orimora-app/orimora/commit/95f04c99fd7e753a7c5cd40c08d1fb042fac92ff))
+* **editor:** one index key per local buffer; expire buffers on app start ([63b2d79](https://github.com/Orimora-app/orimora/commit/63b2d7950a719d3f1640d15fada5e08c29ecbdc3))
+* **editor:** write typed updates in batches; ask before closing while unwritten ([24affcf](https://github.com/Orimora-app/orimora/commit/24affcf2b7019f6fd2b1ee8204c59a7e992bfa7e))
+* **forms:** give select arrows room instead of the flush native one ([4ddac96](https://github.com/Orimora-app/orimora/commit/4ddac962785a064d755876a82cc45fcde89d0f00))
+* **gamification:** separate the three figures in the top-bar pill ([d4e5024](https://github.com/Orimora-app/orimora/commit/d4e5024ec859a8372e7da61fdbd47acee1f21636))
+* **groups:** unblock UI group creation — Svelte swallowed {6} in the color pattern ([c886ab6](https://github.com/Orimora-app/orimora/commit/c886ab6b82c0c53cce6e4e3e4731f251820a04ba))
+* **home:** make starter structures an admin action with safe reuse ([ac32afa](https://github.com/Orimora-app/orimora/commit/ac32afa6aec592c33e4a565bedabde2556f3e8e2))
+* **home:** match setup-list link labels to the settings navigation ([59eb17b](https://github.com/Orimora-app/orimora/commit/59eb17bb200619ddf1e5383b1bc1d8b11fa04c9c))
+* **markdown:** close the embed allowlist bypass and stop destroying LaTeX escapes ([a79a41c](https://github.com/Orimora-app/orimora/commit/a79a41ceb3e636c9cbceedfaa12513298c4a98ff))
+* **mcp:** apply critic-pass findings across MCP-A/B/C ([7f17431](https://github.com/Orimora-app/orimora/commit/7f17431305864d84a830594b2204cdae71b367c7))
+* **mcp:** repair five type errors the pre-push check caught ([8cf88b6](https://github.com/Orimora-app/orimora/commit/8cf88b6327c5d85237096693d05709f32737c227))
+* **mentions:** recognise user:&lt;uuid&gt; mention ids ([c3304ee](https://github.com/Orimora-app/orimora/commit/c3304eed4d2400515a540982a363d6d894f9e037))
+* **pwa:** start the installed app at /home instead of / ([66ff57f](https://github.com/Orimora-app/orimora/commit/66ff57f6e84c14d88f142c62afac40ae3e3d6760))
+* **queues:** remove the webhook cleanup scheduler left on the delivery queue ([9556088](https://github.com/Orimora-app/orimora/commit/95560885c59846518d51fcf94e81f2ed0a85eb5c))
+* **release:** keep breaking changes on the 0.1.0 beta line ([f08d1be](https://github.com/Orimora-app/orimora/commit/f08d1be20e048e92d5e3d3c0fc855f8cc076bf94)), closes [#61](https://github.com/Orimora-app/orimora/issues/61)
+* **settings:** lay out every settings page in one centred column ([177af20](https://github.com/Orimora-app/orimora/commit/177af205651e0f67fe75241f7b8281286ee2cf55))
+* **sidebar:** doc-drags no longer reorder collections; drop matches the indicator ([fda7c4e](https://github.com/Orimora-app/orimora/commit/fda7c4e3f5bcdc407aa090efe8ee26d1451af1e8))
+* **ui:** review findings on tour, search, selects and editor modes ([87da283](https://github.com/Orimora-app/orimora/commit/87da2839427074bb08a1eafd409ca61e5fc644dc))
+* **v1:** refuse lossy Markdown body replaces on the public API too ([50ac396](https://github.com/Orimora-app/orimora/commit/50ac39654768165faf5eb80d0c0a6d68286d3d59))
+* **v1:** stop the fidelity guard from blocking every document with an image ([f2f16d3](https://github.com/Orimora-app/orimora/commit/f2f16d33eef98ee94078c06475d8a8edf1d446d9))
+
+
+### Changed
+
+* **collab:** split the port's commit into its own module; absolute imports ([78fdfd5](https://github.com/Orimora-app/orimora/commit/78fdfd5538efae458645388c41cf8baa322feedf))
+* **deps:** prettier-plugin-svelte 4 ([9b8328d](https://github.com/Orimora-app/orimora/commit/9b8328dae795591f46b23f0ef61b172268d65827))
+* **settings:** centre the column through padding instead of a wrapper ([ca297bb](https://github.com/Orimora-app/orimora/commit/ca297bb086dad4364063e68eadc6562843827da8))
+
 ## [0.1.0-beta.28](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.27...v0.1.0-beta.28) (2026-08-16)
 
 
