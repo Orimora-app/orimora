@@ -44,8 +44,8 @@ Alle Jobs müssen grün sein, bevor ein PR gemergt werden kann.
 
 ## Release-Pipeline (`.github/workflows/release.yml`)
 
-Ausgelöst durch das Pushen eines Version-Tags (`v*`) mit den Zugangsdaten einer Person (siehe
-Hinweis unter [Release-Prozess](#release-prozess)).
+Ausgelöst durch einen Version-Tag (`v*`): von release-please nach jedem Release oder durch das
+Pushen eines Tags (siehe Hinweis unter [Release-Prozess](#release-prozess)).
 
 | Schritt                  | Aufgabe                                                                                          |
 | ------------------------ | ------------------------------------------------------------------------------------------------ |
@@ -78,16 +78,16 @@ Versionen, Changelog und Tags schneidet [release-please](https://github.com/goog
    (`chore(main): release 0.1.0-beta.N`). Er hebt `package.json`, `.release-please-manifest.json`
    und die OpenAPI-Version an und schreibt den Changelog.
 4. **Release-PR mergen** (Squash). Danach legt release-please den Tag `vX.Y.Z` und das GitHub
-   Release an. Anschließend `dev` auf `main` vorspulen, damit der Release-Commit auf beiden
+   Release an und startet die Release-Pipeline für die Images. Anschließend `dev` auf `main` vorspulen, damit der Release-Commit auf beiden
    Branches liegt.
 
-<Aside type="caution">
+<Aside type="note">
 	release-please legt den Tag mit dem `GITHUB_TOKEN` des Workflows an, und GitHub startet für
-	Ereignisse dieses Tokens keine weiteren Workflows. **Der Release-Workflow und damit die
-	Container-Images auf GHCR laufen für einen release-please-Tag also nicht von selbst.** Für die
-	Images den Tag mit eigenen Zugangsdaten erneut pushen (vorher auf dem Remote löschen; ein
-	unveränderter Tag-Push bewirkt nichts). Die Produktion auf Coolify betrifft das nicht: Sie baut
-	aus `main`.
+	Ereignisse dieses Tokens keine weiteren Workflows. Deshalb startet release-please den
+	Release-Workflow selbst: Hat es ein Release angelegt, stößt es `release.yml` auf dem neuen Tag an,
+	das die Images baut und veröffentlicht. Von Hand für einen Tag: `gh workflow run release.yml
+	--ref <tag>`; auf etwas anderem als einem `v*`-Tag verweigert der Workflow den Lauf. Die
+	Produktion auf Coolify hängt nicht davon ab: Sie baut aus `main`.
 </Aside>
 
 ## Versionierungsschema

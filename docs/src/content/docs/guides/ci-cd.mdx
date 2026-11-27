@@ -44,8 +44,8 @@ All jobs must pass before a PR can be merged.
 
 ## Release Pipeline (`.github/workflows/release.yml`)
 
-Triggered by pushing a version tag (`v*`) with a user's credentials (see the note under
-[Release Process](#release-process)).
+Triggered by a version tag (`v*`): by release-please after each release, or by pushing a tag
+(see the note under [Release Process](#release-process)).
 
 | Step                  | What it does                                                                                           |
 | --------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -77,14 +77,15 @@ Versions, the changelog and tags are cut by [release-please](https://github.com/
    (`chore(main): release 0.1.0-beta.N`). It bumps `package.json`, `.release-please-manifest.json`
    and the OpenAPI version and writes the changelog.
 4. **Merge the Release PR** (squash). release-please then creates the `vX.Y.Z` tag and the GitHub
-   Release. Fast-forward `dev` to `main` afterwards so the release commit is on both branches.
+   Release, and starts the release pipeline for the images. Fast-forward `dev` to `main` afterwards so the release commit is on both branches.
 
-<Aside type="caution">
-	release-please creates the tag with the workflow's `GITHUB_TOKEN`, and GitHub does not start
-	other workflows for events made with that token. So **the release workflow, and with it the
-	container images on GHCR, does not run for a release-please tag on its own.** To publish the
-	images, push the tag again with your own credentials (delete it on the remote first; pushing an
-	unchanged tag is a no-op). Production on Coolify is not affected: it builds from `main`.
+<Aside type="note">
+	release-please creates the tag with the workflow's `GITHUB_TOKEN`, and GitHub starts no other
+	workflows for events made with that token. So release-please starts the release workflow
+	itself: when it has created a release, it dispatches `release.yml` on the new tag, which builds
+	and publishes the images. To publish the images for a tag by hand, run
+	`gh workflow run release.yml --ref <tag>`; on anything but a `v*` tag the workflow refuses to
+	run. Production on Coolify does not depend on this: it builds from `main`.
 </Aside>
 
 ## Versioning Scheme

@@ -5,13 +5,12 @@ name: Release Please
 # 0.1.0-beta.N and updates CHANGELOG.md from the Conventional Commits since the last
 # release. Merging that PR creates the `vX.Y.Z` git tag and the GitHub Release.
 #
-# Scope (per decision 2026-06-22): version + changelog + tag + release only. It does
-# NOT build the container image — the tag is created with GITHUB_TOKEN, which by
-# design does not trigger other workflows, so release.yml (the GHCR image build on
-# `v*` tags) is left untouched and run separately. To also publish the image for an
-# auto-created release, push its tag again with your own credentials: delete it on the
-# remote first (`git push origin :refs/tags/<tag>`, then `git push origin <tag>`), since
-# pushing an unchanged tag is a no-op. release.yml has no manual trigger.
+# Images: the tag is created with GITHUB_TOKEN, and GitHub starts no workflows for
+# events made with that token, so the tag push alone would not run release.yml (the
+# GHCR image build). When a release was created, the second step dispatches
+# release.yml on the new tag (workflow_dispatch is the one event GITHUB_TOKEN may
+# start). Decided 2026-11-27, replacing the decision of 2026-06-22 to leave the image
+# build to a manual tag push.
 #
 # One-time setup: in repo Settings → Actions → General, enable
 # "Allow GitHub Actions to create and approve pull requests" so the Release PR can be
@@ -24,6 +23,8 @@ on:
 permissions:
     contents: write
     pull-requests: write
+    # To dispatch release.yml on the new tag.
+    actions: write
 
 jobs:
     release-please:
@@ -34,7 +35,15 @@ jobs:
             # base and produced no tag. v4 cut beta.22–25 cleanly. Re-evaluate v5 on
             # a linear-history release before adopting (dependabot ignores its major).
             - uses: googleapis/release-please-action@v4
+              id: release
               with:
                   token: ${{ secrets.GITHUB_TOKEN }}
                   # config-file / manifest-file default to release-please-config.json
                   # and .release-please-manifest.json in the repo root.
+
+            - name: Build and publish the images for the new release
+              if: ${{ steps.release.outputs.release_created == 'true' }}
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ steps.release.outputs.tag_name }}
+              run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
