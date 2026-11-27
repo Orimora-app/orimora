@@ -9,8 +9,9 @@ name: Release Please
 # NOT build the container image — the tag is created with GITHUB_TOKEN, which by
 # design does not trigger other workflows, so release.yml (the GHCR image build on
 # `v*` tags) is left untouched and run separately. To also publish the image for an
-# auto-created release, re-push its tag (`git push --force origin <tag>`) or run the
-# release workflow against the tag.
+# auto-created release, push its tag again with your own credentials: delete it on the
+# remote first (`git push origin :refs/tags/<tag>`, then `git push origin <tag>`), since
+# pushing an unchanged tag is a no-op. release.yml has no manual trigger.
 #
 # One-time setup: in repo Settings → Actions → General, enable
 # "Allow GitHub Actions to create and approve pull requests" so the Release PR can be

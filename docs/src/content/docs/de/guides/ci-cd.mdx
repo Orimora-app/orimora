@@ -44,34 +44,51 @@ Alle Jobs müssen grün sein, bevor ein PR gemergt werden kann.
 
 ## Release-Pipeline (`.github/workflows/release.yml`)
 
-Ausgelöst durch das Pushen eines Version-Tags (`v*`).
+Ausgelöst durch das Pushen eines Version-Tags (`v*`) mit den Zugangsdaten einer Person (siehe
+Hinweis unter [Release-Prozess](#release-prozess)).
 
-| Schritt                  | Aufgabe                                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------------------- |
-| CI-Gate verifizieren     | Pollt die Required-Checks des getaggten Commits; bricht ab, falls CI nicht grün ist       |
-| Docker-Image bauen       | Nur `linux/amd64` (noch kein `linux/arm64`-Image)                                         |
-| Vulnerability-Scan       | Trivy-Scan des Images; schlägt bei HIGH/CRITICAL fehl                                     |
-| Push zu GHCR             | `ghcr.io/orimora-app/orimora:<version>` (+ `:latest`/`:{major}.{minor}` für stabile Tags) |
-| GitHub Release erstellen | Automatisch generierte Release Notes                                                      |
+| Schritt                  | Aufgabe                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| CI-Gate verifizieren     | Pollt die Required-Checks des getaggten Commits; bricht ab, falls CI nicht grün ist              |
+| Docker-Images bauen      | `linux/amd64` und `linux/arm64`, jeweils auf eigenem Runner                                      |
+| Vulnerability-Scan       | Trivy-Scan jedes Images; schlägt bei HIGH/CRITICAL fehl                                          |
+| Push zu GHCR             | Ein Multi-Arch-Manifest `ghcr.io/orimora-app/orimora:<version>`; geprüft auf beide Architekturen |
+| Nur stabile Tags         | `:latest`, `:{major}.{minor}` (und ab 1.0 `:{major}`), nie für eine Vorabversion                 |
+| GitHub Release erstellen | Als Vorabversion markiert, wenn der Tag ein `-` enthält                                          |
 
 ## Release-Prozess
 
-```bash
-# 1. Auf dem dev-Branch Version aktualisieren
-yarn version --new-version 0.2.0
+Versionen, Changelog und Tags schneidet [release-please](https://github.com/googleapis/release-please)
+(`.github/workflows/release-please.yml`, konfiguriert in `release-please-config.json`). Niemand
+ändert die Version in `package.json` oder `CHANGELOG.md` von Hand.
 
-# 2. CHANGELOG.md aktualisieren
+1. **Auf `dev` entwickeln**, mit [Conventional Commits](#commit-konventionen). Sie bestimmen die
+   nächste Version und die Changelog-Einträge; `!` kennzeichnet eine Breaking Change.
+2. **`dev` nach `main` übernehmen** (linear, ohne Merge-Commit; release-please kann
+   Merge-Commits nicht auswerten):
 
-# 3. PR erstellen: dev → main
-gh pr create --title "Release v0.2.0" --body "..."
+    ```bash
+    git fetch origin
+    git rebase origin/main            # nur wenn main Commits hat, die dev fehlen (Release-Commits)
+    git push --force-with-lease origin dev
+    git push origin dev:main          # Fast-Forward; Coolify deployt main
+    ```
 
-# 4. Nach Merge taggen und pushen
-git checkout main && git pull
-git tag v0.2.0
-git push origin v0.2.0
-```
+3. **release-please öffnet oder aktualisiert den Release-PR** bei jedem Push auf `main`
+   (`chore(main): release 0.1.0-beta.N`). Er hebt `package.json`, `.release-please-manifest.json`
+   und die OpenAPI-Version an und schreibt den Changelog.
+4. **Release-PR mergen** (Squash). Danach legt release-please den Tag `vX.Y.Z` und das GitHub
+   Release an. Anschließend `dev` auf `main` vorspulen, damit der Release-Commit auf beiden
+   Branches liegt.
 
-Der Tag-Push löst den Release-Workflow automatisch aus.
+<Aside type="caution">
+	release-please legt den Tag mit dem `GITHUB_TOKEN` des Workflows an, und GitHub startet für
+	Ereignisse dieses Tokens keine weiteren Workflows. **Der Release-Workflow und damit die
+	Container-Images auf GHCR laufen für einen release-please-Tag also nicht von selbst.** Für die
+	Images den Tag mit eigenen Zugangsdaten erneut pushen (vorher auf dem Remote löschen; ein
+	unveränderter Tag-Push bewirkt nichts). Die Produktion auf Coolify betrifft das nicht: Sie baut
+	aus `main`.
+</Aside>
 
 ## Versionierungsschema
 
@@ -84,8 +101,9 @@ Orimora folgt **Semantic Versioning** (`vMAJOR.MINOR.PATCH`):
 Pre-Release-Versionen nutzen Suffixe: `v0.1.0-beta.1`, `v0.1.0-rc.1`.
 
 <Aside type="note">
-	Die aktuelle Version ist `v0.1.0-beta.20`. Das Projekt befindet sich in aktiver Entwicklung und
-	APIs können sich zwischen Minor-Versionen ändern.
+	Das Projekt ist in der Beta (`0.1.0-beta.N`, die aktuelle Version steht in
+	`.release-please-manifest.json`). APIs können sich zwischen Beta-Versionen ändern; Breaking
+	Changes stehen im Changelog.
 </Aside>
 
 ## Coolify Auto-Deploy

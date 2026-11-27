@@ -44,34 +44,48 @@ All jobs must pass before a PR can be merged.
 
 ## Release Pipeline (`.github/workflows/release.yml`)
 
-Triggered by pushing a version tag (`v*`).
+Triggered by pushing a version tag (`v*`) with a user's credentials (see the note under
+[Release Process](#release-process)).
 
-| Step                  | What it does                                                                             |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| Verify CI gate        | Polls the tagged commit's required checks; aborts unless CI is green                     |
-| Build Docker image    | `linux/amd64` only (no `linux/arm64` image yet)                                          |
-| Vulnerability scan    | Trivy scan of the image; fails on HIGH/CRITICAL                                          |
-| Push to GHCR          | `ghcr.io/orimora-app/orimora:<version>` (+ `:latest`/`:{major}.{minor}` for stable tags) |
-| Create GitHub Release | Auto-generated release notes                                                             |
+| Step                  | What it does                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| Verify CI gate        | Polls the tagged commit's required checks; aborts unless CI is green                                   |
+| Build Docker images   | `linux/amd64` and `linux/arm64`, each on its own runner                                                |
+| Vulnerability scan    | Trivy scan of each image; fails on HIGH/CRITICAL                                                       |
+| Push to GHCR          | One multi-arch manifest `ghcr.io/orimora-app/orimora:<version>`; checked to contain both architectures |
+| Stable tags only      | `:latest`, `:{major}.{minor}` (and `:{major}` from 1.0) — never for a pre-release                      |
+| Create GitHub Release | Marked as pre-release when the tag contains `-`                                                        |
 
 ## Release Process
 
-```bash
-# 1. On dev branch, update version
-yarn version --new-version 0.2.0
+Versions, the changelog and tags are cut by [release-please](https://github.com/googleapis/release-please)
+(`.github/workflows/release-please.yml`, configured in `release-please-config.json`). Nobody edits
+`package.json`'s version or `CHANGELOG.md` by hand.
 
-# 2. Update CHANGELOG.md
+1. **Develop on `dev`** with [Conventional Commits](#commit-conventions). They decide the next
+   version and the changelog entries; `!` marks a breaking change.
+2. **Promote `dev` to `main`** (linear, no merge commit; release-please cannot parse merge commits):
 
-# 3. Create PR: dev → main
-gh pr create --title "Release v0.2.0" --body "..."
+    ```bash
+    git fetch origin
+    git rebase origin/main            # only if main has commits dev lacks (release commits)
+    git push --force-with-lease origin dev
+    git push origin dev:main          # fast-forward; Coolify deploys main
+    ```
 
-# 4. After merge, tag and push
-git checkout main && git pull
-git tag v0.2.0
-git push origin v0.2.0
-```
+3. **release-please opens or updates the Release PR** on every push to `main`
+   (`chore(main): release 0.1.0-beta.N`). It bumps `package.json`, `.release-please-manifest.json`
+   and the OpenAPI version and writes the changelog.
+4. **Merge the Release PR** (squash). release-please then creates the `vX.Y.Z` tag and the GitHub
+   Release. Fast-forward `dev` to `main` afterwards so the release commit is on both branches.
 
-The tag push triggers the release workflow automatically.
+<Aside type="caution">
+	release-please creates the tag with the workflow's `GITHUB_TOKEN`, and GitHub does not start
+	other workflows for events made with that token. So **the release workflow, and with it the
+	container images on GHCR, does not run for a release-please tag on its own.** To publish the
+	images, push the tag again with your own credentials (delete it on the remote first; pushing an
+	unchanged tag is a no-op). Production on Coolify is not affected: it builds from `main`.
+</Aside>
 
 ## Versioning Scheme
 
@@ -84,8 +98,8 @@ Orimora follows **Semantic Versioning** (`vMAJOR.MINOR.PATCH`):
 Pre-release versions use suffixes: `v0.1.0-beta.1`, `v0.1.0-rc.1`.
 
 <Aside type="note">
-	The current version is `v0.1.0-beta.20`. The project is in active development and APIs may
-	change between minor versions.
+	The project is in beta (`0.1.0-beta.N`, see `.release-please-manifest.json` for the current
+	version). APIs may change between beta releases; breaking changes are listed in the changelog.
 </Aside>
 
 ## Coolify Auto-Deploy
