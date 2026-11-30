@@ -102,7 +102,7 @@
 		"y-protocols": "^1.0.7"
 	},
 	"dependencies": {
-		"@aws-sdk/client-s3": "^3.1066.0",
+		"@aws-sdk/client-s3": "^3.1178.0",
 		"@aws-sdk/s3-request-presigner": "^3.1066.0",
 		"@floating-ui/dom": "^1.6.0",
 		"@hocuspocus/extension-database": "^4.0.0",
