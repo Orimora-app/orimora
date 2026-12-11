@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Orimora REST API",
-    "version": "0.1.0-beta.31",
+    "version": "0.1.0-beta.32",
     "description": "Programmatic access to documents and collections on your Orimora workspace.\n\n**Human-readable guide:** see the docs site *REST API overview* (authentication, scopes, pagination, incremental sync).\n\n## Authentication\n\nCreate an API key under **Settings → Developers** (prefix `kb_`). Send it as a Bearer token on every request:\n\n```http\nAuthorization: Bearer kb_your_api_key_here\n```\n\nKeys carry scopes such as `read`, `write`, and `admin`. Narrow scopes for integrations.\n\n## Base URL\n\nUse your deployment origin (same host as the web app), for example:\n\n```\nhttps://wiki.example.com\n```\n\n## Rate limiting (typical deployment)\n\n- **All `/api/*` routes:** about **100 requests per minute** per authenticated user or client IP (sliding window; `429` when exceeded).\n- **Health check** `GET /api/health` is not subject to this global limit.\n\nResponses may include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and on throttle `Retry-After` with JSON `{ \"error\", \"retryAfterSeconds\" }`.\n\n## Pagination and incremental sync\n\n- Standard list: use `limit` (max 100, default 25) and `offset`; response includes `total`.\n- **Incremental sync:** pass `updatedSince` (ISO 8601). Response shape omits classic total pagination; optionally add `format=markdown` for a `markdownText` field per row.\n\n## Errors\n\nJSON error bodies generally look like `{ \"error\": \"message\" }` with HTTP 4xx/5xx.",
     "contact": {
       "name": "Orimora",

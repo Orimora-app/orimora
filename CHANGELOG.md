@@ -13,6 +13,14 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.32](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.31...v0.1.0-beta.32) (2026-12-11)
+
+
+### Fixed
+
+* **ci:** match the DCO sign-off address as a fixed string ([48aa754](https://github.com/Orimora-app/orimora/commit/48aa75499ec0116b6e9a44d8a2e949f4d2063813))
+* **docker:** upgrade Alpine packages so the release image passes the Trivy gate ([ee5ce81](https://github.com/Orimora-app/orimora/commit/ee5ce81e9825a6bba83f2be30e2117c5f3ad6bde))
+
 ## [0.1.0-beta.31](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.30...v0.1.0-beta.31) (2026-12-11)
 
 
