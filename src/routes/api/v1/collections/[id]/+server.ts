@@ -15,6 +15,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/api-helpers.ts';
 import { findCollection } from '#lib/server/services/collections.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
+import { canAccessCollection } from '#lib/server/services/access-control.ts';
 import {
 	canRead,
 	loadAccessMap,
@@ -33,6 +34,17 @@ export const GET: RequestHandler = async (event) => {
 
 	const collection = await findCollection(event.locals.db, id, user.teamId);
 	if (!collection) return restError('Collection not found', 404);
+
+	// A restricted collection the caller's user was not given does not exist for
+	// them; a key acts as its owner (A3-H-14).
+	const reader = {
+		userId: user.id,
+		teamId: user.teamId,
+		isSystemAdmin: user.isSystemAdmin ?? false,
+	};
+	if (!(await canAccessCollection(event.locals.db, reader, collection.id))) {
+		return restError('Collection not found', 404);
+	}
 
 	// Restricted-mode API keys: collapse "no access" into 404 — never confirm
 	// existence of a collection the caller cannot read.

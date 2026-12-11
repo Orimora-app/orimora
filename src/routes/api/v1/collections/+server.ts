@@ -6,7 +6,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 
 import { requireUser, requireApiOrCapability } from '#lib/server/api-helpers.ts';
-import { listCollections, createCollection } from '#lib/server/services/collections.ts';
+import { listCollectionsVisibleTo, createCollection } from '#lib/server/services/collections.ts';
 import { bus } from '#lib/server/event-bus.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
 import { loadAccessMap, filterCollections } from '#lib/server/services/api-key-access.ts';
@@ -25,7 +25,12 @@ export const GET: RequestHandler = async (event) => {
 	const apiKey = event.locals.apiKey;
 	if (apiKey && !hasScope(apiKey, 'read')) return restError('API key lacks read scope', 403);
 
-	let collections = await listCollections(event.locals.db, user.teamId);
+	// What the caller's user may see; a key acts as its owner (A3-H-14).
+	let collections = await listCollectionsVisibleTo(event.locals.db, {
+		userId: user.id,
+		teamId: user.teamId,
+		isSystemAdmin: user.isSystemAdmin ?? false,
+	});
 
 	if (apiKey?.restrictedMode) {
 		const accessMap = await loadAccessMap(event.locals.db, apiKey);

@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { listCollections } from '#lib/server/services/collections.ts';
+import { listCollectionsVisibleTo } from '#lib/server/services/collections.ts';
 import { listTemplatesForTeam } from '#lib/server/services/templates.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
@@ -13,7 +13,11 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 	const teamId = locals.user.teamId;
 	const [templates, collections] = await Promise.all([
 		listTemplatesForTeam(locals.db, teamId),
-		listCollections(locals.db, teamId),
+		listCollectionsVisibleTo(locals.db, {
+			userId: locals.user.id,
+			teamId,
+			isSystemAdmin: locals.user.isSystemAdmin ?? false,
+		}),
 	]);
 
 	const cu = capabilityUserFromLocals(locals);

@@ -40,7 +40,7 @@ import {
 	canAccessCollection,
 	serviceActorForApiKey,
 } from '#lib/server/services/access-control.ts';
-import { listCollections, findCollection } from '#lib/server/services/collections.ts';
+import { listCollectionsVisibleTo, findCollection } from '#lib/server/services/collections.ts';
 import {
 	listVisibleTags,
 	listDocumentTags,
@@ -77,6 +77,7 @@ import {
 } from './tool-envelopes';
 import { registerPatchDocumentTool } from './tools/patch-document';
 import { resolveDocumentBody } from './tool-inputs';
+import { ownerWriteRefusal } from './owner-access';
 import { logMcpMutation } from './audit-mcp';
 import { getCachedAccessMap } from './access-map-store';
 import {
@@ -220,7 +221,7 @@ export async function createMcpServer(
 		async () => {
 			requireScope('read');
 			const am = await getAccessMap();
-			let collections = await listCollections(db, auth.teamId);
+			let collections = await listCollectionsVisibleTo(db, actor);
 			collections = filterCollections(am, collections);
 			return {
 				content: [
@@ -762,20 +763,14 @@ export async function createMcpServer(
 
 			const am = await getAccessMap();
 			const existing = await findDocument(db, documentId, auth.teamId);
-			if (!existing) {
-				return {
-					content: [{ type: 'text' as const, text: 'Document not found' }],
-					isError: true,
-				};
-			}
+			if (!existing) return toolError('Document not found');
 			if (!canWrite(resolveDocumentAccess(am, documentId, existing.collectionId))) {
-				return {
-					content: [
-						{ type: 'text' as const, text: 'API key cannot write to this document' },
-					],
-					isError: true,
-				};
+				return toolError('API key cannot write to this document');
 			}
+			// A3-H-14: and the owner must be allowed to write it; the key's access
+			// map alone covers everything in the team for an unrestricted key.
+			const refused = await ownerWriteRefusal(db, actor, documentId);
+			if (refused) return refused;
 
 			let bytes: Buffer;
 			let declaredMime: string | undefined;
@@ -1828,7 +1823,7 @@ export async function createMcpServer(
 		list: async () => {
 			requireScope('read');
 			const am = await getAccessMap();
-			let cols = await listCollections(db, auth.teamId);
+			let cols = await listCollectionsVisibleTo(db, actor);
 			cols = filterCollections(am, cols);
 			return {
 				resources: cols.map((c) => ({

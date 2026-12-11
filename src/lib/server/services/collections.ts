@@ -2,6 +2,7 @@ import { eq, and, isNull, isNotNull, asc, sql, or, inArray } from 'drizzle-orm';
 import { collections, collectionPermissions } from '#lib/server/db/schema/index.ts';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { getUserGroupIds } from '#lib/server/services/groups.ts';
 export interface ListCollectionsOptions {
 	/** Current user's ID — used to filter restricted collections. */
 	userId?: string;
@@ -92,6 +93,22 @@ export async function listCollections(db: Db, teamId: string, opts: ListCollecti
 			)
 		)
 		.orderBy(asc(collections.sortOrder), asc(collections.name));
+}
+
+/**
+ * The collections `reader` may see: every open one, plus the restricted ones
+ * they were given (directly or through a group). The list for anything that is
+ * not an admin surface. An API key acts as its owner, so key-authenticated
+ * listings pass the owner here; a collection's name is not shown to someone
+ * who was excluded from it.
+ */
+export async function listCollectionsVisibleTo(
+	db: Db,
+	reader: { userId: string; teamId: string; isSystemAdmin: boolean }
+) {
+	if (reader.isSystemAdmin) return listCollections(db, reader.teamId);
+	const groupIds = await getUserGroupIds(db, reader.userId, reader.teamId);
+	return listCollections(db, reader.teamId, { userId: reader.userId, groupIds });
 }
 
 /**

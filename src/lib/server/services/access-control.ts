@@ -514,18 +514,14 @@ export interface AttachmentReadTarget {
  * Read-authorization for an attachment's bytes (the `/uploads/attachments/...`
  * file endpoint). Bridges the two caller kinds, fail-closed:
  *
- *  - **Cookie session** (`apiKey` absent): the team-default read model on the
- *    attachment's linked document. A dangling attachment (no linked document, e.g.
- *    a team logo) stays team-readable, matching historical behaviour; otherwise
- *    `canReadDocument` decides (restricted-collection-aware).
- *  - **API key / folder-share token** (`apiKey` present): CONTENT-based — the token
- *    may read the bytes iff the URL is referenced by the content of at least one
- *    document it may read: `read` scope, `publishedOnly` ⇒ a *published* document,
- *    and the key's access map (`resolveDocumentAccess` — honours doc overrides and
- *    collection scope). It deliberately does NOT trust `attachments.documentId`:
- *    that link is null/stale for AI-generated images, FK set-null on delete, and
- *    cross-document reuse, which would wrongly deny a legitimately shared image.
- *    A token never falls through to the owner-true cookie model.
+ *  - **Cookie session** (`apiKey` absent): `canReadDocument` on the attachment's
+ *    linked document (restricted-collection-aware). A dangling attachment (no
+ *    linked document, e.g. a team logo) stays team-readable, as it always was.
+ *  - **API key / folder-share token** (`apiKey` present): CONTENT-based — the bytes
+ *    are readable iff a document that references the URL is readable for the key
+ *    (`read` scope, `publishedOnly` ⇒ published, access map) AND for its owner
+ *    (`canReadDocument`, A3-H-14: a key acts as its owner). `attachments.documentId`
+ *    is not trusted: it is null/stale for AI images and cross-document reuse.
  */
 /**
  * The SQL conditions a `publishedOnly` folder-share token adds to a `documents`
@@ -547,26 +543,30 @@ export async function canReadAttachment(
 
 	if (apiKey) {
 		if (!hasScope(apiKey, 'read')) return false;
-
-		// Documents whose content references this attachment URL. Content is the
-		// canonical ProseMirror JSON (kept current from Yjs by the collab mirror);
-		// the src is stored as the relative urlPath, so a jsonb→text LIKE matches.
+		// Documents whose content references this attachment URL. The src is stored
+		// in the ProseMirror JSON as the relative urlPath, so a jsonb→text LIKE matches.
 		const conditions = [
 			eq(documents.teamId, attachment.teamId),
 			isNull(documents.deletedAt),
 			sql`${documents.content}::text LIKE ${'%' + attachment.urlPath + '%'}`,
+			...publishedOnlyConditions(apiKey.publishedOnly),
 		];
-		conditions.push(...publishedOnlyConditions(apiKey.publishedOnly));
 
 		const refs = await db
-			.select({ id: documents.id, collectionId: documents.collectionId })
+			.select({
+				id: documents.id,
+				collectionId: documents.collectionId,
+				createdById: documents.createdById,
+			})
 			.from(documents)
 			.where(and(...conditions))
 			.limit(100);
-		if (refs.length === 0) return false;
-
 		const map = await loadAccessMap(db, apiKey);
-		return refs.some((d) => canRead(resolveDocumentAccess(map, d.id, d.collectionId)));
+		for (const d of refs) {
+			if (!canRead(resolveDocumentAccess(map, d.id, d.collectionId))) continue;
+			if (await canReadDocument(db, actor.user, d)) return true;
+		}
+		return false;
 	}
 
 	// Cookie session: unchanged team-default model on the linked document.
