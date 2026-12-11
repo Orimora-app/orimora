@@ -1,11 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
-import { API_KEY_ACCESS_LEVELS, apiKeys, collections } from '#lib/server/db/schema/index.ts';
+import { API_KEY_ACCESS_LEVELS, apiKeys } from '#lib/server/db/schema/index.ts';
 import { setCollectionScopes } from '#lib/server/services/api-key-access.ts';
 import { clearMcpAccessMap } from '#lib/server/mcp/access-map-store.ts';
-import { canAccessCollection } from '#lib/server/services/access-control.ts';
-import { eq, and, inArray, isNull } from 'drizzle-orm';
+import { findGrantRefusal } from '#lib/server/services/api-key-grants.ts';
+import { eq, and } from 'drizzle-orm';
 import { logAuditEvent } from '#lib/server/services/audit.ts';
 
 const Schema = z.object({
@@ -32,40 +32,20 @@ export const POST: RequestHandler = async (event) => {
 
 	if (!key) return fail('API key not found', 404);
 
-	const requestedIds = parsed.data.scopes.map((s) => s.collectionId);
-	if (requestedIds.length > 0) {
-		const validRows = await event.locals.db
-			.select({ id: collections.id })
-			.from(collections)
-			.where(
-				and(
-					eq(collections.teamId, user.teamId),
-					inArray(collections.id, requestedIds),
-					isNull(collections.deletedAt)
-				)
-			);
-		const validIds = new Set(validRows.map((r) => r.id));
-		const invalid = requestedIds.filter((id) => !validIds.has(id));
-		if (invalid.length > 0) {
-			return fail(`Collection IDs not found in your team: ${invalid.join(', ')}`, 400);
-		}
-
-		// L-4: a user must not scope a key to a RESTRICTED collection they were
-		// excluded from (the key would otherwise carry an explicit access grant
-		// broader than the issuer's own). Granting `none` (hide) is always fine.
-		// Read-visibility is the gate; runtime ACL still applies per request.
-		const access = {
-			userId: user.id,
-			teamId: user.teamId,
-			isSystemAdmin: user.isSystemAdmin ?? false,
-		};
-		for (const scope of parsed.data.scopes) {
-			if (scope.access === 'none') continue;
-			if (!(await canAccessCollection(event.locals.db, access, scope.collectionId))) {
-				return fail('Cannot grant API-key access to a collection you cannot access', 403);
-			}
-		}
+	// L-4: a key is never given a collection its issuer cannot access (the rule
+	// lives in api-key-grants.ts, shared with key creation).
+	const refusal = await findGrantRefusal(
+		event.locals.db,
+		{ userId: user.id, teamId: user.teamId, isSystemAdmin: user.isSystemAdmin ?? false },
+		parsed.data.scopes
+	);
+	if (refusal?.reason === 'not_in_team') {
+		return fail(
+			`Collection IDs not found in your team: ${refusal.collectionIds.join(', ')}`,
+			400
+		);
 	}
+	if (refusal) return fail('Cannot grant API-key access to a collection you cannot access', 403);
 
 	await setCollectionScopes(event.locals.db, parsed.data.keyId, user.teamId, parsed.data.scopes);
 	// A3-L-12: bust the MCP per-process AccessMap cache so the scope change takes

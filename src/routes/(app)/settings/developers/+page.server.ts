@@ -1,4 +1,5 @@
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
+import { z } from 'zod';
 import type { PageServerLoad, Actions } from './$types';
 import {
 	createApiKey,
@@ -21,16 +22,33 @@ import {
 	getBrainCollections,
 	setBrainCollections,
 } from '#lib/server/services/teams.ts';
-import { listCollections } from '#lib/server/services/collections.ts';
+import { listCollectionsVisibleTo } from '#lib/server/services/collections.ts';
 import { listTeamUsers } from '#lib/server/services/users.ts';
 import { listOwnershipTransfers } from '#lib/server/services/api-key-ownership.ts';
 import { listAuthorizedApps, revokeAuthorizedApp } from '#lib/server/auth/oauth/consents-admin.ts';
 import { isMcpOAuthEnabled } from '#lib/server/config.ts';
-import { WEBHOOK_EVENTS, API_KEY_SCOPES, type ApiKeyScope } from '#lib/server/db/schema/index.ts';
+import {
+	WEBHOOK_EVENTS,
+	API_KEY_SCOPES,
+	API_KEY_ACCESS_LEVELS,
+	type ApiKeyScope,
+} from '#lib/server/db/schema/index.ts';
 import { config } from '#lib/server/config.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
-import { stepUpSatisfied } from '#lib/server/auth/step-up.ts';
+import { stepUpChallenge } from '#lib/server/auth/step-up.ts';
+import { createApiKeyWithCollectionAccess } from '#lib/server/services/api-key-grants.ts';
+
+/** Form field prefix of the per-collection access selects: `collection:<uuid>`. */
+const COLLECTION_FIELD = 'collection:';
+
+const CreateKeySchema = z.object({
+	name: z.string().trim().min(1).max(100),
+	accessMode: z.enum(['all', 'selected']),
+	collectionScopes: z
+		.array(z.object({ collectionId: z.string().uuid(), access: z.enum(API_KEY_ACCESS_LEVELS) }))
+		.max(1000),
+});
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user?.teamId) redirect(303, '/onboarding');
@@ -55,9 +73,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 			canMcp
 				? getBrainCollections(locals.db, locals.user.teamId)
 				: Promise.resolve({ inboxCollectionId: null, journalCollectionId: null }),
-			canMcp
-				? listCollections(locals.db, locals.user.teamId)
-				: Promise.resolve([] as Awaited<ReturnType<typeof listCollections>>),
+			// Only what the user may see: the brain setup and the key's collection
+			// access offer nothing else (a key cannot be given more, api-key-grants.ts).
+			listCollectionsVisibleTo(locals.db, ownershipActor),
 			canMcp && oauthEnabled
 				? listAuthorizedApps(locals.db, locals.user.id)
 				: Promise.resolve([] as Awaited<ReturnType<typeof listAuthorizedApps>>),
@@ -78,7 +96,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		mcpEnabled,
 		mcpEndpoint: `${config.appUrl}/api/mcp`,
 		brainCollections: brain,
-		availableCollections: collections.map((c) => ({ id: c.id, name: c.name, icon: c.icon })),
+		availableCollections: canMcp
+			? collections.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))
+			: [],
+		grantableCollections: collections.map((c) => ({ id: c.id, name: c.name, icon: c.icon })),
 		canWebhook,
 		canMcp,
 		oauthEnabled,
@@ -94,25 +115,79 @@ export const actions: Actions = {
 		const { request, locals } = event;
 		// F-10-007: capability gate — only users with developer.api_key may create keys.
 		const cu = capabilityUserFromLocals(locals);
-		const teamId = locals.user?.teamId;
-		if (!teamId || !can(cu, 'developer.api_key'))
-			return { apiKeyError: 'Insufficient permissions' };
-		// E2.6: creating a long-lived credential requires a recent step-up.
-		if (!(await stepUpSatisfied(event))) {
-			return {
-				apiKeyError: 'Please re-verify your identity to continue.',
-				stepUpRequired: true,
-			};
+		const user = locals.user;
+		if (!user?.teamId || !can(cu, 'developer.api_key')) {
+			return fail(403, { apiKeyError: 'forbidden' as const });
 		}
+		// E2.6: creating a long-lived credential requires a recent step-up. A
+		// failure (not a plain result) keeps what was typed, so the page can send
+		// the same form again once the user has re-verified.
+		const challenge = await stepUpChallenge(event);
+		if (challenge) return fail(403, challenge);
+
 		const formData = await request.formData();
-		const name = (formData.get('name') as string)?.trim();
-		if (!name) return { apiKeyError: 'Key name is required' };
+		const parsed = CreateKeySchema.safeParse({
+			name: formData.get('name') ?? '',
+			accessMode: formData.get('accessMode') ?? 'all',
+			collectionScopes: [...formData.entries()]
+				.filter(([field]) => field.startsWith(COLLECTION_FIELD))
+				.map(([field, access]) => ({
+					collectionId: field.slice(COLLECTION_FIELD.length),
+					access,
+				})),
+		});
+		if (!parsed.success) {
+			const nameInvalid = parsed.error.issues.some((issue) => issue.path[0] === 'name');
+			return fail(400, {
+				apiKeyError: nameInvalid ? ('name_required' as const) : ('invalid' as const),
+			});
+		}
 
 		const rawScopes = formData.getAll('scopes') as string[];
 		const scopes: ApiKeyScope[] =
 			rawScopes.length > 0 && validateScopes(rawScopes) ? rawScopes : ['read', 'write'];
+		const { name, accessMode } = parsed.data;
 
-		const key = await createApiKey(locals.db, locals.user!.id, teamId, name, scopes);
+		let key;
+		let collectionCount: number | null = null;
+		if (accessMode === 'selected') {
+			const grants = parsed.data.collectionScopes.filter((s) => s.access !== 'none');
+			// A key limited to nothing reaches nothing: ask for a choice instead.
+			if (grants.length === 0) return fail(400, { apiKeyError: 'no_collections' as const });
+			const created = await createApiKeyWithCollectionAccess(
+				locals.db,
+				{
+					userId: user.id,
+					teamId: user.teamId,
+					isSystemAdmin: user.isSystemAdmin ?? false,
+				},
+				{ name, scopes, collectionScopes: grants }
+			);
+			if (!created.ok) return fail(403, { apiKeyError: 'collection_not_allowed' as const });
+			key = created.key;
+			collectionCount = grants.length;
+		} else {
+			key = await createApiKey(locals.db, user.id, user.teamId, name, scopes);
+		}
+
+		// F-06-001: audit trail for the long-lived credential, as on the JSON route.
+		// Never the token itself, only its non-sensitive prefix.
+		await logAuditEvent(locals.db, {
+			teamId: user.teamId,
+			actorId: user.id,
+			action: 'api_key.create',
+			resourceType: 'api_key',
+			resourceId: key.id,
+			metadata: {
+				name: key.name,
+				scopes: key.scopes,
+				keyPrefix: key.keyPrefix,
+				restrictedMode: accessMode === 'selected',
+				...(collectionCount !== null ? { collectionCount } : {}),
+			},
+			ipAddress: event.getClientAddress(),
+		}).catch(() => {});
+
 		return { apiKeySuccess: true, newToken: key.token, newKeyName: key.name };
 	},
 

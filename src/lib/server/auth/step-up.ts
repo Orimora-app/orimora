@@ -64,14 +64,27 @@ export function stepUpCookieOptions() {
 	};
 }
 
+/** Which factors a user can re-verify with. */
+export interface StepUpFactors {
+	totp: boolean;
+	passkey: boolean;
+}
+
+export async function getStepUpFactors(db: Db, userId: string): Promise<StepUpFactors> {
+	const [totp, [{ count } = { count: 0 }]] = await Promise.all([
+		isMfaEnabled(db, userId),
+		db
+			.select({ count: sql<number>`count(*)::int` })
+			.from(webauthnCredentials)
+			.where(eq(webauthnCredentials.userId, userId)),
+	]);
+	return { totp, passkey: count > 0 };
+}
+
 /** True when the user has a factor that can satisfy step-up (TOTP or a passkey). */
 export async function hasStepUpFactor(db: Db, userId: string): Promise<boolean> {
-	if (await isMfaEnabled(db, userId)) return true;
-	const [{ count } = { count: 0 }] = await db
-		.select({ count: sql<number>`count(*)::int` })
-		.from(webauthnCredentials)
-		.where(eq(webauthnCredentials.userId, userId));
-	return count > 0;
+	const factors = await getStepUpFactors(db, userId);
+	return factors.totp || factors.passkey;
 }
 
 /** Whether the user's team enforces MFA (hard gate). */
@@ -104,6 +117,38 @@ async function stepUpDisposition(
 ): Promise<'pass' | 'block' | 'verify'> {
 	if (await hasStepUpFactor(db, userId)) return 'verify';
 	return (await teamEnforcesMfa(db, teamId)) ? 'block' : 'pass';
+}
+
+/**
+ * What a form action hands the page when the caller has to re-verify first:
+ * the factors this user can use, so the page offers only those. Both `false`
+ * means the team enforces MFA and the user has no factor yet: they must set
+ * one up, no prompt can satisfy the gate.
+ */
+export interface StepUpChallenge {
+	stepUpRequired: true;
+	stepUpFactors: StepUpFactors;
+}
+
+/**
+ * For form actions: `null` when step-up is satisfied (or the soft gate
+ * applies), otherwise the challenge to return to the page. Same decisions as
+ * {@link stepUpSatisfied}.
+ */
+export async function stepUpChallenge(event: RequestEvent): Promise<StepUpChallenge | null> {
+	const { user, session } = event.locals;
+	const none: StepUpChallenge = {
+		stepUpRequired: true,
+		stepUpFactors: { totp: false, passkey: false },
+	};
+	if (!user) return none;
+	if (!session) return null; // API-key / non-interactive caller — step-up N/A
+	const factors = await getStepUpFactors(event.locals.db, user.id);
+	if (!factors.totp && !factors.passkey) {
+		return (await teamEnforcesMfa(event.locals.db, user.teamId)) ? none : null;
+	}
+	if (verifyStepUp(event.cookies.get(STEP_UP_COOKIE), session.id)) return null;
+	return { stepUpRequired: true, stepUpFactors: factors };
 }
 
 /**

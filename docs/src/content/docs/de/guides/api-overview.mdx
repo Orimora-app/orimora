@@ -51,6 +51,22 @@ Jeder Schlüssel hat einen oder mehrere Scopes:
 
 Standard für neue Schlüssel ist **`read` + `write`**. Gestalte Integrationen so, dass sie den **kleinstmöglichen** notwendigen Scope verwenden.
 
+### Zugriff auf Sammlungen
+
+Ein Schlüssel handelt als der Nutzer, der ihn erstellt hat. Er erreicht die Sammlungen und
+Dokumente, auf die dieser Nutzer Zugriff hat, und nie mehr: Verliert der Nutzer den Zugriff auf
+eine Sammlung, verliert ihn auch der Schlüssel.
+
+Beim Erstellen legst du fest, wie weit der Schlüssel reicht:
+
+- **Alles, worauf ich Zugriff habe** folgt deinem eigenen Zugriff, auch künftig.
+- **Nur ausgewählte Sammlungen** begrenzt den Schlüssel auf die Sammlungen, die du auswählst,
+  jeweils mit _Nur Lesen_ oder _Lesen & Schreiben_. Alles andere bleibt für den Schlüssel
+  unsichtbar. Auswählen kannst du nur Sammlungen, auf die du selbst Zugriff hast.
+
+Später änderst du das am Schlüssel unter **Zugriff konfigurieren**. Dort lassen sich auch einzelne
+Dokumente abweichend von ihrer Sammlung einstellen.
+
 ## Ratenbegrenzung
 
 | Bereich                  | Limit (Orientierung)                                | Hinweise                                                                   |

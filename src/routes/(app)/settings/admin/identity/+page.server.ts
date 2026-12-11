@@ -1,4 +1,4 @@
-import { redirect, error } from '@sveltejs/kit';
+import { redirect, error, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { can } from '#lib/server/policies/index.ts';
 import { capabilityUserFromLocals, toServiceActor, mapAppError } from '#lib/server/api-helpers.ts';
@@ -22,16 +22,18 @@ import {
 } from '#lib/server/services/scim-tokens.ts';
 import { logAuditEvent } from '#lib/server/services/audit.ts';
 import { scimBaseUrl } from '#lib/server/scim/discovery.ts';
-import { stepUpSatisfied } from '#lib/server/auth/step-up.ts';
+import { stepUpChallenge } from '#lib/server/auth/step-up.ts';
 import type { ProvisionableGroup } from '#lib/server/db/schema/index.ts';
 import type { RequestEvent } from './$types';
 
-/** E2.6: returns a form error when step-up is required, else null. */
-async function stepUpGuard(
-	event: RequestEvent
-): Promise<{ error: string; stepUpRequired: true } | null> {
-	if (await stepUpSatisfied(event)) return null;
-	return { error: 'Please re-verify your identity to continue.', stepUpRequired: true };
+/**
+ * E2.6: `null` when the caller may proceed, otherwise the failure to return.
+ * A failure (not a plain result) keeps the submitted form's values, so the page
+ * can send the same form again once the user has re-verified.
+ */
+async function stepUpGuard(event: RequestEvent) {
+	const challenge = await stepUpChallenge(event);
+	return challenge ? fail(403, challenge) : null;
 }
 
 export const load: PageServerLoad = async ({ locals }) => {

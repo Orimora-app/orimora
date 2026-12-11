@@ -4,6 +4,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { copyTextToClipboard } from '#lib/browser/clipboard.ts';
 	import { toast } from '#lib/stores/toast.svelte.ts';
+	import ApiKeyCreateForm from '#lib/components/settings/ApiKeyCreateForm.svelte';
 	import ApiKeyTransferControl from '#lib/components/settings/ApiKeyTransferControl.svelte';
 	import IncomingApiKeyTransfers from '#lib/components/settings/IncomingApiKeyTransfers.svelte';
 	import type { PageData, ActionData } from './$types';
@@ -11,43 +12,12 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	import { canClient } from '#lib/utils/can.ts';
-	import { passkeyStepUp } from '#lib/client/step-up.ts';
 	const isAdmin = $derived(canClient(data.capabilities ?? [], 'developer.webhook'));
 
 	// E7: pending outgoing transfer per key (drives "transfer pending" + cancel).
 	const outgoingByKey = $derived(
 		new Map((data.outgoingTransfers ?? []).map((t) => [t.apiKeyId, t]))
 	);
-
-	// E2.6 step-up: prompt for a code when api-key creation needs re-verification.
-	let stepUpCode = $state('');
-	let stepUpBusy = $state(false);
-	let stepUpError = $state<string | null>(null);
-	async function submitStepUp(): Promise<void> {
-		stepUpBusy = true;
-		stepUpError = null;
-		const res = await fetch('/api/auth.stepUp', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ code: stepUpCode.trim() }),
-		});
-		if (res.ok) {
-			location.reload();
-		} else {
-			const j = (await res.json().catch(() => ({}))) as { error?: string };
-			stepUpError = j.error ?? 'Verification failed';
-			stepUpBusy = false;
-		}
-	}
-	async function submitStepUpPasskey(): Promise<void> {
-		stepUpBusy = true;
-		stepUpError = null;
-		if (await passkeyStepUp()) location.reload();
-		else {
-			stepUpError = 'Passkey verification failed or cancelled.';
-			stepUpBusy = false;
-		}
-	}
 
 	type ClientId = 'cursor' | 'claude';
 
@@ -132,12 +102,6 @@
 		const nextId = `mcp-tab-${nextTab.id}`;
 		queueMicrotask(() => document.getElementById(nextId)?.focus());
 	}
-
-	async function copyApiKey(token: string): Promise<void> {
-		const ok = await copyTextToClipboard(token);
-		if (ok) toast.success(m.mcp_toast_copied());
-		else toast.error(m.mcp_toast_copy_failed());
-	}
 </script>
 
 <svelte:head>
@@ -154,91 +118,11 @@
 			{m.settings_developers_api_keys_desc()}
 		</p>
 
-		<form method="POST" action="?/createApiKey" use:enhance class="create-key-form">
-			<div class="create-row">
-				<input
-					class="field-input flex-1"
-					type="text"
-					name="name"
-					placeholder={m.settings_developers_key_placeholder()}
-					maxlength="100"
-					required
-				/>
-				<button class="btn-primary" type="submit">
-					{m.settings_developers_generate_key()}
-				</button>
-			</div>
-			<fieldset class="scope-picker">
-				<legend class="scope-picker__legend">{m.settings_developers_permissions()}</legend>
-				<div class="scope-picker__grid">
-					{#each data.availableScopes as scope}
-						<label class="scope-label">
-							<input
-								type="checkbox"
-								name="scopes"
-								value={scope}
-								checked={scope !== 'admin'}
-							/>
-							<span class="scope-label__text">{scope}</span>
-							<span class="scope-label__desc">
-								{#if scope === 'read'}{m.settings_developers_scope_read()}{/if}
-								{#if scope === 'write'}{m.settings_developers_scope_write()}{/if}
-								{#if scope === 'admin'}{m.settings_developers_scope_admin()}{/if}
-							</span>
-						</label>
-					{/each}
-				</div>
-			</fieldset>
-		</form>
-
-		{#if form?.apiKeySuccess && form.newToken}
-			<div class="secret-reveal" role="alert">
-				<p class="secret-reveal__label">{m.settings_developers_copy_token()}</p>
-				<code class="secret-reveal__value">{form.newToken}</code>
-				<button
-					class="btn-sm"
-					type="button"
-					onclick={() => void copyApiKey(form?.newToken ?? '')}
-				>
-					{m.settings_developers_copy()}
-				</button>
-			</div>
-		{/if}
-		{#if form?.stepUpRequired}
-			<div class="stepup-box" role="alert">
-				<p class="stepup-title">Re-verify your identity to create a key</p>
-				{#if stepUpError}
-					<p class="form-msg form-msg--error">{stepUpError}</p>
-				{/if}
-				<div class="stepup-row">
-					<input
-						class="stepup-input"
-						bind:value={stepUpCode}
-						inputmode="numeric"
-						placeholder="6-digit code"
-						maxlength="20"
-					/>
-					<button
-						type="button"
-						class="btn-primary"
-						onclick={submitStepUp}
-						disabled={stepUpBusy || stepUpCode.trim().length < 6}
-					>
-						{stepUpBusy ? 'Verifying…' : 'Verify & retry'}
-					</button>
-					<button
-						type="button"
-						class="btn-secondary"
-						onclick={submitStepUpPasskey}
-						disabled={stepUpBusy}
-					>
-						Use a passkey
-					</button>
-				</div>
-			</div>
-		{:else if form?.apiKeyError}
-			<p class="form-msg form-msg--error" role="alert">{form.apiKeyError}</p>
-		{/if}
+		<ApiKeyCreateForm
+			{form}
+			scopes={data.availableScopes}
+			collections={data.grantableCollections}
+		/>
 
 		{#if data.apiKeys.length > 0}
 			<ul class="item-list">
@@ -685,61 +569,6 @@
 		min-width: 0;
 	}
 
-	.create-key-form {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		margin-bottom: var(--space-4);
-	}
-
-	.create-row {
-		display: flex;
-		gap: var(--space-2);
-		align-items: center;
-		flex-wrap: wrap;
-	}
-
-	.scope-picker {
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		padding: var(--space-2) var(--space-3);
-	}
-
-	.scope-picker__legend {
-		font-size: var(--text-sm);
-		font-weight: 600;
-		padding: 0 var(--space-1);
-	}
-
-	.scope-picker__grid {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin-top: var(--space-1);
-	}
-
-	.scope-label {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-1);
-		font-size: var(--text-sm);
-		cursor: pointer;
-		min-height: var(--touch-target);
-		padding: var(--space-1) 0;
-	}
-
-	.scope-label__text {
-		font-weight: 600;
-		font-family: var(--font-mono);
-		font-size: var(--text-xs);
-		text-transform: uppercase;
-	}
-
-	.scope-label__desc {
-		font-size: var(--text-xs);
-		color: var(--color-text-tertiary);
-	}
-
 	.scope-badges {
 		display: flex;
 		gap: var(--space-1);
@@ -884,33 +713,6 @@
 	.form-msg {
 		font-size: var(--text-sm);
 		margin: var(--space-2) 0;
-	}
-
-	.stepup-box {
-		margin: var(--space-3) 0;
-		padding: var(--space-4);
-		border: 1px solid var(--color-accent);
-		border-radius: var(--radius-md);
-	}
-	.stepup-title {
-		margin: 0 0 var(--space-2);
-		font-weight: var(--font-weight-semibold);
-	}
-	.stepup-row {
-		display: flex;
-		gap: var(--space-3);
-		flex-wrap: wrap;
-	}
-	.stepup-input {
-		flex: 1;
-		min-width: 160px;
-		padding: var(--space-2) var(--space-3);
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
-		background: var(--color-bg);
-		color: var(--color-text);
-		font-size: var(--text-sm);
-		font-family: inherit;
 	}
 
 	.form-msg--error {
