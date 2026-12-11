@@ -1,4 +1,5 @@
 <script lang="ts">
+	import OrimoraMark from '#lib/components/ui/OrimoraMark.svelte';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -27,16 +28,7 @@
 <div class="error-page">
 	<div class="error-content">
 		<a href="/" class="error-logo" aria-label="Home">
-			<svg width="40" height="40" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-				<rect width="32" height="32" rx="8" fill="var(--color-accent)"></rect>
-
-				<path
-					d="M8 10h16M8 16h10M8 22h13"
-					stroke="white"
-					stroke-width="2.5"
-					stroke-linecap="round"
-				></path>
-			</svg>
+			<OrimoraMark size={40} />
 		</a>
 		<p class="status-code" aria-hidden="true">{page.status}</p>
 		<h1>{info.title}</h1>
@@ -67,6 +59,7 @@
 
 	.error-logo {
 		display: inline-block;
+		color: var(--color-text);
 		margin-bottom: var(--space-6);
 		opacity: 0.9;
 		transition: opacity var(--transition-fast);

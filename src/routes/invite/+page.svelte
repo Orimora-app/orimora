@@ -1,4 +1,5 @@
 <script lang="ts">
+	import OrimoraMark from '#lib/components/ui/OrimoraMark.svelte';
 	import type { PageData, ActionData } from './$types';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -24,15 +25,7 @@
 <main class="invite-page">
 	<div class="invite-card">
 		<div class="logo" aria-hidden="true">
-			<svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-				<rect width="32" height="32" rx="8" fill="var(--color-accent)" />
-				<path
-					d="M8 10h16M8 16h10M8 22h13"
-					stroke="white"
-					stroke-width="2.5"
-					stroke-linecap="round"
-				/>
-			</svg>
+			<OrimoraMark size={32} />
 		</div>
 
 		<h1>{m.invite_heading({ teamName: data.teamName })}</h1>
