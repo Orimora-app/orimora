@@ -214,7 +214,7 @@ Full configuration (TTLs, CORS origins, allowed app schemes, rate limit, token s
 For local development with direct database access, you can use the stdio transport:
 
 ```bash
-export ORIMORA_API_KEY="kb_your_full_token_here"
+export ORIMORA_API_KEY="kb_…"   # your full token
 yarn mcp
 ```
 
@@ -290,7 +290,9 @@ Hard deletes are not exposed through MCP. Empty the trash from the app when perm
 API keys support:
 
 - **Scopes:** `read`, `write`, `admin` — MCP tools that mutate content require `write` where applicable.
-- **Restricted mode:** optional allowlists per collection and per-document overrides, configured in the app under **Settings → Developers → Configure access**. The same rules apply to MCP and to `/api/v1/`.
+- **Restricted mode:** optional allowlists per collection and per-document overrides. You can choose **Only selected collections** when creating the key, or configure it later under **Settings → Developers → Configure access**. The same rules apply to MCP and to `/api/v1/`.
+
+A key acts as the member who created it: it never reaches more than that member can reach at the time of the call, with or without restricted mode. See [What a key can reach](/guides/api-overview/#what-a-key-can-reach).
 
 ### Read-only "Second Brain" vs. writable collections
 
@@ -300,10 +302,10 @@ Under **Settings → Developers → Configure access** for that key:
 
 1. Turn on **Restricted mode**.
 2. Set the knowledge-base collection to **Read only**.
-3. Set the working collection to **Read + write**.
-4. Set everything else to **No access**.
+3. Set the working collection to **Read & Write**.
+4. Set everything else to **Hidden**.
 
-The MCP tools expose a `canWrite` flag on every collection returned from `list_collections` (and on each `get_document` response). Agents should inspect that flag before attempting `create_document` / `update_document` / `append_to_document` / `delete_document` rather than trial-and-erroring.
+The MCP tools expose a `canWrite` flag on every collection returned from `list_collections` (and on each `get_document` response). Agents should inspect that flag before attempting `create_document` / `update_document` / `append_to_document` / `delete_document` rather than trial-and-erroring. A key in restricted mode must pass a `collectionId` it may write to when calling `create_document`; without one the call is refused.
 
 ## Related documentation
 

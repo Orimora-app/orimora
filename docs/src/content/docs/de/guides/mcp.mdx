@@ -273,7 +273,9 @@ Hard-Deletes sind über MCP **nicht** verfügbar. Endgültiges Löschen passiert
 API-Keys haben:
 
 - **Scopes:** `read`, `write`, `admin` – schreibende MCP-Tools brauchen wo nötig `write`.
-- **Restricted Mode:** optionale Allowlists pro Sammlung und Dokument-Overrides unter **Einstellungen → Entwickler → Zugriff konfigurieren**. Dieselben Regeln gelten für MCP und `/api/v1/`.
+- **Restricted Mode** (in der App: „Eingeschränkter Modus“): optionale Allowlists pro Sammlung und Dokument-Overrides. Du kannst beim Erstellen des Keys **Nur ausgewählte Sammlungen** wählen oder es später unter **Einstellungen → Entwickler → Zugriff konfigurieren** einstellen. Dieselben Regeln gelten für MCP und `/api/v1/`.
+
+Ein Key handelt als das Mitglied, das ihn erstellt hat: Er erreicht nie mehr, als dieses Mitglied zum Zeitpunkt des Aufrufs erreicht, mit oder ohne Restricted Mode. Siehe [Was ein Schlüssel erreicht](/de/guides/api-overview/#was-ein-schlüssel-erreicht).
 
 ### „Second Brain" (read-only) vs. beschreibbare Collections
 
@@ -283,10 +285,10 @@ Für diesen Key unter **Einstellungen → Entwickler → Zugriff konfigurieren**
 
 1. **Restricted Mode** aktivieren.
 2. Wissens-Collection auf **Nur Lesen** setzen.
-3. Arbeits-Collection auf **Lesen + Schreiben** setzen.
-4. Alle anderen auf **Kein Zugriff**.
+3. Arbeits-Collection auf **Lesen & Schreiben** setzen.
+4. Alle anderen auf **Unsichtbar**.
 
-Die MCP-Tools liefern auf jeder Collection in `list_collections` und auf jeder `get_document`-Antwort ein `canWrite`-Flag. Agenten sollten dieses Flag prüfen, bevor sie `create_document` / `update_document` / `append_to_document` / `delete_document` aufrufen, statt Fehlversuche zu riskieren.
+Die MCP-Tools liefern auf jeder Collection in `list_collections` und auf jeder `get_document`-Antwort ein `canWrite`-Flag. Agenten sollten dieses Flag prüfen, bevor sie `create_document` / `update_document` / `append_to_document` / `delete_document` aufrufen, statt Fehlversuche zu riskieren. Ein Key im Restricted Mode muss bei `create_document` eine `collectionId` angeben, in die er schreiben darf; ohne sie wird der Aufruf abgelehnt.
 
 ## Weiterführend
 

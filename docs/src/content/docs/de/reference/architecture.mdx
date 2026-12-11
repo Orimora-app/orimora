@@ -80,7 +80,7 @@ Echtzeit-Kollaboration nutzt **Yjs** (CRDT) mit **Hocuspocus** als Server:
 
 - **Sessions**: HTTP-only, Secure, SameSite=Lax Cookies mit zufälligen Tokens
 - **CSRF**: Mutierende API-Requests aus dem Browser erfordern Session-Auth
-- **API-Keys**: Präfix `kb_`, verschlüsselt at rest, scope-begrenzt
+- **API-Keys**: Präfix `kb_`, nur als HMAC-Hash gespeichert, scope-begrenzt, nie mit mehr Reichweite als ihr Besitzer
 - **CSP**: Nonce-basierte Policy über SvelteKit
 - **CORS**: Nur auf `/api/v1/*` mit `Authorization`-Header-Unterstützung
 
