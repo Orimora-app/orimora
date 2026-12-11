@@ -143,6 +143,7 @@
 		"jsdom": "^31.0.1",
 		"jszip": "^3.10.1",
 		"katex": "^0.19.1",
+		"cross-spawn": "^7.1.1",
 		"lowlight": "^3.3.0",
 		"markdown-it": "^15.0.3",
 		"markdown-it-attrs": "^5.0.0",
@@ -191,8 +192,10 @@
 		"ws": "^8.21.0",
 		"@xmldom/xmldom": "^0.8.15",
 		"katex": "^0.19.1",
+		"cross-spawn": "^7.1.1",
 		"license-checker-rseidelsohn/**/glob": "^14.0.2",
-		"license-checker-rseidelsohn/**/minimatch": "^11.0.1"
+		"license-checker-rseidelsohn/**/minimatch": "^11.0.1",
+		"license-checker-rseidelsohn/**/tar": "^8.0.0"
 	},
 	"imports": {
 		"#lib": "./src/lib/index.js",
