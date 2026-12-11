@@ -13,6 +13,26 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.31](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.30...v0.1.0-beta.31) (2026-12-11)
+
+
+### Added
+
+* **settings:** set a key's collection access when creating it; re-verify without losing the form ([dfbb26b](https://github.com/Orimora-app/orimora/commit/dfbb26bbb1ddd40a4eeee414aa373d3bd0a3a900))
+* **ui:** replace the placeholder icon with the Orimora mark ([f6bb120](https://github.com/Orimora-app/orimora/commit/f6bb12003c6e978cb1882780ebef88111cf92e93))
+
+
+### Fixed
+
+* **docker:** pin the base image to Alpine 3.24 so the image builds again ([ddacd65](https://github.com/Orimora-app/orimora/commit/ddacd65a23f66271bcbcab34478610a98f796187))
+* **security:** an API key reads only what its owner may read ([eebd49d](https://github.com/Orimora-app/orimora/commit/eebd49db1b06553cb9d0dcb4a5952a370690482f))
+* **security:** one service for creating, revoking and changing API keys ([cf3e3b3](https://github.com/Orimora-app/orimora/commit/cf3e3b3edbfb13f4f9971f0f802a8007027213da))
+
+
+### Changed
+
+* **security:** one decision for what an API key may reach ([971d698](https://github.com/Orimora-app/orimora/commit/971d6983c2d7c736395e731099a9b458394b71c1))
+
 ## [0.1.0-beta.30](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.29...v0.1.0-beta.30) (2026-11-27)
 
 
