@@ -44,6 +44,14 @@ jobs:
                       fi
 
                       author="$(git show -s --format='%ae' "$sha")"
+
+                      # Dependabot cannot sign off, and its commits are generated
+                      # version bumps, not a contribution whose origin needs
+                      # certifying. The address is GitHub's noreply address for the
+                      # bot; a human commit pushed onto such a branch is still checked.
+                      if [ "$author" = "49699333+dependabot[bot]@users.noreply.github.com" ]; then
+                          continue
+                      fi
                       # Accept a trailer matching the commit author, which is what
                       # `git commit --signoff` produces. A sign-off naming someone
                       # else is not a certification by the person who wrote it.
