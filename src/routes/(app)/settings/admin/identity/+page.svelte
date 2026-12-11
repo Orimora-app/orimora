@@ -1,43 +1,30 @@
 <script lang="ts">
 	import ProviderAccessFields from '#lib/components/settings/ProviderAccessFields.svelte';
 	import ProviderList from '#lib/components/settings/ProviderList.svelte';
+	import StepUpInline from '#lib/components/settings/StepUpInline.svelte';
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
-	import { passkeyStepUp } from '#lib/client/step-up.ts';
 	import * as m from '#lib/paraglide/messages.js';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let showForm = $state(false);
 	let providerType = $state<'oidc' | 'saml'>('oidc');
 
-	// E2.6 step-up: when an action returns stepUpRequired, prompt for a code.
-	let stepUpCode = $state('');
-	let stepUpBusy = $state(false);
-	let stepUpError = $state<string | null>(null);
-	async function submitStepUp(): Promise<void> {
-		stepUpBusy = true;
-		stepUpError = null;
-		const res = await fetch('/api/auth.stepUp', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ code: stepUpCode.trim() }),
-		});
-		if (res.ok) {
-			// Cookie is set — reload so the admin can retry the action.
-			location.reload();
-		} else {
-			const j = (await res.json().catch(() => ({}))) as { error?: string };
-			stepUpError = j.error ?? m.identity_verification_failed();
-			stepUpBusy = false;
+	// E2.6 step-up: remember the form an action interrupted, and send it again
+	// once the user has re-verified, so what they entered is not lost.
+	let interrupted: { form: HTMLFormElement; submitter: HTMLElement | null } | null = null;
+	function rememberSubmit(event: SubmitEvent): void {
+		if (event.target instanceof HTMLFormElement) {
+			interrupted = { form: event.target, submitter: event.submitter };
 		}
 	}
-	async function submitStepUpPasskey(): Promise<void> {
-		stepUpBusy = true;
-		stepUpError = null;
-		if (await passkeyStepUp()) location.reload();
-		else {
-			stepUpError = m.identity_stepup_passkey_failed();
-			stepUpBusy = false;
+	function resubmit(): void {
+		if (interrupted?.form.isConnected) {
+			const { form: target, submitter } = interrupted;
+			target.requestSubmit(submitter?.isConnected ? submitter : undefined);
+		} else {
+			// The form is gone (its row was re-rendered): show the page afresh.
+			location.reload();
 		}
 	}
 </script>
@@ -46,7 +33,7 @@
 	<title>{m.identity_page_title()}</title>
 </svelte:head>
 
-<div class="idp-page">
+<div class="idp-page" onsubmitcapture={rememberSubmit}>
 	<h1 class="page-title">{m.identity_page_title()}</h1>
 	<p class="page-desc">{m.identity_description()}</p>
 
@@ -59,41 +46,8 @@
 	{#if form?.deleted}
 		<p class="msg msg--ok" role="status">{m.identity_provider_deleted()}</p>
 	{/if}
-	{#if form?.stepUpRequired}
-		<div class="card stepup-box" role="alert">
-			<p class="stepup-title">{m.identity_stepup_title()}</p>
-			<p class="stepup-desc">{m.identity_stepup_desc()}</p>
-			{#if stepUpError}
-				<p class="msg msg--err">{stepUpError}</p>
-			{/if}
-			<div class="scim-create">
-				<input
-					class="field-input"
-					bind:value={stepUpCode}
-					inputmode="numeric"
-					placeholder={m.identity_stepup_code_placeholder()}
-					maxlength="20"
-				/>
-				<button
-					type="button"
-					class="btn-primary"
-					onclick={submitStepUp}
-					disabled={stepUpBusy || stepUpCode.trim().length < 6}
-				>
-					{stepUpBusy
-						? m.identity_stepup_btn_verifying()
-						: m.identity_stepup_btn_verify()}
-				</button>
-				<button
-					type="button"
-					class="btn-secondary"
-					onclick={submitStepUpPasskey}
-					disabled={stepUpBusy}
-				>
-					{m.identity_stepup_btn_passkey()}
-				</button>
-			</div>
-		</div>
+	{#if form?.stepUpRequired && form.stepUpFactors}
+		<StepUpInline factors={form.stepUpFactors} onverified={resubmit} />
 	{:else if form?.error}
 		<p class="msg msg--err" role="alert">{form.error}</p>
 	{/if}
@@ -352,20 +306,6 @@
 		display: flex;
 		gap: var(--space-3);
 		flex-wrap: wrap;
-	}
-	.stepup-box {
-		border-color: var(--color-accent);
-		margin-bottom: var(--space-4);
-	}
-	.stepup-title {
-		margin: 0 0 var(--space-1);
-		font-weight: var(--font-weight-semibold);
-		color: var(--color-text);
-	}
-	.stepup-desc {
-		margin: 0 0 var(--space-3);
-		font-size: var(--text-sm);
-		color: var(--color-text-secondary);
 	}
 	.sp-hint {
 		margin: 0 0 var(--space-4);

@@ -6,11 +6,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/server/auth/step-up.ts', async (importActual) => ({
 	...(await importActual<typeof import('#lib/server/auth/step-up.ts')>()),
-	stepUpSatisfied: vi.fn(async () => true),
+	stepUpChallenge: vi.fn(async () => null),
 }));
 
 import { actions } from './+page.server';
-import { stepUpSatisfied } from '#lib/server/auth/step-up.ts';
+import { stepUpChallenge } from '#lib/server/auth/step-up.ts';
 import { seedTestTeam, useTestTransaction } from '../../../../../tests/helpers/db';
 import {
 	createIdentityProvider,
@@ -166,11 +166,17 @@ describe('Settings → Identity: update action', () => {
 
 	it('should ask for a step-up before saving', async () => {
 		const ctx = await seed();
-		vi.mocked(stepUpSatisfied).mockResolvedValueOnce(false);
+		const challenge = {
+			stepUpRequired: true as const,
+			stepUpFactors: { totp: false, passkey: true },
+		};
+		vi.mocked(stepUpChallenge).mockResolvedValueOnce(challenge);
 
 		const result = await submit(ctx, { id: ctx.provider.id, displayName: 'After' });
 
-		expect(result).toMatchObject({ stepUpRequired: true });
+		// A failure, so the form keeps its values for the retry, with the factors
+		// the page may offer.
+		expect(result).toMatchObject({ status: 403, data: challenge });
 		const [listed] = await listIdentityProviders(ctx.db, ctx.team.id);
 		expect(listed?.displayName).toBe('Before');
 	});

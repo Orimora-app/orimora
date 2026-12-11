@@ -7,6 +7,7 @@ import {
 	verifyStepUp,
 	hasStepUpFactor,
 	stepUpSatisfied,
+	stepUpChallenge,
 	requireStepUp,
 	STEP_UP_COOKIE,
 } from './step-up';
@@ -157,5 +158,86 @@ describe('step-up under enforce-MFA — no soft pass for factor-less callers (A3
 				})
 			)
 		).toBe(true);
+	});
+});
+
+describe('stepUpChallenge: what a form action tells the page', () => {
+	const { getDb } = useTestTransaction();
+
+	const passkeyFor = (db: ReturnType<typeof getDb>, userId: string) =>
+		db.insert(webauthnCredentials).values({
+			userId,
+			credentialId: 'cred-' + userId,
+			publicKey: 'base64-public-key',
+			counter: 0,
+			name: 'Test key',
+		});
+
+	it('should ask for nothing when the user has no factor and the team does not enforce MFA', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('suc-none', db);
+
+		expect(
+			await stepUpChallenge(event({ db, userId: user.id, teamId: team.id, sessionId: 's1' }))
+		).toBeNull();
+	});
+
+	it('should name only the passkey for a user who has no authenticator app', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('suc-passkey', db);
+		await passkeyFor(db, user.id);
+
+		expect(
+			await stepUpChallenge(event({ db, userId: user.id, teamId: team.id, sessionId: 's1' }))
+		).toEqual({ stepUpRequired: true, stepUpFactors: { totp: false, passkey: true } });
+	});
+
+	it('should name both factors when the user has both', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('suc-both', db);
+		await passkeyFor(db, user.id);
+		await db
+			.insert(mfaTotp)
+			.values({ userId: user.id, secretEncrypted: 'a:b:c', confirmedAt: new Date() });
+
+		expect(
+			await stepUpChallenge(event({ db, userId: user.id, teamId: team.id, sessionId: 's1' }))
+		).toEqual({ stepUpRequired: true, stepUpFactors: { totp: true, passkey: true } });
+	});
+
+	it('should ask for nothing once the session carries a valid step-up cookie', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('suc-cookie', db);
+		await passkeyFor(db, user.id);
+
+		expect(
+			await stepUpChallenge(
+				event({
+					db,
+					userId: user.id,
+					teamId: team.id,
+					sessionId: 's1',
+					cookie: signStepUp('s1', 'passkey'),
+				})
+			)
+		).toBeNull();
+	});
+
+	it('should report no usable factor when the team enforces MFA and the user has none', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('suc-enforce', db);
+		await db.update(teams).set({ enforceMfa: true }).where(eq(teams.id, team.id));
+
+		expect(
+			await stepUpChallenge(event({ db, userId: user.id, teamId: team.id, sessionId: 's1' }))
+		).toEqual({ stepUpRequired: true, stepUpFactors: { totp: false, passkey: false } });
+	});
+
+	it('should not gate a caller without a session (API key)', async () => {
+		const db = getDb();
+		const { team, user } = await seedTestTeam('suc-apikey', db);
+		await passkeyFor(db, user.id);
+
+		expect(await stepUpChallenge(event({ db, userId: user.id, teamId: team.id }))).toBeNull();
 	});
 });

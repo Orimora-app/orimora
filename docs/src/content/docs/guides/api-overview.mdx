@@ -51,6 +51,21 @@ Each key has one or more scopes:
 
 Default for new keys is **`read` + `write`**. Design integrations so they use the **smallest** scope necessary.
 
+### Collection access
+
+A key acts as the user who created it. It reaches the collections and documents that user may
+access, and never more: when the user loses access to a collection, so does the key.
+
+When you create a key, you choose how far it reaches:
+
+- **Everything I can access** follows your own access, now and later.
+- **Only selected collections** limits the key to the collections you pick, each with _read only_
+  or _read and write_. Everything else stays hidden from the key. You can only pick collections
+  you can access yourself.
+
+You change this later under **Configure access** on the key, where single documents can also be
+set apart from their collection.
+
 ## Rate limiting
 
 | Area                    | Limit (indicative)                             | Notes                                                               |
