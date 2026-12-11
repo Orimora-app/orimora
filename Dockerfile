@@ -1,4 +1,10 @@
-FROM node:24-alpine AS base
+# Alpine is pinned to a release, not the floating `node:24-alpine`: the production
+# stage installs postgresql16-client, and Alpine drops old PostgreSQL majors from
+# one release to the next (3.25 no longer has 16). A floating tag turned that into
+# a build failure on the day the tag moved. Raise the release together with the
+# PostgreSQL client below; both stages must use the same one (native modules from
+# `prod-deps` run in `production`).
+FROM node:24-alpine3.24 AS base
 RUN corepack enable && corepack prepare yarn@1.22.22 --activate
 WORKDIR /app
 
@@ -37,7 +43,7 @@ RUN yarn install --frozen-lockfile --production --ignore-scripts \
 	&& yarn cache clean
 
 # ── Production ────────────────────────────────────────────────────
-FROM node:24-alpine AS production
+FROM node:24-alpine3.24 AS production
 # DR-0: postgresql16-client ships pg_dump/pg_restore — without them the backup
 # service (`runDatabaseBackup` shells out to pg_dump) fails with ENOENT in the
 # shipped image. Pinned to major 16 to match the PostgreSQL 16 server: pg_dump
