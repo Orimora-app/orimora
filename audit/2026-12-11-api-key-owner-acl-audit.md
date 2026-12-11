@@ -96,3 +96,56 @@ prüft `canAccessCollection`.
    diese Klasse künftig am Merge abfangen. Nicht umgesetzt; die Tests oben halten den Stand.
 3. **Modell-Triage:** AK-H-1 und der Prüffall gehören in jedes künftige Audit der API-Fläche
    (Opus bzw. das stärkste verfügbare Modell).
+
+## Nachtrag: Verwaltung bestehender Keys (Lebenszyklus)
+
+Geprüft wurde, was mit einem Key geschieht, wenn sich die Rechte seines Besitzers, seine
+Freigaben oder die Sammlungen ändern. Zur Laufzeit folgt der Key jeder Änderung sofort (er
+erreicht die Schnittmenge aus eigener Freigabe und aktuellem Recht des Besitzers). Die
+Befunde betreffen das **Ändern** eines Keys, das bis dahin keine gemeinsame Schicht hatte.
+
+### AK-M-2 (MEDIUM) — Ordner-Freigabe-Token ließ sich auf „uneingeschränkt" stellen — **GEFIXT**
+
+Das Token einer Ordner-Freigabe stand in der Key-Liste; `apiKeys.setRestrictedMode` nahm es an.
+Danach las das extern verteilte Token alle veröffentlichten Dokumente im Zugriff des Besitzers.
+Fix: Freigabe-Tokens (`publishedOnly`) sind in der Key-Verwaltung nicht editierbar (409), nur
+widerrufbar; die Rechte-Seite listet sie nicht.
+
+### AK-M-3 (MEDIUM) — Key ändern ohne Capability und ohne erneute Bestätigung — **GEFIXT**
+
+`setRestrictedMode`, `setCollectionScopes`, `setDocumentOverride` und `removeDocumentOverride`
+verlangten nur eine Sitzung, während das Anlegen `developer.api_key` und Step-up verlangt. Wer
+die Capability verloren hatte, konnte bestehende Keys weiter aufweiten. Fix: alle Wege laufen
+über `services/api-key-management.ts` (Capability) und `requireKeyManagementContext` (Step-up).
+
+### AK-L-3 (LOW) — Veraltete Freigaben blockierten das Speichern und lebten still wieder auf — **GEFIXT**
+
+Verlor der Besitzer den Zugriff auf eine freigegebene Sammlung (oder wurde sie gelöscht), blieb
+die Freigabe gespeichert. Die Rechte-Seite schickte sie bei jedem Speichern mit und bekam 403
+bzw. 400; kam der Zugriff zurück, galt die alte Freigabe wieder. Fix: `describeKeyCollectionAccess`
+trennt geltende von nicht mehr verfügbaren Freigaben (nur als Anzahl, ohne Namen), das nächste
+Speichern entfernt sie.
+
+### AK-L-4 (LOW) — Moduswechsel wirkte über MCP bis zu 60 s verzögert — **GEFIXT**
+
+`setRestrictedMode` leerte den MCP-Access-Map-Cache nicht. Fix: der Dienst leert ihn nach jeder
+Änderung.
+
+### AK-L-5 (LOW) — Dokument-Ausnahme ohne Grant-Prüfung — **GEFIXT**
+
+`setDocumentOverride` prüfte nur die Team-Zugehörigkeit des Dokuments. Die Laufzeit blockte den
+Zugriff, die gespeicherte Ausnahme war aber weiter als ihr Aussteller. Fix: nur für Dokumente,
+die der Aussteller lesen kann; sonst Antwort wie bei einem fehlenden Dokument.
+
+### Offen (folgt mit der zentralen Zugriffsentscheidung)
+
+- **AK-L-6 (LOW):** Ein eingeschränkter Key legt über `POST /api/v1/collections` eine Sammlung an,
+  die er danach nicht erreicht; MCP `create_document` ohne `collectionId` prüft die Freigabeliste
+  nicht.
+- **AK-I-1 (INFORMATIONAL):** Dokumente einer soft-gelöschten Sammlung behalten ihre Zuordnung
+  und bleiben per Key les- und listbar.
+- **AK-I-2 (INFORMATIONAL):** Eine Ordner-Freigabe hängt am fortbestehenden Zugriff ihres
+  Erstellers (Folge von AK-H-1); die Oberfläche weist darauf nicht hin.
+
+Tests: `services/api-key-management.test.ts`, `routes/api/apiKeys.management.routes.test.ts`.
+Gate: `lint:api-key-boundary`.

@@ -8,21 +8,15 @@
  * where it is written: no explicit grant for a collection the issuer cannot
  * access (L-4), so a key never looks broader than its issuer.
  *
- * Shared by the scopes route (changing an existing key) and key creation.
+ * The rule only; the use cases that apply it live in `api-key-management.ts`.
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { DbOrTx as Db } from '#lib/server/db/index.ts';
-import {
-	collections,
-	type ApiKeyAccessLevel,
-	type ApiKeyScope,
-} from '#lib/server/db/schema/index.ts';
+import { collections, type ApiKeyAccessLevel } from '#lib/server/db/schema/index.ts';
 import {
 	canAccessCollection,
 	type ReadAccessContext,
 } from '#lib/server/services/access-control.ts';
-import { setCollectionScopes } from '#lib/server/services/api-key-access.ts';
-import { createApiKey, type CreatedApiKey } from '#lib/server/services/api-keys.ts';
 
 export interface CollectionScopeGrant {
 	collectionId: string;
@@ -70,38 +64,4 @@ export async function findGrantRefusal(
 		}
 	}
 	return null;
-}
-
-export type CreateKeyWithAccessResult =
-	{ ok: true; key: CreatedApiKey } | { ok: false; refusal: GrantRefusal };
-
-/**
- * Creates a key limited to the given collections: restricted mode on, and only
- * the listed collections reachable. Key and grants are written in one
- * transaction, so a key never exists for a moment with team-wide reach.
- */
-export async function createApiKeyWithCollectionAccess(
-	db: Db,
-	issuer: ReadAccessContext,
-	input: { name: string; scopes: ApiKeyScope[]; collectionScopes: CollectionScopeGrant[] }
-): Promise<CreateKeyWithAccessResult> {
-	const grants = input.collectionScopes.filter((s) => s.access !== 'none');
-	const refusal = await findGrantRefusal(db, issuer, grants);
-	if (refusal) return { ok: false, refusal };
-
-	const key = await db.transaction(async (tx) => {
-		const created = await createApiKey(
-			tx,
-			issuer.userId,
-			issuer.teamId,
-			input.name,
-			input.scopes,
-			{
-				restrictedMode: true,
-			}
-		);
-		await setCollectionScopes(tx, created.id, issuer.teamId, grants);
-		return created;
-	});
-	return { ok: true, key };
 }

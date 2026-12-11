@@ -150,9 +150,11 @@
 							</span>
 						</div>
 						<div class="item-actions">
-							<a class="btn-sm" href="/settings/developers/scopes?keyId={key.id}">
-								{m.api_scopes_configure()}
-							</a>
+							{#if !key.isShareToken}
+								<a class="btn-sm" href="/settings/developers/scopes?keyId={key.id}">
+									{m.api_scopes_configure()}
+								</a>
+							{/if}
 							<ApiKeyTransferControl
 								keyId={key.id}
 								members={data.teamMembers}
@@ -533,13 +535,6 @@
 		font-size: var(--text-sm);
 		color: var(--color-text-secondary);
 		margin: 0 0 var(--space-4);
-	}
-
-	.card-desc code {
-		font-size: var(--text-xs);
-		background: var(--color-bg-secondary);
-		padding: 2px var(--space-1);
-		border-radius: var(--radius-sm);
 	}
 
 	/* ── Shared form elements ── */

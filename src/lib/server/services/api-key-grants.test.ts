@@ -1,16 +1,13 @@
 /**
- * What an issuer may hand to an API key, and creating a key with its
- * collection access in one step. The rule under test: a key never carries a
- * grant its issuer does not hold.
+ * What an issuer may hand to an API key. The rule under test: a key never
+ * carries a grant its issuer does not hold.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { apiKeys, collections, users } from '#lib/server/db/schema/index.ts';
-import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
-import { validateApiKey } from './api-keys';
-import { loadAccessMap, resolveCollectionAccess } from './api-key-access';
+import { collections, users } from '#lib/server/db/schema/index.ts';
+import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { createCollection } from './collections';
-import { createApiKeyWithCollectionAccess, findGrantRefusal } from './api-key-grants';
+import { findGrantRefusal } from './api-key-grants';
 
 describe('API key grants (Integration)', () => {
 	const { getDb } = useTestTransaction();
@@ -54,10 +51,6 @@ describe('API key grants (Integration)', () => {
 	const member = () => ({ userId: memberId, teamId, isSystemAdmin: false });
 	const owner = () => ({ userId: ownerId, teamId, isSystemAdmin: false });
 
-	async function keyCount(userId: string): Promise<number> {
-		return (await getDb().select().from(apiKeys).where(eq(apiKeys.userId, userId))).length;
-	}
-
 	describe('findGrantRefusal', () => {
 		it('should allow a collection the issuer can access', async () => {
 			expect(
@@ -97,78 +90,6 @@ describe('API key grants (Integration)', () => {
 					{ collectionId: foreignId, access: 'read' },
 				])
 			).toEqual({ reason: 'not_in_team', collectionIds: [foreignId] });
-		});
-	});
-
-	describe('createApiKeyWithCollectionAccess', () => {
-		it('should create a restricted key that reaches only what was selected', async () => {
-			const db = getDb();
-
-			const result = await createApiKeyWithCollectionAccess(db, owner(), {
-				name: 'Selected only',
-				scopes: ['read', 'write'],
-				collectionScopes: [
-					{ collectionId: openId, access: 'read' },
-					{ collectionId: restrictedId, access: 'read_write' },
-				],
-			});
-
-			expect(result.ok).toBe(true);
-			if (!result.ok) return;
-			const validated = await validateApiKey(db, result.key.token);
-			expect(validated?.restrictedMode).toBe(true);
-			const map = await loadAccessMap(db, validated!);
-			expect(resolveCollectionAccess(map, openId)).toBe('read');
-			expect(resolveCollectionAccess(map, restrictedId)).toBe('read_write');
-		});
-
-		it('should hide every collection that was not selected', async () => {
-			const db = getDb();
-
-			const result = await createApiKeyWithCollectionAccess(db, member(), {
-				name: 'One collection',
-				scopes: ['read'],
-				collectionScopes: [{ collectionId: openId, access: 'read' }],
-			});
-
-			expect(result.ok).toBe(true);
-			if (!result.ok) return;
-			const map = await loadAccessMap(db, (await validateApiKey(db, result.key.token))!);
-			expect(resolveCollectionAccess(map, restrictedId)).toBe('none');
-		});
-
-		it('should create no key when a grant is refused', async () => {
-			const before = await keyCount(memberId);
-
-			const result = await createApiKeyWithCollectionAccess(getDb(), member(), {
-				name: 'Too much',
-				scopes: ['read', 'write'],
-				collectionScopes: [
-					{ collectionId: openId, access: 'read' },
-					{ collectionId: restrictedId, access: 'read_write' },
-				],
-			});
-
-			expect(result).toEqual({ ok: false, refusal: { reason: 'no_access' } });
-			expect(await keyCount(memberId)).toBe(before);
-		});
-
-		it('should belong to the issuer', async () => {
-			const db = getDb();
-
-			const result = await createApiKeyWithCollectionAccess(db, member(), {
-				name: 'Mine',
-				scopes: ['read'],
-				collectionScopes: [{ collectionId: openId, access: 'read' }],
-			});
-
-			expect(result.ok).toBe(true);
-			if (!result.ok) return;
-			const row = takeFirst(
-				await db.select().from(apiKeys).where(eq(apiKeys.id, result.key.id))
-			);
-			expect(row.userId).toBe(memberId);
-			expect(row.teamId).toBe(teamId);
 		});
 	});
 });

@@ -4,7 +4,6 @@
 		"src/lib/server/services/tag-filter.ts": "Predicate builder (buildAllTagsPredicate); the only `from(documents)` is in a doc comment, runs no query.",
 		"src/lib/server/services/api-key-access.ts": "Team-validation existence check before deleting an API-key override — no read-leak (F-06-012).",
 		"src/lib/server/services/notifications.ts": "Orphan cleanup via notExists(from documents); soft-deleted != hard-deleted, a deletedAt filter would be wrong here.",
-		"src/routes/api/apiKeys.setDocumentOverride/+server.ts": "Team-validation existence check before setting an override — no read-leak.",
 		"src/routes/api/ai.images.generate/+server.ts": "Team-validation existence check that documentId belongs to the team before attaching a generated image.",
 		"src/routes/api/attachments.upload/+server.ts": "Reads the target document's collectionId to apply the API key's accessMap scope; write access is authorized via assertResourceAccess (capability + per-resource ACL, team-isolation as NOT_FOUND) which is deletedAt-agnostic by design like the rest of the access-control layer.",
 		"src/lib/server/subscribers/git-mirror-folder.subscriber.ts": "Reads collectionId only, gated on the document.published event.",
