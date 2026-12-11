@@ -55,8 +55,12 @@ jobs:
                       # Accept a trailer matching the commit author, which is what
                       # `git commit --signoff` produces. A sign-off naming someone
                       # else is not a certification by the person who wrote it.
+                      # The address is compared as a fixed string: GitHub noreply
+                      # addresses contain `+`, which a regular expression would
+                      # read as a quantifier.
                       if git show -s --format='%B' "$sha" \
-                          | grep -qiE "^Signed-off-by: .+ <${author}>[[:space:]]*$"; then
+                          | sed -nE 's/^Signed-off-by: .+ <([^>]+)>[[:space:]]*$/\1/Ip' \
+                          | grep -qixF -- "$author"; then
                           continue
                       fi
 
