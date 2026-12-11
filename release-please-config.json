@@ -14,7 +14,14 @@
 					"type": "json",
 					"path": "docs/public/openapi.json",
 					"jsonpath": "$.info.version"
-				}
+				},
+				{
+					"type": "json",
+					"path": "docs/package.json",
+					"jsonpath": "$.version"
+				},
+				"docs/src/content/docs/guides/updating.mdx",
+				"docs/src/content/docs/de/guides/updating.mdx"
 			],
 			"changelog-sections": [
 				{ "type": "feat", "section": "Added" },
