@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * API-key boundary gate.
+ * API-key boundary gate. Two decisions about API keys each have one home;
+ * the raw functions underneath them may not be imported anywhere else.
  *
- * A key is created, revoked or given a different reach in exactly one place,
+ * Writing: a key is created, revoked or given a different reach only in
  * `services/api-key-management.ts`, which applies the capability, the grant
- * rule, the cache invalidation and the audit entry together. The functions
- * below are the raw writes underneath it; importing one anywhere else would
- * skip those rules, so this gate fails the build.
- *
+ * rule, the cache invalidation and the audit entry together.
  * `folder-connections.ts` is the one other writer: it mints the token of a
  * folder share, whose reach is the shared collection by construction.
+ *
+ * Reading: what a key may reach is answered only by `services/api-key-reach.ts`,
+ * which checks the key's grants together with its owner's rights. Reading the
+ * access map directly checks one side only (AK-H-1). `access-control.ts` sits
+ * below that module and combines both sides itself for attachments;
+ * `mcp/server.ts` loads the map only to cache it and hands it to the module.
  *
  * BLOCKING: exit 1 on any violation.
  */
@@ -41,6 +45,25 @@ const RULES = [
 		allowedIn: [
 			'src/lib/server/services/api-key-management.ts',
 			'src/lib/server/services/folder-connections.ts',
+		],
+	},
+	{
+		why: 'ask services/api-key-reach.ts what a key may reach',
+		from: /(?:^|\/)api-key-access(?:\.ts)?$/,
+		names: ['resolveCollectionAccess', 'resolveDocumentAccess', 'canRead', 'canWrite'],
+		allowedIn: [
+			'src/lib/server/services/api-key-reach.ts',
+			'src/lib/server/services/access-control.ts',
+		],
+	},
+	{
+		why: 'ask services/api-key-reach.ts what a key may reach',
+		from: /(?:^|\/)api-key-access(?:\.ts)?$/,
+		names: ['loadAccessMap'],
+		allowedIn: [
+			'src/lib/server/services/api-key-reach.ts',
+			'src/lib/server/services/access-control.ts',
+			'src/lib/server/mcp/server.ts',
 		],
 	},
 ];
@@ -123,7 +146,9 @@ function main() {
 		for (const v of violations) console.error(`  - ${v}`);
 		process.exit(1);
 	}
-	console.log('[OK] API-key boundary: key writes only through api-key-management.');
+	console.log(
+		'[OK] API-key boundary: key writes only through api-key-management, reach only through api-key-reach.'
+	);
 	process.exit(0);
 }
 

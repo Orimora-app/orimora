@@ -222,7 +222,7 @@ export async function listDocuments(
 		 * Restricted-collection read filter (H-2). When set (and not a system
 		 * admin), documents in restricted collections the actor lacks access to
 		 * are excluded. Omit for internal callers that gate access separately
-		 * (e.g. the MCP layer's per-tool `resolveDocumentAccess`).
+		 * (callers acting for a user or key pass it via `reach.listed`).
 		 */
 		access?: ReadAccessContext;
 	} = {}

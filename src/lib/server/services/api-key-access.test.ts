@@ -9,12 +9,8 @@ import {
 	loadAccessMap,
 	resolveCollectionAccess,
 	resolveDocumentAccess,
-	listAccessibleCollectionIds,
-	listWritableCollectionIds,
 	canRead,
 	canWrite,
-	filterCollections,
-	filterDocuments,
 	setCollectionScopes,
 	getCollectionScopes,
 	setDocumentOverride,
@@ -176,100 +172,6 @@ describe('API Key Access Control (Integration)', () => {
 			expect(resolveDocumentAccess(map, docInC.id, docInC.collectionId)).toBe('read');
 
 			await removeDocumentOverride(db, restrictedKeyId, teamId, docInC.id);
-		});
-	});
-
-	describe('listAccessibleCollectionIds', () => {
-		it('returns null for unrestricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, unrestrictedToken);
-			const map = await loadAccessMap(db, key!);
-			expect(listAccessibleCollectionIds(map)).toBeNull();
-		});
-
-		it('returns only accessible collection IDs for restricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, restrictedToken);
-			const map = await loadAccessMap(db, key!);
-			const ids = listAccessibleCollectionIds(map);
-			expect(ids).not.toBeNull();
-			expect(ids).toContain(collectionA.id);
-			expect(ids).toContain(collectionB.id);
-			expect(ids).not.toContain(collectionC.id);
-		});
-	});
-
-	describe('listWritableCollectionIds', () => {
-		it('returns null for unrestricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, unrestrictedToken);
-			const map = await loadAccessMap(db, key!);
-			expect(listWritableCollectionIds(map)).toBeNull();
-		});
-
-		it('returns only writable collection IDs for restricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, restrictedToken);
-			const map = await loadAccessMap(db, key!);
-			const ids = listWritableCollectionIds(map);
-			expect(ids).not.toBeNull();
-			expect(ids).toContain(collectionA.id);
-			expect(ids).not.toContain(collectionB.id);
-		});
-	});
-
-	describe('filterCollections', () => {
-		it('returns all items for unrestricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, unrestrictedToken);
-			const map = await loadAccessMap(db, key!);
-			const all = [
-				{ id: collectionA.id, name: 'A' },
-				{ id: collectionB.id, name: 'B' },
-				{ id: collectionC.id, name: 'C' },
-			];
-			expect(filterCollections(map, all)).toHaveLength(3);
-		});
-
-		it('filters out inaccessible collections for restricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, restrictedToken);
-			const map = await loadAccessMap(db, key!);
-			const all = [
-				{ id: collectionA.id, name: 'A' },
-				{ id: collectionB.id, name: 'B' },
-				{ id: collectionC.id, name: 'C' },
-			];
-			const filtered = filterCollections(map, all);
-			expect(filtered).toHaveLength(2);
-			expect(filtered.map((c) => c.name)).toEqual(['A', 'B']);
-		});
-	});
-
-	describe('filterDocuments', () => {
-		it('returns all items for unrestricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, unrestrictedToken);
-			const map = await loadAccessMap(db, key!);
-			const docs = [
-				{ id: docInA.id, collectionId: docInA.collectionId },
-				{ id: docInB.id, collectionId: docInB.collectionId },
-				{ id: docInC.id, collectionId: docInC.collectionId },
-			];
-			expect(filterDocuments(map, docs)).toHaveLength(3);
-		});
-
-		it('filters out documents in inaccessible collections for restricted key', async () => {
-			const db = getDb();
-			const key = await validateApiKey(db, restrictedToken);
-			const map = await loadAccessMap(db, key!);
-			const docs = [
-				{ id: docInA.id, collectionId: docInA.collectionId },
-				{ id: docInB.id, collectionId: docInB.collectionId },
-				{ id: docInC.id, collectionId: docInC.collectionId },
-			];
-			const filtered = filterDocuments(map, docs);
-			expect(filtered).toHaveLength(2);
 		});
 	});
 

@@ -5,7 +5,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 
-import { requireUser, requireApiOrCapability, mapAppError } from '#lib/server/api-helpers.ts';
+import {
+	requireUser,
+	requireApiOrCapability,
+	mapAppError,
+	toServiceActor,
+} from '#lib/server/api-helpers.ts';
 import { createDocument, togglePublish } from '#lib/server/services/documents.ts';
 import {
 	listDocuments,
@@ -18,13 +23,7 @@ import { markdownToTiptapJson, tiptapJsonToMarkdown } from '#lib/utils/markdown.
 import { slugify } from '#lib/utils/slug.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
 import { documentTextSchema, documentContentUnknownSchema } from '#lib/server/schemas/documents.ts';
-import {
-	loadAccessMap,
-	resolveCollectionAccess,
-	filterDocuments,
-	canRead,
-	canWrite,
-} from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 import { setDocumentTagsByName, listTagNamesByDocument } from '#lib/server/services/tags.ts';
 
 const CreateSchema = z.object({
@@ -110,37 +109,28 @@ export const GET: RequestHandler = async (event) => {
 
 	const db = event.locals.db;
 
-	const accessMap = apiKey ? await loadAccessMap(db, apiKey) : null;
+	// H-2, A3-H-14: one decision for sessions and keys alike (api-key-reach.ts).
+	const reach = await loadReach(db, toServiceActor(event), apiKey ?? null);
 
-	if (accessMap && collectionId && !canRead(resolveCollectionAccess(accessMap, collectionId))) {
+	if (apiKey && collectionId && !(await reach.canReadCollection(collectionId))) {
 		return restError('API key cannot access this collection', 403);
 	}
 
-	// H-2, A3-H-14: every caller is filtered by the restricted-collection read
-	// model of the user it acts as. A key acts as its owner; its access map
-	// (`filterDocuments`) only narrows that further. Applying the map alone let a
-	// member read restricted collections through a key they minted themselves.
-	const access = {
-		userId: user.id,
-		teamId: user.teamId,
-		isSystemAdmin: user.isSystemAdmin ?? false,
-	};
-
 	if (hasValidSince) {
 		const includeMarkdown = parsed.data.format === 'markdown';
-		let docs = await listDocuments(db, user.teamId, {
-			collectionId,
-			parentDocumentId,
-			title,
-			publishStatus,
-			tags,
-			deleted: wantDeleted,
-			updatedSince,
-			limit: Math.min(parsed.data.limit ?? 500, 1000),
-			access,
-		});
-
-		if (accessMap) docs = filterDocuments(accessMap, docs);
+		const docs = await reach.listed((access) =>
+			listDocuments(db, user.teamId, {
+				collectionId,
+				parentDocumentId,
+				title,
+				publishStatus,
+				tags,
+				deleted: wantDeleted,
+				updatedSince,
+				limit: Math.min(parsed.data.limit ?? 500, 1000),
+				access,
+			})
+		);
 
 		const tagsByDoc = await listTagNamesByDocument(
 			db,
@@ -158,39 +148,40 @@ export const GET: RequestHandler = async (event) => {
 		return Response.json({ data, updatedSince: updatedSince!.toISOString() });
 	}
 
-	const [total, docs] = await Promise.all([
-		countDocuments(db, user.teamId, {
-			collectionId,
-			parentDocumentId,
-			title,
-			publishStatus,
-			tags,
-			deleted: wantDeleted,
-			access,
-		}),
-		listDocuments(db, user.teamId, {
-			collectionId,
-			parentDocumentId,
-			title,
-			limit,
-			offset,
-			publishStatus,
-			tags,
-			deleted: wantDeleted,
-			access,
-		}),
-	]);
-
-	const filtered = accessMap ? filterDocuments(accessMap, docs) : docs;
+	let total = 0;
+	const filtered = await reach.listed(async (access) => {
+		const [count, page] = await Promise.all([
+			countDocuments(db, user.teamId, {
+				collectionId,
+				parentDocumentId,
+				title,
+				publishStatus,
+				tags,
+				deleted: wantDeleted,
+				access,
+			}),
+			listDocuments(db, user.teamId, {
+				collectionId,
+				parentDocumentId,
+				title,
+				limit,
+				offset,
+				publishStatus,
+				tags,
+				deleted: wantDeleted,
+				access,
+			}),
+		]);
+		total = count;
+		return page;
+	});
 
 	// Total semantics:
-	//   - No accessMap (cookie session): full count.
-	//   - Unrestricted API key (`restrictedMode=false`): full count — filterDocuments
-	//     is a no-op so `filtered.length` would equal page size (wrong when paged).
-	//   - Restricted API key: page-clipped count is the only cheap signal we have
-	//     today. TODO(strang-1): replace with a count-query that joins access scopes
-	//     for an exact restricted-total. Tracked as part of Strang 1 follow-up.
-	const adjustedTotal = !accessMap || !accessMap.restrictedMode ? total : filtered.length;
+	//   - Session or unrestricted key: the full count (the key adds no filter).
+	//   - Key limited to collections: page-clipped count is the only cheap signal we
+	//     have today. TODO(strang-1): replace with a count-query that joins access
+	//     scopes for an exact restricted-total. Tracked as part of Strang 1 follow-up.
+	const adjustedTotal = reach.limitedToCollections ? filtered.length : total;
 
 	const tagsByDoc = await listTagNamesByDocument(
 		db,
@@ -231,8 +222,8 @@ export const POST: RequestHandler = async (event) => {
 	if (!parsed.success) return restError(parsed.error.issues[0]?.message ?? 'Validation error');
 
 	if (apiKey) {
-		const accessMap = await loadAccessMap(event.locals.db, apiKey);
-		if (!canWrite(resolveCollectionAccess(accessMap, parsed.data.collectionId))) {
+		const reach = await loadReach(event.locals.db, actor, apiKey);
+		if (!(await reach.canWriteCollection(parsed.data.collectionId))) {
 			return restError('API key cannot write to this collection', 403);
 		}
 	}

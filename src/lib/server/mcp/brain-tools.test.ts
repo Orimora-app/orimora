@@ -22,7 +22,7 @@ import {
 } from '../../../tests/helpers/db';
 import { collections, documents, teams, users } from '#lib/server/db/schema/index.ts';
 import type { ValidatedApiKey } from '#lib/server/services/api-keys.ts';
-import { loadAccessMap } from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 import { setBrainCollections } from '#lib/server/services/teams.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
 import { bus, type AppEvent } from '#lib/server/event-bus.ts';
@@ -63,14 +63,19 @@ describe('Karpathy brain MCP tools (integration)', () => {
 
 	function ctxFor(key: ValidatedApiKey): BrainToolCtx {
 		const db = getDb();
+		// API-key tests run as a system-admin actor so the brain tools'
+		// per-document `assertResourceAccess` always passes — those tests
+		// focus on inbox/journal logic, not on permission paths.
+		const actor = makeTestActor({
+			userId: key.userId,
+			teamId: key.teamId,
+			isSystemAdmin: true,
+		});
 		return {
 			db,
 			auth: key,
-			// API-key tests run as a system-admin actor so the brain tools'
-			// per-document `assertResourceAccess` always passes — those tests
-			// focus on inbox/journal logic, not on permission paths.
-			actor: makeTestActor({ userId: key.userId, teamId: key.teamId, isSystemAdmin: true }),
-			getAccessMap: () => loadAccessMap(db, key),
+			actor,
+			getReach: () => loadReach(db, actor, key),
 			bodyService: createGuardedLegacyBodyService(db),
 		};
 	}
@@ -376,11 +381,12 @@ describe('Karpathy brain MCP tools (integration)', () => {
 				restrictedMode: false,
 				publishedOnly: false,
 			};
+			const actor = makeTestActor({ userId: excluded.id, teamId, isSystemAdmin: false });
 			const ctx: BrainToolCtx = {
 				db,
 				auth: key,
-				actor: makeTestActor({ userId: excluded.id, teamId, isSystemAdmin: false }),
-				getAccessMap: () => loadAccessMap(db, key),
+				actor,
+				getReach: () => loadReach(db, actor, key),
 				bodyService: createGuardedLegacyBodyService(db),
 			};
 

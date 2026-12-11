@@ -32,6 +32,14 @@ describe('API-key boundary gate scanner', () => {
 			`import { createApiKey, revokeApiKey } from './api-keys';`
 		);
 		await writeFile(join(routes, 'bad.test.ts'), `import { createApiKey } from './api-keys';`);
+		await writeFile(
+			join(routes, 'reads-map.ts'),
+			`import { loadAccessMap, canRead, getDocumentOverrides } from '#lib/server/services/api-key-access.ts';`
+		);
+		await writeFile(
+			join(services, 'api-key-reach.ts'),
+			`import { loadAccessMap, canRead } from './api-key-access';`
+		);
 	});
 
 	afterAll(async () => {
@@ -41,8 +49,17 @@ describe('API-key boundary gate scanner', () => {
 	it('should flag raw key writes outside the management service only', () => {
 		const violations = scanApiKeyBoundary({ root });
 
-		expect(violations).toHaveLength(2);
-		expect(violations[0]).toContain('src/routes/api/bad.ts: createApiKey');
-		expect(violations[1]).toContain('src/routes/api/bad.ts: setCollectionScopes');
+		const writes = violations.filter((v) => v.startsWith('src/routes/api/bad.ts'));
+		expect(writes).toHaveLength(2);
+		expect(writes[0]).toContain('createApiKey');
+		expect(writes[1]).toContain('setCollectionScopes');
+	});
+
+	it('should flag reading the access map outside the reach module only', () => {
+		const reads = scanApiKeyBoundary({ root })
+			.filter((v) => v.startsWith('src/routes/api/reads-map.ts'))
+			.map((v) => v.split(': ')[1]?.split(' ')[0]);
+
+		expect(reads.sort()).toEqual(['canRead', 'loadAccessMap']);
 	});
 });

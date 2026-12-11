@@ -24,11 +24,7 @@ import { isMcpEnabled } from '#lib/server/services/teams.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
 import { serviceActorForApiKey } from '#lib/server/services/access-control.ts';
-import {
-	loadAccessMap,
-	resolveDocumentAccess,
-	canWrite,
-} from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 import { createInProcessBodyService, type BodyWriteOutcome } from '#lib/server/mcp/body-service.ts';
 import type { DocJson } from '#lib/server/collaboration/document-body-service.ts';
 import { emitDocumentContentUpdated } from '#lib/server/services/document-events.ts';
@@ -73,23 +69,15 @@ export const POST: RequestHandler = async (event) => {
 	}
 	const { op, documentId, content, markdown, heading, oldStr, newStr, replaceAll } = parsed.data;
 
-	// Per-resource accessMap gate (the key's collection restriction).
 	const existing = await findDocument(db, documentId, user.teamId);
 	if (!existing || existing.deletedAt) return Response.json({ status: 'not_found' });
-	if (
-		!canWrite(
-			resolveDocumentAccess(
-				await loadAccessMap(db, apiKey),
-				documentId,
-				existing.collectionId
-			)
-		)
-	) {
+
+	// The key's grants and its owner's permission; the Port repeats the owner's
+	// side with capabilities via the actor.
+	const actor = await serviceActorForApiKey(db, apiKey);
+	if (!(await (await loadReach(db, actor, apiKey)).canWriteDocument(existing))) {
 		return jsonError(403, 'API key cannot write to this document');
 	}
-
-	// Capability + resource ACL run inside the Port via the owner's actor.
-	const actor = await serviceActorForApiKey(db, apiKey);
 	const bodyService = createInProcessBodyService(db);
 
 	try {

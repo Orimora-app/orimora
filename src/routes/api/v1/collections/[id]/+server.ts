@@ -12,15 +12,10 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 
-import { requireUser } from '#lib/server/api-helpers.ts';
+import { requireUser, toServiceActor } from '#lib/server/api-helpers.ts';
 import { findCollection } from '#lib/server/services/collections.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
-import { canAccessCollection } from '#lib/server/services/access-control.ts';
-import {
-	canRead,
-	loadAccessMap,
-	resolveCollectionAccess,
-} from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 
 const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
@@ -35,24 +30,11 @@ export const GET: RequestHandler = async (event) => {
 	const collection = await findCollection(event.locals.db, id, user.teamId);
 	if (!collection) return restError('Collection not found', 404);
 
-	// A restricted collection the caller's user was not given does not exist for
-	// them; a key acts as its owner (A3-H-14).
-	const reader = {
-		userId: user.id,
-		teamId: user.teamId,
-		isSystemAdmin: user.isSystemAdmin ?? false,
-	};
-	if (!(await canAccessCollection(event.locals.db, reader, collection.id))) {
+	// Out of reach (not given to the user, or not granted to the key) answers
+	// like "not found": never confirm that the collection exists (A3-H-14).
+	const reach = await loadReach(event.locals.db, toServiceActor(event), apiKey ?? null);
+	if (!(await reach.canReadCollection(collection.id))) {
 		return restError('Collection not found', 404);
-	}
-
-	// Restricted-mode API keys: collapse "no access" into 404 — never confirm
-	// existence of a collection the caller cannot read.
-	if (apiKey?.restrictedMode) {
-		const map = await loadAccessMap(event.locals.db, apiKey);
-		if (!canRead(resolveCollectionAccess(map, collection.id))) {
-			return restError('Collection not found', 404);
-		}
 	}
 
 	return Response.json({ data: collection });

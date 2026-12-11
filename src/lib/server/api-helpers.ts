@@ -123,7 +123,7 @@ export function capabilityUserFromLocals(locals: App.Locals): CapabilityUser | n
  * This helper enforces both halves of the contract in one call:
  * - **API-key callers** must hold the requested coarse scope (`read` / `write`).
  *   Per-resource limits (collection / document allow-lists) still happen
- *   downstream via `loadAccessMap`.
+ *   downstream via `loadReach` (services/api-key-reach.ts).
  * - **Cookie callers** must hold the requested capability, resolved from the
  *   per-request `CapabilityUser` (groups + memberships).
  *

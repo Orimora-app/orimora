@@ -5,11 +5,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 
-import { requireUser, requireApiOrCapability } from '#lib/server/api-helpers.ts';
-import { listCollectionsVisibleTo, createCollection } from '#lib/server/services/collections.ts';
+import { requireUser, requireApiOrCapability, toServiceActor } from '#lib/server/api-helpers.ts';
+import { createCollection } from '#lib/server/services/collections.ts';
 import { bus } from '#lib/server/event-bus.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
-import { loadAccessMap, filterCollections } from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 
 const CreateSchema = z.object({
 	name: z.string().min(1).max(255),
@@ -21,23 +21,13 @@ const CreateSchema = z.object({
 const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export const GET: RequestHandler = async (event) => {
-	const { user } = requireUser(event);
+	requireUser(event);
 	const apiKey = event.locals.apiKey;
 	if (apiKey && !hasScope(apiKey, 'read')) return restError('API key lacks read scope', 403);
 
-	// What the caller's user may see; a key acts as its owner (A3-H-14).
-	let collections = await listCollectionsVisibleTo(event.locals.db, {
-		userId: user.id,
-		teamId: user.teamId,
-		isSystemAdmin: user.isSystemAdmin ?? false,
-	});
-
-	if (apiKey?.restrictedMode) {
-		const accessMap = await loadAccessMap(event.locals.db, apiKey);
-		collections = filterCollections(accessMap, collections);
-	}
-
-	return Response.json({ data: collections });
+	// What the caller's user may see, narrowed by the key's grants (A3-H-14).
+	const reach = await loadReach(event.locals.db, toServiceActor(event), apiKey ?? null);
+	return Response.json({ data: await reach.collections() });
 };
 
 export const POST: RequestHandler = async (event) => {
@@ -45,10 +35,15 @@ export const POST: RequestHandler = async (event) => {
 	// viewers create collections via /api/v1 in spite of collection.create
 	// being required by the internal RPC. requireApiOrCapability enforces
 	// API-key write scope OR cookie collection.create capability.
-	const { user } = await requireApiOrCapability(event, {
+	const { user, apiKey, actor } = await requireApiOrCapability(event, {
 		capability: 'collection.create',
 		scope: 'write',
 	});
+	// AK-L-6: a key limited to listed collections creates nothing outside them
+	// (it could not reach the new collection afterwards either).
+	if ((await loadReach(event.locals.db, actor, apiKey)).limitedToCollections) {
+		return restError('API key is limited to its collections and cannot create new ones', 403);
+	}
 
 	const body = await event.request.json().catch(() => ({}));
 	const parsed = CreateSchema.safeParse(body);

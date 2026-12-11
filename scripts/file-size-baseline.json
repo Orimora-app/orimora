@@ -21,7 +21,7 @@
 		"src/lib/components/ui/TagPicker.svelte": 650,
 		"src/lib/server/config.ts": 681,
 		"src/lib/server/email/index.ts": 506,
-		"src/lib/server/mcp/server.ts": 1908,
+		"src/lib/server/mcp/server.ts": 1899,
 		"src/lib/server/queues/index.ts": 806,
 		"src/lib/server/services/access-control.ts": 803,
 		"src/lib/server/services/backup.ts": 935,

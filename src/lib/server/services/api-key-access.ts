@@ -103,34 +103,6 @@ export function resolveDocumentAccess(
 	return 'none';
 }
 
-/**
- * Returns all collection IDs the key can at least read.
- * For unrestricted keys returns null (meaning "all").
- */
-export function listAccessibleCollectionIds(map: AccessMap): string[] | null {
-	if (!map.restrictedMode) return null;
-
-	const ids: string[] = [];
-	for (const [id, access] of map.collections) {
-		if (access !== 'none') ids.push(id);
-	}
-	return ids;
-}
-
-/**
- * Returns all collection IDs the key can write to.
- * For unrestricted keys returns null (meaning "all").
- */
-export function listWritableCollectionIds(map: AccessMap): string[] | null {
-	if (!map.restrictedMode) return null;
-
-	const ids: string[] = [];
-	for (const [id, access] of map.collections) {
-		if (access === 'read_write') ids.push(id);
-	}
-	return ids;
-}
-
 /** Checks if an access level permits reading. */
 export function canRead(level: ApiKeyAccessLevel): boolean {
 	return level === 'read' || level === 'read_write';
@@ -139,27 +111,6 @@ export function canRead(level: ApiKeyAccessLevel): boolean {
 /** Checks if an access level permits writing. */
 export function canWrite(level: ApiKeyAccessLevel): boolean {
 	return level === 'read_write';
-}
-
-/**
- * Filters an array of items (documents, collections, etc.) to only those
- * accessible by the API key. Generic to work with any shape that has an `id`.
- */
-export function filterCollections<T extends { id: string }>(map: AccessMap, items: T[]): T[] {
-	if (!map.restrictedMode) return items;
-	return items.filter((item) => canRead(resolveCollectionAccess(map, item.id)));
-}
-
-/**
- * Filters documents based on the access map.
- * Each document must have at minimum an `id` and a `collectionId`.
- */
-export function filterDocuments<T extends { id: string; collectionId: string | null }>(
-	map: AccessMap,
-	docs: T[]
-): T[] {
-	if (!map.restrictedMode) return docs;
-	return docs.filter((doc) => canRead(resolveDocumentAccess(map, doc.id, doc.collectionId)));
 }
 
 // ── CRUD for managing scopes ────────────────────────────────────────────────

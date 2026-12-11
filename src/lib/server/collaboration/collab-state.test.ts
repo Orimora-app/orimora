@@ -8,7 +8,7 @@ import { createGuardedLegacyBodyService } from '../mcp/body-service';
 import { setBrainCollections } from '../services/teams';
 import { documents, yjsDocuments } from '../db/schema';
 import type { ValidatedApiKey } from '../services/api-keys';
-import { loadAccessMap } from '../services/api-key-access';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 import {
 	seedTestTeam,
 	useTestTransaction,
@@ -95,11 +95,12 @@ describe('Stage 0 guard rejects external body writes on collaborative docs', () 
 	});
 
 	function ctx(db: ReturnType<typeof getDb>): BrainToolCtx {
+		const actor = makeTestActor({ userId, teamId });
 		return {
 			db,
 			auth: writeKey,
-			actor: makeTestActor({ userId, teamId }),
-			getAccessMap: () => loadAccessMap(db, writeKey),
+			actor,
+			getReach: () => loadReach(db, actor, writeKey),
 			bodyService: createGuardedLegacyBodyService(db),
 		};
 	}
