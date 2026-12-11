@@ -52,7 +52,9 @@ FROM node:24-alpine3.24 AS production
 # DR-4/DR-8: `rclone` replicates verified backups off-site (S3-free: SFTP/B2/
 # WebDAV/…) and `age` encrypts everything that leaves the host (off-site +
 # download) to the operator's public key.
-RUN apk add --no-cache tini curl git postgresql16-client age rclone
+# `apk upgrade` pulls security fixes (busybox, openssl, …) that Alpine ships
+# before the node base image is rebuilt; the release Trivy gate fails otherwise.
+RUN apk upgrade --no-cache && apk add --no-cache tini curl git postgresql16-client age rclone
 
 # node:*-alpine ships npm, which vendors its own (older) undici — Trivy flags it
 # for CVE-2026-12151 (HIGH, DoS) even though it's the base image's npm, not an app
