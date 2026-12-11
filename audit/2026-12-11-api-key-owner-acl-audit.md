@@ -137,11 +137,23 @@ Speichern entfernt sie.
 Zugriff, die gespeicherte Ausnahme war aber weiter als ihr Aussteller. Fix: nur für Dokumente,
 die der Aussteller lesen kann; sonst Antwort wie bei einem fehlenden Dokument.
 
-### Offen (folgt mit der zentralen Zugriffsentscheidung)
+### AK-L-6 (LOW) — Eingeschränkter Key legte außerhalb seiner Freigaben an — **GEFIXT**
 
-- **AK-L-6 (LOW):** Ein eingeschränkter Key legt über `POST /api/v1/collections` eine Sammlung an,
-  die er danach nicht erreicht; MCP `create_document` ohne `collectionId` prüft die Freigabeliste
-  nicht.
+Ein eingeschränkter Key legte über `POST /api/v1/collections` eine Sammlung an, die er danach
+nicht erreichte; MCP `create_document` ohne `collectionId` prüfte die Freigabeliste nicht. Fix:
+ein auf Sammlungen begrenzter Key legt keine Sammlung und kein Dokument ohne Sammlung an
+(`mcp/mcp-limited-key.test.ts`).
+
+### Ursache und strukturelle Abhilfe
+
+AK-H-1 entstand, weil jede Route und jedes MCP-Werkzeug die Zugriffsliste des Keys selbst
+auswertete und danach selbst an das Besitzerrecht denken musste (rund 35 Stellen in 11
+Dateien). Abhilfe: `services/api-key-reach.ts` entscheidet beides gemeinsam; alle Stellen
+fragen dieses Modul, und `lint:api-key-boundary` sperrt den direkten Zugriff auf die
+Zugriffsliste. Damit ist auch Empfehlung 2 (Gate) umgesetzt.
+
+### Offen
+
 - **AK-I-1 (INFORMATIONAL):** Dokumente einer soft-gelöschten Sammlung behalten ihre Zuordnung
   und bleiben per Key les- und listbar.
 - **AK-I-2 (INFORMATIONAL):** Eine Ordner-Freigabe hängt am fortbestehenden Zugriff ihres

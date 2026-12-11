@@ -10,11 +10,7 @@ import { restoreDocument } from '#lib/server/services/documents.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
 import { buildDocumentModel } from '#lib/server/services/webhooks.ts';
 import { bus } from '#lib/server/event-bus.ts';
-import {
-	loadAccessMap,
-	resolveDocumentAccess,
-	canWrite,
-} from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 
 const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
@@ -35,8 +31,7 @@ export const POST: RequestHandler = async (event) => {
 		// the document's collection before we restore it.
 		const existing = await findDocument(db, id, user.teamId);
 		if (!existing) return restError('Document not found', 404);
-		const accessMap = await loadAccessMap(db, apiKey);
-		if (!canWrite(resolveDocumentAccess(accessMap, id, existing.collectionId))) {
+		if (!(await (await loadReach(db, actor, apiKey)).canWriteDocument(existing))) {
 			return restError('API key cannot restore this document', 403);
 		}
 	}

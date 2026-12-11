@@ -105,11 +105,17 @@ API-Key-Caller dürfen nie mehr können als der ausstellende User. Collection-Sc
 Keys **schränken ein**, erweitern nie (L-4) — der Scope wird _zusätzlich_ zur User-Permission
 geprüft, nicht statt ihr.
 
-- **Jeder per Key erreichbare Pfad prüft beides**, auch reine Lesepfade: die Zugriffsliste des
-  Keys (`loadAccessMap`) **und** das Lesemodell des Besitzers (`canReadDocument`, `access` in der
-  Query, `listCollectionsVisibleTo`). Ein Key ohne eingeschränkten Modus hat eine leere Liste und
-  gilt dort als „alles im Team“; wer nur die Liste prüft, öffnet eingeschränkte Sammlungen
-  (AK-H-1, `audit/2026-12-11-api-key-owner-acl-audit.md`).
+- **Was ein Key erreicht, beantwortet allein `services/api-key-reach.ts`** (`loadReach`, im
+  MCP-Server `reachOf` mit der gecachten Zugriffsliste). Ein `Reach` prüft immer beides: die
+  Freigaben des Keys **und** das Recht des Besitzers. Routen und MCP-Werkzeuge fragen
+  `reach.canReadDocument` / `canWriteDocument` / `canReadCollection` / `canWriteCollection`,
+  Listen laufen durch `reach.listed((access) => …)` (der Besitzerfilter landet so im SQL),
+  Sammlungen durch `reach.collections()`. Für Sitzungen ohne Key gilt dasselbe Objekt mit
+  `null` als Zugriffsliste. Die Zugriffsliste direkt zu lesen ist gesperrt
+  (`lint:api-key-boundary`): wer nur sie prüft, öffnet eingeschränkte Sammlungen (AK-H-1,
+  `audit/2026-12-11-api-key-owner-acl-audit.md`).
+- Ein auf Sammlungen begrenzter Key (`reach.limitedToCollections`) legt nichts außerhalb an:
+  keine neue Sammlung, kein Dokument ohne Sammlung (AK-L-6).
 - Was ein Aussteller einem Key geben darf, entscheidet allein `services/api-key-grants.ts`.
 - **Keys werden nur über `services/api-key-management.ts` angelegt, widerrufen oder geändert.**
   Der Dienst wendet für jeden Fall dieselben Regeln an: Capability `developer.api_key`, eigener
@@ -121,7 +127,8 @@ geprüft, nicht statt ihr.
   `stepUpChallenge`. Alles, was einen Key anlegt oder seine Reichweite ändert, verlangt sie;
   Widerrufen nicht.
 - Pflicht-Test für neue Key-Pfade: der Fall „ausgeschlossenes Mitglied, Key mit allen Scopes
-  ohne Einschränkung“ (`v1/documents/owner-access.test.ts`, `mcp/mcp-owner-access.test.ts`).
+  ohne Einschränkung“ (`v1/documents/owner-access.test.ts`, `mcp/mcp-owner-access.test.ts`);
+  die Entscheidung selbst ist in `services/api-key-reach.test.ts` abgedeckt.
 
 ## Tests
 

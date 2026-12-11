@@ -35,13 +35,7 @@ import {
 } from '#lib/server/services/document-events.ts';
 import type { ServiceActor } from '#lib/server/services/access-control.ts';
 import { getBrainCollections } from '#lib/server/services/teams.ts';
-import {
-	type AccessMap,
-	resolveCollectionAccess,
-	canRead,
-	canWrite,
-	filterDocuments,
-} from '#lib/server/services/api-key-access.ts';
+import type { Reach } from '#lib/server/services/api-key-reach.ts';
 import { markdownToTiptapJson, tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 export interface BrainToolCtx {
@@ -49,7 +43,7 @@ export interface BrainToolCtx {
 	auth: ValidatedApiKey;
 	/** ADR 0003 § 7 — pre-built actor reused across the MCP session. */
 	actor: ServiceActor;
-	getAccessMap: () => Promise<AccessMap>;
+	getReach: () => Promise<Reach>;
 	/** Transport-aware body writer (in-process Port vs guarded legacy). */
 	bodyService: McpBodyService;
 }
@@ -178,8 +172,8 @@ export async function quickCapture(
 		};
 	}
 
-	const am = await ctx.getAccessMap();
-	if (!canWrite(resolveCollectionAccess(am, inboxCollectionId))) {
+	const reach = await ctx.getReach();
+	if (!(await reach.canWriteCollection(inboxCollectionId))) {
 		return {
 			ok: false,
 			code: 'INBOX_NOT_WRITABLE',
@@ -300,8 +294,8 @@ export async function journalAppend(
 		};
 	}
 
-	const am = await ctx.getAccessMap();
-	if (!canWrite(resolveCollectionAccess(am, target))) {
+	const reach = await ctx.getReach();
+	if (!(await reach.canWriteCollection(target))) {
 		return {
 			ok: false,
 			code: 'JOURNAL_NOT_WRITABLE',
@@ -377,23 +371,23 @@ export async function recentActivity(
 		return { ok: false, code: 'SCOPE_DENIED', message: 'API key lacks required scope: read' };
 	}
 
-	const am = await ctx.getAccessMap();
+	const reach = await ctx.getReach();
 
-	if (input.collectionId && !canRead(resolveCollectionAccess(am, input.collectionId))) {
+	if (input.collectionId && !(await reach.canReadCollection(input.collectionId))) {
 		return { ok: true, payload: { count: 0, days: input.days ?? 7, documents: [] } };
 	}
 
 	const lookback = input.days ?? 7;
 	const updatedSince = new Date(Date.now() - lookback * 86_400_000);
-	// A3-H-14: both layers — owner restricted-collection ACL (access) AND the
-	// API-key scope (filterDocuments). The AccessMap models only key scope.
-	let docs = await listDocuments(ctx.db, ctx.auth.teamId, {
-		collectionId: input.collectionId,
-		updatedSince,
-		limit: input.limit ?? 30,
-		access: ctx.actor,
-	});
-	docs = filterDocuments(am, docs);
+	// A3-H-14: the owner's ACL filters in SQL, the key's grants the result.
+	const docs = await reach.listed((access) =>
+		listDocuments(ctx.db, ctx.auth.teamId, {
+			collectionId: input.collectionId,
+			updatedSince,
+			limit: input.limit ?? 30,
+			access,
+		})
+	);
 
 	return {
 		ok: true,

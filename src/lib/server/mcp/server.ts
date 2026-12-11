@@ -35,12 +35,8 @@ import {
 } from '#lib/server/services/document-events.ts';
 import { dispatchDocumentUpdatedForActor } from '#lib/server/services/notify.ts';
 import type { ServiceActor } from '#lib/server/services/access-control.ts';
-import {
-	canReadDocument,
-	canAccessCollection,
-	serviceActorForApiKey,
-} from '#lib/server/services/access-control.ts';
-import { listCollectionsVisibleTo, findCollection } from '#lib/server/services/collections.ts';
+import { serviceActorForApiKey } from '#lib/server/services/access-control.ts';
+import { findCollection } from '#lib/server/services/collections.ts';
 import {
 	listVisibleTags,
 	listDocumentTags,
@@ -54,16 +50,8 @@ import {
 	journalAppend as brainJournalAppend,
 	recentActivity as brainRecentActivity,
 } from '#lib/server/mcp/brain-tools.ts';
-import {
-	loadAccessMap,
-	resolveCollectionAccess,
-	resolveDocumentAccess,
-	filterCollections,
-	filterDocuments,
-	canRead,
-	canWrite,
-	type AccessMap,
-} from '#lib/server/services/api-key-access.ts';
+import { loadAccessMap, type AccessMap } from '#lib/server/services/api-key-access.ts';
+import { reachOf, type Reach } from '#lib/server/services/api-key-reach.ts';
 import { tiptapJsonToMarkdown } from '#lib/utils/markdown.ts';
 import {
 	analyzeMarkdownFidelity,
@@ -77,7 +65,6 @@ import {
 } from './tool-envelopes';
 import { registerPatchDocumentTool } from './tools/patch-document';
 import { resolveDocumentBody } from './tool-inputs';
-import { ownerWriteRefusal } from './owner-access';
 import { logMcpMutation } from './audit-mcp';
 import { getCachedAccessMap } from './access-map-store';
 import {
@@ -136,6 +123,11 @@ export async function createMcpServer(
 		return getCachedAccessMap(auth.teamId, auth.id, () => loadAccessMap(db, auth));
 	}
 
+	/** What this key may reach right now: its grants and its owner's rights. */
+	async function getReach(): Promise<Reach> {
+		return reachOf(db, actor, await getAccessMap());
+	}
+
 	const server = new McpServer({
 		name: 'orimora',
 		version: '2.0.0',
@@ -172,24 +164,22 @@ export async function createMcpServer(
 		},
 		async ({ query, collectionId, tagName, status, limit }) => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
-			if (collectionId && !canRead(resolveCollectionAccess(am, collectionId))) {
+			if (collectionId && !(await reach.canReadCollection(collectionId))) {
 				return { content: [jsonText({ count: 0, results: [] })] };
 			}
 
-			// A3-H-14: enforce BOTH layers — the API-key scope (filterDocuments
-			// below) AND the key owner's restricted-collection ACL (access: actor).
-			// The AccessMap models only key scope, not collection membership.
-			let results = await searchDocuments(db, auth.teamId, query, {
-				collectionId,
-				tagName,
-				status,
-				limit,
-				access: actor,
-			});
-
-			results = filterDocuments(am, results);
+			// A3-H-14: the owner's ACL filters in SQL, the key's grants the result.
+			const results = await reach.listed((access) =>
+				searchDocuments(db, auth.teamId, query, {
+					collectionId,
+					tagName,
+					status,
+					limit,
+					access,
+				})
+			);
 
 			return {
 				content: [
@@ -220,9 +210,15 @@ export async function createMcpServer(
 		},
 		async () => {
 			requireScope('read');
-			const am = await getAccessMap();
-			let collections = await listCollectionsVisibleTo(db, actor);
-			collections = filterCollections(am, collections);
+			const reach = await getReach();
+			// One write check per listed collection: the list is short, and the
+			// answer has to match what a write would actually be allowed to do.
+			const collections = await Promise.all(
+				(await reach.collections()).map(async (c) => ({
+					...c,
+					canWrite: await reach.canWriteCollection(c.id),
+				}))
+			);
 			return {
 				content: [
 					jsonText({
@@ -233,7 +229,7 @@ export async function createMcpServer(
 							description: c.description,
 							icon: c.icon,
 							color: c.color,
-							canWrite: canWrite(resolveCollectionAccess(am, c.id)),
+							canWrite: c.canWrite,
 						})),
 					}),
 				],
@@ -261,25 +257,24 @@ export async function createMcpServer(
 		},
 		async ({ collectionId, limit, offset }) => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
-			if (collectionId && !canRead(resolveCollectionAccess(am, collectionId))) {
+			if (collectionId && !(await reach.canReadCollection(collectionId))) {
 				return { content: [jsonText({ total: 0, count: 0, documents: [] })] };
 			}
 
-			// A3-H-14: both layers — key scope (filterDocuments) AND owner ACL.
-			let docs = await listDocuments(db, auth.teamId, {
-				collectionId,
-				limit: limit ?? 50,
-				offset: offset ?? 0,
-				recent: true,
-				access: actor,
-			});
-
-			docs = filterDocuments(am, docs);
+			const docs = await reach.listed((access) =>
+				listDocuments(db, auth.teamId, {
+					collectionId,
+					limit: limit ?? 50,
+					offset: offset ?? 0,
+					recent: true,
+					access,
+				})
+			);
 
 			const rawTotal = await countDocuments(db, auth.teamId, { collectionId, access: actor });
-			const total = am.restrictedMode ? docs.length : rawTotal;
+			const total = reach.limitedToCollections ? docs.length : rawTotal;
 			return {
 				content: [
 					jsonText({
@@ -311,7 +306,7 @@ export async function createMcpServer(
 		},
 		async ({ id }) => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 			const doc = await findDocument(db, id, auth.teamId);
 			if (!doc) {
 				return {
@@ -319,11 +314,8 @@ export async function createMcpServer(
 					isError: true,
 				};
 			}
-			const access = resolveDocumentAccess(am, doc.id, doc.collectionId);
-			// A3-H-14: both layers — the API-key scope (canRead below) AND the
-			// owner's restricted-collection ACL (canReadDocument). The AccessMap
-			// alone grants a default key read of everything in the team.
-			if (!canRead(access) || !(await canReadDocument(db, actor, doc))) {
+			// A3-H-14: within the key's grants and readable for its owner.
+			if (!(await reach.canReadDocument(doc))) {
 				return {
 					content: [{ type: 'text' as const, text: 'Document not found' }],
 					isError: true,
@@ -355,7 +347,7 @@ export async function createMcpServer(
 						bodyVersion: doc.bodyVersion,
 						collectionId: doc.collectionId,
 						collectionName: collection?.name ?? null,
-						canWrite: canWrite(access),
+						canWrite: await reach.canWriteDocument(doc),
 						createdById: doc.createdById,
 						lastModifiedByName: doc.lastModifiedByName,
 						publishedAt: doc.publishedAt?.toISOString() ?? null,
@@ -379,11 +371,12 @@ export async function createMcpServer(
 		},
 		async () => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
-			if (am.restrictedMode) {
-				let docs = await listDocuments(db, auth.teamId, { limit: 10000, access: actor });
-				docs = filterDocuments(am, docs);
+			if (reach.limitedToCollections) {
+				const docs = await reach.listed((access) =>
+					listDocuments(db, auth.teamId, { limit: 10000, access })
+				);
 				if (docs.length === 0) {
 					return { content: [jsonText({ count: 0, tags: [] })] };
 				}
@@ -641,15 +634,21 @@ export async function createMcpServer(
 			publish,
 		}) => {
 			requireScope('write');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
-			if (collectionId && !canWrite(resolveCollectionAccess(am, collectionId))) {
+			if (collectionId && !(await reach.canWriteCollection(collectionId))) {
 				return {
 					content: [
 						{ type: 'text' as const, text: 'API key cannot write to this collection' },
 					],
 					isError: true,
 				};
+			}
+			// AK-L-6: a key limited to listed collections creates nothing outside them.
+			if (!collectionId && reach.limitedToCollections) {
+				return toolError(
+					'API key is limited to its collections: pass a collectionId it may write to'
+				);
 			}
 
 			const body = resolveDocumentBody({ markdown, text });
@@ -761,16 +760,12 @@ export async function createMcpServer(
 				};
 			}
 
-			const am = await getAccessMap();
+			const reach = await getReach();
 			const existing = await findDocument(db, documentId, auth.teamId);
 			if (!existing) return toolError('Document not found');
-			if (!canWrite(resolveDocumentAccess(am, documentId, existing.collectionId))) {
+			if (!(await reach.canWriteDocument(existing))) {
 				return toolError('API key cannot write to this document');
 			}
-			// A3-H-14: and the owner must be allowed to write it; the key's access
-			// map alone covers everything in the team for an unrestricted key.
-			const refused = await ownerWriteRefusal(db, actor, documentId);
-			if (refused) return refused;
 
 			let bytes: Buffer;
 			let declaredMime: string | undefined;
@@ -902,15 +897,15 @@ export async function createMcpServer(
 		},
 		async ({ id, collectionId, parentDocumentId }) => {
 			requireScope('write');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
 			const existing = await findDocument(db, id, auth.teamId);
 			if (!existing) return toolError('Document not found');
-			if (!canWrite(resolveDocumentAccess(am, id, existing.collectionId))) {
+			if (!(await reach.canWriteDocument(existing))) {
 				return toolError('API key cannot write to this document');
 			}
 			// When a target collection is named, the key must be able to write there.
-			if (collectionId != null && !canWrite(resolveCollectionAccess(am, collectionId))) {
+			if (collectionId != null && !(await reach.canWriteCollection(collectionId))) {
 				return toolError('API key cannot write to the target collection');
 			}
 
@@ -985,11 +980,11 @@ export async function createMcpServer(
 		},
 		async ({ id, collectionId, parentDocumentId, title, includeChildren }) => {
 			requireScope('write');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
 			const existing = await findDocument(db, id, auth.teamId);
 			if (!existing) return toolError('Document not found');
-			if (!canRead(resolveDocumentAccess(am, id, existing.collectionId))) {
+			if (!(await reach.canReadDocument(existing))) {
 				return toolError('API key cannot read this document');
 			}
 			// The copy lands in collectionId (or, if omitted, the source's) — require write there.
@@ -997,7 +992,7 @@ export async function createMcpServer(
 				collectionId === undefined ? existing.collectionId : collectionId;
 			if (
 				targetCollectionId != null &&
-				!canWrite(resolveCollectionAccess(am, targetCollectionId))
+				!(await reach.canWriteCollection(targetCollectionId))
 			) {
 				return toolError('API key cannot write to the target collection');
 			}
@@ -1069,9 +1064,9 @@ export async function createMcpServer(
 		},
 		async ({ since, collectionId, limit }) => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
-			if (collectionId && !canRead(resolveCollectionAccess(am, collectionId))) {
+			if (collectionId && !(await reach.canReadCollection(collectionId))) {
 				return { content: [jsonText({ count: 0, results: [] })] };
 			}
 
@@ -1080,13 +1075,14 @@ export async function createMcpServer(
 				return toolError('Invalid "since" — expected an ISO-8601 datetime');
 			}
 
-			let results = await listDocuments(db, auth.teamId, {
-				updatedSince: sinceDate,
-				collectionId,
-				limit: limit ?? 50,
-				access: actor,
-			});
-			results = filterDocuments(am, results);
+			const results = await reach.listed((access) =>
+				listDocuments(db, auth.teamId, {
+					updatedSince: sinceDate,
+					collectionId,
+					limit: limit ?? 50,
+					access,
+				})
+			);
 
 			return {
 				content: [
@@ -1162,7 +1158,7 @@ export async function createMcpServer(
 			expectedBodyVersion,
 		}) => {
 			requireScope('write');
-			const am = await getAccessMap();
+			const reach = await getReach();
 
 			const existing = await findDocument(db, id, auth.teamId);
 			if (!existing) {
@@ -1171,7 +1167,7 @@ export async function createMcpServer(
 					isError: true,
 				};
 			}
-			if (!canWrite(resolveDocumentAccess(am, id, existing.collectionId))) {
+			if (!(await reach.canWriteDocument(existing))) {
 				return {
 					content: [
 						{
@@ -1296,12 +1292,12 @@ export async function createMcpServer(
 		| { doc: Awaited<ReturnType<typeof findDocument>> & object; error: null }
 		| { doc: null; error: { type: 'text'; text: string } }
 	> {
-		const am = await getAccessMap();
+		const reach = await getReach();
 		const doc = await findDocument(db, id, auth.teamId);
 		if (!doc) {
 			return { doc: null, error: { type: 'text' as const, text: 'Document not found' } };
 		}
-		if (!canWrite(resolveDocumentAccess(am, id, doc.collectionId))) {
+		if (!(await reach.canWriteDocument(doc))) {
 			return {
 				doc: null,
 				error: { type: 'text' as const, text: 'API key cannot write to this document' },
@@ -1599,7 +1595,7 @@ export async function createMcpServer(
 	// Thin wrappers around src/lib/server/mcp/brain-tools.ts so the bulk
 	// of the logic stays unit-testable in isolation. See docs/karpathy-brain.
 
-	const brainCtx = { db, auth, actor, getAccessMap, bodyService };
+	const brainCtx = { db, auth, actor, getReach, bodyService };
 
 	function brainResultToContent(result: Awaited<ReturnType<typeof brainQuickCapture>>): {
 		content: { type: 'text'; text: string }[];
@@ -1751,14 +1747,15 @@ export async function createMcpServer(
 	const documentTemplate = new ResourceTemplate('orimora://documents/{id}', {
 		list: async () => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 			// A3-H-14: both layers — owner ACL (access) AND key scope (filter).
-			let docs = await listDocuments(db, auth.teamId, {
-				limit: 100,
-				recent: true,
-				access: actor,
-			});
-			docs = filterDocuments(am, docs);
+			const docs = await reach.listed((access) =>
+				listDocuments(db, auth.teamId, {
+					limit: 100,
+					recent: true,
+					access,
+				})
+			);
 			return {
 				resources: docs.map((d) => ({
 					uri: `orimora://documents/${d.id}`,
@@ -1778,7 +1775,7 @@ export async function createMcpServer(
 		},
 		async (uri, variables) => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 			const id = String(variables.id);
 			const doc = await findDocument(db, id, auth.teamId);
 			if (!doc) {
@@ -1788,10 +1785,7 @@ export async function createMcpServer(
 					],
 				};
 			}
-			if (
-				!canRead(resolveDocumentAccess(am, doc.id, doc.collectionId)) ||
-				!(await canReadDocument(db, actor, doc))
-			) {
+			if (!(await reach.canReadDocument(doc))) {
 				return {
 					contents: [
 						{ uri: uri.href, text: 'Document not found', mimeType: 'text/plain' },
@@ -1822,9 +1816,8 @@ export async function createMcpServer(
 	const collectionTemplate = new ResourceTemplate('orimora://collections/{id}', {
 		list: async () => {
 			requireScope('read');
-			const am = await getAccessMap();
-			let cols = await listCollectionsVisibleTo(db, actor);
-			cols = filterCollections(am, cols);
+			const reach = await getReach();
+			const cols = await reach.collections();
 			return {
 				resources: cols.map((c) => ({
 					uri: `orimora://collections/${c.id}`,
@@ -1844,13 +1837,10 @@ export async function createMcpServer(
 		},
 		async (uri, variables) => {
 			requireScope('read');
-			const am = await getAccessMap();
+			const reach = await getReach();
 			const id = String(variables.id);
-			// A3-H-14: both layers — key scope AND the owner's restricted-collection ACL.
-			if (
-				!canRead(resolveCollectionAccess(am, id)) ||
-				!(await canAccessCollection(db, actor, id))
-			) {
+			// A3-H-14: within the key's grants and accessible for its owner.
+			if (!(await reach.canReadCollection(id))) {
 				return {
 					contents: [
 						{
@@ -1873,12 +1863,13 @@ export async function createMcpServer(
 					],
 				};
 			}
-			let docs = await listDocuments(db, auth.teamId, {
-				collectionId: id,
-				limit: 200,
-				access: actor,
-			});
-			docs = filterDocuments(am, docs);
+			const docs = await reach.listed((access) =>
+				listDocuments(db, auth.teamId, {
+					collectionId: id,
+					limit: 200,
+					access,
+				})
+			);
 			return {
 				contents: [
 					{

@@ -162,8 +162,9 @@ oxlint (keine Errors), Prettier, TypeScript kompiliert (`strict: true`), betroff
     - `lint:soft-delete` (`scripts/check-soft-delete-readers.mjs`) — kein ungefilterter
       Dokument-Reader (Soft-Delete-`deletedAt`-Filter erzwungen; versionierte Allow-Liste).
     - `lint:api-key-boundary` (`scripts/check-api-key-boundary.mjs`) — API-Keys werden nur über
-      `services/api-key-management.ts` angelegt, widerrufen oder geändert; die rohen
-      Schreibfunktionen darunter dürfen sonst niemand importieren. Details:
+      `services/api-key-management.ts` angelegt, widerrufen oder geändert, und was ein Key
+      erreicht, beantwortet nur `services/api-key-reach.ts`; die rohen Funktionen darunter
+      dürfen sonst niemand importieren. Details:
       `src/lib/server/policies/CLAUDE.md` („API-Key-Scope").
     - `lint:file-size` (`scripts/check-file-size.mjs`) — Monolithen-Budget: neue Dateien
       über 500 Zeilen blocken; Bestandssünder sind in `scripts/file-size-baseline.json`

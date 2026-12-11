@@ -5,11 +5,7 @@ import {
 	buildCollectionHtmlZip,
 } from '#lib/server/services/collection-zip.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
-import {
-	loadAccessMap,
-	resolveCollectionAccess,
-	canRead,
-} from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { z } from 'zod';
 
@@ -38,7 +34,7 @@ const restError = (message: string, status: number) =>
  *      Closes the audit's "API-Keys ohne `read`-Scope-Check" sub-finding.
  *
  *   2. **API-key per-collection ACL** (only if API key is in restricted
- *      mode): `loadAccessMap` + `canRead` enforce the key-bound
+ *      mode): `reach.canReadCollection` enforces the key-bound
  *      collection allowlist. Without this, a `read`-scoped key with
  *      `restrictedMode = true` could still pull every collection. Same
  *      pattern as the documents-list endpoint.
@@ -76,14 +72,13 @@ export const GET: RequestHandler = async (event) => {
 
 	const { id, format } = parseQuery(event, querySchema);
 
+	const actor = toServiceActor(event);
 	if (apiKey) {
-		const accessMap = await loadAccessMap(event.locals.db, apiKey);
-		if (!canRead(resolveCollectionAccess(accessMap, id))) {
+		const reach = await loadReach(event.locals.db, actor, apiKey);
+		if (!(await reach.canReadCollection(id))) {
 			return restError('API key cannot access this collection', 403);
 		}
 	}
-
-	const actor = toServiceActor(event);
 
 	// M-1: a folder-share token (`kb_` with `publishedOnly`) must never see
 	// drafts — every other v1 read surface enforces this; the ZIP export must

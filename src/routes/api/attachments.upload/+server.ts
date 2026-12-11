@@ -8,11 +8,7 @@ import {
 	serviceActorForApiKey,
 	assertResourceAccess,
 } from '#lib/server/services/access-control.ts';
-import {
-	loadAccessMap,
-	resolveDocumentAccess,
-	canWrite,
-} from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 import { QuotaExceededError } from '#lib/server/services/storage-quota.ts';
 import {
 	storeImageAttachment,
@@ -103,13 +99,16 @@ export const POST: RequestHandler = async (event) => {
 
 		if (apiKey) {
 			const [doc] = await db
-				.select({ collectionId: documents.collectionId })
+				.select({
+					id: documents.id,
+					collectionId: documents.collectionId,
+					createdById: documents.createdById,
+				})
 				.from(documents)
 				.where(and(eq(documents.id, rawDocumentId), eq(documents.teamId, user.teamId)))
 				.limit(1);
 			if (!doc) return fail('Document not found or access denied', 404);
-			const accessMap = await loadAccessMap(db, apiKey);
-			if (!canWrite(resolveDocumentAccess(accessMap, rawDocumentId, doc.collectionId))) {
+			if (!(await (await loadReach(db, actor, apiKey)).canWriteDocument(doc))) {
 				return fail('API key cannot write to this document', 403);
 			}
 		}

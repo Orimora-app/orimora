@@ -15,7 +15,6 @@ import {
 import { deleteDocument, renameDocument, updateDocument } from '#lib/server/services/documents.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
 import {
-	canReadDocument,
 	assertResourceAccess,
 	serviceActorForApiKey,
 } from '#lib/server/services/access-control.ts';
@@ -34,12 +33,7 @@ import {
 	type DocJson,
 } from '#lib/server/collaboration/document-body-service.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
-import {
-	loadAccessMap,
-	resolveDocumentAccess,
-	canRead,
-	canWrite,
-} from '#lib/server/services/api-key-access.ts';
+import { loadReach } from '#lib/server/services/api-key-reach.ts';
 
 const UpdateSchema = z.object({
 	title: z.string().max(255).optional(),
@@ -57,13 +51,6 @@ const UpdateSchema = z.object({
 
 const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
-/** The read context of the user a request acts as (the key owner for API keys). */
-const ownerAccess = (user: { id: string; teamId: string; isSystemAdmin?: boolean | null }) => ({
-	userId: user.id,
-	teamId: user.teamId,
-	isSystemAdmin: user.isSystemAdmin ?? false,
-});
-
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
 	const apiKey = event.locals.apiKey;
@@ -78,16 +65,9 @@ export const GET: RequestHandler = async (event) => {
 		return restError('Document not found', 404);
 	}
 
-	if (apiKey) {
-		const accessMap = await loadAccessMap(event.locals.db, apiKey);
-		if (!canRead(resolveDocumentAccess(accessMap, doc.id, doc.collectionId))) {
-			return restError('Document not found', 404);
-		}
-	}
-	// H-1, A3-H-14: the restricted-collection read model of the user the caller
-	// acts as, for cookie sessions and keys alike. A key acts as its owner; its
-	// access map above only narrows that.
-	if (!(await canReadDocument(event.locals.db, ownerAccess(user), doc))) {
+	// Within the key's grants and readable for the user it acts as (A3-H-14).
+	const reach = await loadReach(event.locals.db, toServiceActor(event), apiKey ?? null);
+	if (!(await reach.canReadDocument(doc))) {
 		return restError('Document not found', 404);
 	}
 
@@ -123,21 +103,18 @@ export const PATCH: RequestHandler = async (event) => {
 	// Not readable for the caller: indistinguishable from "not found", and
 	// before anything below inspects the document (the Markdown guard reports
 	// which node types it holds).
-	if (!(await canReadDocument(db, ownerAccess(user), existing))) {
-		return restError('Document not found', 404);
-	}
-	if (apiKey) {
-		const accessMap = await loadAccessMap(db, apiKey);
-		if (!canWrite(resolveDocumentAccess(accessMap, id, existing.collectionId))) {
-			return restError('API key cannot write to this document', 403);
-		}
-	}
-	const hadPublished = existing.publishedAt != null;
-
 	// Model A (policies/CLAUDE.md L-4): the actor carries the caller's effective
 	// capabilities — the API-key OWNER's (loaded on demand) or the cookie
 	// session's — so the body/title/publish/tags services authorize identically.
 	const actor = apiKey ? await serviceActorForApiKey(db, apiKey) : toServiceActor(event);
+	const reach = await loadReach(db, actor, apiKey ?? null);
+	if (!(await reach.canReadDocument(existing))) {
+		return restError('Document not found', 404);
+	}
+	if (apiKey && !(await reach.canWriteDocument(existing))) {
+		return restError('API key cannot write to this document', 403);
+	}
+	const hadPublished = existing.publishedAt != null;
 
 	// Body writes go through the Body-Command Port (audit/2026-06-27-...): the
 	// change is applied to the authoritative Yjs CRDT and the projection is
@@ -299,8 +276,8 @@ export const DELETE: RequestHandler = async (event) => {
 	if (apiKey) {
 		const existing = await findDocument(event.locals.db, event.params.id!, user.teamId);
 		if (!existing || existing.deletedAt) return restError('Document not found', 404);
-		const accessMap = await loadAccessMap(event.locals.db, apiKey);
-		if (!canWrite(resolveDocumentAccess(accessMap, existing.id, existing.collectionId))) {
+		const reach = await loadReach(event.locals.db, actor, apiKey);
+		if (!(await reach.canWriteDocument(existing))) {
 			return restError('API key cannot delete this document', 403);
 		}
 	}
