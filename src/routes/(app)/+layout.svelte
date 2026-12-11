@@ -1,4 +1,5 @@
 <script lang="ts">
+	import OrimoraMark from '#lib/components/ui/OrimoraMark.svelte';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -347,16 +348,7 @@
 						height="20"
 					/>
 				{:else}
-					<svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-						<rect width="32" height="32" rx="8" fill="var(--color-accent)"></rect>
-
-						<path
-							d="M8 10h16M8 16h10M8 22h13"
-							stroke="white"
-							stroke-width="2.5"
-							stroke-linecap="round"
-						></path>
-					</svg>
+					<OrimoraMark size={20} />
 				{/if}
 				<span class="wordmark-text">Orimora</span>
 			</a>
