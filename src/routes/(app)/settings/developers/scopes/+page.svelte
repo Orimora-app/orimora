@@ -3,6 +3,11 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
 	import type { ApiKeyAccessLevel } from '#lib/server/db/schema/api-keys.ts';
+	import ApiKeyPicker from '#lib/components/settings/ApiKeyPicker.svelte';
+	import StepUpInline from '#lib/components/settings/StepUpInline.svelte';
+
+	const FORBIDDEN = 403;
+	const STEP_UP_CODES = ['step_up_required', 'step_up_factor_required'];
 
 	let { data }: { data: PageData } = $props();
 
@@ -15,6 +20,9 @@
 	let restrictedMode = $state(data.selectedKey?.restrictedMode ?? false);
 	let collectionScopes = $state<Map<string, ApiKeyAccessLevel>>(new Map());
 	let documentOverrides = $state<Array<{ documentId: string; access: ApiKeyAccessLevel }>>([]);
+	let unavailableGrantCount = $state(0);
+	/** The change that waits for re-verification, if any. */
+	let interrupted = $state<(() => Promise<void>) | null>(null);
 
 	$effect(() => {
 		restrictedMode = data.selectedKey?.restrictedMode ?? false;
@@ -23,6 +31,7 @@
 			map.set(s.collectionId, s.access as ApiKeyAccessLevel);
 		}
 		collectionScopes = map;
+		unavailableGrantCount = data.unavailableGrantCount;
 		documentOverrides = (data.documentOverrides ?? []).map((d) => ({
 			documentId: d.documentId,
 			access: d.access as ApiKeyAccessLevel,
@@ -39,87 +48,87 @@
 		collectionScopes = next;
 	}
 
-	async function fetcher(url: string, body: unknown) {
+	/** Sends a change; `reverify` when the server first wants a step-up (E2.6). */
+	async function post(url: string, body: unknown): Promise<'done' | 'reverify'> {
 		const res = await fetch(url, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(body),
 		});
-		if (!res.ok) throw new Error(`${res.status}`);
-		return res.json();
+		if (res.ok) return 'done';
+		if (res.status === FORBIDDEN) {
+			const answer = (await res.json().catch(() => ({}))) as { code?: string };
+			if (answer.code && STEP_UP_CODES.includes(answer.code)) return 'reverify';
+		}
+		throw new Error(`${res.status}`);
 	}
 
-	async function toggleRestrictedMode() {
+	/**
+	 * Saves one change. If the server asks for re-verification the change is
+	 * kept and sent again once the prompt succeeds.
+	 */
+	async function change(url: string, body: unknown, applied?: () => void) {
+		saving = true;
+		saveStatus = 'idle';
+		try {
+			if ((await post(url, body)) === 'reverify') {
+				interrupted = () => change(url, body, applied);
+				return;
+			}
+			applied?.();
+			saveStatus = 'saved';
+		} catch {
+			saveStatus = 'error';
+		} finally {
+			saving = false;
+		}
+	}
+
+	function resume() {
+		const again = interrupted;
+		interrupted = null;
+		void again?.();
+	}
+
+	function toggleRestrictedMode() {
 		if (!selectedKey) return;
 		const next = !restrictedMode;
-		saving = true;
-		saveStatus = 'idle';
-		try {
-			await fetcher('/api/apiKeys.setRestrictedMode', {
-				keyId: selectedKey.id,
-				restrictedMode: next,
-			});
-			restrictedMode = next;
-			saveStatus = 'saved';
-		} catch {
-			saveStatus = 'error';
-		} finally {
-			saving = false;
-		}
+		return change(
+			'/api/apiKeys.setRestrictedMode',
+			{ keyId: selectedKey.id, restrictedMode: next },
+			() => (restrictedMode = next)
+		);
 	}
 
-	async function saveCollectionScopes() {
+	function saveCollectionScopes() {
 		if (!selectedKey) return;
-		saving = true;
-		saveStatus = 'idle';
-		try {
-			const scopes = [...collectionScopes.entries()]
-				.filter(([, access]) => access !== 'none')
-				.map(([collectionId, access]) => ({ collectionId, access }));
-			await fetcher('/api/apiKeys.setCollectionScopes', {
-				keyId: selectedKey.id,
-				scopes,
-			});
-			saveStatus = 'saved';
-		} catch {
-			saveStatus = 'error';
-		} finally {
-			saving = false;
-		}
+		const scopes = [...collectionScopes.entries()]
+			.filter(([, access]) => access !== 'none')
+			.map(([collectionId, access]) => ({ collectionId, access }));
+		// The full set replaces what is stored, which drops unavailable grants.
+		return change(
+			'/api/apiKeys.setCollectionScopes',
+			{ keyId: selectedKey.id, scopes },
+			() => (unavailableGrantCount = 0)
+		);
 	}
 
-	async function saveDocumentOverride(documentId: string, access: ApiKeyAccessLevel) {
+	function saveDocumentOverride(documentId: string, access: ApiKeyAccessLevel) {
 		if (!selectedKey) return;
-		saving = true;
-		try {
-			await fetcher('/api/apiKeys.setDocumentOverride', {
-				keyId: selectedKey.id,
-				documentId,
-				access,
-			});
-			saveStatus = 'saved';
-		} catch {
-			saveStatus = 'error';
-		} finally {
-			saving = false;
-		}
+		return change('/api/apiKeys.setDocumentOverride', {
+			keyId: selectedKey.id,
+			documentId,
+			access,
+		});
 	}
 
-	async function removeOverride(documentId: string) {
+	function removeOverride(documentId: string) {
 		if (!selectedKey) return;
-		saving = true;
-		try {
-			await fetcher('/api/apiKeys.removeDocumentOverride', {
-				keyId: selectedKey.id,
-				documentId,
-			});
-			documentOverrides = documentOverrides.filter((o) => o.documentId !== documentId);
-			saveStatus = 'saved';
-		} catch {
-			saveStatus = 'error';
-		} finally {
-			saving = false;
-		}
+		return change(
+			'/api/apiKeys.removeDocumentOverride',
+			{ keyId: selectedKey.id, documentId },
+			() => (documentOverrides = documentOverrides.filter((o) => o.documentId !== documentId))
+		);
 	}
 
 	const ACCESS_OPTIONS: Array<{ value: ApiKeyAccessLevel; label: () => string }> = [
@@ -145,16 +154,7 @@
 			{#if data.apiKeys.length === 0}
 				<p class="empty-hint">{m.settings_developers_no_keys()}</p>
 			{:else}
-				<ul class="key-list">
-					{#each data.apiKeys as key (key.id)}
-						<li>
-							<a class="key-link" href="/settings/developers/scopes?keyId={key.id}">
-								<span class="key-name">{key.name}</span>
-								<span class="key-prefix">{key.keyPrefix}…</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
+				<ApiKeyPicker keys={data.apiKeys} />
 			{/if}
 		</section>
 	{:else}
@@ -171,12 +171,20 @@
 			{/if}
 		</div>
 
+		{#if interrupted}
+			<StepUpInline factors={data.stepUpFactors} onverified={resume} />
+		{/if}
+
 		<section class="card">
 			<label class="toggle-row">
 				<input
 					type="checkbox"
 					checked={restrictedMode}
-					onchange={toggleRestrictedMode}
+					onchange={(e) => {
+						// Shows the stored state until the change is confirmed.
+						e.currentTarget.checked = restrictedMode;
+						toggleRestrictedMode();
+					}}
 					disabled={saving}
 				/>
 				<div>
@@ -193,6 +201,11 @@
 		{:else}
 			<section class="card">
 				<h2 class="card-title">{m.api_scopes_collections_title()}</h2>
+				{#if unavailableGrantCount > 0}
+					<p class="card-desc" role="status">
+						{m.api_scopes_unavailable_grants({ count: unavailableGrantCount })}
+					</p>
+				{/if}
 				{#if collections.length === 0}
 					<p class="empty-hint">{m.api_scopes_no_collections()}</p>
 				{:else}
@@ -398,46 +411,6 @@
 		margin: 0;
 		font-size: var(--text-sm);
 		color: var(--color-text-secondary);
-	}
-
-	.key-list {
-		list-style: none;
-		padding: 0;
-		margin: var(--space-3) 0 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.key-link {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		background: var(--color-bg-secondary);
-		border-radius: var(--radius-md);
-		text-decoration: none;
-		color: var(--color-text);
-		min-height: var(--touch-target);
-		transition: background var(--transition-fast);
-
-		&:hover {
-			background: var(
-				--color-bg-tertiary,
-				color-mix(in srgb, var(--color-bg-secondary) 80%, var(--color-text) 8%)
-			);
-		}
-	}
-
-	.key-name {
-		font-weight: var(--font-weight-semibold);
-		font-size: var(--text-sm);
-	}
-
-	.key-prefix {
-		font-family: var(--font-mono);
-		font-size: var(--text-xs);
-		color: var(--color-text-tertiary);
 	}
 
 	.collection-list {

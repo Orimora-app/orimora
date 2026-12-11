@@ -1682,6 +1682,7 @@
 	"api_scopes_restricted_mode": "Restricted mode",
 	"api_scopes_restricted_mode_desc": "Only explicitly selected collections and documents are accessible",
 	"api_scopes_unrestricted_hint": "This key reaches everything you can access yourself. Enable restricted mode to limit it to selected collections.",
+	"api_scopes_unavailable_grants": "Grants that are no longer available: {count}. They have no effect and are removed the next time you save.",
 	"api_scopes_collections_title": "Collection Access",
 	"api_scopes_no_collections": "No collections found in your workspace.",
 	"api_scopes_access_none": "Hidden",

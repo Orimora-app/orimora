@@ -1682,6 +1682,7 @@
 	"api_scopes_restricted_mode": "Eingeschränkter Modus",
 	"api_scopes_restricted_mode_desc": "Nur explizit ausgewählte Sammlungen und Dokumente sind zugänglich",
 	"api_scopes_unrestricted_hint": "Dieser Schlüssel erreicht alles, worauf du selbst Zugriff hast. Aktiviere den eingeschränkten Modus, um ihn auf ausgewählte Sammlungen zu begrenzen.",
+	"api_scopes_unavailable_grants": "Nicht mehr verfügbare Freigaben: {count}. Sie haben keine Wirkung und werden beim nächsten Speichern entfernt.",
 	"api_scopes_collections_title": "Sammlungs-Zugriff",
 	"api_scopes_no_collections": "Keine Sammlungen in deinem Arbeitsbereich gefunden.",
 	"api_scopes_access_none": "Unsichtbar",

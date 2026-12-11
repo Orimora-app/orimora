@@ -111,6 +111,13 @@ export interface ApiKeyRow {
 	scopes: ApiKeyScope[];
 	createdAt: Date;
 	lastUsedAt: Date | null;
+	/** Limited to the collections it was given, instead of all its owner reaches. */
+	restrictedMode: boolean;
+	/**
+	 * A folder-share token (`publishedOnly`): created and scoped by its share, so
+	 * it can be revoked from the key list but its reach is not edited there.
+	 */
+	isShareToken: boolean;
 }
 
 /**
@@ -125,6 +132,8 @@ export async function listApiKeys(db: Db, userId: string, teamId: string): Promi
 			scopes: apiKeys.scopes,
 			createdAt: apiKeys.createdAt,
 			lastUsedAt: apiKeys.lastUsedAt,
+			restrictedMode: apiKeys.restrictedMode,
+			isShareToken: apiKeys.publishedOnly,
 		})
 		.from(apiKeys)
 		.where(

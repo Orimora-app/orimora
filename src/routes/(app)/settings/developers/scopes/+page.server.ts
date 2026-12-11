@@ -1,58 +1,41 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { getStepUpFactors } from '#lib/server/auth/step-up.ts';
+import type { ServiceActor } from '#lib/server/services/access-control.ts';
+import { getDocumentOverrides } from '#lib/server/services/api-key-access.ts';
+import { describeKeyCollectionAccess } from '#lib/server/services/api-key-management.ts';
 import { listApiKeys } from '#lib/server/services/api-keys.ts';
 import { listCollectionsVisibleTo } from '#lib/server/services/collections.ts';
-import { apiKeys } from '#lib/server/db/schema/index.ts';
-import { eq, and, isNull } from 'drizzle-orm';
-import { getCollectionScopes, getDocumentOverrides } from '#lib/server/services/api-key-access.ts';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user?.teamId) redirect(303, '/onboarding');
-
-	const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-	const rawKeyId = url.searchParams.get('keyId');
-	const keyId = rawKeyId && UUID_RE.test(rawKeyId) ? rawKeyId : null;
-	const keys = await listApiKeys(locals.db, locals.user.id, locals.user.teamId);
-	// Only what the user may see: a key cannot be given more (api-key-grants.ts).
-	const collections = await listCollectionsVisibleTo(locals.db, {
+	const actor: ServiceActor = {
 		userId: locals.user.id,
 		teamId: locals.user.teamId,
 		isSystemAdmin: locals.user.isSystemAdmin ?? false,
-	});
+		capabilities: locals.capabilities ?? new Set(),
+	};
 
-	let selectedKey: {
-		id: string;
-		name: string;
-		restrictedMode: boolean;
-	} | null = null;
-	let collectionScopes: Array<{ collectionId: string; access: string }> = [];
-	let documentOverrides: Array<{ documentId: string; access: string }> = [];
+	const rawKeyId = url.searchParams.get('keyId');
+	const keyId = rawKeyId && UUID_RE.test(rawKeyId) ? rawKeyId : null;
 
-	if (keyId) {
-		const [row] = await locals.db
-			.select({
-				id: apiKeys.id,
-				name: apiKeys.name,
-				restrictedMode: apiKeys.restrictedMode,
-			})
-			.from(apiKeys)
-			.where(
-				and(
-					eq(apiKeys.id, keyId),
-					eq(apiKeys.userId, locals.user.id),
-					isNull(apiKeys.revokedAt)
-				)
-			)
-			.limit(1);
+	// Folder-share tokens are scoped by their share, not on this page.
+	const keys = (await listApiKeys(locals.db, actor.userId, actor.teamId)).filter(
+		(key) => !key.isShareToken
+	);
+	const selectedKey = keys.find((key) => key.id === keyId) ?? null;
 
-		if (row) {
-			selectedKey = row;
-			[collectionScopes, documentOverrides] = await Promise.all([
-				getCollectionScopes(locals.db, keyId),
-				getDocumentOverrides(locals.db, keyId),
-			]);
-		}
-	}
+	const [collections, stepUpFactors, access, documentOverrides] = await Promise.all([
+		// Only what the user may see: a key cannot be given more (api-key-grants.ts).
+		listCollectionsVisibleTo(locals.db, actor),
+		getStepUpFactors(locals.db, actor.userId),
+		selectedKey
+			? describeKeyCollectionAccess(locals.db, actor, selectedKey.id)
+			: { grants: [], unavailableCount: 0 },
+		selectedKey ? getDocumentOverrides(locals.db, selectedKey.id) : [],
+	]);
 
 	return {
 		apiKeys: keys,
@@ -62,8 +45,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			icon: c.icon,
 			color: c.color,
 		})),
-		selectedKey,
-		collectionScopes,
+		selectedKey: selectedKey
+			? {
+					id: selectedKey.id,
+					name: selectedKey.name,
+					restrictedMode: selectedKey.restrictedMode,
+				}
+			: null,
+		collectionScopes: access.grants,
+		unavailableGrantCount: access.unavailableCount,
 		documentOverrides,
+		stepUpFactors,
 	};
 };

@@ -110,8 +110,16 @@ geprüft, nicht statt ihr.
   Query, `listCollectionsVisibleTo`). Ein Key ohne eingeschränkten Modus hat eine leere Liste und
   gilt dort als „alles im Team“; wer nur die Liste prüft, öffnet eingeschränkte Sammlungen
   (AK-H-1, `audit/2026-12-11-api-key-owner-acl-audit.md`).
-- Was ein Aussteller einem Key geben darf, entscheidet allein `services/api-key-grants.ts`
-  (Anlegen und Ändern).
+- Was ein Aussteller einem Key geben darf, entscheidet allein `services/api-key-grants.ts`.
+- **Keys werden nur über `services/api-key-management.ts` angelegt, widerrufen oder geändert.**
+  Der Dienst wendet für jeden Fall dieselben Regeln an: Capability `developer.api_key`, eigener
+  nicht widerrufener Key, Freigabe-Tokens (`publishedOnly`) sind nicht editierbar, Grant-Regel,
+  MCP-Cache leeren, Audit-Eintrag. Die rohen Schreibfunktionen in `api-keys.ts` und
+  `api-key-access.ts` sind außerhalb des Dienstes gesperrt (`lint:api-key-boundary`, blockierend).
+- Die erneute Bestätigung (Step-up) ist Sache der Transport-Schicht: JSON-Routen holen den
+  Kontext über `requireKeyManagementContext` (`api-key-http.ts`), Form-Actions über
+  `stepUpChallenge`. Alles, was einen Key anlegt oder seine Reichweite ändert, verlangt sie;
+  Widerrufen nicht.
 - Pflicht-Test für neue Key-Pfade: der Fall „ausgeschlossenes Mitglied, Key mit allen Scopes
   ohne Einschränkung“ (`v1/documents/owner-access.test.ts`, `mcp/mcp-owner-access.test.ts`).
 
