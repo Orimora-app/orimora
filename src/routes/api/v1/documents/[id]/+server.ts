@@ -57,6 +57,13 @@ const UpdateSchema = z.object({
 
 const restError = (message: string, status = 400) => Response.json({ error: message }, { status });
 
+/** The read context of the user a request acts as (the key owner for API keys). */
+const ownerAccess = (user: { id: string; teamId: string; isSystemAdmin?: boolean | null }) => ({
+	userId: user.id,
+	teamId: user.teamId,
+	isSystemAdmin: user.isSystemAdmin ?? false,
+});
+
 export const GET: RequestHandler = async (event) => {
 	const { user } = requireUser(event);
 	const apiKey = event.locals.apiKey;
@@ -76,15 +83,12 @@ export const GET: RequestHandler = async (event) => {
 		if (!canRead(resolveDocumentAccess(accessMap, doc.id, doc.collectionId))) {
 			return restError('Document not found', 404);
 		}
-	} else {
-		// H-1: cookie-session callers go through the restricted-collection read
-		// model (API-key callers are bounded by their access-map above).
-		const readable = await canReadDocument(
-			event.locals.db,
-			{ userId: user.id, teamId: user.teamId, isSystemAdmin: user.isSystemAdmin ?? false },
-			doc
-		);
-		if (!readable) return restError('Document not found', 404);
+	}
+	// H-1, A3-H-14: the restricted-collection read model of the user the caller
+	// acts as, for cookie sessions and keys alike. A key acts as its owner; its
+	// access map above only narrows that.
+	if (!(await canReadDocument(event.locals.db, ownerAccess(user), doc))) {
+		return restError('Document not found', 404);
 	}
 
 	const tagList =
@@ -116,6 +120,12 @@ export const PATCH: RequestHandler = async (event) => {
 	const existing = await findDocument(db, id, user.teamId);
 	if (!existing || existing.deletedAt) return restError('Document not found', 404);
 
+	// Not readable for the caller: indistinguishable from "not found", and
+	// before anything below inspects the document (the Markdown guard reports
+	// which node types it holds).
+	if (!(await canReadDocument(db, ownerAccess(user), existing))) {
+		return restError('Document not found', 404);
+	}
 	if (apiKey) {
 		const accessMap = await loadAccessMap(db, apiKey);
 		if (!canWrite(resolveDocumentAccess(accessMap, id, existing.collectionId))) {

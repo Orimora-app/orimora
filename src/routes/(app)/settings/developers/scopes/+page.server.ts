@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { listApiKeys } from '#lib/server/services/api-keys.ts';
-import { listCollections } from '#lib/server/services/collections.ts';
+import { listCollectionsVisibleTo } from '#lib/server/services/collections.ts';
 import { apiKeys } from '#lib/server/db/schema/index.ts';
 import { eq, and, isNull } from 'drizzle-orm';
 import { getCollectionScopes, getDocumentOverrides } from '#lib/server/services/api-key-access.ts';
@@ -13,7 +13,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const rawKeyId = url.searchParams.get('keyId');
 	const keyId = rawKeyId && UUID_RE.test(rawKeyId) ? rawKeyId : null;
 	const keys = await listApiKeys(locals.db, locals.user.id, locals.user.teamId);
-	const collections = await listCollections(locals.db, locals.user.teamId);
+	// Only what the user may see: a key cannot be given more (api-key-grants.ts).
+	const collections = await listCollectionsVisibleTo(locals.db, {
+		userId: locals.user.id,
+		teamId: locals.user.teamId,
+		isSystemAdmin: locals.user.isSystemAdmin ?? false,
+	});
 
 	let selectedKey: {
 		id: string;

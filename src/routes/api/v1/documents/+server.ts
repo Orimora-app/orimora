@@ -116,12 +116,15 @@ export const GET: RequestHandler = async (event) => {
 		return restError('API key cannot access this collection', 403);
 	}
 
-	// H-2: cookie-session callers are filtered by the restricted-collection read
-	// model. API-key callers are bounded by their access-map (`filterDocuments`)
-	// instead, so the read filter is applied only when there is no key.
-	const access = apiKey
-		? undefined
-		: { userId: user.id, teamId: user.teamId, isSystemAdmin: user.isSystemAdmin ?? false };
+	// H-2, A3-H-14: every caller is filtered by the restricted-collection read
+	// model of the user it acts as. A key acts as its owner; its access map
+	// (`filterDocuments`) only narrows that further. Applying the map alone let a
+	// member read restricted collections through a key they minted themselves.
+	const access = {
+		userId: user.id,
+		teamId: user.teamId,
+		isSystemAdmin: user.isSystemAdmin ?? false,
+	};
 
 	if (hasValidSince) {
 		const includeMarkdown = parsed.data.format === 'markdown';
@@ -245,13 +248,21 @@ export const POST: RequestHandler = async (event) => {
 		recordText = text;
 	}
 
-	const doc = await createDocument(event.locals.db, {
-		...rest,
-		content: recordContent ?? undefined,
-		text: recordText ?? undefined,
-		teamId: user.teamId,
-		createdById: user.id,
-	});
+	let doc;
+	try {
+		doc = await createDocument(event.locals.db, {
+			...rest,
+			content: recordContent ?? undefined,
+			text: recordText ?? undefined,
+			teamId: user.teamId,
+			createdById: user.id,
+		});
+	} catch (err) {
+		// The target collection is not writable for the caller (OC-6): 403/404, not 500.
+		const denied = mapAppError(err, event);
+		if (denied) return restError(denied.message, denied.status);
+		throw err;
+	}
 
 	if (publish === true) {
 		try {

@@ -105,6 +105,16 @@ API-Key-Caller dürfen nie mehr können als der ausstellende User. Collection-Sc
 Keys **schränken ein**, erweitern nie (L-4) — der Scope wird _zusätzlich_ zur User-Permission
 geprüft, nicht statt ihr.
 
+- **Jeder per Key erreichbare Pfad prüft beides**, auch reine Lesepfade: die Zugriffsliste des
+  Keys (`loadAccessMap`) **und** das Lesemodell des Besitzers (`canReadDocument`, `access` in der
+  Query, `listCollectionsVisibleTo`). Ein Key ohne eingeschränkten Modus hat eine leere Liste und
+  gilt dort als „alles im Team“; wer nur die Liste prüft, öffnet eingeschränkte Sammlungen
+  (AK-H-1, `audit/2026-12-11-api-key-owner-acl-audit.md`).
+- Was ein Aussteller einem Key geben darf, entscheidet allein `services/api-key-grants.ts`
+  (Anlegen und Ändern).
+- Pflicht-Test für neue Key-Pfade: der Fall „ausgeschlossenes Mitglied, Key mit allen Scopes
+  ohne Einschränkung“ (`v1/documents/owner-access.test.ts`, `mcp/mcp-owner-access.test.ts`).
+
 ## Tests
 
 ACL-Pfade sind **Pflicht-Tests** (Audit M-6). Für jeden geschützten Endpunkt mindestens:
