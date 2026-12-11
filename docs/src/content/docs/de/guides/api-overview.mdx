@@ -39,6 +39,24 @@ Der Server ordnet den Schlüssel einem Nutzer und einem Team zu. Routen, die `re
 	eingeloggte Browser-Session erfordern.
 </Aside>
 
+### Was ein Schlüssel erreicht
+
+Ein Schlüssel handelt als das Mitglied, das ihn erstellt hat. Er erreicht bei jeder Anfrage, was dieses Mitglied in dem Moment erreicht, nie mehr. Verliert das Mitglied den Zugriff auf eine Sammlung, verliert ihn auch der Schlüssel, und er bekommt ihn zurück, sobald das Mitglied ihn zurückbekommt.
+
+Beim Erstellen wählst du den **Sammlungszugriff** des Schlüssels:
+
+- **Alles, worauf ich Zugriff habe** — der Schlüssel folgt deinem eigenen Zugriff, jetzt und später.
+- **Nur ausgewählte Sammlungen** — der Schlüssel sieht nur die Sammlungen, die du auswählst, jeweils als **Nur Lesen** oder **Lesen & Schreiben**. Auswählen kannst du nur Sammlungen, auf die du selbst Zugriff hast.
+
+Ändern lässt sich das später unter **Einstellungen → Entwickler → Zugriff konfigurieren**; dort lassen sich auch einzelne Dokumente abweichend einstellen. Ein auf ausgewählte Sammlungen beschränkter Schlüssel verhält sich so:
+
+- Dokumente und Sammlungen außerhalb seiner Reichweite antworten mit **404**, als gäbe es sie nicht. Listen lassen sie aus.
+- Ein Schreibzugriff auf etwas, das der Schlüssel lesen, aber nicht ändern darf, antwortet mit **403**.
+- Er kann keine Sammlungen anlegen (`POST /api/v1/collections` antwortet mit **403**) und legt Dokumente nur in Sammlungen an, in die er schreiben darf.
+- Die Scopes `read` / `write` des Schlüssels gelten zusätzlich.
+
+Einen Schlüssel zu erstellen und seinen Zugriff zu ändern, erfordert das Recht **API Keys**. Hast du einen zweiten Faktor, fragt Orimora ihn vorher erneut ab; beim Widerrufen eines Schlüssels nicht.
+
 ### Scopes
 
 Jeder Schlüssel hat einen oder mehrere Scopes:

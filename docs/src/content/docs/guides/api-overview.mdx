@@ -39,6 +39,24 @@ The server resolves the key to a user and team. Routes that use `requireUser()` 
 	logged-in browser session.
 </Aside>
 
+### What a key can reach
+
+A key acts as the member who created it. On every request it reaches what that member can reach at that moment, never more. If the member loses access to a collection, the key loses it too, and gets it back when the member does.
+
+When you create a key, you choose its **collection access**:
+
+- **Everything I can access** — the key follows your own access, now and later.
+- **Only selected collections** — the key sees only the collections you pick, each as **Read only** or **Read & Write**. You can pick only collections you can access yourself.
+
+You can change this later under **Settings → Developers → Configure access**, where single documents can be overridden as well. A key limited to selected collections behaves like this:
+
+- Documents and collections outside its reach answer **404**, as if they did not exist. Lists leave them out.
+- A write to something the key can read but not change answers **403**.
+- It cannot create collections (`POST /api/v1/collections` answers **403**), and it creates documents only in collections it may write to.
+- The key's `read` / `write` scopes apply on top of this.
+
+Creating a key and changing its access need the **API Keys** permission. If you have a second factor, Orimora asks you to re-verify it first; revoking a key does not ask.
+
 ### Scopes
 
 Each key has one or more scopes:
@@ -163,8 +181,8 @@ Errors use JSON with an **`error`** string (and HTTP **4xx/5xx**):
 | HTTP    | Typical cause                                              |
 | ------- | ---------------------------------------------------------- |
 | **401** | Missing or invalid API key / session                       |
-| **403** | Authenticated but not allowed (e.g. onboarding incomplete) |
-| **404** | Resource not found or wrong team                           |
+| **403** | Authenticated but not allowed (e.g. missing scope)         |
+| **404** | Resource not found, wrong team, or outside the key's reach |
 | **429** | Rate limited                                               |
 | **400** | Validation / bad JSON                                      |
 
