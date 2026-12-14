@@ -1976,7 +1976,7 @@
 	"folder_share_menu_item": "Mit Dienst verbinden…",
 	"folder_share_modal_title": "Freigaben für '{name}'",
 	"folder_share_intro": "Verbinde diesen Ordner mit einer statischen Website oder einem CMS. Jede Freigabe ist ein Lese-Token, das ausschließlich auf diese Collection beschränkt ist.",
-	"folder_share_published_only_note": "Über eine Freigabe sind nur veröffentlichte Dokumente sichtbar — Entwürfe bleiben privat.",
+	"folder_share_published_only_note": "Über eine Freigabe sind nur veröffentlichte Dokumente sichtbar — Entwürfe bleiben privat. Eine Freigabe gilt nur, solange die Person, die sie erstellt hat, selbst Zugriff auf diesen Ordner hat.",
 	"folder_share_error": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
 	"folder_share_loading": "Freigaben werden geladen…",
 	"folder_share_empty": "Noch keine Freigaben.",

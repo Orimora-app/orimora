@@ -1976,7 +1976,7 @@
 	"folder_share_menu_item": "Connect to a service…",
 	"folder_share_modal_title": "Shares for '{name}'",
 	"folder_share_intro": "Connect this folder to a static site or CMS. Each share is a read-only access token scoped to exactly this collection.",
-	"folder_share_published_only_note": "Only published documents are visible through a share — drafts stay private.",
+	"folder_share_published_only_note": "Only published documents are visible through a share — drafts stay private. A share works only while the person who created it still has access to this folder.",
 	"folder_share_error": "Something went wrong. Please try again.",
 	"folder_share_loading": "Loading shares…",
 	"folder_share_empty": "No shares yet.",
