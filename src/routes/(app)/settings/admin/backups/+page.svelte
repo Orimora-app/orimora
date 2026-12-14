@@ -3,6 +3,8 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { toast } from '#lib/stores/toast.svelte.ts';
 	import { refreshAll } from '$app/navigation';
+	import { requestBackupKey } from '#lib/client/backup-encryption.ts';
+	import RecoveryCodeCheck from '#lib/components/settings/RecoveryCodeCheck.svelte';
 
 	interface Props {
 		data: PageData;
@@ -14,7 +16,6 @@
 
 	// DR-8: the private key is shown exactly once after setup.
 	let recoveryCode = $state<string | null>(null);
-	let recoveryFingerprint = $state<string | null>(null);
 	let settingUp = $state(false);
 	let ackStored = $state(false);
 	let downloading = $state<string | null>(null);
@@ -62,24 +63,10 @@
 	async function setupEncryption(rotate = false) {
 		if (rotate && !confirm(m.backup_enc_rotate_confirm())) return;
 		settingUp = true;
-		try {
-			const res = await fetch('/api/admin/backup.setupEncryption', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ rotate }),
-			});
-			const json = await res.json();
-			if (res.ok && json.ok) {
-				recoveryCode = json.data.privateKey;
-				recoveryFingerprint = json.data.fingerprint;
-			} else {
-				toast.error(json.error ?? m.backup_enc_setup_error());
-			}
-		} catch {
-			toast.error(m.backup_enc_setup_error());
-		} finally {
-			settingUp = false;
-		}
+		const result = await requestBackupKey(rotate);
+		settingUp = false;
+		if (result.ok) recoveryCode = result.privateKey;
+		else toast.error(result.message);
 	}
 
 	async function copyRecovery() {
@@ -91,7 +78,6 @@
 
 	function dismissRecovery() {
 		recoveryCode = null;
-		recoveryFingerprint = null;
 		ackStored = false;
 		refreshAll();
 	}
@@ -518,6 +504,9 @@
 					<p class="text-muted">{m.backup_dl_needs_encryption()}</p>
 				{/if}
 			</div>
+			{#if encryption.fingerprint}<RecoveryCodeCheck
+					fingerprint={encryption.fingerprint}
+				/>{/if}
 
 			<!-- Off-site destination config (DR-15) -->
 			<div class="offsite-config">

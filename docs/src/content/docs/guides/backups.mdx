@@ -82,6 +82,10 @@ Off-site copies and the in-app download button are **encrypted** with [`age`](ht
 	under `BACKUP_PATH` stay plaintext (the host already holds the live DB).
 </Aside>
 
+**Check your code.** Under **Settings → Admin → Backups → Check your recovery code** you can paste the stored code to see whether it belongs to the key the instance encrypts to. The check runs in your browser; the code is not sent to the server. Do this after setup and after every change to your password manager entry.
+
+**Creating a new key** replaces the public key and shows a new recovery code. It asks you to confirm with a passkey or an authenticator code first. Backups made before stay readable with the old code only, so keep it until those backups have expired.
+
 ### Off-site target (`rclone`, S3-free)
 
 Set `BACKUP_RCLONE_REMOTE` to an [rclone](https://rclone.org/) remote and Orimora replicates each encrypted artifact off-host. rclone supports SFTP, Backblaze B2, WebDAV/Nextcloud and dozens of S3-free backends — configure it in-app under **Settings → Admin → Backups**, or via `rclone config`. Recipes and the **safest "pull from a hardened backup host"** pattern are in the [Disaster Recovery runbook](/guides/disaster-recovery/).

@@ -77,6 +77,10 @@ Off-Site-Kopien und der In-App-Download-Button sind mit [`age`](https://github.c
 	ohnehin die Live-DB).
 </Aside>
 
+**Prüfe deinen Code.** Unter **Einstellungen → Admin → Backups → Recovery-Code prüfen** kannst du den gespeicherten Code einfügen und sehen, ob er zu dem Schlüssel gehört, mit dem die Instanz verschlüsselt. Die Prüfung läuft in deinem Browser; der Code wird nicht an den Server gesendet. Mach das nach der Einrichtung und nach jeder Änderung am Eintrag in deinem Passwortmanager.
+
+**Einen neuen Schlüssel zu erzeugen** ersetzt den öffentlichen Schlüssel und zeigt einen neuen Recovery-Code. Vorher musst du mit einem Passkey oder einem Authenticator-Code bestätigen. Ältere Backups bleiben nur mit dem alten Code lesbar, bewahre ihn also auf, bis diese Backups abgelaufen sind.
+
 ### Off-Site-Ziel (`rclone`, S3-frei)
 
 Setze `BACKUP_RCLONE_REMOTE` auf ein [rclone](https://rclone.org/)-Remote, dann repliziert Orimora jedes verschlüsselte Artefakt off-host. rclone unterstützt SFTP, Backblaze B2, WebDAV/Nextcloud und Dutzende S3-freie Backends — konfigurierbar in der App unter **Einstellungen → Admin → Backups** oder per `rclone config`. Rezepte und das **sicherste „vom gehärteten Backup-Host ziehen"-Muster** stehen im [Notfallwiederherstellungs-Runbook](/de/guides/disaster-recovery/).
