@@ -131,6 +131,10 @@ services:
         restart: unless-stopped
         volumes:
             - orimora-uploads:/app/uploads
+            # Local backups and their status file. Without a volume they are gone
+            # after every redeploy. Keep BACKUP_PATH at its default, or mount your
+            # own volume at the path you set.
+            - orimora-backups:/backups/orimora
         networks:
             - coolify
 
@@ -140,3 +144,4 @@ networks:
 
 volumes:
     orimora-uploads:
+    orimora-backups:

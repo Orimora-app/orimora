@@ -96,13 +96,13 @@ Use the built-in **document revision history** (Settings → Document → Histor
 
 If running on Coolify:
 
-1. **Mount a persistent volume at `BACKUP_PATH`** — setting the env var alone is
-   not enough; without a mount, backups vanish on redeploy (and don't survive host
-   loss). It must be **writable by UID 1000** (the container runs non-root as
-   `node`):
-    - A **named volume** at the default `/backups/orimora` works out of the box —
-      the image pre-creates that dir owned by `node`, and a fresh named volume
-      inherits that ownership.
+1. **`BACKUP_PATH` must be a persistent volume** — without a mount, backups and
+   the backup status vanish on redeploy (and don't survive host loss). It must be
+   **writable by UID 1000** (the container runs non-root as `node`):
+    - The shipped `docker-compose.yaml` and `docker-compose.prod.yml` mount a
+      **named volume** at the default `/backups/orimora`. The image pre-creates
+      that dir owned by `node`, and a fresh named volume inherits that ownership.
+      Instances deployed before 0.1.0-beta.33 get the volume on their next deploy.
     - A **bind mount** (host path) ignores image ownership → `chown -R 1000:1000`
       the host directory once, or you'll get `EACCES` and failed backups.
     - A **custom `BACKUP_PATH`** must likewise be a mount writable by UID 1000.
