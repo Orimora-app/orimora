@@ -82,6 +82,9 @@ COPY --chown=node:node scripts/login-link.mjs ./scripts/
 # Operator reset of a lost second factor (TOTP and backup codes):
 #   docker exec -it <container> node scripts/reset-mfa.mjs <email>
 COPY --chown=node:node scripts/reset-mfa.mjs ./scripts/
+# After a domain change: mark passkeys of the previous hostname as not usable here:
+#   docker exec -it <container> node scripts/passkeys-mark-foreign.mjs --rp-id <old-host>
+COPY --chown=node:node scripts/passkeys-mark-foreign.mjs ./scripts/
 COPY --chown=node:node scripts/drizzle-stamp-up-to-date.mjs ./scripts/
 # Read-only report of documents whose Yjs state and `documents.content` disagree:
 #   docker exec -i <container> node scripts/collab-divergence-report.mjs

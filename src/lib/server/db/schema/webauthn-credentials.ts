@@ -32,6 +32,13 @@ export const webauthnCredentials = pgTable(
 		discoverable: boolean('discoverable').notNull().default(false),
 		/** User-given name for this passkey, e.g. "MacBook Pro", "iPhone" */
 		name: text('name').notNull().default('Passkey'),
+		/**
+		 * Relying-party ID (the `APP_URL` hostname) this passkey was registered for.
+		 * A passkey only works on that hostname, so after a domain change the rows
+		 * of the old host stay but no longer count as a factor (PK-H-1). `null` =
+		 * registered before this column existed; stamped on the next successful use.
+		 */
+		rpId: text('rp_id'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
 	},

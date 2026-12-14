@@ -1,8 +1,9 @@
 import { createHmac, timingSafeEqual } from 'crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { config, isProd } from '#lib/server/config.ts';
 import { isMfaEnabled } from '#lib/server/services/mfa.ts';
+import { usablePasskeyPredicate } from '#lib/server/services/webauthn.ts';
 import { webauthnCredentials, teams } from '#lib/server/db/schema/index.ts';
 import type { DbOrTx as Db } from '#lib/server/db/index.ts';
 
@@ -76,7 +77,8 @@ export async function getStepUpFactors(db: Db, userId: string): Promise<StepUpFa
 		db
 			.select({ count: sql<number>`count(*)::int` })
 			.from(webauthnCredentials)
-			.where(eq(webauthnCredentials.userId, userId)),
+			// A passkey of another hostname cannot satisfy step-up here (PK-H-1).
+			.where(and(eq(webauthnCredentials.userId, userId), usablePasskeyPredicate())),
 	]);
 	return { totp, passkey: count > 0 };
 }

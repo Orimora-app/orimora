@@ -20,6 +20,7 @@ import {
 	users,
 	webauthnCredentials,
 } from '#lib/server/db/schema/index.ts';
+import { usablePasskeyPredicate } from '#lib/server/services/webauthn.ts';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 
 export const GETTING_STARTED_STEP_IDS = [
@@ -157,7 +158,7 @@ export async function getGettingStartedSteps(
 			db
 				.select({ one })
 				.from(webauthnCredentials)
-				.where(eq(webauthnCredentials.userId, userId))
+				.where(and(eq(webauthnCredentials.userId, userId), usablePasskeyPredicate()))
 				.limit(1)
 		),
 		permissions.canConnect

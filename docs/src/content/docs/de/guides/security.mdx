@@ -33,6 +33,23 @@ Jeder Passkey kann aus der Liste **umbenannt** oder **gelöscht** werden. Einen 
 	Magic-Link-/SSO-Login aus, den du ursprünglich genutzt hast.
 </Aside>
 
+### Nach einem Domainwechsel
+
+Ein Passkey funktioniert nur unter dem Hostnamen, für den er registriert wurde (dem Hostnamen aus `APP_URL`). Ziehst du die Instanz auf eine andere Domain um, sind die bestehenden Passkeys dort nicht nutzbar. Alle melden sich einmal mit ihrem Anmeldelink an und fügen einen neuen Passkey hinzu.
+
+Orimora speichert den Hostnamen zu jedem Passkey. Ein Passkey eines anderen Hostnamens bleibt in der Liste, markiert als **für `<alter Host>` registriert**, zählt nicht als zweiter Faktor und lässt sich entfernen.
+
+Passkeys, die vor Version 0.1.0-beta.33 registriert wurden, tragen noch keinen Hostnamen; sie bekommen ihn bei der nächsten Nutzung. Wechselst du die Domain, bevor das passiert ist, markiere sie einmal vom Server aus. Sonst können ihre Besitzer weder einen Passkey hinzufügen noch einen entfernen:
+
+```bash
+# Meldet, wie viele Passkeys markiert würden; ändert nichts.
+docker exec -it <container> node scripts/passkeys-mark-foreign.mjs --rp-id alt.example.com
+# Markiert sie.
+docker exec -it <container> node scripts/passkeys-mark-foreign.mjs --rp-id alt.example.com --apply
+```
+
+Das Kommando fasst nur Passkeys ohne Hostnamen an und lehnt den Hostnamen ab, unter dem die Instanz jetzt läuft.
+
 ## Sessions
 
 Sessions sind cookie-basiert und rotieren beim Login. Zwei Timeouts gelten:

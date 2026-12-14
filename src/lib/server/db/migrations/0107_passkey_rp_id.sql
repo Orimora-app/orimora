@@ -1,0 +1,11 @@
+-- The hostname a passkey was registered for (PK-H-1,
+-- audit/2026-12-14-passkey-domainwechsel-design.md).
+--
+-- A passkey is bound to the relying-party ID, the `APP_URL` hostname. After a
+-- domain change the old rows cannot be used any more, but they still counted
+-- as a step-up factor, which locked passkey-only users out of adding or
+-- removing a passkey. The column lets the app tell usable from foreign rows.
+--
+-- Additive, no data change: existing rows stay NULL ("unknown") and are
+-- stamped on their next successful use. A code rollback leaves the column unused.
+ALTER TABLE "webauthn_credentials" ADD COLUMN IF NOT EXISTS "rp_id" text;

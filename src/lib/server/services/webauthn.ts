@@ -6,7 +6,7 @@ import {
 	type VerifiedRegistrationResponse,
 	type VerifiedAuthenticationResponse,
 } from '@simplewebauthn/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, or, type SQL } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
 import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
 
@@ -22,6 +22,24 @@ function getRpId(): string {
 	} catch {
 		return 'localhost';
 	}
+}
+
+/** The relying-party ID passkeys are registered for and verified against. */
+export function currentRpId(): string {
+	return getRpId();
+}
+
+/**
+ * Rows that can be used on this instance: registered for the current hostname,
+ * or registered before `rp_id` existed (unknown, stamped on the next successful
+ * use). A passkey of another hostname is kept but is not a factor here — it can
+ * never produce a valid assertion for this relying party (PK-H-1).
+ *
+ * Every reader that asks "does this user have a passkey?" goes through this.
+ */
+export function usablePasskeyPredicate(): SQL {
+	// `or()` only returns undefined when called without conditions.
+	return or(isNull(webauthnCredentials.rpId), eq(webauthnCredentials.rpId, getRpId())) as SQL;
 }
 
 function getRpName(): string {
@@ -43,7 +61,7 @@ export async function generatePasskeyRegistrationOptions(
 			transports: webauthnCredentials.transports,
 		})
 		.from(webauthnCredentials)
-		.where(eq(webauthnCredentials.userId, userId));
+		.where(and(eq(webauthnCredentials.userId, userId), usablePasskeyPredicate()));
 
 	const excludeCredentials = existing.map((c) => ({
 		id: c.credentialId,
@@ -94,6 +112,7 @@ export async function verifyAndSavePasskey(
 		transports: credential.transports ?? null,
 		discoverable: credentialDeviceType === 'multiDevice',
 		name: name ?? 'Passkey',
+		rpId: getRpId(),
 	});
 
 	return { credentialId };
@@ -129,7 +148,7 @@ export async function generatePasskeyAuthenticationOptions(db: DbOrTx, email?: s
 					transports: webauthnCredentials.transports,
 				})
 				.from(webauthnCredentials)
-				.where(eq(webauthnCredentials.userId, user.id));
+				.where(and(eq(webauthnCredentials.userId, user.id), usablePasskeyPredicate()));
 
 			allowCredentials = creds.map((c) => ({
 				id: c.credentialId,
@@ -191,22 +210,42 @@ export async function verifyPasskeyAuthentication(
 		.set({
 			counter: verification.authenticationInfo.newCounter,
 			lastUsedAt: new Date(),
+			// The verified assertion proves the binding to this relying party;
+			// stamps rows registered before `rp_id` existed.
+			rpId: getRpId(),
 		})
 		.where(eq(webauthnCredentials.id, credential.id));
 
 	return { userId: credential.userId };
 }
 
-export async function listUserPasskeys(db: DbOrTx, userId: string) {
-	return db
+export interface PasskeySummary {
+	id: string;
+	name: string;
+	createdAt: Date;
+	lastUsedAt: Date | null;
+	/** Set when the passkey belongs to another hostname and cannot be used here. */
+	foreignRpId: string | null;
+}
+
+/** All passkeys of the user, including those of another hostname (marked). */
+export async function listUserPasskeys(db: DbOrTx, userId: string): Promise<PasskeySummary[]> {
+	const rows = await db
 		.select({
 			id: webauthnCredentials.id,
 			name: webauthnCredentials.name,
 			createdAt: webauthnCredentials.createdAt,
 			lastUsedAt: webauthnCredentials.lastUsedAt,
+			rpId: webauthnCredentials.rpId,
 		})
 		.from(webauthnCredentials)
 		.where(eq(webauthnCredentials.userId, userId));
+
+	const current = getRpId();
+	return rows.map(({ rpId, ...row }) => ({
+		...row,
+		foreignRpId: rpId !== null && rpId !== current ? rpId : null,
+	}));
 }
 
 /**
