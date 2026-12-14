@@ -131,7 +131,7 @@
     unified "^11.0.5"
     yaml "^2.9.1"
 
-"@astrojs/markdown-satteri@^0.4.10", "@astrojs/markdown-satteri@^0.4.3":
+"@astrojs/markdown-satteri@^0.4.3":
   version "0.4.10"
   resolved "https://registry.yarnpkg.com/@astrojs/markdown-satteri/-/markdown-satteri-0.4.10.tgz#f51ca5822b2c42c880dd99963c2743c41633e315"
   integrity sha512-3h/wheVjZIcP/m295nkiUjOvCsCs6QpvZ3l4BfDU4ghNQcrcFrNVu1+K+I+YT61hH9tuCDQiGdF8QDzfDoG42w==

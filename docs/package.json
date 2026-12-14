@@ -13,7 +13,7 @@
 		"astro": "astro"
 	},
 	"dependencies": {
-		"@astrojs/markdown-satteri": "^0.4.10",
+		"@astrojs/markdown-satteri": "^0.5.0",
 		"@astrojs/starlight": "^0.43.2",
 		"@mermaid-js/layout-elk": "^1.0.2",
 		"astro": "^7.4.14",
