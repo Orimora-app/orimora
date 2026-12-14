@@ -141,7 +141,7 @@
 		"drizzle-orm": "^0.45.2",
 		"file-type": "^22.0.1",
 		"ioredis": "^6.1.0",
-		"isomorphic-dompurify": "^4.9.0",
+		"isomorphic-dompurify": "^4.10.0",
 		"jsdom": "^31.0.1",
 		"jszip": "^3.10.1",
 		"katex": "^0.19.1",
