@@ -103,7 +103,7 @@ jobs:
         runs-on: ubuntu-24.04
         services:
             postgres:
-                image: postgres:16-alpine
+                image: postgres:18-alpine
                 env:
                     POSTGRES_USER: kb
                     POSTGRES_PASSWORD: kb_test
@@ -142,11 +142,17 @@ jobs:
             - run: yarn paraglide:compile
             - run: yarn svelte-kit sync
             # Backup DR tests shell out to real tooling:
-            #   - pg_dump/pg_restore (DR-1/DR-2), pinned to 16 to match the
-            #     postgres:16-alpine service above
+            #   - pg_dump/pg_restore (DR-1/DR-2), pinned to 18 to match the
+            #     postgres:18-alpine service above
             #   - age (DR-8 encryption), rclone (DR-4 off-site)
-            - name: Install backup tooling (pg16 client, age, rclone)
-              run: sudo apt-get update && sudo apt-get install -y postgresql-client-16 age rclone
+            # Ubuntu ships an older client; the PostgreSQL project's own apt repository has 18.
+            - name: Install backup tooling (pg18 client, age, rclone)
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y postgresql-common age rclone
+                  sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+                  sudo apt-get install -y postgresql-client-18
+                  echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
             - run: yarn db:migrate
             - run: yarn test:coverage --reporter=verbose
               env:
@@ -185,7 +191,7 @@ jobs:
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         services:
             postgres:
-                image: postgres:16-alpine
+                image: postgres:18-alpine
                 env:
                     POSTGRES_USER: kb
                     POSTGRES_PASSWORD: kb_test

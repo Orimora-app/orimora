@@ -27,8 +27,8 @@ have the host volume, skip the decrypt step.
 
 ## Recovery procedure (DB + uploads)
 
-PostgreSQL client must match the server **major version (16)** — the image ships
-`postgresql16-client`. `age` and `rclone` are bundled in the image too.
+PostgreSQL client must match the server **major version (18)** — the image ships
+`postgresql18-client`. `age` and `rclone` are bundled in the image too.
 
 ```bash
 # 0. Stop the app so nothing writes during the restore.

@@ -106,7 +106,7 @@ If running on Coolify:
     - A **bind mount** (host path) ignores image ownership → `chown -R 1000:1000`
       the host directory once, or you'll get `EACCES` and failed backups.
     - A **custom `BACKUP_PATH`** must likewise be a mount writable by UID 1000.
-2. `pg_dump`/`pg_restore` (pg16), `age`, and `rclone` are bundled in the image
+2. `pg_dump`/`pg_restore` (pg18), `age`, and `rclone` are bundled in the image
 3. The backup schedule runs inside the application process via BullMQ — no external cron needed
 4. For off-site backups, set `BACKUP_RCLONE_REMOTE` (S3-free: SFTP/B2/WebDAV/…) and
    set up the encryption key under Settings → Admin → Backups — see `DISASTER-RECOVERY.md`

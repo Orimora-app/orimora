@@ -31,7 +31,7 @@
 - **Framework:** SvelteKit + Svelte 5 (Runes) + adapter-node
 - **Runtime:** Node.js LTS (22/24), **kein Bun**
 - **Paketmanager:** yarn (nie npm)
-- **DB:** PostgreSQL 16+ via Drizzle ORM (postgres.js driver)
+- **DB:** PostgreSQL 18 via Drizzle ORM (postgres.js driver)
 - **Cache/Sessions:** Redis (ioredis)
 - **Editor:** TipTap (ProseMirror-Wrapper) mit Svelte-Integration
 - **Collaboration:** Yjs + Hocuspocus

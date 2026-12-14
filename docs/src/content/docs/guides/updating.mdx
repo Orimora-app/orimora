@@ -121,3 +121,55 @@ See [Coolify Setup](/guides/coolify/) for the full deployment model.
 	Test upgrades against a staging copy of production data before applying them to your live
 	instance, especially across several versions at once.
 </Aside>
+
+## 8. Upgrading PostgreSQL (16 → 18)
+
+From this release on, the image ships the PostgreSQL **18** client and the compose files start a PostgreSQL **18** server. A PostgreSQL data directory does not start under a newer major version, so an existing instance moves its data once, by dump and restore. Plan a short maintenance window.
+
+<Steps>
+
+1. **Dump the database while the old server (16) is still running:**
+
+    ```sh
+    docker compose -f docker-compose.prod.yml exec postgres \
+      pg_dump -U orimora --format=custom --file=/tmp/before-18.dump orimora
+    docker compose -f docker-compose.prod.yml cp postgres:/tmp/before-18.dump ./before-18.dump
+    ```
+
+2. **Stop the app** so nothing writes during the move:
+
+    ```sh
+    docker compose -f docker-compose.prod.yml stop orimora
+    ```
+
+3. **Switch to the new compose file and start the new server.** It uses a new volume (`pgdata18`); the old volume `pgdata` stays untouched and is your way back.
+
+    ```sh
+    docker compose -f docker-compose.prod.yml up -d postgres
+    ```
+
+4. **Restore the dump into the new server:**
+
+    ```sh
+    docker compose -f docker-compose.prod.yml cp ./before-18.dump postgres:/tmp/before-18.dump
+    docker compose -f docker-compose.prod.yml exec postgres \
+      pg_restore --clean --if-exists --no-owner --no-privileges \
+      -U orimora -d orimora /tmp/before-18.dump
+    ```
+
+5. **Start the app** and verify as in step 6 above:
+
+    ```sh
+    docker compose -f docker-compose.prod.yml up -d orimora
+    ```
+
+</Steps>
+
+**Coolify:** create a new **PostgreSQL 18** database next to the old one, restore the dump into it, point `DATABASE_URL` at the new database and **force rebuild** the app. Keep the old database until you have verified the new one.
+
+**Going back:** stop the app, return to the previous compose file and image tag, and start again; the PostgreSQL 16 volume still holds the state from before the move. Changes made after the move are only in the new database: a dump taken there with the 18 client restores into a 16 server, and `pg_restore` then reports one error for the setting `transaction_timeout`, which 16 does not know. That error can be ignored.
+
+<Aside type="caution">
+	Dumps written by the 18 client cannot be read by a 16 client. Use the client that ships with the
+	image you are running.
+</Aside>
