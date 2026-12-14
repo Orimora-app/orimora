@@ -916,6 +916,7 @@
 	"settings_security_passkey_delete_confirm": "Remove passkey \"{name}\"? You won't be able to sign in with it anymore.",
 	"settings_security_passkey_created": "Added {date}",
 	"settings_security_passkey_last_used": "Last used {date}",
+	"settings_security_passkey_foreign": "Registered for {host}. It cannot be used on this address; remove it and add a new one.",
 	"settings_security_passkey_reverify_failed": "This change has to be confirmed with one of your existing passkeys or a code from your authenticator app. The confirmation did not go through.",
 	"settings_security_passkey_register_failed": "The passkey could not be added. Try again.",
 	"settings_security_passkey_delete_failed": "The passkey could not be removed. Try again.",

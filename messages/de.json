@@ -916,6 +916,7 @@
 	"settings_security_passkey_delete_confirm": "Passkey \"{name}\" entfernen? Du kannst dich damit nicht mehr anmelden.",
 	"settings_security_passkey_created": "Hinzugefügt {date}",
 	"settings_security_passkey_last_used": "Zuletzt benutzt {date}",
+	"settings_security_passkey_foreign": "Für {host} registriert. Unter dieser Adresse ist er nicht nutzbar; entferne ihn und füge einen neuen hinzu.",
 	"settings_security_passkey_reverify_failed": "Diese Änderung musst du mit einem deiner bestehenden Passkeys oder einem Code aus deiner Authenticator-App bestätigen. Die Bestätigung hat nicht geklappt.",
 	"settings_security_passkey_register_failed": "Der Passkey konnte nicht hinzugefügt werden. Versuch es noch einmal.",
 	"settings_security_passkey_delete_failed": "Der Passkey konnte nicht entfernt werden. Versuch es noch einmal.",

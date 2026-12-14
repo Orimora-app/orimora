@@ -33,6 +33,23 @@ Each passkey can be **renamed** or **deleted** from the list. Removing a passkey
 	used.
 </Aside>
 
+### After a domain change
+
+A passkey works only on the hostname it was registered for (the hostname of `APP_URL`). If you move the instance to another domain, existing passkeys cannot be used there. Everyone signs in with their sign-in link once and adds a new passkey.
+
+Orimora stores the hostname with each passkey. A passkey of another hostname stays in the list, marked as **registered for `<old host>`**, does not count as a second factor, and can be removed.
+
+Passkeys registered before version 0.1.0-beta.33 carry no hostname yet; they get it the next time they are used. If you change the domain before that happened, mark them once from the server, otherwise their owners can neither add nor remove a passkey:
+
+```bash
+# Reports how many passkeys would be marked; changes nothing.
+docker exec -it <container> node scripts/passkeys-mark-foreign.mjs --rp-id old.example.com
+# Marks them.
+docker exec -it <container> node scripts/passkeys-mark-foreign.mjs --rp-id old.example.com --apply
+```
+
+The command only touches passkeys without a hostname and refuses the hostname the instance runs on now.
+
 ## Sessions
 
 Sessions are cookie-based and rotate on login. Two timeouts apply:

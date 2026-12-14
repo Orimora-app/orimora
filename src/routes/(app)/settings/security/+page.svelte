@@ -178,6 +178,13 @@
 										})}
 									{/if}
 								</span>
+								{#if pk.foreignRpId}
+									<span class="passkey-foreign">
+										{m.settings_security_passkey_foreign({
+											host: pk.foreignRpId,
+										})}
+									</span>
+								{/if}
 							</div>
 						</div>
 						<button
@@ -301,7 +308,7 @@
 				{mfaBusy ? 'Starting…' : 'Set up authenticator app'}
 			</button>
 		{/if}
-		{#if mfaEnabled && passkeys.length === 0}<PasskeyBackupHint />{/if}
+		{#if mfaEnabled && !passkeys.some((pk) => !pk.foreignRpId)}<PasskeyBackupHint />{/if}
 	</div>
 </div>
 
@@ -386,6 +393,12 @@
 	.passkey-meta {
 		font-size: var(--text-xs);
 		color: var(--color-text-tertiary);
+	}
+
+	.passkey-foreign {
+		font-size: var(--text-xs);
+		color: var(--color-text-secondary);
+		overflow-wrap: anywhere;
 	}
 
 	.btn-danger-sm {

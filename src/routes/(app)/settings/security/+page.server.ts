@@ -16,6 +16,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			name: p.name,
 			createdAt: p.createdAt.toISOString(),
 			lastUsedAt: p.lastUsedAt?.toISOString() ?? null,
+			foreignRpId: p.foreignRpId,
 		})),
 		mfa: {
 			enabled: mfaEnabled,

@@ -180,6 +180,7 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 			.select({
 				name: webauthnCredentials.name,
 				transports: webauthnCredentials.transports,
+				rpId: webauthnCredentials.rpId,
 				createdAt: webauthnCredentials.createdAt,
 				lastUsedAt: webauthnCredentials.lastUsedAt,
 			})

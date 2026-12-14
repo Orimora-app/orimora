@@ -6,6 +6,7 @@ import {
 	signStepUp,
 	verifyStepUp,
 	hasStepUpFactor,
+	getStepUpFactors,
 	stepUpSatisfied,
 	stepUpChallenge,
 	requireStepUp,
@@ -75,6 +76,23 @@ describe('step-up factor detection + soft gate (E2.6)', () => {
 			name: 'Test key',
 		});
 		expect(await hasStepUpFactor(db, user.id)).toBe(true);
+	});
+
+	it('does not count a passkey of another hostname as a factor (PK-H-1)', async () => {
+		const db = getDb();
+		const { user } = await seedTestTeam('su-foreign', db);
+		await db.insert(webauthnCredentials).values({
+			userId: user.id,
+			credentialId: 'cred-foreign',
+			publicKey: 'base64-public-key',
+			counter: 0,
+			name: 'Old domain key',
+			rpId: 'old.example.com',
+		});
+
+		expect(await getStepUpFactors(db, user.id)).toEqual({ totp: false, passkey: false });
+		// No usable factor → the soft gate applies, so the user can enrol a new passkey.
+		expect(await stepUpSatisfied(event({ db, userId: user.id, sessionId: 's1' }))).toBe(true);
 	});
 
 	it('soft gate: no-factor user is satisfied; factor user needs a valid cookie', async () => {
