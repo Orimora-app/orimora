@@ -19,6 +19,8 @@ BACKUP_RETENTION_WEEKLY=4
 BACKUP_SCHEDULE=0 3 * * *
 ```
 
+`BACKUP_PATH` muss ein persistentes Volume sein. Die mitgelieferten Compose-Dateien hängen eines unter dem Standardpfad `/backups/orimora` ein; änderst du den Pfad, hänge dort ein eigenes Volume ein. Ohne Volume sind die lokalen Backups und der Backup-Status weg, sobald der Container neu erstellt wird.
+
 | Variable                    | Beschreibung                                                                                                              | Standard           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `BACKUP_ENABLED`            | Automatische Backups aktivieren                                                                                           | **`true`** in Prod |

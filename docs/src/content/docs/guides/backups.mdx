@@ -19,6 +19,8 @@ BACKUP_RETENTION_WEEKLY=4
 BACKUP_SCHEDULE=0 3 * * *
 ```
 
+`BACKUP_PATH` must be a persistent volume. The shipped Compose files mount one at the default `/backups/orimora`; if you change the path, mount your own volume there. Without a volume, local backups and the backup status are gone whenever the container is recreated.
+
 | Variable                    | Description                                                                                                      | Default            |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `BACKUP_ENABLED`            | Enable automated backups                                                                                         | **`true`** in prod |

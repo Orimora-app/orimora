@@ -34,6 +34,9 @@ services:
             XFF_DEPTH: ${XFF_DEPTH:-1}
         volumes:
             - uploads:/app/uploads
+            # Local backups and their status file (default BACKUP_PATH). Without a
+            # volume they are gone whenever the container is recreated.
+            - backups:/backups/orimora
         depends_on:
             postgres:
                 condition: service_healthy
@@ -89,3 +92,4 @@ volumes:
     pgdata18:
     redisdata:
     uploads:
+    backups:
