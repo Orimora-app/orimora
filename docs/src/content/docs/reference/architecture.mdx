@@ -20,7 +20,7 @@ flowchart TD
     Browser -- "HTTP / SSR" --> SK
     Browser -- "WebSocket" --> HC
 
-    SK -- "Drizzle ORM" --> PG[("PostgreSQL 16\npg_trgm · full-text search")]
+    SK -- "Drizzle ORM" --> PG[("PostgreSQL 18\npg_trgm · full-text search")]
     HC -- "Yjs state" --> PG
     BQ -- "jobs" --> PG
 

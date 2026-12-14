@@ -31,7 +31,7 @@ Off-Site-Artefakte heißen `*.age` (verschlüsselt). Lokale Kopien auf dem Host 
 
 ## Wiederherstellungsablauf (DB + Uploads)
 
-Der PostgreSQL-Client muss zur **Major-Version (16)** des Servers passen — das Image bringt `postgresql16-client` mit. `age` und `rclone` sind ebenfalls im Image enthalten.
+Der PostgreSQL-Client muss zur **Major-Version (18)** des Servers passen — das Image bringt `postgresql18-client` mit. `age` und `rclone` sind ebenfalls im Image enthalten.
 
 ```bash
 # 0. App stoppen, damit während der Wiederherstellung nichts schreibt.

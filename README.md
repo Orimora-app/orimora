@@ -72,7 +72,7 @@ Full walkthrough (incl. native non-Docker setup): **[Installation](https://docs.
 
 ## 🧰 Tech stack
 
-SvelteKit + **Svelte 5 (runes)** · adapter-node · **PostgreSQL 16+** via Drizzle ORM · **Redis** (sessions, rate limits, BullMQ jobs) · **TipTap/ProseMirror** + **Yjs/Hocuspocus** for collaboration · Paraglide i18n (EN + DE) · Vitest + Playwright · oxlint + Prettier. Node.js LTS, **Yarn** (not npm), no Bun.
+SvelteKit + **Svelte 5 (runes)** · adapter-node · **PostgreSQL 18** via Drizzle ORM · **Redis** (sessions, rate limits, BullMQ jobs) · **TipTap/ProseMirror** + **Yjs/Hocuspocus** for collaboration · Paraglide i18n (EN + DE) · Vitest + Playwright · oxlint + Prettier. Node.js LTS, **Yarn** (not npm), no Bun.
 
 ## 📚 Documentation
 

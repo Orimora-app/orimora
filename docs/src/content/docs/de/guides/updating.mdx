@@ -127,3 +127,55 @@ Das vollständige Deployment-Modell steht unter [Coolify-Setup](/de/guides/cooli
 	Teste Upgrades gegen eine Staging-Kopie der Produktionsdaten, bevor du sie auf deine
 	Live-Instanz anwendest — besonders über mehrere Versionen auf einmal.
 </Aside>
+
+## 8. PostgreSQL aktualisieren (16 → 18)
+
+Ab diesem Release bringt das Image den PostgreSQL-Client **18** mit, und die Compose-Dateien starten einen PostgreSQL-Server **18**. Ein PostgreSQL-Datenverzeichnis startet nicht unter einer neueren Hauptversion. Eine bestehende Instanz zieht ihre Daten deshalb einmalig per Dump und Restore um. Plane dafür ein kurzes Wartungsfenster ein.
+
+<Steps>
+
+1. **Datenbank sichern, solange der alte Server (16) noch läuft:**
+
+    ```sh
+    docker compose -f docker-compose.prod.yml exec postgres \
+      pg_dump -U orimora --format=custom --file=/tmp/before-18.dump orimora
+    docker compose -f docker-compose.prod.yml cp postgres:/tmp/before-18.dump ./before-18.dump
+    ```
+
+2. **App stoppen**, damit während des Umzugs nichts schreibt:
+
+    ```sh
+    docker compose -f docker-compose.prod.yml stop orimora
+    ```
+
+3. **Auf die neue Compose-Datei wechseln und den neuen Server starten.** Er nutzt ein neues Volume (`pgdata18`); das alte Volume `pgdata` bleibt unberührt und ist dein Rückweg.
+
+    ```sh
+    docker compose -f docker-compose.prod.yml up -d postgres
+    ```
+
+4. **Dump in den neuen Server einspielen:**
+
+    ```sh
+    docker compose -f docker-compose.prod.yml cp ./before-18.dump postgres:/tmp/before-18.dump
+    docker compose -f docker-compose.prod.yml exec postgres \
+      pg_restore --clean --if-exists --no-owner --no-privileges \
+      -U orimora -d orimora /tmp/before-18.dump
+    ```
+
+5. **App starten** und wie in Schritt 6 oben prüfen:
+
+    ```sh
+    docker compose -f docker-compose.prod.yml up -d orimora
+    ```
+
+</Steps>
+
+**Coolify:** Lege neben der alten eine neue Datenbank **PostgreSQL 18** an, spiele den Dump dort ein, setze `DATABASE_URL` auf die neue Datenbank und führe für die App einen **Force Rebuild** aus. Behalte die alte Datenbank, bis du die neue geprüft hast.
+
+**Zurück:** App stoppen, zur vorherigen Compose-Datei und zum vorherigen Image-Tag zurückkehren und wieder starten; das PostgreSQL-16-Volume enthält den Stand von vor dem Umzug. Änderungen nach dem Umzug liegen nur in der neuen Datenbank: Ein dort mit dem 18er-Client gezogener Dump lässt sich in einen 16er-Server einspielen, `pg_restore` meldet dabei einen Fehler zur Einstellung `transaction_timeout`, die 16 nicht kennt. Dieser Fehler kann ignoriert werden.
+
+<Aside type="caution">
+	Dumps, die der 18er-Client schreibt, kann ein 16er-Client nicht lesen. Nutze den Client aus dem
+	Image, das du gerade betreibst.
+</Aside>

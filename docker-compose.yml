@@ -2,7 +2,7 @@
 # port already taken on the host doesn't abort `docker compose up`.
 services:
     postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         restart: unless-stopped
         ports:
             - '${POSTGRES_HOST_PORT:-5433}:5432'
@@ -11,7 +11,9 @@ services:
             POSTGRES_USER: kb
             POSTGRES_PASSWORD: kb_dev_password
         volumes:
-            - postgres_data:/var/lib/postgresql/data
+            # A new volume on purpose: a PostgreSQL 16 data directory does not start under 18.
+            # The 18 image keeps its data in /var/lib/postgresql/<major>/, so the mount is the parent.
+            - postgres18_data:/var/lib/postgresql
         healthcheck:
             test: ['CMD-SHELL', 'pg_isready -U kb -d knowledgebase']
             interval: 5s
@@ -60,5 +62,5 @@ services:
             - tools
 
 volumes:
-    postgres_data:
+    postgres18_data:
     redis_data:
