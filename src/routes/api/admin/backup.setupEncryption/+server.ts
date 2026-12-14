@@ -1,3 +1,4 @@
+import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
@@ -21,6 +22,10 @@ export const POST: RequestHandler = async (event) => {
 	if (!can(capabilityUser, 'settings.backup')) {
 		return fail('Insufficient permissions', 403);
 	}
+	// BK-M-1: whoever replaces the key is handed the new private key, and every
+	// later off-site backup is unreadable for the holder of the old recovery
+	// code. A hijacked admin session must re-verify a factor first.
+	await requireStepUp(event);
 
 	const body = (await event.request.json().catch(() => ({}))) as { rotate?: boolean };
 	const status = await getBackupEncryptionStatus(event.locals.db);
