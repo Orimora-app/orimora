@@ -2709,10 +2709,10 @@ bintrees@1.0.2:
   resolved "https://registry.yarnpkg.com/bintrees/-/bintrees-1.0.2.tgz#49f896d6e858a4a499df85c38fb399b9aff840f8"
   integrity sha512-VOMgTMwjAaUG580SXn3LacVgjurrbMme7ZZNYGSSV7mmtY6QQRh0Eg3pwIcntQ77DErK1L0NxkbetjcoXzVwKw==
 
-bits-ui@^2.18.1:
-  version "2.22.0"
-  resolved "https://registry.yarnpkg.com/bits-ui/-/bits-ui-2.22.0.tgz#8a4e98e60b98e41be5cc9ad3239e6ebbdbf601ad"
-  integrity sha512-NTQJBYKGdqd8QrnwZcOcGs90Ybt1aFe3xF+rrq7RXNAJPo01VCfTZctKQ27RVloDyb/pQhw4CvnEoce1JFZ8Mg==
+bits-ui@^2.24.0:
+  version "2.24.0"
+  resolved "https://registry.yarnpkg.com/bits-ui/-/bits-ui-2.24.0.tgz#fde4b6d34bdd773287a1e1d9115826d6b53431c8"
+  integrity sha512-g5WmXDkmEogO1CpAsDAKroWi8hJDT6ornUTvctuAx/EYxShALY0p9LFCUe8cj1awx4k1Xe1pu9k4tmB/YeDrCA==
   dependencies:
     "@floating-ui/core" "^1.8.0"
     "@floating-ui/dom" "^1.8.0"
