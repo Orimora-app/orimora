@@ -2,6 +2,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
 	import PasskeyBackupHint from '#lib/components/settings/PasskeyBackupHint.svelte';
+	import { registerPasskey, deletePasskey } from '#lib/client/passkeys.ts';
 
 	interface Props {
 		data: PageData;
@@ -11,57 +12,31 @@
 
 	let passkeys = $state(data.passkeys);
 	let registering = $state(false);
-	let registerError = $state<string | null>(null);
+	let passkeyError = $state<string | null>(null);
 	let passkeyName = $state('');
 
-	async function registerPasskey(): Promise<void> {
+	async function addPasskey(): Promise<void> {
 		registering = true;
-		registerError = null;
-		try {
-			const { startRegistration } = await import('@simplewebauthn/browser');
-
-			const optRes = await fetch('/api/passkeys.registrationOptions', { method: 'POST' });
-			if (!optRes.ok) throw new Error('Could not start registration');
-			const { data: optData } = (await optRes.json()) as {
-				data: { options: Parameters<typeof startRegistration>[0]['optionsJSON'] };
-			};
-
-			const regResp = await startRegistration({ optionsJSON: optData.options });
-
-			const verifyRes = await fetch('/api/passkeys.register', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					response: regResp,
-					name: passkeyName.trim() || undefined,
-				}),
-			});
-			if (!verifyRes.ok) {
-				const err = (await verifyRes.json().catch(() => ({}))) as { error?: string };
-				throw new Error(err.error ?? 'Registration failed');
-			}
-
-			passkeyName = '';
-			await reloadPasskeys();
-		} catch (err) {
-			if (err instanceof Error && err.name === 'NotAllowedError') {
-				registerError = null;
-			} else {
-				registerError = err instanceof Error ? err.message : 'Registration failed';
-			}
-		} finally {
-			registering = false;
+		passkeyError = null;
+		const result = await registerPasskey(passkeyName);
+		registering = false;
+		if (!result.ok) {
+			passkeyError = result.message;
+			return;
 		}
+		passkeyName = '';
+		await reloadPasskeys();
 	}
 
-	async function deletePasskey(id: string, name: string): Promise<void> {
+	async function removePasskey(id: string, name: string): Promise<void> {
 		if (!confirm(m.settings_security_passkey_delete_confirm({ name }))) return;
-		const res = await fetch('/api/passkeys.delete', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id }),
-		});
-		if (res.ok) await reloadPasskeys();
+		passkeyError = null;
+		const result = await deletePasskey(id);
+		if (!result.ok) {
+			passkeyError = result.message;
+			return;
+		}
+		await reloadPasskeys();
 	}
 
 	async function reloadPasskeys(): Promise<void> {
@@ -208,7 +183,7 @@
 						<button
 							type="button"
 							class="btn-danger-sm"
-							onclick={() => deletePasskey(pk.id, pk.name)}
+							onclick={() => removePasskey(pk.id, pk.name)}
 						>
 							{m.settings_security_passkey_delete()}
 						</button>
@@ -231,7 +206,7 @@
 				<button
 					type="button"
 					class="btn-primary"
-					onclick={registerPasskey}
+					onclick={addPasskey}
 					disabled={registering}
 				>
 					{registering
@@ -239,8 +214,8 @@
 						: m.settings_security_passkey_add()}
 				</button>
 			</div>
-			{#if registerError}
-				<p class="form-msg form-msg--error" role="alert">{registerError}</p>
+			{#if passkeyError}
+				<p class="form-msg form-msg--error" role="alert">{passkeyError}</p>
 			{/if}
 		</div>
 	</div>
