@@ -157,7 +157,8 @@ Zugriffsliste. Damit ist auch Empfehlung 2 (Gate) umgesetzt.
 - **AK-I-1 (INFORMATIONAL):** Dokumente einer soft-gelöschten Sammlung behalten ihre Zuordnung
   und bleiben per Key les- und listbar.
 - **AK-I-2 (INFORMATIONAL):** Eine Ordner-Freigabe hängt am fortbestehenden Zugriff ihres
-  Erstellers (Folge von AK-H-1); die Oberfläche weist darauf nicht hin.
+  Erstellers (Folge von AK-H-1); die Oberfläche wies darauf nicht hin. **GEFIXT:** Der
+  Freigabe-Dialog nennt die Bedingung (`folder_share_published_only_note`, EN und DE).
 
 Tests: `services/api-key-management.test.ts`, `routes/api/apiKeys.management.routes.test.ts`.
 Gate: `lint:api-key-boundary`.
