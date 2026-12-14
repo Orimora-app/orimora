@@ -7,6 +7,10 @@
  * for a current TOTP/backup code. Returns the final Response. A richer modal can
  * replace the native prompt later without changing call sites.
  */
+import * as m from '#lib/paraglide/messages.js';
+
+const RATE_LIMITED = 429;
+
 export async function fetchWithStepUp(
 	input: RequestInfo | URL,
 	init?: RequestInit
@@ -36,9 +40,7 @@ export async function fetchWithStepUp(
 export async function reverifyStepUp(): Promise<boolean> {
 	if (await tryPasskeyStepUp()) return true;
 
-	const code = window.prompt(
-		'This is a sensitive action. Enter a code from your authenticator app (or a backup code):'
-	);
+	const code = window.prompt(m.stepup_prompt_code());
 	if (!code?.trim()) return false;
 
 	const stepUp = await fetch('/api/auth.stepUp', {
@@ -47,8 +49,9 @@ export async function reverifyStepUp(): Promise<boolean> {
 		body: JSON.stringify({ code: code.trim() }),
 	});
 	if (!stepUp.ok) {
-		const err = (await stepUp.json().catch(() => ({}))) as { error?: string };
-		window.alert(err.error ?? 'Verification failed.');
+		window.alert(
+			stepUp.status === RATE_LIMITED ? m.stepup_rate_limited() : m.stepup_code_failed()
+		);
 		return false;
 	}
 	return true;
