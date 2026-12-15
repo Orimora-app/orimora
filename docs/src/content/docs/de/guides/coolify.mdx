@@ -13,8 +13,8 @@ Diese Anleitung führt dich Schritt für Schritt durch das Deployment von Orimor
 Orimora läuft als **getrennte Coolify-Services** (App, Docs, Datenbank, Redis). Jeder kann unabhängig aktualisiert werden.
 
 ```
-orimora.com          → orimora-app    (SvelteKit — docker-compose.yaml)
-docs.orimora.com     → orimora-docs   (Starlight Static Site — /docs Dockerfile)
+wiki.example.com     → orimora-app    (SvelteKit — docker-compose.yaml)
+docs.example.com     → orimora-docs   (Starlight Static Site — /docs Dockerfile)
 ```
 
 Nur intern (keine öffentliche Domain):
@@ -28,11 +28,11 @@ orimora-redis        → Redis 7
 
 ## Bevor du startest
 
-| Anforderung    | Hinweise                                                             |
-| -------------- | -------------------------------------------------------------------- |
-| Coolify-Server | Docker-basiert, HTTPS via Let's Encrypt                              |
-| Domains        | z. B. `orimora.com` und `docs.orimora.com` → A-Records auf Server-IP |
-| GitHub-Zugang  | Repo `orimora-app/orimora`, Branch `main` (oder dein Fork)           |
+| Anforderung    | Hinweise                                                                  |
+| -------------- | ------------------------------------------------------------------------- |
+| Coolify-Server | Docker-basiert, HTTPS via Let's Encrypt                                   |
+| Domains        | z. B. `wiki.example.com` und `docs.example.com` → A-Records auf Server-IP |
+| GitHub-Zugang  | Repo `orimora-app/orimora`, Branch `main` (oder dein Fork)                |
 
 <Aside type="caution">
 	Für die Haupt-App den **Docker Compose** Build-Pack wählen — **nicht** den reinen
@@ -71,7 +71,7 @@ orimora-redis        → Redis 7
     - Docker Compose Location: `/docker-compose.yaml` (Standard — passt zum Repo)
     - **Kein** Base-Directory-Override setzen
 
-5. **Domain zuweisen** — nachdem Coolify die Compose-Datei geparst hat, den Service `orimora` auswählen und `https://orimora.com` (oder deine Domain) zuweisen.
+5. **Domain zuweisen** — nachdem Coolify die Compose-Datei geparst hat, den Service `orimora` auswählen und `https://wiki.example.com` (oder deine Domain) zuweisen.
 
 6. **Umgebungsvariablen ausfüllen** — Coolify erkennt automatisch jede `${VAR}` aus der Compose-Datei. Mit `:?` im YAML markierte Variablen erscheinen als **Pflicht** (roter Rand). Siehe die Tabellen unten.
 
@@ -81,16 +81,16 @@ orimora-redis        → Redis 7
     - Gleiches Repo und Branch
     - Build-Pack: **Dockerfile**
     - Base Directory: `/docs`
-    - Domain: `https://docs.orimora.com`
+    - Domain: `https://docs.example.com`
     - Port: `80`
-    - Env: `PUBLIC_SITE_URL=https://docs.orimora.com` (falls angezeigt)
+    - Env: `PUBLIC_SITE_URL=https://docs.example.com` (falls angezeigt)
 
 9. **DNS** — beide Domains auf die IP deines Coolify-Servers zeigen lassen. Auf die TLS-Zertifikate warten (automatisch via Traefik).
 
-10. **Smoke-Test** — `https://orimora.com` öffnen, Onboarding abschließen, dann:
+10. **Smoke-Test** — `https://wiki.example.com` öffnen, Onboarding abschließen, dann:
 
     ```bash
-    curl -s https://orimora.com/api/health
+    curl -s https://wiki.example.com/api/health
     ```
 
 </Steps>
@@ -124,7 +124,7 @@ Diese **müssen** in Coolify gesetzt sein, sonst scheitert der Container beim St
 | `REDIS_URL`                 | Interne Redis-URL aus Schritt 3    | Aus der Coolify-Redis-Ressource kopieren                                   |
 | `SESSION_SECRET`            | 64 Hex-Zeichen                     | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `MAGIC_LINK_SECRET`         | 64 Hex (anderer Wert)              | Befehl erneut ausführen                                                    |
-| `APP_URL`                   | Öffentliche App-URL                | `https://orimora.com` — **muss** zur zugewiesenen Domain passen            |
+| `APP_URL`                   | Öffentliche App-URL                | `https://wiki.example.com` — **muss** zur zugewiesenen Domain passen       |
 | `LLM_ENCRYPTION_KEY`        | 64 Hex                             | Erneut ausführen — verschlüsselt LLM-API-Keys                              |
 | `PUBLISHING_ENCRYPTION_KEY` | 64 Hex                             | Erneut ausführen — verschlüsselt Webhook-/Publishing-Geheimnisse           |
 
@@ -254,7 +254,7 @@ Minimum für eine laufende Instanz:
 ```bash
 DATABASE_URL=postgres://USER:PASS@DB_UUID:5432/DATABASE
 REDIS_URL=redis://default:PASS@REDIS_UUID:6379
-APP_URL=https://orimora.com
+APP_URL=https://wiki.example.com
 SESSION_SECRET=<64 hex>
 MAGIC_LINK_SECRET=<64 hex>
 LLM_ENCRYPTION_KEY=<64 hex>
@@ -270,8 +270,8 @@ SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USER=...
 SMTP_PASSWORD=...
-SMTP_FROM=noreply@orimora.com
-DOCS_URL=https://docs.orimora.com
+SMTP_FROM=noreply@example.com
+DOCS_URL=https://docs.example.com
 ```
 
 Variablen, die **nicht** in `docker-compose.yaml` stehen, aber von der App genutzt werden (in Coolify setzen, falls nötig): `EXTRA_ALLOWED_ORIGINS`, `API_KEY_SECRET`, Webhook-/Publishing-Tuning — siehe [Konfiguration](/de/guides/configuration/).
@@ -284,7 +284,7 @@ Variablen, die **nicht** in `docker-compose.yaml` stehen, aber von der App genut
 | -------------- | -------------------------- |
 | Build-Pack     | Dockerfile                 |
 | Base Directory | `/docs`                    |
-| Domain         | `https://docs.orimora.com` |
+| Domain         | `https://docs.example.com` |
 | Port           | `80`                       |
 
 Die App leitet `/docs` auf `DOCS_URL` um — setze diese ENV-Variable auf dem **App**-Service passend dazu.
@@ -323,7 +323,7 @@ Jede Migration läuft in einer eigenen Transaktion — ein Fehler bei Migration 
 3. Alle sieben Pflicht-Variablen ausfüllen (siehe Tabelle oben) — mindestens `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `SESSION_SECRET`, `MAGIC_LINK_SECRET`, `LLM_ENCRYPTION_KEY`, `PUBLISHING_ENCRYPTION_KEY`. Dazu die `SMTP_*`-Variablen (oder Single Sign-on): Der Admin-User aus Schritt 6 meldet sich über einen Link per E-Mail an, der ohne Mailserver nicht ankommen kann.
 4. `INITIAL_ADMIN_EMAIL` auf die Adresse des ersten Admins setzen. Solange es kein Konto gibt, bekommt nur diese Adresse einen Anmeldelink. `ALLOW_REGISTRATION` bleibt auf `false`; für das erste Konto wird es nicht gebraucht.
 5. **Deploy** klicken. Der Build läuft, Migrationen werden ausgeführt, die App startet.
-6. `https://orimora.com` öffnen, einen Anmeldelink für diese Adresse anfordern und das Onboarding abschließen, um den Admin-User anzulegen.
+6. `https://wiki.example.com` öffnen, einen Anmeldelink für diese Adresse anfordern und das Onboarding abschließen, um den Admin-User anzulegen.
 7. Noch kein Mailversand oder kein `INITIAL_ADMIN_EMAIL`? Im Coolify-Service das **Terminal** öffnen und `node scripts/login-link.mjs du@example.com` ausführen. Der Befehl gibt einen einmaligen Anmeldelink für das erste Konto aus.
 
 </Steps>
@@ -389,10 +389,10 @@ Für das **erste Konto** gilt eine eigene Regel, unabhängig von `ALLOW_REGISTRA
 
 | Record             | Typ | Wert      |
 | ------------------ | --- | --------- |
-| `orimora.com`      | A   | Server-IP |
-| `docs.orimora.com` | A   | Server-IP |
+| `wiki.example.com` | A   | Server-IP |
+| `docs.example.com` | A   | Server-IP |
 
-Ein Wildcard `*.orimora.com` vereinfacht künftige Subdomains.
+Ein Wildcard `*.example.com` vereinfacht künftige Subdomains.
 
 ---
 
