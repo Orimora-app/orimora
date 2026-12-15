@@ -154,8 +154,13 @@ Zugriffsliste. Damit ist auch Empfehlung 2 (Gate) umgesetzt.
 
 ### Offen
 
-- **AK-I-1 (INFORMATIONAL):** Dokumente einer soft-gelöschten Sammlung behalten ihre Zuordnung
-  und bleiben per Key les- und listbar.
+- **AK-I-1 (INFORMATIONAL):** Dokumente einer soft-gelöschten Sammlung behielten ihre Zuordnung
+  und blieben per Key, Suche und Direktlink lesbar, obwohl der Löschdialog das Gegenteil zusagte.
+  **GEFIXT:** `deleteCollection` löst die Zuordnung in derselben Transaktion. Eine eingeschränkte
+  Sammlung, auf die noch ein Dokument verweist (auch im Papierkorb), wird nicht gelöscht (409):
+  Dokumente ohne Sammlung sind teamweit lesbar, das Lösen würde sie öffnen. Migration 0108 zieht
+  den Altbestand nach und stellt gelöschte eingeschränkte Sammlungen mit Dokumenten wieder her.
+  Tests: `services/collections.test.ts`, `routes/api/collections.delete.test.ts`.
 - **AK-I-2 (INFORMATIONAL):** Eine Ordner-Freigabe hängt am fortbestehenden Zugriff ihres
   Erstellers (Folge von AK-H-1); die Oberfläche wies darauf nicht hin. **GEFIXT:** Der
   Freigabe-Dialog nennt die Bedingung (`folder_share_published_only_note`, EN und DE).

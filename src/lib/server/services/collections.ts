@@ -1,7 +1,8 @@
 import { eq, and, isNull, isNotNull, asc, sql, or, inArray } from 'drizzle-orm';
-import { collections, collectionPermissions } from '#lib/server/db/schema/index.ts';
+import { collections, collectionPermissions, documents } from '#lib/server/db/schema/index.ts';
 
 import { firstRowOrThrow, type DbOrTx as Db } from '#lib/server/db/index.ts';
+import { DomainError } from '#lib/server/errors.ts';
 import { getUserGroupIds } from '#lib/server/services/groups.ts';
 export interface ListCollectionsOptions {
 	/** Current user's ID — used to filter restricted collections. */
@@ -180,21 +181,65 @@ export async function updateCollection(
 }
 
 /**
- * Soft-deletes a collection. Documents in the collection remain but lose their collectionId.
+ * A restricted collection that still holds documents cannot be deleted:
+ * detaching them would make them readable for the whole team (AK-I-1).
+ */
+export class RestrictedCollectionNotEmptyError extends DomainError {
+	constructor() {
+		super(
+			'A restricted collection must be empty before it can be deleted. Move its documents (including those in the trash) or lift the restriction first.'
+		);
+	}
+}
+
+/**
+ * Soft-deletes a collection and detaches its documents: they remain, without a
+ * collection. A deleted collection therefore never holds documents, so nothing
+ * stays reachable through it (AK-I-1).
+ *
+ * Documents without a collection are readable for the whole team. Detaching
+ * the documents of a restricted collection would widen their audience, so a
+ * restricted collection is only deleted when no document refers to it, trashed
+ * and archived ones included (a restored document must not surface team-wide).
+ * Throws {@link RestrictedCollectionNotEmptyError} otherwise.
+ *
+ * Returns null if the collection does not exist or is already deleted.
  */
 export async function deleteCollection(db: Db, id: string, teamId: string) {
-	const [deleted] = await db
-		.update(collections)
-		.set({ deletedAt: new Date(), updatedAt: new Date() })
-		.where(
-			and(
-				eq(collections.id, id),
-				eq(collections.teamId, teamId),
-				isNull(collections.deletedAt)
+	return db.transaction(async (tx) => {
+		const [collection] = await tx
+			.select({ isRestricted: collections.isRestricted })
+			.from(collections)
+			.where(
+				and(
+					eq(collections.id, id),
+					eq(collections.teamId, teamId),
+					isNull(collections.deletedAt)
+				)
 			)
-		)
-		.returning();
-	return deleted ?? null;
+			.limit(1)
+			.for('update');
+		if (!collection) return null;
+
+		const inCollection = and(eq(documents.collectionId, id), eq(documents.teamId, teamId));
+		if (collection.isRestricted) {
+			const [held] = await tx
+				.select({ id: documents.id })
+				.from(documents)
+				.where(inCollection)
+				.limit(1);
+			if (held) throw new RestrictedCollectionNotEmptyError();
+		}
+
+		const now = new Date();
+		const [deleted] = await tx
+			.update(collections)
+			.set({ deletedAt: now, updatedAt: now })
+			.where(and(eq(collections.id, id), eq(collections.teamId, teamId)))
+			.returning();
+		await tx.update(documents).set({ collectionId: null, updatedAt: now }).where(inCollection);
+		return deleted ?? null;
+	});
 }
 
 /**

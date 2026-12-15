@@ -281,6 +281,7 @@
 	"collection_rename_cancel": "Cancel",
 	"sidebar_toast_collection_deleted": "Collection deleted",
 	"sidebar_toast_collection_delete_failed": "Could not delete collection",
+	"sidebar_toast_collection_delete_restricted": "This restricted collection still holds documents. Move them first (including those in the trash) or lift the restriction.",
 	"sidebar_toast_collection_created": "Collection created",
 	"sidebar_toast_collection_create_failed": "Failed to create collection",
 	"sidebar_import_result": "Imported {count} document(s){skipped}.",
