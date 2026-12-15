@@ -4,5 +4,4 @@
 Contact: mailto:security@orimora.com
 Expires: 2027-05-31T00:00:00.000Z
 Preferred-Languages: en, de
-Canonical: https://orimora.com/.well-known/security.txt
-Policy: https://github.com/orimora/orimora/blob/main/SECURITY.md
+Policy: https://github.com/Orimora-app/orimora/blob/main/SECURITY.md
