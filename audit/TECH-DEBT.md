@@ -245,8 +245,7 @@ connected" goal:
   other legitimate session on the same client_id** — e.g. two Claude connectors the
   user authorized → both die together → forced re-authorization, with no expiry
   shown on Orimora's "authorized apps" page (that lists the consent grant, not the
-  tokens). Observed live 2026-06-29: "both Claudes authorized 08.06, suddenly need
-  re-auth."
+  tokens). Observed live 2026-06-29.
 - Note: concurrent rotation of the _same_ token is already handled gracefully (the
   `revoked_at IS NULL` claim guard, `token.ts:242`, returns `already rotated` without
   nuking) — the over-revocation is specifically the reuse path.
@@ -285,9 +284,9 @@ recurring "why do I keep getting logged out" papercut.
 ### What
 
 `list_documents` with a `collectionId` filter returns the correct filtered `total`
-(e.g. `total: 1` for Inbox) but the `documents` array is **unfiltered** — it returns
-documents from every collection (observed 2026-06-29: Inbox filter → `total: 1` but
-50 docs from Areas/Projekte/… in the array).
+(e.g. `total: 1`) but the `documents` array is **unfiltered** — it returns
+documents from every collection (observed 2026-06-29: `total: 1` but 50 documents
+from other collections in the array).
 
 ### Impact
 

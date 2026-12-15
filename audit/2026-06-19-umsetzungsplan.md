@@ -371,9 +371,7 @@ die 5 Werte, außerhalb einer Transaktion). Dadurch konnte P0-4 überhaupt verif
 
 **Empfehlung (offen, eigenes Ticket):**
 
-1. **Prod-DB verifizieren:** `orimora-db` ist `is_public: false` (Coolify-internes Netz) und das
-   Coolify-MCP kann **kein SQL** ausführen → der Check muss **im Container** laufen. In der
-   Coolify-UI → `orimora-db` → Terminal (oder `docker exec` auf dem Server):
+1. **Prod-DB verifizieren:** Der Check läuft im Datenbank-Container:
    `sh
  PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -c \
 "SELECT enumlabel FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid \

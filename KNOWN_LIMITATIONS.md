@@ -17,6 +17,10 @@ is part of the trust model. See [ROADMAP.md](ROADMAP.md) for maturity levels and
 - **Backups are your responsibility.** Restore is documented
   ([DISASTER-RECOVERY.md](DISASTER-RECOVERY.md)); take a DB backup before applying
   destructive migrations.
+- **Off-site backups over SFTP do not verify the server's host key.** Backups are
+  encrypted before they leave the host, so they cannot be read in transit, but an
+  attacker in the network path could intercept the SFTP password or discard
+  backups. WebDAV and Backblaze B2 targets use TLS and are not affected.
 
 ## Import / export
 

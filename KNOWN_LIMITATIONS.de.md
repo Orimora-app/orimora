@@ -20,6 +20,10 @@ für die Reifegrade und [BACKUP.md](BACKUP.md) für die Datensicherheit.
 - **Backups liegen in Ihrer Verantwortung.** Restore ist dokumentiert
   ([DISASTER-RECOVERY.md](DISASTER-RECOVERY.md)); legen Sie ein DB-Backup an,
   bevor Sie destruktive Migrationen anwenden.
+- **Off-site-Backups über SFTP prüfen den Host-Key des Servers nicht.** Backups werden
+  verschlüsselt, bevor sie den Host verlassen, und sind unterwegs nicht lesbar. Ein
+  Angreifer im Netzpfad könnte aber das SFTP-Passwort mitlesen oder Backups verwerfen.
+  Ziele über WebDAV und Backblaze B2 nutzen TLS und sind nicht betroffen.
 
 ## Import / Export
 
