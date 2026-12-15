@@ -10,7 +10,7 @@
 # Setup in Coolify:
 #   1. Build Pack → Docker Compose
 #   2. Docker Compose Location → /docker-compose.yaml (Coolify default, no change needed)
-#   3. Assign domain (e.g. https://orimora.com) to the "orimora" service
+#   3. Assign domain (e.g. https://wiki.example.com) to the "orimora" service
 #   4. Fill in all required (marked :?) environment variables in the UI
 ###############################################################################
 
