@@ -281,6 +281,7 @@
 	"collection_rename_cancel": "Abbrechen",
 	"sidebar_toast_collection_deleted": "Sammlung gelöscht",
 	"sidebar_toast_collection_delete_failed": "Sammlung konnte nicht gelöscht werden",
+	"sidebar_toast_collection_delete_restricted": "Diese eingeschränkte Sammlung enthält noch Dokumente. Verschiebe sie zuerst (auch die im Papierkorb) oder hebe die Einschränkung auf.",
 	"sidebar_toast_collection_created": "Sammlung erstellt",
 	"sidebar_toast_collection_create_failed": "Sammlung konnte nicht erstellt werden",
 	"sidebar_import_result": "{count} Dokument(e) importiert{skipped}.",

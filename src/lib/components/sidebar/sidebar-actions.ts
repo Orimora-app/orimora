@@ -3,6 +3,8 @@ import { goto } from '$app/navigation';
 import { toast } from '#lib/stores/toast.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
 
+const HTTP_CONFLICT = 409;
+
 async function postJson(url: string, body: Record<string, unknown>): Promise<Response> {
 	return fetch(url, {
 		method: 'POST',
@@ -106,6 +108,10 @@ export async function deleteCollection(id: string, name: string): Promise<boolea
 	if (!confirm(m.sidebar_confirm_delete_collection({ name }))) return false;
 	try {
 		const res = await postJson('/api/collections.delete', { id });
+		if (res.status === HTTP_CONFLICT) {
+			toast.error(m.sidebar_toast_collection_delete_restricted());
+			return false;
+		}
 		if (!res.ok) throw new Error('Failed');
 		toast.success(m.sidebar_toast_collection_deleted());
 		await invalidate('app:collections');
