@@ -7,7 +7,7 @@
  * shape only.
  */
 import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import type { ValidatedApiKey } from '#lib/server/services/api-keys.ts';
 import type { ServiceActor } from '#lib/server/services/access-control.ts';

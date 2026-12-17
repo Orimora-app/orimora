@@ -12,7 +12,7 @@
  *   ORIMORA_API_KEY=kb_... npx tsx --tsconfig tsconfig.mcp.json src/mcp-server/index.ts
  */
 
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
 import { getDb } from '#lib/server/db/index.ts';
 import { validateApiKey } from '#lib/server/services/api-keys.ts';

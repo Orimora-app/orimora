@@ -5,8 +5,7 @@
  * limits. One case against every tool and resource.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { and, eq, like } from 'drizzle-orm';
 import { attachments, collections, documents, users } from '../db/schema';
 import { createCollection } from '../services/collections';
