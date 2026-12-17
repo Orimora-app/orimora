@@ -2,7 +2,12 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seedTestTeam, useTestTransaction, takeFirst } from '../../../tests/helpers/db';
 import { webauthnCredentials } from '#lib/server/db/schema/index.ts';
-import { deletePasskey, renamePasskey } from './webauthn';
+import {
+	deletePasskey,
+	generatePasskeyAuthenticationOptions,
+	generatePasskeyRegistrationOptions,
+	renamePasskey,
+} from './webauthn';
 
 /**
  * Integration tests guarding the WHERE-userId enforcement in the WebAuthn
@@ -129,5 +134,32 @@ describe('WebAuthn Service — cross-user IDOR protection', () => {
 			);
 			expect(result).toBe(false);
 		});
+	});
+});
+
+/**
+ * The verify calls reject an assertion without user verification. Options that
+ * only "prefer" it let an authenticator skip the check, and the sign-in then
+ * fails on the server with no way for the user to recover.
+ */
+describe('WebAuthn Service — user verification', () => {
+	const { getDb } = useTestTransaction();
+	let userId: string;
+
+	beforeAll(async () => {
+		const team = await seedTestTeam(`uv-${Date.now()}`, getDb());
+		userId = team.user.id;
+	});
+
+	it('should require user verification when signing in', async () => {
+		const options = await generatePasskeyAuthenticationOptions(getDb());
+
+		expect(options.userVerification).toBe('required');
+	});
+
+	it('should require user verification when registering a passkey', async () => {
+		const options = await generatePasskeyRegistrationOptions(getDb(), userId, 'uv@example.com');
+
+		expect(options.authenticatorSelection?.userVerification).toBe('required');
 	});
 });
