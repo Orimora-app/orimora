@@ -46,6 +46,14 @@ function getRpName(): string {
 	return 'Orimora';
 }
 
+/**
+ * A passkey signs in on its own and counts as the second factor, so the
+ * authenticator must verify the user (biometrics or PIN). The verify calls
+ * reject an answer without it; asking for anything weaker lets an
+ * authenticator skip the check and then fail on the server.
+ */
+const USER_VERIFICATION = 'required';
+
 function getOrigin(): string {
 	return config.appUrl.replace(/\/$/, '');
 }
@@ -76,7 +84,7 @@ export async function generatePasskeyRegistrationOptions(
 		excludeCredentials,
 		authenticatorSelection: {
 			residentKey: 'preferred',
-			userVerification: 'preferred',
+			userVerification: USER_VERIFICATION,
 		},
 	});
 }
@@ -166,7 +174,7 @@ export async function generatePasskeyAuthenticationOptions(db: DbOrTx, email?: s
 	return generateAuthenticationOptions({
 		rpID: getRpId(),
 		allowCredentials,
-		userVerification: 'preferred',
+		userVerification: USER_VERIFICATION,
 	});
 }
 
