@@ -5,8 +5,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { and, eq, isNull } from 'drizzle-orm';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { collections, documents } from '#lib/server/db/schema/index.ts';
 import { createKey } from '#lib/server/services/api-key-management.ts';
 import { validateApiKey } from '#lib/server/services/api-keys.ts';

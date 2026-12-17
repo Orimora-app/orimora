@@ -5,8 +5,7 @@
  * `force` letting it through, and the optimistic lock refusing a stale token.
  */
 import { describe, it, expect } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { eq } from 'drizzle-orm';
 import { createMcpServer } from './server';
 import { createDocument } from '../services/documents';

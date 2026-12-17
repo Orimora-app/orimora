@@ -5,7 +5,7 @@
  * registered. The caller is responsible for connecting a transport.
  */
 
-import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import type { DbOrTx } from '#lib/server/db/index.ts';
@@ -1766,7 +1766,7 @@ export async function createMcpServer(
 		},
 	});
 
-	server.resource(
+	server.registerResource(
 		'document',
 		documentTemplate,
 		{
@@ -1828,7 +1828,7 @@ export async function createMcpServer(
 		},
 	});
 
-	server.resource(
+	server.registerResource(
 		'collection',
 		collectionTemplate,
 		{

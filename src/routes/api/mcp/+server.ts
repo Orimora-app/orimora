@@ -2,8 +2,13 @@
  * MCP HTTP Endpoint – Streamable HTTP transport
  *
  * POST /api/mcp   → MCP messages (JSON-RPC)
- * GET  /api/mcp   → SSE stream for server-initiated messages
- * DELETE /api/mcp → Session cleanup
+ * GET  /api/mcp   → SSE stream for server-initiated messages (2025 revisions)
+ * DELETE /api/mcp → Session cleanup (2025 revisions)
+ *
+ * Two protocol generations are served side by side. A client of 2026-07-28
+ * sends every request on its own, with the version in the request; a client
+ * of the 2025 revisions opens with `initialize`. Authentication, the team
+ * gate and the rate limit run before either, so both see the same rules.
  *
  * Auth: Bearer token (API key starting with `kb_`)
  * Gate: Team must have mcpEnabled = true
@@ -11,7 +16,12 @@
 
 import type { RequestHandler } from '@sveltejs/kit';
 import type { DB } from '#lib/server/db/index.ts';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import {
+	createMcpHandler,
+	isLegacyRequest,
+	WebStandardStreamableHTTPServerTransport,
+	type McpServer,
+} from '@modelcontextprotocol/server';
 import { validateApiKey } from '#lib/server/services/api-keys.ts';
 import { isMcpEnabled } from '#lib/server/services/teams.ts';
 import { isMcpOAuthEnabled } from '#lib/server/config.ts';
@@ -58,6 +68,14 @@ import { checkRateLimit } from '#lib/server/rate-limit.ts';
  */
 const MCP_RATE_LIMIT_MAX = 240;
 const MCP_RATE_LIMIT_WINDOW_SEC = 60;
+
+/** SDK diagnostics go to the structured logger, never to the console. */
+const sdkLogger = {
+	debug: (message: string): void => logger.debug(message),
+	info: (message: string): void => logger.info(message),
+	warn: (message: string): void => logger.warn(message),
+	error: (message: string): void => logger.error(message),
+};
 
 function jsonError(status: number, message: string): Response {
 	return new Response(JSON.stringify({ error: message }), {
@@ -141,31 +159,34 @@ async function handleMcpRequest(request: Request, db: DB): Promise<Response> {
 		);
 	}
 
-	try {
-		// HTTP-MCP runs in the app process with the Hocuspocus authority, so body
-		// writes go through the in-process Body-Command Port (CRDT-consistent).
+	const reportTransportError = (err: Error): void => {
+		logger.error('MCP transport error', { error: err.message, teamId: auth.teamId });
+	};
+
+	// One server per request, bound to this key. The access rules live in that
+	// binding, so an instance must never be shared between requests.
+	// HTTP-MCP runs in the app process with the Hocuspocus authority, so body
+	// writes go through the in-process Body-Command Port (CRDT-consistent).
+	const buildServer = async (): Promise<McpServer> => {
 		const { server } = await createMcpServer(db, auth, {
 			bodyService: createInProcessBodyService(db),
 		});
+		return server;
+	};
 
-		const transport = new WebStandardStreamableHTTPServerTransport({
-			sessionIdGenerator: undefined,
-			enableJsonResponse: true,
+	try {
+		if (await isLegacyRequest(request)) {
+			return await handleLegacyRequest(request, buildServer, reportTransportError);
+		}
+
+		// `legacy: 'reject'`: the 2025 revisions are answered above, by the
+		// transport they have always been answered by.
+		const modern = createMcpHandler(buildServer, {
+			legacy: 'reject',
+			onerror: reportTransportError,
+			logger: sdkLogger,
 		});
-
-		transport.onerror = (err) => {
-			logger.error('MCP transport error', { error: err.message, teamId: auth.teamId });
-		};
-
-		await server.connect(transport);
-
-		const response = await transport.handleRequest(request);
-
-		// F-08-006c: wrap SSE responses with a 15s keep-alive heartbeat so
-		// idle long-polls aren't closed by intermediary proxies (Cloudflare,
-		// Traefik, undici headersTimeout). No-op for JSON responses — the
-		// helper checks content-type itself.
-		return addSseHeartbeat(response);
+		return await modern.fetch(request);
 	} catch (err) {
 		logger.error('MCP request failed', {
 			error: err instanceof Error ? err.message : String(err),
@@ -173,6 +194,32 @@ async function handleMcpRequest(request: Request, db: DB): Promise<Response> {
 		});
 		return jsonError(500, 'Internal MCP error');
 	}
+}
+
+/**
+ * Clients of the 2025 revisions: stateless, answers as JSON.
+ */
+async function handleLegacyRequest(
+	request: Request,
+	buildServer: () => Promise<McpServer>,
+	onerror: (err: Error) => void
+): Promise<Response> {
+	const server = await buildServer();
+	const transport = new WebStandardStreamableHTTPServerTransport({
+		sessionIdGenerator: undefined,
+		enableJsonResponse: true,
+	});
+	transport.onerror = onerror;
+
+	await server.connect(transport);
+
+	const response = await transport.handleRequest(request);
+
+	// F-08-006c: wrap SSE responses with a 15s keep-alive heartbeat so
+	// idle long-polls aren't closed by intermediary proxies (Cloudflare,
+	// Traefik, undici headersTimeout). No-op for JSON responses — the
+	// helper checks content-type itself.
+	return addSseHeartbeat(response);
 }
 
 export const POST: RequestHandler = async ({ request, locals }) => {
