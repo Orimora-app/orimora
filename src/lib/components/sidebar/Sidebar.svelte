@@ -2,8 +2,8 @@
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from '#lib/stores/toast.svelte.ts';
+	import { SidebarLayout } from '#lib/stores/sidebarState.svelte.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import SidebarPinnedSection from './SidebarPinnedSection.svelte';
 	import SidebarStarredSection from './SidebarStarredSection.svelte';
@@ -115,9 +115,8 @@
 
 	let activeTagFilter = $state<string | null>(null);
 
-	let tagsExpanded = $state(true);
-	let starsExpanded = $state(true);
-	let pinsExpanded = $state(true);
+	const layout = new SidebarLayout(() => collections);
+	const { expandedCollections, expandedDocs } = layout;
 
 	// Optimistic pin state
 	const pinOverrides = $state(new Map<string, boolean>());
@@ -151,11 +150,6 @@
 			pinOverrides.delete(documentId);
 		}
 	}
-
-	const expandedCollections = new SvelteSet<string>();
-
-	/** Tracks which doc nodes are expanded in the tree — shared with DocTreeNode instances. */
-	const expandedDocs = new SvelteSet<string>();
 
 	/** Depth-first ancestor IDs of `targetId`; null when not found in the subtree. */
 	function findAncestors(
@@ -827,10 +821,10 @@
 		{#if pins.length > 0}
 			<SidebarPinnedSection
 				{pins}
-				{pinsExpanded}
+				pinsExpanded={layout.pinsExpanded}
 				{currentDocId}
 				{isPinned}
-				onToggleExpanded={() => (pinsExpanded = !pinsExpanded)}
+				onToggleExpanded={() => (layout.pinsExpanded = !layout.pinsExpanded)}
 				onTogglePin={togglePin}
 			/>
 		{/if}
@@ -838,9 +832,9 @@
 		{#if stars.length > 0}
 			<SidebarStarredSection
 				{stars}
-				{starsExpanded}
+				starsExpanded={layout.starsExpanded}
 				{currentDocId}
-				onToggleExpanded={() => (starsExpanded = !starsExpanded)}
+				onToggleExpanded={() => (layout.starsExpanded = !layout.starsExpanded)}
 				onUnstar={toggleStar}
 			/>
 		{/if}
@@ -1162,9 +1156,9 @@
 		{#if tags.length > 0}
 			<SidebarTagsSection
 				{tags}
-				{tagsExpanded}
+				tagsExpanded={layout.tagsExpanded}
 				{activeTagFilter}
-				onToggleExpanded={() => (tagsExpanded = !tagsExpanded)}
+				onToggleExpanded={() => (layout.tagsExpanded = !layout.tagsExpanded)}
 				onTagClick={(tagId, tagName) => {
 					activeTagFilter = activeTagFilter === tagId ? null : tagId;
 					if (activeTagFilter) goto(`/search?tag=${encodeURIComponent(tagName)}`);

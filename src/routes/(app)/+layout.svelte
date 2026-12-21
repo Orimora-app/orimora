@@ -13,6 +13,7 @@
 	import { theme } from '#lib/stores/theme.svelte.ts';
 	import { zen } from '#lib/stores/zen.svelte.ts';
 	import { ResizablePanel } from '#lib/stores/resizablePanel.svelte.ts';
+	import { patchSidebarState, readSidebarState } from '#lib/stores/sidebarState.ts';
 	import CommandPalette from '#lib/components/ui/CommandPalette.svelte';
 	import SearchTrigger from '#lib/components/ui/SearchTrigger.svelte';
 	import Tour from '#lib/components/tour/Tour.svelte';
@@ -76,8 +77,9 @@
 		};
 		mq.addEventListener('change', handler);
 
-		// Restore persisted sidebar width
+		// Restore persisted sidebar width and whether it was collapsed
 		sidebar.hydrate();
+		sidebarOpen = readSidebarState(localStorage).open;
 
 		return () => mq.removeEventListener('change', handler);
 	});
@@ -198,6 +200,7 @@
 			drawerOpen = !drawerOpen;
 		} else {
 			sidebarOpen = !sidebarOpen;
+			patchSidebarState(localStorage, { open: sidebarOpen });
 		}
 	}
 
