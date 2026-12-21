@@ -10,6 +10,8 @@
 		getNestedDocsPosition,
 		type NestedDocsPosition,
 	} from '#lib/utils/editor-preferences.ts';
+	import { getResumeLastDocument } from '#lib/utils/start-preferences.ts';
+	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
 	import type { PageProps } from './$types';
 
 	const TIMEZONES = [
@@ -47,6 +49,7 @@
 	let gamificationEnabled = $state(true);
 	let blockFocusHighlight = $state(true);
 	let nestedDocsPosition = $state<NestedDocsPosition>('top');
+	let resumeLastDocument = $state(false);
 	let gamificationForm: HTMLFormElement | undefined = $state();
 
 	let avatarUrl = $state<string | null>(null);
@@ -112,6 +115,7 @@
 		gamificationEnabled = !(data.user.gamificationOptOut ?? false);
 		blockFocusHighlight = getEditorBlockFocusHighlight(data.user.preferences);
 		nestedDocsPosition = getNestedDocsPosition(data.user.preferences);
+		resumeLastDocument = getResumeLastDocument(data.user.preferences);
 		avatarUrl = data.user.avatarUrl ?? null;
 		avatarImageBroken = false;
 		emailChangePending = !!data.user.pendingEmail;
@@ -549,29 +553,13 @@
 					}
 				}}
 		>
-			<input
-				type="hidden"
+			<ToggleSwitch
+				id="editor-block-focus"
 				name="editorBlockFocusHighlight"
-				value={blockFocusHighlight ? 'true' : 'false'}
+				label={m.settings_profile_block_focus()}
+				hint={m.settings_profile_block_focus_hint()}
+				bind:checked={blockFocusHighlight}
 			/>
-			<label class="toggle" for="editor-block-focus">
-				<input
-					id="editor-block-focus"
-					class="toggle-input"
-					type="checkbox"
-					role="switch"
-					aria-checked={blockFocusHighlight}
-					aria-describedby="editor-block-focus-hint"
-					bind:checked={blockFocusHighlight}
-				/>
-				<span class="toggle-track" aria-hidden="true">
-					<span class="toggle-thumb"></span>
-				</span>
-				<span class="toggle-label">{m.settings_profile_block_focus()}</span>
-			</label>
-			<p id="editor-block-focus-hint" class="field-hint">
-				{m.settings_profile_block_focus_hint()}
-			</p>
 			<div class="form-actions">
 				<button type="submit" class="btn-primary">
 					{m.settings_profile_save_editor()}
@@ -637,6 +625,13 @@
 					</span>
 				</label>
 			</fieldset>
+			<ToggleSwitch
+				id="resume-last-document"
+				name="resumeLastDocument"
+				label={m.settings_profile_resume_last_document()}
+				hint={m.settings_profile_resume_last_document_hint()}
+				bind:checked={resumeLastDocument}
+			/>
 			<div class="form-actions">
 				<button type="submit" class="btn-primary">
 					{m.settings_profile_save_layout()}

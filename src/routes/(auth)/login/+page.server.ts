@@ -25,9 +25,10 @@ import { recordAuthAttempt } from '#lib/server/observability/metrics.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { LOCALE_COOKIE_NAME } from '#lib/i18n-config.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { APP_START_PATH } from '#lib/utils/start-preferences.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	if (locals.user) redirect(303, '/home');
+	if (locals.user) redirect(303, APP_START_PATH);
 	const rawNext = url.searchParams.get('next');
 	const oauthNext = rawNext && isSafeOAuthRedirectPath(rawNext) ? rawNext : null;
 	const err = url.searchParams.get('error');

@@ -6,7 +6,9 @@ import { resolveDocumentReadFilter, type ReadAccessContext } from './access-cont
 
 /**
  * Upserts a view record: inserts or updates viewedAt for this user+document.
- * Rate-limited to one DB write per 5 minutes (client can call on every page load).
+ * Rate-limited to one DB write per 30 seconds (called on every page load). The
+ * window stays short because the newest row decides which document the app
+ * reopens on start (`resolveStartPath`).
  */
 export async function trackDocumentView(
 	db: DbOrTx,
@@ -20,8 +22,8 @@ export async function trackDocumentView(
 		.onConflictDoUpdate({
 			target: [documentViews.userId, documentViews.documentId],
 			set: { viewedAt: sql`excluded.viewed_at` },
-			// Only update if more than 5 minutes have passed to reduce write amplification
-			setWhere: sql`document_views.viewed_at < now() - interval '5 minutes'`,
+			// Only update once the window has passed to reduce write amplification
+			setWhere: sql`document_views.viewed_at < now() - interval '30 seconds'`,
 		});
 }
 

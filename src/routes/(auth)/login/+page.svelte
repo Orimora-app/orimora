@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { APP_START_PATH } from '#lib/utils/start-preferences.ts';
 	import OrimoraMark from '#lib/components/ui/OrimoraMark.svelte';
 	import type { ActionData, PageData } from './$types';
 	import { m } from '#lib/paraglide/messages.js';
@@ -52,7 +53,7 @@
 				throw new Error(err.error ?? 'Passkey login failed');
 			}
 
-			await goto(data.oauthNext ?? '/home');
+			await goto(data.oauthNext ?? APP_START_PATH);
 		} catch (err) {
 			if (err instanceof Error && err.name === 'NotAllowedError') {
 				passkeyError = null;

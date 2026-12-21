@@ -29,6 +29,7 @@ import { extractSamlEmail, extractSamlName } from '#lib/server/auth/saml/profile
 import { logger } from '#lib/server/logger.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import { isSafeOAuthRedirectPath } from '#lib/server/auth/oauth-helpers.ts';
+import { APP_START_PATH } from '#lib/utils/start-preferences.ts';
 
 /**
  * SAML Assertion Consumer Service (E2.2 stage c).
@@ -147,5 +148,5 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 
 	const next = ctx.next && isSafeOAuthRedirectPath(ctx.next) ? ctx.next : null;
 	if (outcome === 'mfa_pending') throw redirect(303, mfaChallengePath(next));
-	throw redirect(303, next ?? '/home');
+	throw redirect(303, next ?? APP_START_PATH);
 };
