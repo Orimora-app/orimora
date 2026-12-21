@@ -18,6 +18,7 @@ import { isProd } from '#lib/server/config.ts';
 import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
 import { logger } from '#lib/server/logger.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { APP_START_PATH } from '#lib/utils/start-preferences.ts';
 
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 const schema = z.object({ code: z.string().min(1).max(MFA_CODE_MAX_LENGTH) });
@@ -99,6 +100,6 @@ export const actions: Actions = {
 		// /verify survives into this action. Re-validated — URL is user input.
 		const rawNext = event.url.searchParams.get('next');
 		const next = rawNext && isSafeOAuthRedirectPath(rawNext) ? rawNext : null;
-		redirect(303, next ?? '/home');
+		redirect(303, next ?? APP_START_PATH);
 	},
 };

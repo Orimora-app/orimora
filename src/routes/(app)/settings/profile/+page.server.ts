@@ -28,6 +28,7 @@ const EditorPrefsFormSchema = z.object({
 
 const LayoutPrefsFormSchema = z.object({
 	nestedDocsPosition: z.enum(['top', 'bottom']),
+	resumeLastDocument: z.enum(['true', 'false']),
 });
 
 function themeFromPreferences(preferences: unknown): 'light' | 'dark' | 'system' {
@@ -175,6 +176,7 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = LayoutPrefsFormSchema.safeParse({
 			nestedDocsPosition: formData.get('nestedDocsPosition'),
+			resumeLastDocument: formData.get('resumeLastDocument'),
 		});
 		if (!parsed.success) {
 			return {
@@ -187,6 +189,7 @@ export const actions: Actions = {
 			locals.user!.teamId!,
 			{
 				nestedDocsPosition: parsed.data.nestedDocsPosition,
+				resumeLastDocument: parsed.data.resumeLastDocument === 'true',
 			}
 		);
 		if (!updated) return { layoutPrefsError: 'Could not save layout settings' };

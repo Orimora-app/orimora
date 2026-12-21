@@ -970,6 +970,8 @@
 	"settings_profile_nested_docs_top_hint": "Sub-documents appear as a card grid above the body text. Best for overview pages.",
 	"settings_profile_nested_docs_bottom": "Below the document (list)",
 	"settings_profile_nested_docs_bottom_hint": "Sub-documents appear as a compact list below the body text. Best while writing.",
+	"settings_profile_resume_last_document": "Open my last viewed document on start",
+	"settings_profile_resume_last_document_hint": "When you open Orimora or sign in, you land on the document you viewed last instead of the home page.",
 	"settings_profile_save_layout": "Save layout preferences",
 	"settings_profile_layout_saved": "Layout preferences saved.",
 	"settings_profile_gamification": "Gamification",

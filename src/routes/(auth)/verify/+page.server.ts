@@ -20,6 +20,7 @@ import { logger } from '#lib/server/logger.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { LOCALE_COOKIE_NAME, LOCALE_COOKIE_OPTIONS } from '#lib/i18n-config.ts';
 import type { PageServerLoad } from './$types';
+import { APP_START_PATH } from '#lib/utils/start-preferences.ts';
 
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 
@@ -129,5 +130,5 @@ export const load: PageServerLoad = async ({ url, locals, cookies, getClientAddr
 	if (mfaRequired) {
 		redirect(303, next ? `/verify/totp?next=${encodeURIComponent(next)}` : '/verify/totp');
 	}
-	redirect(303, next ?? '/home');
+	redirect(303, next ?? APP_START_PATH);
 };

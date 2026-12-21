@@ -76,7 +76,7 @@ describe('/verify/totp — backup code', () => {
 
 		await expect(submit(user.id, backupCodes[0]!)).rejects.toMatchObject({
 			status: 303,
-			location: '/home',
+			location: '/',
 		});
 
 		const signedIn = await getDb().select().from(sessions).where(eq(sessions.userId, user.id));

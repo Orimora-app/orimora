@@ -970,6 +970,8 @@
 	"settings_profile_nested_docs_top_hint": "Unterdokumente erscheinen als Karten-Raster oberhalb des Texts. Gut für Übersichts-Dokumente.",
 	"settings_profile_nested_docs_bottom": "Unter dem Dokument (Liste)",
 	"settings_profile_nested_docs_bottom_hint": "Unterdokumente erscheinen als kompakte Liste unterhalb des Texts. Gut zum Schreiben.",
+	"settings_profile_resume_last_document": "Beim Start das zuletzt angesehene Dokument öffnen",
+	"settings_profile_resume_last_document_hint": "Wenn du Orimora öffnest oder dich anmeldest, landest du auf dem zuletzt angesehenen Dokument statt auf der Startseite.",
 	"settings_profile_save_layout": "Layout-Einstellungen speichern",
 	"settings_profile_layout_saved": "Layout-Einstellungen gespeichert.",
 	"settings_profile_gamification": "Gamification",

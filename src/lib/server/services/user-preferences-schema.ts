@@ -41,6 +41,8 @@ export const preferencesPatchSchema = z
 		 * Default behaviour is decided in `getNestedDocsPosition`.
 		 */
 		nestedDocsPosition: z.enum(['top', 'bottom']).optional(),
+		/** Open the last viewed document instead of the home page when the app starts. */
+		resumeLastDocument: z.boolean().optional(),
 		/** "Senden an": suppress the per-send confirmation modal once opted out. */
 		sendToSkipConfirm: z.boolean().optional(),
 		/**

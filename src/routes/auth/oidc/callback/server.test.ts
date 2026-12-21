@@ -128,7 +128,7 @@ describe('/auth/oidc/callback', () => {
 		const { user } = await seedTestTeam(`oidc-ok-${Date.now()}`, getDb());
 		provider.idToken = makeIdToken(claims(user.email));
 
-		expect(await callback()).toBe('/home');
+		expect(await callback()).toBe('/');
 		expect(await sessionCount(user.id)).toBe(1);
 		expect(userinfo.fetch).not.toHaveBeenCalled();
 	});
@@ -164,10 +164,10 @@ describe('/auth/oidc/callback', () => {
 		const { user: alice } = await seedTestTeam(`oidc-link-a-${Date.now()}`, getDb());
 		const { user: bob } = await seedTestTeam(`oidc-link-b-${Date.now()}`, getDb());
 		provider.idToken = makeIdToken(claims(alice.email));
-		expect(await callback()).toBe('/home');
+		expect(await callback()).toBe('/');
 
 		provider.idToken = makeIdToken(claims(bob.email));
-		expect(await callback()).toBe('/home');
+		expect(await callback()).toBe('/');
 
 		expect(await sessionCount(alice.id)).toBe(1);
 		expect(await sessionCount(bob.id)).toBe(0);
@@ -176,7 +176,7 @@ describe('/auth/oidc/callback', () => {
 	it('should refuse a new subject that claims the address of a linked account', async () => {
 		const { user } = await seedTestTeam(`oidc-mismatch-${Date.now()}`, getDb());
 		provider.idToken = makeIdToken(claims(user.email));
-		expect(await callback()).toBe('/home');
+		expect(await callback()).toBe('/');
 
 		provider.idToken = makeIdToken(claims(user.email, { sub: `${subject}-reassigned` }));
 		expect(await callback()).toBe('/login?error=identity_mismatch');
@@ -208,7 +208,7 @@ describe('/auth/oidc/callback', () => {
 			response: new Response(JSON.stringify({ sub: subject, email: user.email })),
 		});
 
-		expect(await callback()).toBe('/home');
+		expect(await callback()).toBe('/');
 		expect(await sessionCount(user.id)).toBe(1);
 	});
 
@@ -238,7 +238,7 @@ describe('/auth/oidc/callback', () => {
 			const { team, providerId } = await teamProvider(domain, true);
 			provider.idToken = makeIdToken(claims(`newcomer@${domain}`));
 
-			expect(await callback(providerId)).toBe('/home');
+			expect(await callback(providerId)).toBe('/');
 
 			const [created] = await getDb()
 				.select()

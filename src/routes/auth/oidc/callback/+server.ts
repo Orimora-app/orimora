@@ -40,6 +40,7 @@ import {
 	OIDC_OAUTH_TEAM_COOKIE,
 	OAUTH_NEXT_COOKIE,
 } from '#lib/server/auth/oauth-helpers.ts';
+import { APP_START_PATH } from '#lib/utils/start-preferences.ts';
 
 /**
  * Asks the userinfo endpoint, for a verified ID token that carries no address.
@@ -257,5 +258,5 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	cookies.delete(OAUTH_NEXT_COOKIE, { path: '/' });
 	const next = nextRaw && isSafeOAuthRedirectPath(nextRaw) ? nextRaw : null;
 	if (outcome === 'mfa_pending') throw redirect(303, mfaChallengePath(next));
-	throw redirect(303, next ?? '/home');
+	throw redirect(303, next ?? APP_START_PATH);
 };
