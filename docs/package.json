@@ -24,7 +24,7 @@
 		"starlight-openapi": "^0.27.1"
 	},
 	"devDependencies": {
-		"@asteasolutions/zod-to-openapi": "^9.1.0",
+		"@asteasolutions/zod-to-openapi": "^9.3.0",
 		"zod": "^4.4.3"
 	},
 	"resolutions": {

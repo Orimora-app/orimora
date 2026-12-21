@@ -18,10 +18,10 @@
     "@types/json-schema" "^7.0.15"
     js-yaml "^4.1.0"
 
-"@asteasolutions/zod-to-openapi@^9.1.0":
-  version "9.2.0"
-  resolved "https://registry.yarnpkg.com/@asteasolutions/zod-to-openapi/-/zod-to-openapi-9.2.0.tgz#bf36a6e545385cee1c1e4fa1875ad8c7473265c5"
-  integrity sha512-csyvUb+2q8kBYME4JkuCWDYC42Td+HUDz/GVo6LUqyv/GrswEjpuS4y7GoPRxqhE3KGO/U1y1VdflvMc4EMnDw==
+"@asteasolutions/zod-to-openapi@^9.3.0":
+  version "9.3.0"
+  resolved "https://registry.yarnpkg.com/@asteasolutions/zod-to-openapi/-/zod-to-openapi-9.3.0.tgz#82cf9a391c5531ef88a50718d4fda3dad314b8cb"
+  integrity sha512-QjzeCHSiA2BXFtm/bO0260E+Pq/TaeyAm/fHBcE+tmrvRDjTjcGx5mWr62AJk/LMmfVKA9IahjzDTplRpUWZFA==
   dependencies:
     openapi3-ts "^4.6.0"
 
