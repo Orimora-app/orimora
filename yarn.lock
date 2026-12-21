@@ -685,42 +685,42 @@
   resolved "https://registry.yarnpkg.com/@hexagon/base64/-/base64-1.1.28.tgz#7d306a97f1423829be5b27c9d388fe50e3099d48"
   integrity sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==
 
-"@hocuspocus/common@^4.9.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/common/-/common-4.9.0.tgz#7efa412cf8a5c41a43d2c6153e2210b1d88a1e6f"
-  integrity sha512-lrp5gtT8kvLt9/MuRRQPKaveihv5emSsP9+sMCq2rx8xVGn33PZIv0haSGyb37CbAIlVaHb/yG22VKKMx+clYg==
+"@hocuspocus/common@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/common/-/common-4.11.0.tgz#eeef9f10910c1bfa220dfcd5cd54c8a23f930f46"
+  integrity sha512-4EsNF/YR3LUgkKMM1EmLxnfg6HfOB7FFornYAQ2Yk6VYUiUSs5/+ee17eW2qfvaTN6nEbITDqJTlE8OThdjRiQ==
   dependencies:
     lib0 "^0.2.119"
 
-"@hocuspocus/extension-database@^4.0.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-database/-/extension-database-4.9.0.tgz#35c58176b4f8a43b491048a38a32a645772b4e44"
-  integrity sha512-dL7IuQx6ask7x9lNOINK7MtNextmoFZLXQy+WXHTqs3NwEMheP0DBum8mLTm8tzf7nKVF52f13bvnHHoYrhDsg==
+"@hocuspocus/extension-database@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-database/-/extension-database-4.11.0.tgz#c0873d164d63e394540de393c4819abbe98649e9"
+  integrity sha512-mSqpJu3R1h/YGmnM67zCbEyrvfX7vf1aEqzdodc6xjrutsNxEbczz78wuAZgJ/EUxvLXuK0CFnHKp2qFdr5WNw==
   dependencies:
-    "@hocuspocus/server" "^4.9.0"
+    "@hocuspocus/server" "^4.11.0"
 
-"@hocuspocus/extension-throttle@^4.0.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-throttle/-/extension-throttle-4.9.0.tgz#cb56a41dec367a9206071088bbda4289144972e2"
-  integrity sha512-dTnL4EiewGFyMiVuQC0HSz4/7h+l5beLnLH8CVntf3wILTjUv2jlthM8TjaUqjKdPJ+P3AicAUPfJk5wSxMQYg==
+"@hocuspocus/extension-throttle@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-throttle/-/extension-throttle-4.11.0.tgz#3180148627e73d764d2a309653e8e534add0384c"
+  integrity sha512-//4FTZwmpNBbJ4wEy9xIQLL7HVPssF6Hdft6Ws2uK3M97lqjsb8GOD+tsml5J67aVuQUtO0vV+c4moN8JXOWCA==
   dependencies:
-    "@hocuspocus/server" "^4.9.0"
+    "@hocuspocus/server" "^4.11.0"
 
-"@hocuspocus/provider@^4.0.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/provider/-/provider-4.9.0.tgz#2a4417fb23c43f424a779e10e96153328ffefb4d"
-  integrity sha512-I+B/bJs8SRCBZRRevdNkMGtCAE6S13hsTFX2SZ33iSSJC/4IZcsl5+St9/OYYxxkETfvelJKsmhtwdyIwXnsEg==
+"@hocuspocus/provider@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/provider/-/provider-4.11.0.tgz#2e688543a4d5efa2f662a4379ca6f839e7b98a1a"
+  integrity sha512-X0aYuC33vU3hZAfJ8xirrzBjTmZ1bEr4U1oks9NRfQlpyJ33F6PpIaeG2lhMq5DuLVqImT0MHTx6ll/OtcDbHg==
   dependencies:
-    "@hocuspocus/common" "^4.9.0"
+    "@hocuspocus/common" "^4.11.0"
     "@lifeomic/attempt" "^3.1.0"
     lib0 "^0.2.119"
 
-"@hocuspocus/server@^4.0.0", "@hocuspocus/server@^4.9.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/server/-/server-4.9.0.tgz#6037534a12756463a2f720aa134c95fc060832d5"
-  integrity sha512-8qRkIcFpcz4cw2WHLgUdwZGAqiUUdueh9iCdhujYfExHsnGnJ3iTiowGOs25HsNfUhxQRj6HJBGi4M2lP3rEpg==
+"@hocuspocus/server@^4.0.0", "@hocuspocus/server@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/server/-/server-4.11.0.tgz#dca9c79654b61ce4ba658d3e278f212cbadbb81a"
+  integrity sha512-/Ld5obh4nKmK5J+0XpAWfl/ZEawI/JflTelDxz58OfSMT2cDeBK0WOtKm4KM04JvUok2joEd93b00VuyG6sbWw==
   dependencies:
-    "@hocuspocus/common" "^4.9.0"
+    "@hocuspocus/common" "^4.11.0"
     async-mutex "^0.5.0"
     crossws "^0.4.16"
     kleur "^4.1.5"
