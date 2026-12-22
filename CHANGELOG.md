@@ -13,6 +13,13 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.34](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.33...v0.1.0-beta.34) (2026-12-22)
+
+
+### Fixed
+
+* **docker:** keep the Trivy cache out of the build context ([17d8761](https://github.com/Orimora-app/orimora/commit/17d8761ccf84535f3d570968a42e2a09471807e6))
+
 ## [0.1.0-beta.33](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.32...v0.1.0-beta.33) (2026-12-22)
 
 
