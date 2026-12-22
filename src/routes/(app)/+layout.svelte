@@ -16,6 +16,8 @@
 	import { patchSidebarState, readSidebarState } from '#lib/stores/sidebarState.ts';
 	import CommandPalette from '#lib/components/ui/CommandPalette.svelte';
 	import SearchTrigger from '#lib/components/ui/SearchTrigger.svelte';
+	import ShortcutsModal from '#lib/components/ui/ShortcutsModal.svelte';
+	import { resolveAppShortcut } from '#lib/utils/keyboard.ts';
 	import Tour from '#lib/components/tour/Tour.svelte';
 	import { tour } from '#lib/stores/tour.svelte.ts';
 	import NotificationBell from '#lib/components/ui/NotificationBell.svelte';
@@ -44,6 +46,7 @@
 	});
 	let paletteOpen = $state(false);
 	let userMenuOpen = $state(false);
+	let shortcutsOpen = $state(false);
 	/** Avoid re-applying server theme on every `invalidate()` when preference is unchanged (e.g. star → collections reload). */
 	let lastSyncedThemeKey = $state<string | null>(null);
 
@@ -233,40 +236,13 @@
 			}
 		}
 
-		// Cmd+K / Ctrl+K → command palette (always, even when typing)
-		if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-			e.preventDefault();
-			paletteOpen = !paletteOpen;
-			return;
-		}
-
-		if (isTyping) return;
-
-		// / → search (the command palette is the one search surface)
-		if (e.key === '/') {
-			e.preventDefault();
-			paletteOpen = true;
-			return;
-		}
-
-		// n → new document (navigate to home and trigger new doc shortcut)
-		if (e.key === 'n' && !e.metaKey && !e.ctrlKey) {
-			e.preventDefault();
-			goto('/home?new=1');
-			return;
-		}
-
-		// g h → go home
-		if (e.key === 'h' && !e.metaKey && !e.ctrlKey) {
-			goto('/home');
-			return;
-		}
-
-		// g s → go to settings
-		if (e.key === 's' && !e.metaKey && !e.ctrlKey) {
-			goto('/settings/profile');
-			return;
-		}
+		// Mod+K works even while typing; bare keys only outside text entry.
+		const shortcut = resolveAppShortcut(e, isTyping);
+		if (!shortcut) return;
+		e.preventDefault();
+		if (shortcut === 'toggle-palette') paletteOpen = !paletteOpen;
+		else if (shortcut === 'open-palette') paletteOpen = true;
+		else goto('/home?new=1');
 	}
 </script>
 
@@ -508,7 +484,7 @@
 							type="button"
 							onclick={() => {
 								userMenuOpen = false;
-								paletteOpen = true;
+								shortcutsOpen = true;
 							}}
 						>
 							<svg
@@ -526,8 +502,30 @@
 							</svg>
 
 							{m.nav_keyboard_shortcuts()}
-							<kbd class="user-menu__kbd">⌘K</kbd>
 						</button>
+						<a
+							href="/docs"
+							target="_blank"
+							rel="noopener"
+							class="user-menu__item"
+							role="menuitem"
+							onclick={() => (userMenuOpen = false)}
+						>
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.75"
+								aria-hidden="true"
+							>
+								<path d="M4 19.5A2.5 2.5 0 016.5 17H20V2H6.5A2.5 2.5 0 004 4.5v15z"
+								></path><path d="M4 19.5A2.5 2.5 0 006.5 22H20v-5"></path>
+							</svg>
+
+							{m.nav_documentation()}
+						</a>
 						<button
 							class="user-menu__item"
 							role="menuitem"
@@ -734,6 +732,8 @@
 <Toasts />
 
 <Tour />
+
+<ShortcutsModal open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />
 
 <CommandPalette
 	open={paletteOpen}
@@ -966,7 +966,7 @@
 		gap: var(--space-2);
 		width: 100%;
 		padding: var(--space-2) var(--space-3);
-		min-height: 36px;
+		min-height: var(--touch-target);
 		border: none;
 		background: transparent;
 		font-size: var(--text-sm);
@@ -992,17 +992,6 @@
 			background: color-mix(in srgb, var(--color-danger, #ef4444) 8%, transparent);
 			color: var(--color-danger, #ef4444);
 		}
-	}
-
-	.user-menu__kbd {
-		margin-left: auto;
-		font-size: 11px;
-		padding: 1px 5px;
-		border-radius: 3px;
-		background: var(--color-bg-secondary);
-		border: 1px solid var(--color-border);
-		color: var(--color-text-tertiary);
-		font-family: inherit;
 	}
 
 	/* ── Sidebar ────────────────────────────────────────────────────────── */

@@ -23,12 +23,14 @@ export const isMac = (() => {
 
 export const modKeyLabel = isMac ? '⌘' : 'Ctrl';
 export const shiftKeyLabel = isMac ? '⇧' : 'Shift';
+export const altKeyLabel = isMac ? '⌥' : 'Alt';
 
-/** Format a shortcut for display. Use 'mod' / 'shift' tokens for cross-platform keys. */
+/** Format a shortcut for display. Use 'mod' / 'shift' / 'alt' tokens for cross-platform keys. */
 export function formatShortcut(...keys: string[]): string {
 	const parts = keys.map((k) => {
 		if (k === 'mod') return modKeyLabel;
 		if (k === 'shift') return shiftKeyLabel;
+		if (k === 'alt') return altKeyLabel;
 		return k.length === 1 ? k.toUpperCase() : k;
 	});
 	return parts.join(isMac ? '' : '+');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isTextEntryTarget, rovingIndex } from './keyboard';
+import { isTextEntryTarget, resolveAppShortcut, rovingIndex } from './keyboard';
 
 describe('keyboard — isTextEntryTarget', () => {
 	it('is true for input and textarea (any case)', () => {
@@ -51,5 +51,48 @@ describe('keyboard — rovingIndex', () => {
 
 	it('returns null for an empty list', () => {
 		expect(rovingIndex(0, 0, 'ArrowRight')).toBeNull();
+	});
+});
+
+describe('keyboard — resolveAppShortcut', () => {
+	const key = (
+		k: string,
+		mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey', boolean>> = {}
+	) => ({
+		key: k,
+		metaKey: false,
+		ctrlKey: false,
+		altKey: false,
+		...mods,
+	});
+
+	it('should toggle the palette on Mod+K even while typing', () => {
+		expect(resolveAppShortcut(key('k', { metaKey: true }), true)).toBe('toggle-palette');
+		expect(resolveAppShortcut(key('k', { ctrlKey: true }), false)).toBe('toggle-palette');
+	});
+
+	it('should open the palette on / and a new document on n outside text entry', () => {
+		expect(resolveAppShortcut(key('/'), false)).toBe('open-palette');
+		expect(resolveAppShortcut(key('n'), false)).toBe('new-document');
+	});
+
+	it('should ignore bare keys while typing', () => {
+		expect(resolveAppShortcut(key('/'), true)).toBeNull();
+		expect(resolveAppShortcut(key('n'), true)).toBeNull();
+	});
+
+	it('should ignore bare keys combined with a modifier', () => {
+		expect(resolveAppShortcut(key('n', { metaKey: true }), false)).toBeNull();
+		expect(resolveAppShortcut(key('n', { ctrlKey: true }), false)).toBeNull();
+		expect(resolveAppShortcut(key('n', { altKey: true }), false)).toBeNull();
+	});
+
+	it('should not navigate on the former single-key jumps h and s', () => {
+		expect(resolveAppShortcut(key('h'), false)).toBeNull();
+		expect(resolveAppShortcut(key('s'), false)).toBeNull();
+	});
+
+	it('should ignore a bare k', () => {
+		expect(resolveAppShortcut(key('k'), false)).toBeNull();
 	});
 });

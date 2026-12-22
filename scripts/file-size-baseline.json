@@ -34,7 +34,7 @@
 		"src/lib/server/services/required-documents.ts": 1052,
 		"src/lib/server/services/tags.ts": 698,
 		"src/lib/server/services/webhooks.ts": 547,
-		"src/routes/(app)/+layout.svelte": 1296,
+		"src/routes/(app)/+layout.svelte": 1285,
 		"src/routes/(app)/doc/[id]/+page.svelte": 1834,
 		"src/routes/(app)/home/+page.svelte": 856,
 		"src/routes/(app)/notifications/+page.svelte": 572,
@@ -52,7 +52,7 @@
 		"src/routes/(app)/settings/profile/+page.svelte": 1422,
 		"src/routes/(app)/settings/security/+page.svelte": 577,
 		"src/routes/(app)/settings/tags/+page.svelte": 1577,
-		"src/routes/(app)/settings/team/+page.svelte": 921,
+		"src/routes/(app)/settings/team/+page.svelte": 917,
 		"src/routes/(app)/settings/templates/+page.svelte": 610,
 		"src/routes/(app)/settings/typography/+page.svelte": 692
 	}
