@@ -50,10 +50,13 @@ Issues labelled `accepted` are agreed and free to pick up. `good first issue` an
 
 ## Contributions & licensing (DCO)
 
-External contributions are welcome. Orimora (the app) is **AGPL-3.0-or-later**;
-the plugins/clients (`obsidian/`, `wordpress/`, `kirby/`,
-`packages/n8n-nodes-orimora/`) are **MIT** — your contribution is published under
-the license of the area you change.
+External contributions are welcome. Orimora (the app, this repository) is
+**AGPL-3.0-or-later**; the plugins and clients live in their own repositories and are **MIT**
+([Obsidian plugin](https://github.com/Orimora-app/orimora-obsidian-plugin),
+[n8n node](https://github.com/Orimora-app/n8n-nodes-orimora),
+[WordPress importer](https://github.com/Orimora-app/orimora-wordpress-importer),
+[Kirby importer](https://github.com/Orimora-app/orimora-kirby-importer)) — your
+contribution is published under the license of the repository you change.
 
 Instead of a heavy CLA we use the **Developer Certificate of Origin (DCO)**: every
 commit needs a `Signed-off-by` line certifying you have the right to contribute
@@ -63,7 +66,8 @@ the code (text: <https://developercertificate.org/>). It's automatic:
 git commit -s -m "feat: ..."   # adds "Signed-off-by: Name <mail>" from your git config user.*
 ```
 
-PRs without a sign-off will be asked to add one before merge (`git rebase --signoff`).
+A check on every pull request verifies the sign-off; it must be green before merge.
+To add a missing one: `git rebase --signoff dev`.
 
 ## Branching model
 
@@ -75,25 +79,25 @@ dev ──●──●──●──●──●──┘──●──●─�
       feature/  fix/  chore/ ──────────────── short-lived branches
 ```
 
-| Branch           | Purpose                                           | Protection                                          |
-| ---------------- | ------------------------------------------------- | --------------------------------------------------- |
-| `main`           | Stable, releasable. Every commit is deployable.   | Protected: no direct push; only via PR from `dev`   |
-| `dev`            | Active development. Features and fixes land here. | Protected: PR required, CI must be green            |
-| `feature/<name>` | New feature                                       | Branch from `dev`, merge into `dev`                 |
-| `fix/<name>`     | Bug fix                                           | Branch from `dev`, merge into `dev`                 |
-| `chore/<name>`   | Tooling, dependencies                             | Branch from `dev`, merge into `dev`                 |
-| `hotfix/<name>`  | Critical production fix                           | Branch from `main`, merge into `main` **and** `dev` |
+| Branch           | Purpose                                           | Rules                                                                   |
+| ---------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
+| `main`           | Stable, releasable. Every commit is deployed.     | Maintainers only: fast-forwarded from `dev`. Do not open PRs against it |
+| `dev`            | Active development. Features and fixes land here. | Target of every PR. CI and the sign-off check must be green             |
+| `feature/<name>` | New feature                                       | Branch from `dev`, PR into `dev`                                        |
+| `fix/<name>`     | Bug fix                                           | Branch from `dev`, PR into `dev`                                        |
+| `chore/<name>`   | Tooling, dependencies                             | Branch from `dev`, PR into `dev`                                        |
 
 ### Workflow
 
 1. **Develop:** `git checkout -b feature/my-feature dev`
 2. **Atomic commits** ([Conventional Commits](https://www.conventionalcommits.org/)): `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:` — and **sign off** (`-s`).
-3. **PR into `dev`** — CI must be green (lint + tests + build).
-4. **Merge into `dev`** (squash or rebase, depending on the commits).
-5. **Release:** PR `dev` → `main` → review → merge → tag → Docker image.
+3. **PR into `dev`** — CI must be green (lint, types, tests, build, security and
+   license checks, sign-off).
+4. **A maintainer merges** by rebase or squash, never with a merge commit. The
+   history stays linear because the release tooling reads it commit by commit.
+5. **Release:** a maintainer fast-forwards `main` to `dev`; see below.
 
-Small, atomic fixes (typos, config) may go directly to `dev`. Anything over ~20
-lines or potentially breaking → feature branch + PR.
+Maintainers may commit small fixes (typos, config) directly to `dev`.
 
 ## Versioning (SemVer)
 
@@ -105,27 +109,30 @@ change; the first external production instance flips it to `v1.0.0`. See also
 
 ### Release process
 
-```bash
-yarn version --new-version 0.2.0 --no-git-tag-version   # bump package.json on dev
-# update CHANGELOG.md
-git commit -m "chore: release v0.2.0" && git push origin dev   # then PR dev → main
-git checkout main && git pull && git tag -a v0.2.0 -m "Release v0.2.0" && git push origin v0.2.0
-# → GitHub Actions builds the Docker image + creates the GitHub Release
-```
+Releases are automated with [release-please](https://github.com/googleapis/release-please).
+Nobody bumps the version or edits `CHANGELOG.md` by hand — both are derived from
+the commit messages, which is why the Conventional Commit type matters (`feat:`
+and `fix:` end up in the changelog).
+
+1. A maintainer fast-forwards `main` to `dev`. That deploys the hosted instance.
+2. release-please opens (or updates) a release PR with the version bump and the
+   changelog.
+3. Merging that PR creates the tag and the GitHub release; `release.yml` then
+   builds the multi-arch Docker image, scans it and pushes it to GHCR.
 
 ## CI/CD
 
-| Event                   | Workflow      | What runs                                                                                        |
-| ----------------------- | ------------- | ------------------------------------------------------------------------------------------------ |
-| Push/PR on `dev`/`main` | `ci.yml`      | lint, typecheck, unit tests (+ Postgres/Redis), build, Docker dry-run, security + license checks |
-| Tag `v*`                | `release.yml` | multi-arch Docker build + push to GHCR, GitHub Release                                           |
+| Event                   | Workflow             | What runs                                                                                        |
+| ----------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
+| Push/PR on `dev`/`main` | `ci.yml`             | lint, typecheck, unit tests (+ Postgres/Redis), build, Docker dry-run, security + license checks |
+| Pull request            | `dco.yml`            | every commit carries a `Signed-off-by` line                                                      |
+| Push on `main`          | `release-please.yml` | opens or updates the release PR; tags the release once it is merged                              |
+| Release tag `v*`        | `release.yml`        | multi-arch Docker build, image scan, push to GHCR                                                |
 
-## Repository settings (recommended)
+## Labels, triage and review
 
-- **`main`:** require PR + green status checks (lint, test-unit, build), require
-  up-to-date branches, no force-push.
-- **`dev`:** require green status checks; no force-push.
-- **Labels:** `security:` (extra review), `breaking:`, `feature`, `fix`, `chore`.
-- **Reviews** route via [`CODEOWNERS`](.github/CODEOWNERS).
+How issues and pull requests are labelled and prioritised is described in
+[`.github/TRIAGE.md`](.github/TRIAGE.md). Reviews are requested automatically via
+[`CODEOWNERS`](.github/CODEOWNERS).
 
 Thank you for contributing to Orimora.

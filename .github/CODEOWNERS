@@ -13,7 +13,6 @@
 
 # Governance, security policy, licensing, CI.
 /SECURITY.md                        @defcon1702
-/PRIVACY.md                         @defcon1702
 /LICENSE                            @defcon1702
 /.github/                           @defcon1702
 /scripts/check-licenses.mjs         @defcon1702
