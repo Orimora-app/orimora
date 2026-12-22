@@ -13,6 +13,29 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.33](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.32...v0.1.0-beta.33) (2026-12-22)
+
+
+### Added
+
+* **mcp:** serve protocol revision 2026-07-28 next to the 2025 revisions ([0bdc0bd](https://github.com/Orimora-app/orimora/commit/0bdc0bd2df870ede05451c286d2566ae0d9ff07a))
+* **nav:** add a shortcut overview and a documentation link to the user menu ([4f31df0](https://github.com/Orimora-app/orimora/commit/4f31df072a25a048ff47eac62b13b4588ed055d3))
+* optionally open the last viewed document on start ([3eceedd](https://github.com/Orimora-app/orimora/commit/3eceedd373f85ba7a5184bbe7a9624aeff48df49))
+* **sidebar:** remember which sections and tree nodes are open ([ad20015](https://github.com/Orimora-app/orimora/commit/ad200151c820a395e92e4840533362fae7d2d46e))
+
+
+### Fixed
+
+* **auth:** ask the authenticator for user verification on passkey sign-in ([ecb4fa5](https://github.com/Orimora-app/orimora/commit/ecb4fa51eefcb7595045009a96d1cfa9ce314a0a))
+* **backup:** keep local backups on a volume in the shipped Compose files ([51cff4b](https://github.com/Orimora-app/orimora/commit/51cff4bf685275c9867380b19fd1550369c5ed18))
+* **backup:** re-verify before replacing the backup key; check a recovery code ([7a780db](https://github.com/Orimora-app/orimora/commit/7a780db5d7cc7dbd407ab976e4c03eac7da3e320))
+* **collections:** detach documents when their collection is deleted (AK-I-1) ([cfdca1c](https://github.com/Orimora-app/orimora/commit/cfdca1c3b6880ef8fe92b24affa83276dd035558))
+* **pwa:** ship a PNG apple-touch-icon so iOS shows the app icon ([6f6f300](https://github.com/Orimora-app/orimora/commit/6f6f3000d4b6d48f077744c7c8f380dd06dd723b))
+* **security:** passkeys of another hostname no longer lock users out ([c0b34ad](https://github.com/Orimora-app/orimora/commit/c0b34ad8234a2847fe85b23f517a3a84db33d982))
+* **security:** re-verify before passkey changes and localise the errors ([3aa78ff](https://github.com/Orimora-app/orimora/commit/3aa78ff84cbdce3f66d26f686cf301238f6f2d55))
+* **settings:** show the saved notice for workspace settings ([ecd9716](https://github.com/Orimora-app/orimora/commit/ecd9716c603dde92d43f77daef95e3dbdd71d3d3))
+* **sharing:** say that a folder share depends on its creator's access (AK-I-2) ([1cbf9cc](https://github.com/Orimora-app/orimora/commit/1cbf9cc4c41fc3c9a3d87f1633f838d157868c68))
+
 ## [0.1.0-beta.32](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.31...v0.1.0-beta.32) (2026-12-11)
 
 
