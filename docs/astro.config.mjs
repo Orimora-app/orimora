@@ -22,6 +22,12 @@ export default defineConfig({
 				dark: './src/assets/logo-dark.svg',
 				replacesTitle: false,
 			},
+			// Starlight links /favicon.svg on its own; these two cover clients
+			// that do not take an SVG icon.
+			head: [
+				{ tag: 'link', attrs: { rel: 'icon', href: '/favicon.ico', sizes: '32x32' } },
+				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
+			],
 			social: [
 				{
 					icon: 'github',
