@@ -182,10 +182,8 @@
 			method="POST"
 			action="?/updateTeam"
 			use:enhance={() => {
-				return async ({ result }) => {
-					if (result.type === 'success') {
-						await invalidate('app:collections');
-					}
+				return async ({ update }) => {
+					await update({ reset: false });
 				};
 			}}
 			class="form-stack"
@@ -299,10 +297,8 @@
 			method="POST"
 			action="?/updateBranding"
 			use:enhance={() => {
-				return async ({ result }) => {
-					if (result.type === 'success') {
-						await invalidate('app:collections');
-					}
+				return async ({ update }) => {
+					await update({ reset: false });
 				};
 			}}
 			class="form-stack"
