@@ -38,3 +38,26 @@ export function rovingIndex(current: number, length: number, key: string): numbe
 			return null;
 	}
 }
+
+export type AppShortcut = 'toggle-palette' | 'open-palette' | 'new-document';
+
+interface ShortcutKeyEvent {
+	key: string;
+	metaKey: boolean;
+	ctrlKey: boolean;
+	altKey: boolean;
+}
+
+/**
+ * Maps a keydown to the app-wide shortcut it triggers, or `null`.
+ * Mod+K works everywhere; the bare keys only outside text entry and never
+ * together with a modifier, so browser and OS shortcuts stay untouched.
+ */
+export function resolveAppShortcut(e: ShortcutKeyEvent, isTyping: boolean): AppShortcut | null {
+	const mod = e.metaKey || e.ctrlKey;
+	if (mod && !e.altKey && e.key === 'k') return 'toggle-palette';
+	if (isTyping || mod || e.altKey) return null;
+	if (e.key === '/') return 'open-palette';
+	if (e.key === 'n') return 'new-document';
+	return null;
+}
