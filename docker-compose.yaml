@@ -67,7 +67,9 @@ services:
             - SMTP_PORT=${SMTP_PORT:-587}
             - SMTP_USER=${SMTP_USER}
             - SMTP_PASSWORD=${SMTP_PASSWORD}
-            - SMTP_FROM=${SMTP_FROM:-noreply@orimora.com}
+            # No default on purpose: the sender must be an address on a domain
+            # you control, or providers reject the mail (SPF/DKIM/DMARC).
+            - SMTP_FROM=${SMTP_FROM}
 
             # ── OAuth (all optional) ─────────────────────────────────────────
             - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
@@ -99,7 +101,9 @@ services:
             # F-15-005: without these, push notifications are silently disabled.
             - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}
             - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}
-            - VAPID_SUBJECT=${VAPID_SUBJECT:-mailto:admin@orimora.com}
+            # No default on purpose: push services contact this address about
+            # your server. Without it the push channel stays disabled.
+            - VAPID_SUBJECT=${VAPID_SUBJECT}
 
             # ── S3 Storage (optional) ────────────────────────────────────────
             - S3_BUCKET=${S3_BUCKET}
