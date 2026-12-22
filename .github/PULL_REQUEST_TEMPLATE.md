@@ -1,6 +1,6 @@
 <!--
   Thanks for contributing to Orimora! A few project conventions:
-  - All development happens on `dev`; `main` is deploy-only (see CONTRIBUTING.md).
+  - All pull requests target `dev`; `main` is deploy-only (see CONTRIBUTING.md).
   - Conventional Commits: feat / fix / refactor / test / docs / chore.
   - New features need tests; user-facing strings need EN + DE messages.
 -->
@@ -26,7 +26,7 @@
 
 - [ ] Branched from and targeting `dev` (not `main`)
 - [ ] Commits are **signed off** (`git commit -s` — DCO, see [CONTRIBUTING.md](../CONTRIBUTING.md))
-- [ ] `yarn check` (svelte-check / types) passes; oxlint + Prettier clean
+- [ ] `yarn run check`, `yarn lint` and `yarn test` pass locally
 - [ ] Tests added or updated (or absence justified below)
 - [ ] User-facing text is i18n'd in **both** `messages/en.json` and `messages/de.json`
 - [ ] No secrets, `console.log`, or commented-out code left behind
