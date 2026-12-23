@@ -2,8 +2,8 @@
 const { head } = Astro.locals.starlightRoute;
 ---
 
-<meta name="theme-color" content="#0069db" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)" />
 {
 	head.map(({ tag: Tag, attrs, content }) => (
 		<Tag {...attrs} set:html={content} />

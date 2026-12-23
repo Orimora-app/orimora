@@ -4,24 +4,53 @@
  */
 
 /* -------------------------------------------------------------------------- */
-/* Brand accents (keep in sync with app tokens where sensible)                 */
+/* Palette: the paper and ink of orimora.com (src/styles/book.css there)       */
 /* -------------------------------------------------------------------------- */
+/* Starlight names its greys by role, not by lightness: "white" is the strongest
+   text colour and "black" the page background, in both themes. */
 :root {
-	--orimora-accent-low: #e8f0fe;
-	--orimora-accent: #0069db;
-	--orimora-accent-high: #0052b3;
+	--orimora-accent-low: oklch(0.92 0.022 250);
+	--orimora-accent: oklch(0.38 0.1 250);
+	--orimora-accent-high: oklch(0.3 0.09 250);
+	--orimora-rule: color-mix(in oklch, var(--sl-color-white) 22%, transparent);
 	--orimora-success: #0f9b6a;
 	--orimora-warning: #c77c0a;
 	--orimora-danger: #d83737;
+
+	--sl-color-white: oklch(0.22 0.012 70);
+	--sl-color-gray-1: oklch(0.26 0.012 70);
+	--sl-color-gray-2: oklch(0.33 0.012 70);
+	--sl-color-gray-3: oklch(0.44 0.012 70);
+	--sl-color-gray-4: oklch(0.62 0.012 75);
+	--sl-color-gray-5: oklch(0.84 0.014 85);
+	--sl-color-gray-6: oklch(0.935 0.014 88);
+	--sl-color-gray-7: oklch(0.948 0.013 88);
+	--sl-color-black: oklch(0.962 0.012 88);
+
 	--sl-color-accent-low: var(--orimora-accent-low);
 	--sl-color-accent: var(--orimora-accent);
 	--sl-color-accent-high: var(--orimora-accent-high);
+
+	--sl-color-hairline-light: var(--orimora-rule);
+	--sl-color-hairline: var(--orimora-rule);
+	--sl-color-hairline-shade: var(--orimora-rule);
 }
 
 :root[data-theme='dark'] {
-	--orimora-accent-low: #1e3a5f;
-	--orimora-accent: #60a5fa;
-	--orimora-accent-high: #93c5fd;
+	--orimora-accent-low: oklch(0.32 0.04 250);
+	--orimora-accent: oklch(0.76 0.09 250);
+	--orimora-accent-high: oklch(0.86 0.06 250);
+
+	--sl-color-white: oklch(0.95 0.014 88);
+	--sl-color-gray-1: oklch(0.9 0.014 88);
+	--sl-color-gray-2: oklch(0.82 0.013 86);
+	--sl-color-gray-3: oklch(0.68 0.012 82);
+	--sl-color-gray-4: oklch(0.44 0.01 75);
+	--sl-color-gray-5: oklch(0.3 0.008 70);
+	--sl-color-gray-6: oklch(0.225 0.007 70);
+	--sl-color-gray-7: oklch(0.205 0.0065 70);
+	--sl-color-black: oklch(0.185 0.006 70);
+
 	--sl-color-accent-low: var(--orimora-accent-low);
 	--sl-color-accent: var(--orimora-accent);
 	--sl-color-accent-high: var(--orimora-accent-high);
