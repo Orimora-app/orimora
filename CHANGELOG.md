@@ -13,6 +13,18 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.37](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.36...v0.1.0-beta.37) (2026-12-23)
+
+
+### Added
+
+* **mcp:** serve protocol revision 2026-07-28 over stdio ([b8d95f9](https://github.com/Orimora-app/orimora/commit/b8d95f95521e02c885352fdcb7929522addc4da4))
+
+
+### Fixed
+
+* **mcp:** refuse to read or change a document in the trash ([db276ed](https://github.com/Orimora-app/orimora/commit/db276ed1f553042ce17140c02a4bd7a5a8715743))
+
 ## [0.1.0-beta.36](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.35...v0.1.0-beta.36) (2026-12-23)
 
 
