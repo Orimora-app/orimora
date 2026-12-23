@@ -625,10 +625,10 @@
   resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.12.tgz#afefe785949f16ac4cdd1e695935a321572dd56a"
   integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
-"@fontsource-variable/hanken-grotesk@^5.2.8":
-  version "5.3.0"
-  resolved "https://registry.yarnpkg.com/@fontsource-variable/hanken-grotesk/-/hanken-grotesk-5.3.0.tgz#9f4d3ac87244a44a578ce58c9ae8fab44df9357f"
-  integrity sha512-DOd0FqL+3cH2dfNy0JtSq9tUfxBz5mLmHMjTU0DOr3E9Zo6wxuatCl53DIPNrSPgCsnuKyM739BTIG5glCLirw==
+"@fontsource-variable/hanken-grotesk@^5.3.1":
+  version "5.3.1"
+  resolved "https://registry.yarnpkg.com/@fontsource-variable/hanken-grotesk/-/hanken-grotesk-5.3.1.tgz#c7d5703afa475ccc181f89235a80cded5f0ee93a"
+  integrity sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==
 
 "@fontsource-variable/ibm-plex-sans@^5.2.8":
   version "5.3.0"
@@ -645,10 +645,10 @@
   resolved "https://registry.yarnpkg.com/@fontsource-variable/jetbrains-mono/-/jetbrains-mono-5.3.0.tgz#5738dedd3af40606b0d9b7626f4ba7c4586cb39b"
   integrity sha512-F32xpS2NsGYoQi2ADSkKTgpJj7ozajsGgDJ8woTnqjmIB+dxDIqImjl4pXZVEExu8UFZ2ndhmX18EBS/hdz3Lw==
 
-"@fontsource-variable/literata@^5.2.8":
-  version "5.3.0"
-  resolved "https://registry.yarnpkg.com/@fontsource-variable/literata/-/literata-5.3.0.tgz#954648604745856c3f6d4827712c840c029a1aa4"
-  integrity sha512-1Jw7xvOcoGyB83lxB2nG4bfNbqtX2/TTbdh9sHAOmU064SvmSdulDtA5RBu5JYWf64fdaKX7xU+z3GO1T2bCHA==
+"@fontsource-variable/literata@^5.3.1":
+  version "5.3.1"
+  resolved "https://registry.yarnpkg.com/@fontsource-variable/literata/-/literata-5.3.1.tgz#68733e6d1fbc87fb14fdd123121d32e4ddfdf4a7"
+  integrity sha512-7RoXGs8zRVm1XR8YIkRrc07hTm+63elDGzMLqBpxI4k99USlITpRBhAYUK7gpl/rNY1ZrMGAdHbi9yg7omPthA==
 
 "@fontsource-variable/newsreader@^5.2.10":
   version "5.3.0"
@@ -685,42 +685,42 @@
   resolved "https://registry.yarnpkg.com/@hexagon/base64/-/base64-1.1.28.tgz#7d306a97f1423829be5b27c9d388fe50e3099d48"
   integrity sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==
 
-"@hocuspocus/common@^4.9.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/common/-/common-4.9.0.tgz#7efa412cf8a5c41a43d2c6153e2210b1d88a1e6f"
-  integrity sha512-lrp5gtT8kvLt9/MuRRQPKaveihv5emSsP9+sMCq2rx8xVGn33PZIv0haSGyb37CbAIlVaHb/yG22VKKMx+clYg==
+"@hocuspocus/common@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/common/-/common-4.11.0.tgz#eeef9f10910c1bfa220dfcd5cd54c8a23f930f46"
+  integrity sha512-4EsNF/YR3LUgkKMM1EmLxnfg6HfOB7FFornYAQ2Yk6VYUiUSs5/+ee17eW2qfvaTN6nEbITDqJTlE8OThdjRiQ==
   dependencies:
     lib0 "^0.2.119"
 
-"@hocuspocus/extension-database@^4.0.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-database/-/extension-database-4.9.0.tgz#35c58176b4f8a43b491048a38a32a645772b4e44"
-  integrity sha512-dL7IuQx6ask7x9lNOINK7MtNextmoFZLXQy+WXHTqs3NwEMheP0DBum8mLTm8tzf7nKVF52f13bvnHHoYrhDsg==
+"@hocuspocus/extension-database@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-database/-/extension-database-4.11.0.tgz#c0873d164d63e394540de393c4819abbe98649e9"
+  integrity sha512-mSqpJu3R1h/YGmnM67zCbEyrvfX7vf1aEqzdodc6xjrutsNxEbczz78wuAZgJ/EUxvLXuK0CFnHKp2qFdr5WNw==
   dependencies:
-    "@hocuspocus/server" "^4.9.0"
+    "@hocuspocus/server" "^4.11.0"
 
-"@hocuspocus/extension-throttle@^4.0.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-throttle/-/extension-throttle-4.9.0.tgz#cb56a41dec367a9206071088bbda4289144972e2"
-  integrity sha512-dTnL4EiewGFyMiVuQC0HSz4/7h+l5beLnLH8CVntf3wILTjUv2jlthM8TjaUqjKdPJ+P3AicAUPfJk5wSxMQYg==
+"@hocuspocus/extension-throttle@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/extension-throttle/-/extension-throttle-4.11.0.tgz#3180148627e73d764d2a309653e8e534add0384c"
+  integrity sha512-//4FTZwmpNBbJ4wEy9xIQLL7HVPssF6Hdft6Ws2uK3M97lqjsb8GOD+tsml5J67aVuQUtO0vV+c4moN8JXOWCA==
   dependencies:
-    "@hocuspocus/server" "^4.9.0"
+    "@hocuspocus/server" "^4.11.0"
 
-"@hocuspocus/provider@^4.0.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/provider/-/provider-4.9.0.tgz#2a4417fb23c43f424a779e10e96153328ffefb4d"
-  integrity sha512-I+B/bJs8SRCBZRRevdNkMGtCAE6S13hsTFX2SZ33iSSJC/4IZcsl5+St9/OYYxxkETfvelJKsmhtwdyIwXnsEg==
+"@hocuspocus/provider@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/provider/-/provider-4.11.0.tgz#2e688543a4d5efa2f662a4379ca6f839e7b98a1a"
+  integrity sha512-X0aYuC33vU3hZAfJ8xirrzBjTmZ1bEr4U1oks9NRfQlpyJ33F6PpIaeG2lhMq5DuLVqImT0MHTx6ll/OtcDbHg==
   dependencies:
-    "@hocuspocus/common" "^4.9.0"
+    "@hocuspocus/common" "^4.11.0"
     "@lifeomic/attempt" "^3.1.0"
     lib0 "^0.2.119"
 
-"@hocuspocus/server@^4.0.0", "@hocuspocus/server@^4.9.0":
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/@hocuspocus/server/-/server-4.9.0.tgz#6037534a12756463a2f720aa134c95fc060832d5"
-  integrity sha512-8qRkIcFpcz4cw2WHLgUdwZGAqiUUdueh9iCdhujYfExHsnGnJ3iTiowGOs25HsNfUhxQRj6HJBGi4M2lP3rEpg==
+"@hocuspocus/server@^4.0.0", "@hocuspocus/server@^4.11.0":
+  version "4.11.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/server/-/server-4.11.0.tgz#dca9c79654b61ce4ba658d3e278f212cbadbb81a"
+  integrity sha512-/Ld5obh4nKmK5J+0XpAWfl/ZEawI/JflTelDxz58OfSMT2cDeBK0WOtKm4KM04JvUok2joEd93b00VuyG6sbWw==
   dependencies:
-    "@hocuspocus/common" "^4.9.0"
+    "@hocuspocus/common" "^4.11.0"
     async-mutex "^0.5.0"
     crossws "^0.4.16"
     kleur "^4.1.5"
@@ -1671,17 +1671,17 @@
   resolved "https://registry.yarnpkg.com/@simple-git/args-pathspec/-/args-pathspec-1.0.4.tgz#808f3b9eb40c34e8fe215c10a470812090043536"
   integrity sha512-EtMX6XjRWSastG2SdkmSQByPtJ9dx/NIjnHbpQPCYt62j4RmSx5rgLTGpw0YCjF5h191gZOmBfheOT23cRSFdw==
 
-"@simple-git/argv-parser@3.0.0":
-  version "3.0.0"
-  resolved "https://registry.yarnpkg.com/@simple-git/argv-parser/-/argv-parser-3.0.0.tgz#d0d7186ee4ba3a131db677057fc65355132cc960"
-  integrity sha512-MhLm6/9J7PiVZghJnaJG4tOc+rTotsSINJkjbUqZA7lYmYklOXdk+d0UZ8Pm8WFcMuxafx3oSUIYYYnPY92GTQ==
+"@simple-git/argv-parser@3.1.3":
+  version "3.1.3"
+  resolved "https://registry.yarnpkg.com/@simple-git/argv-parser/-/argv-parser-3.1.3.tgz#a0d387d81d385ec690a5b44cca100bc15a432ea6"
+  integrity sha512-k1vjCmF04QXDnnLY3UXvck1TGzaPL1Ky9WSsX+2hh5YRKW7mmYjUMy1bItZTcfC5TJDx1TScIhRNk2HAOCyPPw==
   dependencies:
     "@simple-git/args-pathspec" "^1.0.4"
 
-"@simplewebauthn/browser@^14.0.0":
-  version "14.0.0"
-  resolved "https://registry.yarnpkg.com/@simplewebauthn/browser/-/browser-14.0.0.tgz#4b65e1d1c9d4dbe37b15a97897d797fe6b1b8d68"
-  integrity sha512-1odWVqeEBTl7lJ9zMKLEsmTlnyrDO5iRcTvfMKKk1WThUnp/i8JJdffdj2icP+tty159s4PgwE3BiMoEW9NFow==
+"@simplewebauthn/browser@^14.2.0":
+  version "14.2.0"
+  resolved "https://registry.yarnpkg.com/@simplewebauthn/browser/-/browser-14.2.0.tgz#a12bf3b8fe8c3ee0d8daa09cc3d70964d6b6dc4f"
+  integrity sha512-NQlI3PqGBCJ6HN/VdEltGWr4fqPawbDftgULgMJKd9H84rcJ/I7u11zXjCz7hBHf3/RlhOhXIeuPJo7jbJhu7w==
 
 "@simplewebauthn/server@^14.1.0":
   version "14.1.0"
@@ -2691,10 +2691,10 @@ bintrees@1.0.2:
   resolved "https://registry.yarnpkg.com/bintrees/-/bintrees-1.0.2.tgz#49f896d6e858a4a499df85c38fb399b9aff840f8"
   integrity sha512-VOMgTMwjAaUG580SXn3LacVgjurrbMme7ZZNYGSSV7mmtY6QQRh0Eg3pwIcntQ77DErK1L0NxkbetjcoXzVwKw==
 
-bits-ui@^2.18.1:
-  version "2.22.0"
-  resolved "https://registry.yarnpkg.com/bits-ui/-/bits-ui-2.22.0.tgz#8a4e98e60b98e41be5cc9ad3239e6ebbdbf601ad"
-  integrity sha512-NTQJBYKGdqd8QrnwZcOcGs90Ybt1aFe3xF+rrq7RXNAJPo01VCfTZctKQ27RVloDyb/pQhw4CvnEoce1JFZ8Mg==
+bits-ui@^2.24.0:
+  version "2.24.3"
+  resolved "https://registry.yarnpkg.com/bits-ui/-/bits-ui-2.24.3.tgz#577ac27d90865cb2f6c213ec11bb8ae2de95f92d"
+  integrity sha512-ReLM8/TJfwDP5fRc0Jtv1BHFSHfVWfGKWeEWEDIGTehneFFN0KH9VmE0nBJic4TeYRykqulGI4Y6ZFbNjgoZRg==
   dependencies:
     "@floating-ui/core" "^1.8.0"
     "@floating-ui/dom" "^1.8.0"
@@ -3296,7 +3296,7 @@ dijkstrajs@^1.0.1:
   resolved "https://registry.yarnpkg.com/dijkstrajs/-/dijkstrajs-1.0.3.tgz#4c8dbdea1f0f6478bff94d9c49c784d623e4fc23"
   integrity sha512-qiSlmBq9+BCdCA/L46dw8Uy93mloxsPSbwnm5yrKn2vMPiy8KyAskTF6zuV/j5BMsmOGZDPs7KjU+mjb670kfA==
 
-dompurify@^3.4.17, dompurify@^3.4.7, dompurify@^3.5.0:
+dompurify@^3.4.17, dompurify@^3.4.7, dompurify@^3.5.1:
   version "3.5.0"
   resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.5.0.tgz#4df6b4440b60c8ce3de64d743a11aef9fd4a2891"
   integrity sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==
@@ -3607,9 +3607,9 @@ highlight.js@~11.11.0:
   integrity sha512-oaXMACAU0kzOMXBjWpNcX+vlwSBCIAiZ9BHa7gA15NOTtT2L/l8OSZDuqS2XppOhZBPJ7hm4o8ep2kyuip2uEQ==
 
 hono@^4.13.5:
-  version "4.13.20"
-  resolved "https://registry.yarnpkg.com/hono/-/hono-4.13.20.tgz#52194d4d764c07f74648c7c8d5c739751643628f"
-  integrity sha512-xo6gecEJQ+CjTtOUUbcLHE8CdRKMeF4qITe+DT+OhFnSUmZR/ZBa9XavAfiGh4HlukmlaHFdaK4dz5tkTYFNmA==
+  version "4.13.28"
+  resolved "https://registry.yarnpkg.com/hono/-/hono-4.13.28.tgz#674b855523ad28e4ca7131e1840df4ee96b6a49d"
+  integrity sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==
 
 hosted-git-info@^9.0.0:
   version "9.0.3"
@@ -3792,12 +3792,12 @@ isexe@^4.0.0:
   resolved "https://registry.yarnpkg.com/isexe/-/isexe-4.0.0.tgz#48f6576af8e87a18feb796b7ed5e2e5903b43dca"
   integrity sha512-FFUtZMpoZ8RqHS3XeXEmHWLA4thH+ZxCv2lOiPIn1Xc7CxrqhWzNSDzD+/chS/zbYezmiwWLdQC09JdQKmthOw==
 
-isomorphic-dompurify@^4.9.0:
-  version "4.9.0"
-  resolved "https://registry.yarnpkg.com/isomorphic-dompurify/-/isomorphic-dompurify-4.9.0.tgz#9c3800c0f6c3a377798f296efea554958b0608ee"
-  integrity sha512-gTO8ioZ3RBtX8PBPHkJdwe01tmNP/BGZpyIO5MC6Uf/R6lPOwYanX62JjabQIv2d2QyTTaOWdGx2GvQ9/eKNAw==
+isomorphic-dompurify@^4.10.0:
+  version "4.10.0"
+  resolved "https://registry.yarnpkg.com/isomorphic-dompurify/-/isomorphic-dompurify-4.10.0.tgz#ba8a14a34cc1e9d0d2f0b47be70157fe3967952e"
+  integrity sha512-MBjPsm6nXPjhsKevHmS4f4QewSrplcjJbBEXG96rb//NSMSGoBqKcFAaC3E66BL86qMIppLwA9evMCE3Dw+CCA==
   dependencies:
-    dompurify "^3.5.0"
+    dompurify "^3.5.1"
     jsdom "^31.0.1"
 
 isomorphic.js@^0.2.4:
@@ -5163,15 +5163,15 @@ sigstore@^4.0.0:
     "@sigstore/tuf" "^4.0.2"
     "@sigstore/verify" "^3.1.1"
 
-simple-git@^4.1.0:
-  version "4.1.0"
-  resolved "https://registry.yarnpkg.com/simple-git/-/simple-git-4.1.0.tgz#60b17c8a6fd223dffac0a7c0ac9c3b2203945dbf"
-  integrity sha512-FZJESy4Vxahk4eOadmRsWF5TjhCrfpDP563j8jAMbMEi/phIHPDgzN/tDkRIZ2GyQdLKEeXMPXqA8hhWjAdQZA==
+simple-git@^4.3.0:
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/simple-git/-/simple-git-4.3.0.tgz#46e3edd79d772c6275c1986157335eafa93fbae1"
+  integrity sha512-/S0m9P14NxrmRWcf47f+17fX7DQpFiQDjR5OMUfOiKqy/W2FSBmioKSxJAfx1rmSXt6fxF9a1M/CKgqVnSC7ag==
   dependencies:
     "@kwsites/file-exists" "^1.1.1"
     "@kwsites/promise-deferred" "^1.1.1"
     "@simple-git/args-pathspec" "1.0.4"
-    "@simple-git/argv-parser" "3.0.0"
+    "@simple-git/argv-parser" "3.1.3"
     debug "^4.4.0"
 
 sirv@^3.0.2:
@@ -5573,10 +5573,15 @@ undici@^6.25.0:
   resolved "https://registry.yarnpkg.com/undici/-/undici-6.29.1.tgz#a3317c5df0236e0633727d9a7bd4f7ed195d8575"
   integrity sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA==
 
-undici@^8.12.3, undici@^8.5.0:
+undici@^8.12.3:
   version "8.13.1"
   resolved "https://registry.yarnpkg.com/undici/-/undici-8.13.1.tgz#2bcd614161e93a4e33b25e792514a70c67d927cc"
   integrity sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==
+
+undici@^8.14.1:
+  version "8.14.1"
+  resolved "https://registry.yarnpkg.com/undici/-/undici-8.14.1.tgz#3f89641da088c09a0dc64d1b92b27b6fc9b55fd9"
+  integrity sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==
 
 unplugin@^2.1.2:
   version "2.3.11"
