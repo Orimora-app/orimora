@@ -14,6 +14,14 @@ export function jsonText(data: unknown): { type: 'text'; text: string } {
 	return { type: 'text' as const, text: JSON.stringify(data, null, 2) };
 }
 
+/**
+ * Answer of every tool that reads or changes a document while it sits in the
+ * trash. Sent only after the key's reach was checked, so it never reveals a
+ * document the key could not see anyway.
+ */
+export const DOCUMENT_IN_TRASH =
+	'Document is in the trash. Restore it with restore_document before reading or changing it.';
+
 /** Standard MCP tool-error envelope. */
 export function toolError(text: string) {
 	return { content: [{ type: 'text' as const, text }], isError: true as const };
