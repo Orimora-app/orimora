@@ -9,6 +9,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { resolve } from 'node:path';
 
 const API_KEY = process.env.ORIMORA_API_KEY;
+const LEGACY_VERSION = '2025-11-25';
+const MODERN_VERSION = '2026-07-28';
 
 describe.skipIf(!API_KEY)('MCP Server (Integration)', () => {
 	let client: Client;
@@ -523,6 +525,50 @@ describe.skipIf(!API_KEY)('MCP Server (Integration)', () => {
 		});
 		expect(gone.isError).toBe(true);
 	});
+});
+
+// serveStdio picks the era from the client's opening message, so one entry
+// point has to serve a client of either generation.
+describe.skipIf(!API_KEY)('MCP Server over stdio: protocol eras', () => {
+	async function connect(mode: 'auto' | 'legacy'): Promise<Client> {
+		const transport = new StdioClientTransport({
+			command: resolve(process.cwd(), 'node_modules/.bin/tsx'),
+			args: ['src/mcp-server/index.ts'],
+			env: {
+				...process.env,
+				ORIMORA_API_KEY: API_KEY!,
+				TSX_TSCONFIG_PATH: 'tsconfig.mcp.json',
+			},
+		});
+		const client = new Client(
+			{ name: 'era-test-client', version: '1.0.0' },
+			{ versionNegotiation: { mode } }
+		);
+		await client.connect(transport);
+		return client;
+	}
+
+	it('should serve the 2026-07-28 revision to a client that asks for it', async () => {
+		const client = await connect('auto');
+		try {
+			expect(client.getNegotiatedProtocolVersion()).toBe(MODERN_VERSION);
+			const { tools } = await client.listTools();
+			expect(tools.length).toBeGreaterThan(0);
+		} finally {
+			await client.close();
+		}
+	}, 30_000);
+
+	it('should still serve a client that opens with the 2025 handshake', async () => {
+		const client = await connect('legacy');
+		try {
+			expect(client.getNegotiatedProtocolVersion()).toBe(LEGACY_VERSION);
+			const { tools } = await client.listTools();
+			expect(tools.length).toBeGreaterThan(0);
+		} finally {
+			await client.close();
+		}
+	}, 30_000);
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

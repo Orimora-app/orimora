@@ -6,13 +6,14 @@
  * Claude Desktop, Cursor, and other MCP-compatible clients.
  *
  * Auth: API key via ORIMORA_API_KEY env variable.
- * Transport: stdio (spawned as child process by client).
+ * Transport: stdio (spawned as child process by client). Serves both protocol
+ * eras: the 2025 handshake and the 2026-07-28 per-request envelope.
  *
  * Usage:
  *   ORIMORA_API_KEY=kb_... npx tsx --tsconfig tsconfig.mcp.json src/mcp-server/index.ts
  */
 
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
 import { getDb } from '#lib/server/db/index.ts';
 import { validateApiKey } from '#lib/server/services/api-keys.ts';
@@ -45,7 +46,6 @@ async function main() {
 	const bodyService = apiUrl
 		? createRemoteBodyService({ apiUrl, apiKey: ORIMORA_API_KEY! })
 		: createGuardedLegacyBodyService(db);
-	const { server, accessMap } = await createMcpServer(db, auth, { bodyService });
 	process.stderr.write(
 		`[orimora-mcp] body writes: ${
 			apiUrl
@@ -54,15 +54,31 @@ async function main() {
 		}\n`
 	);
 
-	const modeLabel = accessMap.restrictedMode
-		? `restricted (${accessMap.collections.size} collections, ${accessMap.documents.size} doc overrides)`
-		: 'unrestricted (full team access)';
-	process.stderr.write(
-		`[orimora-mcp] Authenticated: team=${auth.teamId}, scopes=${auth.scopes.join(',')}, mode=${modeLabel}\n`
+	// serveStdio picks the protocol era from the client's opening message and
+	// asks the factory for a matching instance: once per connection, plus once
+	// for a discovery probe that is dropped if the client falls back to the
+	// 2025 handshake. The access summary is therefore logged only once.
+	let announced = false;
+	serveStdio(
+		async () => {
+			const { server, accessMap } = await createMcpServer(db, auth, { bodyService });
+			if (!announced) {
+				announced = true;
+				const modeLabel = accessMap.restrictedMode
+					? `restricted (${accessMap.collections.size} collections, ${accessMap.documents.size} doc overrides)`
+					: 'unrestricted (full team access)';
+				process.stderr.write(
+					`[orimora-mcp] Authenticated: team=${auth.teamId}, scopes=${auth.scopes.join(',')}, mode=${modeLabel}\n`
+				);
+			}
+			return server;
+		},
+		{
+			onerror: (error) => {
+				process.stderr.write(`[orimora-mcp] Transport error: ${error.message}\n`);
+			},
+		}
 	);
-
-	const transport = new StdioServerTransport();
-	await server.connect(transport);
 	process.stderr.write('[orimora-mcp] Server running on stdio\n');
 }
 
