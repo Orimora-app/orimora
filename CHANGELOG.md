@@ -13,6 +13,13 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.36](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.35...v0.1.0-beta.36) (2026-12-23)
+
+
+### Fixed
+
+* **docs:** force patched domutils and css-what ([d776b04](https://github.com/Orimora-app/orimora/commit/d776b04ebb25e8130bf42821f31cdbc5f8ceb000))
+
 ## [0.1.0-beta.35](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.34...v0.1.0-beta.35) (2026-12-23)
 
 
