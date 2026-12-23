@@ -60,6 +60,7 @@ import {
 import {
 	jsonText,
 	toolError,
+	DOCUMENT_IN_TRASH,
 	bodyErrorEnvelope,
 	bodyVersionConflictEnvelope,
 } from './tool-envelopes';
@@ -308,19 +309,9 @@ export async function createMcpServer(
 			requireScope('read');
 			const reach = await getReach();
 			const doc = await findDocument(db, id, auth.teamId);
-			if (!doc) {
-				return {
-					content: [{ type: 'text' as const, text: 'Document not found' }],
-					isError: true,
-				};
-			}
 			// A3-H-14: within the key's grants and readable for its owner.
-			if (!(await reach.canReadDocument(doc))) {
-				return {
-					content: [{ type: 'text' as const, text: 'Document not found' }],
-					isError: true,
-				};
-			}
+			if (!doc || !(await reach.canReadDocument(doc))) return toolError('Document not found');
+			if (doc.deletedAt) return toolError(DOCUMENT_IN_TRASH);
 			const [breadcrumb, docTags, collection] = await Promise.all([
 				getDocumentBreadcrumb(db, id, auth.teamId, actor),
 				listDocumentTags(db, id, auth.teamId),
@@ -560,7 +551,7 @@ export async function createMcpServer(
 		},
 		async ({ id }) => {
 			requireScope('write');
-			const loaded = await loadWritableDocument(id);
+			const loaded = await loadWritableDocument(id, { allowTrashed: true });
 			if (loaded.error) return { content: [loaded.error], isError: true };
 			if (!loaded.doc.deletedAt) {
 				return {
@@ -766,6 +757,7 @@ export async function createMcpServer(
 			if (!(await reach.canWriteDocument(existing))) {
 				return toolError('API key cannot write to this document');
 			}
+			if (existing.deletedAt) return toolError(DOCUMENT_IN_TRASH);
 
 			let bytes: Buffer;
 			let declaredMime: string | undefined;
@@ -904,6 +896,7 @@ export async function createMcpServer(
 			if (!(await reach.canWriteDocument(existing))) {
 				return toolError('API key cannot write to this document');
 			}
+			if (existing.deletedAt) return toolError(DOCUMENT_IN_TRASH);
 			// When a target collection is named, the key must be able to write there.
 			if (collectionId != null && !(await reach.canWriteCollection(collectionId))) {
 				return toolError('API key cannot write to the target collection');
@@ -987,6 +980,7 @@ export async function createMcpServer(
 			if (!(await reach.canReadDocument(existing))) {
 				return toolError('API key cannot read this document');
 			}
+			if (existing.deletedAt) return toolError(DOCUMENT_IN_TRASH);
 			// The copy lands in collectionId (or, if omitted, the source's) — require write there.
 			const targetCollectionId =
 				collectionId === undefined ? existing.collectionId : collectionId;
@@ -1161,23 +1155,11 @@ export async function createMcpServer(
 			const reach = await getReach();
 
 			const existing = await findDocument(db, id, auth.teamId);
-			if (!existing) {
-				return {
-					content: [{ type: 'text' as const, text: 'Document not found' }],
-					isError: true,
-				};
-			}
+			if (!existing) return toolError('Document not found');
 			if (!(await reach.canWriteDocument(existing))) {
-				return {
-					content: [
-						{
-							type: 'text' as const,
-							text: 'API key cannot write to this document',
-						},
-					],
-					isError: true,
-				};
+				return toolError('API key cannot write to this document');
 			}
+			if (existing.deletedAt) return toolError(DOCUMENT_IN_TRASH);
 
 			const body = resolveDocumentBody({ markdown, text });
 			// A body parameter that resolves to nothing (whitespace-only) used to
@@ -1285,9 +1267,11 @@ export async function createMcpServer(
 	/**
 	 * Loads an existing document and enforces a write-access check.
 	 * Returns `{ doc, error }` — when `error` is set the caller should return it directly.
+	 * A trashed document counts as an error unless the tool works on the trash itself.
 	 */
 	async function loadWritableDocument(
-		id: string
+		id: string,
+		options: { allowTrashed?: boolean } = {}
 	): Promise<
 		| { doc: Awaited<ReturnType<typeof findDocument>> & object; error: null }
 		| { doc: null; error: { type: 'text'; text: string } }
@@ -1302,6 +1286,9 @@ export async function createMcpServer(
 				doc: null,
 				error: { type: 'text' as const, text: 'API key cannot write to this document' },
 			};
+		}
+		if (doc.deletedAt && !options.allowTrashed) {
+			return { doc: null, error: { type: 'text' as const, text: DOCUMENT_IN_TRASH } };
 		}
 		return { doc, error: null };
 	}
@@ -1344,7 +1331,7 @@ export async function createMcpServer(
 		},
 		async ({ id, confirm }) => {
 			requireScope('write');
-			const loaded = await loadWritableDocument(id);
+			const loaded = await loadWritableDocument(id, { allowTrashed: true });
 			if (loaded.error) {
 				return { content: [loaded.error], isError: true };
 			}
@@ -1778,20 +1765,12 @@ export async function createMcpServer(
 			const reach = await getReach();
 			const id = String(variables.id);
 			const doc = await findDocument(db, id, auth.teamId);
-			if (!doc) {
-				return {
-					contents: [
-						{ uri: uri.href, text: 'Document not found', mimeType: 'text/plain' },
-					],
-				};
-			}
-			if (!(await reach.canReadDocument(doc))) {
-				return {
-					contents: [
-						{ uri: uri.href, text: 'Document not found', mimeType: 'text/plain' },
-					],
-				};
-			}
+			const unavailable = (text: string) => ({
+				contents: [{ uri: uri.href, text, mimeType: 'text/plain' }],
+			});
+			if (!doc || !(await reach.canReadDocument(doc)))
+				return unavailable('Document not found');
+			if (doc.deletedAt) return unavailable(DOCUMENT_IN_TRASH);
 			const collection = doc.collectionId
 				? await findCollection(db, doc.collectionId, auth.teamId)
 				: null;
