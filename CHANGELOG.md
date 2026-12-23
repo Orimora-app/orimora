@@ -13,6 +13,14 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.35](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.34...v0.1.0-beta.35) (2026-12-23)
+
+
+### Fixed
+
+* **docker:** drop the orimora.com defaults for SMTP_FROM and VAPID_SUBJECT ([b71e8eb](https://github.com/Orimora-app/orimora/commit/b71e8ebeef8a0a8df862fc827a8ad8b3403a3894))
+* **docs:** ship the favicon the pages link to ([fde32ff](https://github.com/Orimora-app/orimora/commit/fde32ffa9cb795496d2961ef96dc8701338991a4))
+
 ## [0.1.0-beta.34](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.33...v0.1.0-beta.34) (2026-12-22)
 
 
