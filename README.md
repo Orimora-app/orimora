@@ -117,4 +117,4 @@ Branching, versioning, the **DCO sign-off** and the release process are document
 
 ## 📄 License
 
-[GNU **AGPL-3.0**](LICENSE) © 2026 Sebastian Berger. The Affero clause means that if you run a modified Orimora as a network service, you must offer your users the corresponding source.
+[GNU **AGPL-3.0**](LICENSE) or later © 2026 Sebastian Berger, see [COPYRIGHT](COPYRIGHT). The Affero clause means that if you run a modified Orimora as a network service, you must offer your users the corresponding source.
