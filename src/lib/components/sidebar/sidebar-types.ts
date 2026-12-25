@@ -15,3 +15,29 @@ export interface DocumentItem {
 	sortOrder: number;
 	children: DocumentItem[];
 }
+
+export interface CollectionTag {
+	id: string;
+	name: string;
+	color?: string | null;
+}
+
+export interface CollectionItem {
+	id: string;
+	name: string;
+	icon: string | null;
+	color: string | null;
+	isRestricted?: boolean;
+	/** True when the collection is marked "no maintenance". */
+	maintenanceExempt?: boolean;
+	documents: DocumentItem[];
+	tags?: CollectionTag[];
+}
+
+export interface TagItem {
+	id: string;
+	name: string;
+	documentCount: number;
+	color?: string | null;
+	favorite: boolean;
+}

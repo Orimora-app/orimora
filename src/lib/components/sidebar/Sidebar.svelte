@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { canClient } from '#lib/utils/can.ts';
 	import { untrack } from 'svelte';
 	import { toast } from '#lib/stores/toast.svelte.ts';
 	import { SidebarLayout } from '#lib/stores/sidebarState.svelte.ts';
@@ -17,7 +18,7 @@
 	import SendToModal from './SendToModal.svelte';
 	import DocTreeNode from './DocTreeNode.svelte';
 	import NewDocumentMenu from './NewDocumentMenu.svelte';
-	import type { DocumentItem } from './sidebar-types';
+	import type { CollectionItem, DocumentItem, TagItem } from './sidebar-types';
 	import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 	import {
 		extractInstruction,
@@ -34,33 +35,10 @@
 		deleteCollection,
 		importZipToCollection,
 		reorderCollections,
+		setCollectionMaintenanceExempt,
 		submitNewDocument as createNewDocument,
 		saveDocumentAsTemplate,
 	} from './sidebar-actions';
-
-	type CollectionTag = {
-		id: string;
-		name: string;
-		color?: string | null;
-	};
-
-	type CollectionItem = {
-		id: string;
-		name: string;
-		icon: string | null;
-		color: string | null;
-		isRestricted?: boolean;
-		documents: DocumentItem[];
-		tags?: CollectionTag[];
-	};
-
-	type TagItem = {
-		id: string;
-		name: string;
-		documentCount: number;
-		color?: string | null;
-		favorite: boolean;
-	};
 
 	type StarItem = {
 		id: string;
@@ -120,6 +98,12 @@
 
 	// Optimistic pin state
 	const pinOverrides = $state(new Map<string, boolean>());
+	// The exemption is a rule for the rating: offered by capability, not by write access.
+	const setMaintenanceExempt = $derived(
+		canClient(page.data.capabilities ?? [], 'settings.maintenance')
+			? setCollectionMaintenanceExempt
+			: undefined
+	);
 	const serverPinnedIds = $derived(new Set(pins.map((p) => p.id)));
 
 	function isPinned(docId: string): boolean {
@@ -870,6 +854,8 @@
 						onManageAccess={canWrite ? doManageAccess : undefined}
 						onShareFolder={canShareFolder ? doShareFolder : undefined}
 						onNewDocument={canWrite ? (id) => submitNewDocument(id) : undefined}
+						maintenanceExempt={collection.maintenanceExempt}
+						onSetMaintenanceExempt={setMaintenanceExempt}
 					>
 						{#snippet trigger({ props })}
 							<div
@@ -1052,6 +1038,8 @@
 											onNewDocument={canWrite
 												? (id) => submitNewDocument(id)
 												: undefined}
+											maintenanceExempt={collection.maintenanceExempt}
+											onSetMaintenanceExempt={setMaintenanceExempt}
 										>
 											{#snippet trigger({ props })}
 												<button

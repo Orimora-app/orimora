@@ -21,12 +21,14 @@
 	interface Props extends CollectionMenuActions {
 		collectionId: string;
 		collectionName: string;
+		maintenanceExempt?: boolean;
 		trigger: Snippet<[TriggerArgs]>;
 	}
 
 	let {
 		collectionId,
 		collectionName,
+		maintenanceExempt = false,
 		canWrite,
 		importLoading,
 		onArchive,
@@ -36,12 +38,13 @@
 		onManageAccess,
 		onShareFolder,
 		onNewDocument,
+		onSetMaintenanceExempt,
 		trigger,
 	}: Props = $props();
 
 	const items = $derived(
 		buildCollectionMenuItems(
-			{ id: collectionId, name: collectionName },
+			{ id: collectionId, name: collectionName, maintenanceExempt },
 			{
 				canWrite,
 				importLoading,
@@ -52,6 +55,7 @@
 				onManageAccess,
 				onShareFolder,
 				onNewDocument,
+				onSetMaintenanceExempt,
 			}
 		)
 	);

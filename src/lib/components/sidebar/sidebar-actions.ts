@@ -93,6 +93,21 @@ export async function renameCollection(id: string, name: string): Promise<boolea
 	}
 }
 
+export async function setCollectionMaintenanceExempt(id: string, exempt: boolean): Promise<void> {
+	try {
+		const res = await postJson('/api/collections.maintenance', { collectionId: id, exempt });
+		if (!res.ok) throw new Error('Failed');
+		toast.success(
+			exempt
+				? m.sidebar_toast_collection_maintenance_excluded()
+				: m.sidebar_toast_collection_maintenance_included()
+		);
+		await invalidate('app:collections');
+	} catch {
+		toast.error(m.sidebar_toast_collection_maintenance_failed());
+	}
+}
+
 export async function archiveCollection(id: string): Promise<void> {
 	try {
 		const res = await postJson('/api/collections.archive', { id, archive: true });

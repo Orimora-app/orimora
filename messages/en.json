@@ -288,6 +288,11 @@
 	"sidebar_toast_doc_create_failed": "Could not create document",
 	"sidebar_toast_collection_archived": "Collection archived",
 	"sidebar_toast_collection_archive_failed": "Could not archive collection",
+	"sidebar_toast_collection_maintenance_excluded": "Collection excluded from maintenance",
+	"sidebar_toast_collection_maintenance_included": "Collection included in maintenance again",
+	"sidebar_toast_collection_maintenance_failed": "Could not change the maintenance setting",
+	"collection_maintenance_exclude": "Exclude from maintenance",
+	"collection_maintenance_include": "Include in maintenance",
 	"sidebar_toast_collection_renamed": "Collection renamed",
 	"sidebar_toast_collection_rename_failed": "Could not rename collection",
 	"collection_rename_title": "Rename collection",
@@ -2290,5 +2295,5 @@
 	"settings_maintenance_forbidden": "You are not allowed to change this setting.",
 	"settings_maintenance_saved": "Horizon saved.",
 	"cap_settings_maintenance_label": "Maintenance",
-	"cap_settings_maintenance_desc": "Set when a document counts as overdue"
+	"cap_settings_maintenance_desc": "Set when a document counts as overdue and which collections are excluded from maintenance"
 }

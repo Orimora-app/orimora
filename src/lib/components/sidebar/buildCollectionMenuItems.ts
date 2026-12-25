@@ -24,11 +24,19 @@ export interface CollectionMenuActions {
 	 * provided and canWrite; template picking stays with the sidebar + button.
 	 */
 	onNewDocument?: (id: string) => void | Promise<void>;
+	/**
+	 * Takes the collection out of the maintenance rating or puts it back; called
+	 * with the value to set. Only appears when provided — gated on the
+	 * `settings.maintenance` capability by the caller, independent of canWrite.
+	 */
+	onSetMaintenanceExempt?: (id: string, exempt: boolean) => void | Promise<void>;
 }
 
 export interface CollectionLike {
 	id: string;
 	name: string;
+	/** True when the collection is marked "no maintenance". */
+	maintenanceExempt?: boolean;
 }
 
 /**
@@ -52,6 +60,21 @@ export function buildCollectionMenuItems(
 ): MenuEntry[] {
 	const items: MenuEntry[] = [];
 	const exportFn = actions.onExport ?? defaultExport;
+
+	const exempt = collection.maintenanceExempt === true;
+	const setExempt = actions.onSetMaintenanceExempt;
+	const maintenanceItem: MenuEntry | null = setExempt
+		? {
+				type: 'item',
+				id: 'maintenance',
+				label: exempt
+					? m.collection_maintenance_include()
+					: m.collection_maintenance_exclude(),
+				icon: 'clock',
+				testid: 'menu-collection-maintenance',
+				onSelect: () => setExempt(collection.id, !exempt),
+			}
+		: null;
 
 	if (actions.canWrite && actions.onNewDocument) {
 		items.push(
@@ -131,6 +154,8 @@ export function buildCollectionMenuItems(
 			});
 		}
 
+		if (maintenanceItem) items.push(maintenanceItem);
+
 		items.push(
 			{
 				type: 'item',
@@ -150,6 +175,10 @@ export function buildCollectionMenuItems(
 				onSelect: () => actions.onDelete(collection.id, collection.name),
 			}
 		);
+	}
+
+	if (maintenanceItem && !actions.canWrite) {
+		items.push({ type: 'separator', id: 'sep-maintenance' }, maintenanceItem);
 	}
 
 	return items;

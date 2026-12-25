@@ -24,7 +24,8 @@ export type IconName =
 	| 'move-down'
 	| 'save-template'
 	| 'broadcast'
-	| 'link';
+	| 'link'
+	| 'clock';
 
 export interface MenuItem {
 	type: 'item';

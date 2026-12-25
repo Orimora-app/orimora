@@ -172,4 +172,41 @@ describe('buildCollectionMenuItems — new document (UX-A)', () => {
 		const items = buildCollectionMenuItems(collection, actions({ canWrite: true }));
 		expect(items.some((i) => i.type === 'item' && i.id === 'new-document')).toBe(false);
 	});
+
+	it('should offer to exclude a rated collection and to include an exempt one', () => {
+		const onSetMaintenanceExempt = vi.fn();
+		const rated = buildCollectionMenuItems(collection, actions({ onSetMaintenanceExempt }));
+		const exclude = rated.find((i) => i.id === 'maintenance');
+		if (exclude?.type !== 'item') throw new Error('unreachable');
+		exclude.onSelect();
+		expect(onSetMaintenanceExempt).toHaveBeenLastCalledWith('col-1', true);
+
+		const exempt = buildCollectionMenuItems(
+			{ ...collection, maintenanceExempt: true },
+			actions({ onSetMaintenanceExempt })
+		);
+		const include = exempt.find((i) => i.id === 'maintenance');
+		if (include?.type !== 'item') throw new Error('unreachable');
+		expect(include.label).not.toBe(exclude.label);
+		include.onSelect();
+		expect(onSetMaintenanceExempt).toHaveBeenLastCalledWith('col-1', false);
+	});
+
+	it('should show the maintenance item by its handler alone, not by write access', () => {
+		const noHandler = buildCollectionMenuItems(collection, actions({ canWrite: true }));
+		expect(noHandler.some((i) => i.id === 'maintenance')).toBe(false);
+		const readonly = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: false, onSetMaintenanceExempt: vi.fn() })
+		);
+		expect(readonly.at(-1)?.id).toBe('maintenance');
+
+		const writeable = buildCollectionMenuItems(
+			collection,
+			actions({ canWrite: true, onSetMaintenanceExempt: vi.fn() })
+		);
+		const ids = writeable.map((i) => i.id);
+		expect(ids.indexOf('maintenance')).toBeLessThan(ids.indexOf('archive'));
+		expect(ids.at(-1)).toBe('delete');
+	});
 });
