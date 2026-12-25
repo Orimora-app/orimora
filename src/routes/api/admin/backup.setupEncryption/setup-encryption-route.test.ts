@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
-import { webauthnCredentials } from '#lib/server/db/schema/index.ts';
+import { auditEvents, webauthnCredentials } from '#lib/server/db/schema/index.ts';
 import { signStepUp, STEP_UP_COOKIE } from '#lib/server/auth/step-up.ts';
 import type { Capability } from '#lib/server/policies/capabilities.ts';
 import { seedTestTeam, useTestTransaction } from '../../../../tests/helpers/db';
@@ -124,6 +124,24 @@ describe('admin/backup.setupEncryption route', () => {
 
 		expect(res.status).toBe(200);
 		expect(await keyWrittenAt()).not.toBe(before);
+	});
+
+	it('should still hand out the private key when the audit event cannot be written', async () => {
+		// The key is already replaced at that point: failing here would leave a
+		// key whose private half nobody was ever shown.
+		const db = getDb();
+		const insert = db.insert.bind(db);
+		vi.spyOn(db, 'insert').mockImplementation(((table: unknown) => {
+			if (table === auditEvents) throw Object.assign(new Error('gone'), { code: '08006' });
+			return insert(table as never);
+		}) as never);
+
+		const res = await POST(event({ rotate: true }) as never);
+		vi.restoreAllMocks();
+
+		expect(res.status).toBe(200);
+		const body = (await res.json()) as { data?: { privateKey?: string }; privateKey?: string };
+		expect(body.data?.privateKey ?? body.privateKey).toBe(FAKE_PAIR.privateKey);
 	});
 
 	it('should not accept a step-up of another session', async () => {

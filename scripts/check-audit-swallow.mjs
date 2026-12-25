@@ -35,10 +35,6 @@ const CATCH_FAILS_THE_REQUEST = new Set([
 	'src/lib/server/services/audit.ts',
 	// No audit row, no backup download.
 	'src/routes/api/admin/backup.download/+server.ts',
-	'src/routes/api/admin/backup.setOffsite/+server.ts',
-	'src/routes/api/admin/backup.setupEncryption/+server.ts',
-	// No audit row, no token: the grant answers with an OAuth error.
-	'src/routes/oauth/token/+server.ts',
 ]);
 
 const CALL = 'logAuditEvent(';

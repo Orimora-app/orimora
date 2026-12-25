@@ -3,7 +3,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { isMcpOAuthEnabled } from '#lib/server/config.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { logger } from '#lib/server/logger.ts';
-import { auditBestEffort, logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import {
 	grantAuthorizationCode,
 	grantRefreshToken,
@@ -66,7 +66,7 @@ export const POST: RequestHandler = async (event) => {
 				clientId: get('client_id'),
 				codeVerifier: get('code_verifier'),
 			});
-			await logAuditEvent(event.locals.db, {
+			await auditBestEffort(event.locals.db, {
 				teamId: result.teamId,
 				actorId: result.userId,
 				action: 'oauth.token_issued',
@@ -79,7 +79,7 @@ export const POST: RequestHandler = async (event) => {
 				refreshToken: get('refresh_token'),
 				clientId: get('client_id'),
 			});
-			await logAuditEvent(event.locals.db, {
+			await auditBestEffort(event.locals.db, {
 				teamId: result.teamId,
 				actorId: result.userId,
 				action: 'oauth.token_refreshed',

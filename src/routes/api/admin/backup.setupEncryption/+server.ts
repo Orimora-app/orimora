@@ -2,7 +2,7 @@ import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import {
 	generateAgeKeypair,
 	setBackupPublicKey,
@@ -41,7 +41,7 @@ export const POST: RequestHandler = async (event) => {
 		const rec = await setBackupPublicKey(event.locals.db, publicKey);
 
 		// Audit the configuration event — NEVER the private key, only its fingerprint.
-		await logAuditEvent(event.locals.db, {
+		await auditBestEffort(event.locals.db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: status.configured

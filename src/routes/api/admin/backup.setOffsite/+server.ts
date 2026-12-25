@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireCapabilityUser, ok, fail, parseBody } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import {
 	offsiteConfigSchema,
 	setOffsiteConfig,
@@ -36,7 +36,7 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		if ('clear' in parsed.data) {
 			await clearOffsiteConfig(event.locals.db);
-			await logAuditEvent(event.locals.db, {
+			await auditBestEffort(event.locals.db, {
 				teamId: user.teamId,
 				actorId: user.id,
 				action: 'settings.backup.offsite_clear',
@@ -44,7 +44,7 @@ export const POST: RequestHandler = async (event) => {
 			});
 		} else {
 			await setOffsiteConfig(event.locals.db, parsed.data as OffsiteConfigInput);
-			await logAuditEvent(event.locals.db, {
+			await auditBestEffort(event.locals.db, {
 				teamId: user.teamId,
 				actorId: user.id,
 				action: 'settings.backup.offsite_set',
