@@ -24,6 +24,7 @@
 	import { parseTypographyPrefs, typographyPrefsToCSS } from '#lib/types/typography.ts';
 	import { BRAND_COLOR_PROPS, brandColorVars } from '#lib/types/theme-palette.ts';
 	import { canClient } from '#lib/utils/can.ts';
+	import SidebarNavLink from '#lib/components/sidebar/SidebarNavLink.svelte';
 
 	interface Props {
 		data: LayoutData;
@@ -588,22 +589,20 @@
 			></div>
 		{/if}
 		<nav class="sidebar-nav" aria-label="Quick navigation">
-			<a
+			<SidebarNavLink
 				href="/home"
-				class="nav-item"
-				aria-current={page.url.pathname === '/home' ? 'page' : undefined}
-				onclick={closeDrawer}
-			>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path
-						d="M2 6.5L8 2l6 4.5V14H10v-3H6v3H2V6.5z"
-						stroke="currentColor"
-						stroke-width="1.25"
-						stroke-linejoin="round"
-					></path>
-				</svg>
-				{m.nav_home()}
-			</a>
+				icon="home"
+				label={m.nav_home()}
+				onnavigate={closeDrawer}
+			/>
+			{#if data.canViewMaintenance}
+				<SidebarNavLink
+					href="/maintenance"
+					icon="maintenance"
+					label={m.nav_maintenance()}
+					onnavigate={closeDrawer}
+				/>
+			{/if}
 		</nav>
 
 		<div class="sidebar-main">
@@ -626,34 +625,12 @@
 		</div>
 
 		<nav class="sidebar-nav sidebar-nav--secondary" aria-label="Library">
-			<a
+			<SidebarNavLink
 				href="/trash"
-				class="nav-item"
-				aria-current={page.url.pathname === '/trash' ? 'page' : undefined}
-				onclick={closeDrawer}
-			>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<polyline
-						points="2 4 3.5 4 14 4"
-						stroke="currentColor"
-						stroke-width="1.25"
-						stroke-linecap="round"
-					></polyline>
-					<path
-						d="M12.5 4L11.75 13a1 1 0 0 1-1 .93H5.25a1 1 0 0 1-1-.93L3.5 4"
-						stroke="currentColor"
-						stroke-width="1.25"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					></path>
-					<path
-						d="M6 4V2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5V4"
-						stroke="currentColor"
-						stroke-width="1.25"
-					></path>
-				</svg>
-				{m.nav_trash()}
-			</a>
+				icon="trash"
+				label={m.nav_trash()}
+				onnavigate={closeDrawer}
+			/>
 		</nav>
 
 		<!-- Gamification (XP/streak/level + leaderboard) is consolidated into the
@@ -1189,34 +1166,6 @@
 	}
 	.sidebar-quota-badge--over .sidebar-quota-badge__fill {
 		background: var(--color-danger);
-	}
-
-	/* ── Nav items ──────────────────────────────────────────────────────── */
-
-	.nav-item {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
-		min-height: var(--touch-target);
-		border-radius: var(--radius-md);
-		font-size: var(--text-sm);
-		color: var(--color-sidebar-text);
-		text-decoration: none;
-		transition:
-			background var(--transition-fast),
-			color var(--transition-fast);
-		white-space: nowrap;
-
-		&:hover {
-			background: var(--color-sidebar-item-hover);
-			text-decoration: none;
-		}
-
-		&[aria-current='page'] {
-			background: var(--color-sidebar-item-active);
-			font-weight: var(--font-weight-medium);
-		}
 	}
 
 	/* ── Main content ───────────────────────────────────────────────────── */
