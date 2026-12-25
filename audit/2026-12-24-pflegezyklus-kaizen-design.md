@@ -348,6 +348,18 @@ Der Score ist der Mittelwert der Werte aller bewerteten Dokumente, für die die 
 ist. Die Bestandteile „wieder angesehen", „verfeinert" und „frisch" entfallen. Die Karte auf der
 Startseite zeigt Score, Zahl je Zustand und die Zahl der nicht bewerteten Dokumente.
 
+**Festlegungen bei der Umsetzung** (`services/maintenance-score.ts`, `MaintenanceCard.svelte`):
+
+- Die Karte hängt nicht an der Gamification: Sie erscheint auch, wenn das Team Punkte abgeschaltet
+  oder die Person sich abgemeldet hat. Sie zeigt nur den eigenen Wert (E8).
+- Archivierte und gelöschte Dokumente zählen gar nicht mit, auch nicht als „nicht bewertet":
+  Archivieren ist erwünscht und soll die Zahl nicht aufblähen. „Nicht bewertet" zählt die
+  Dokumente in ausgenommenen Sammlungen (markiert, Eingang, Journal).
+- Die Karte nennt bis zu fünf überfällige oder veraltete Dokumente, die am längsten warten, mit
+  Link. Eine eigene Listenseite kommt mit der Seite „Pflege".
+- Der alte Score aus „wieder angesehen", „verfeinert" und „frisch" (`gamification/kaizen.ts`) ist
+  entfernt.
+
 ### Übergeordnete Werte
 
 Der Score ist kein Privatvergnügen: Wer einen Bereich führt, muss sehen, wo es hakt. Privat ist nur

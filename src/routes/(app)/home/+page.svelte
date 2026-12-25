@@ -4,6 +4,7 @@
 	import { toast } from '#lib/stores/toast.svelte.ts';
 	import { showGamificationToasts } from '#lib/utils/api.ts';
 	import HomeNotices from '#lib/components/home/HomeNotices.svelte';
+	import MaintenanceCard from '#lib/components/home/MaintenanceCard.svelte';
 	import GettingStarted from '#lib/components/home/GettingStarted.svelte';
 	import HomeEmpty from '#lib/components/home/HomeEmpty.svelte';
 	import WelcomeOverlay from '#lib/components/ui/WelcomeOverlay.svelte';
@@ -170,68 +171,10 @@
 				<span aria-hidden="true">🏆</span>
 				{m.nav_leaderboard()}
 			</a>
-
-			{#if data.gamification.kaizen.total > 0}
-				<div class="kaizen-section">
-					<div class="kaizen-header">
-						<h3 class="kaizen-title">{m.home_kaizen_title()}</h3>
-						<span
-							class="kaizen-score-badge"
-							class:kaizen-high={data.gamification.kaizen.score >= 70}
-							class:kaizen-medium={data.gamification.kaizen.score >= 40 &&
-								data.gamification.kaizen.score < 70}
-							class:kaizen-low={data.gamification.kaizen.score < 40}
-						>
-							{data.gamification.kaizen.score}/100
-						</span>
-					</div>
-					<p class="kaizen-subtitle">{m.home_kaizen_subtitle()}</p>
-					<div
-						class="kaizen-track"
-						role="progressbar"
-						aria-valuenow={data.gamification.kaizen.score}
-						aria-valuemin={0}
-						aria-valuemax={100}
-					>
-						<div
-							class="kaizen-fill"
-							class:kaizen-high={data.gamification.kaizen.score >= 70}
-							class:kaizen-medium={data.gamification.kaizen.score >= 40 &&
-								data.gamification.kaizen.score < 70}
-							class:kaizen-low={data.gamification.kaizen.score < 40}
-							style="width: {data.gamification.kaizen.score}%"
-						></div>
-					</div>
-					<div class="kaizen-metrics">
-						<div class="kaizen-metric">
-							<span class="kaizen-metric-value">
-								{data.gamification.kaizen.revisited}
-							</span>
-							<span class="kaizen-metric-label">{m.home_kaizen_visited()}</span>
-						</div>
-						<div class="kaizen-metric">
-							<span class="kaizen-metric-value">
-								{data.gamification.kaizen.refined}
-							</span>
-							<span class="kaizen-metric-label">{m.home_kaizen_refined()}</span>
-						</div>
-						<div class="kaizen-metric">
-							<span class="kaizen-metric-value">
-								{data.gamification.kaizen.fresh}
-							</span>
-							<span class="kaizen-metric-label">{m.home_kaizen_fresh()}</span>
-						</div>
-						<div class="kaizen-metric kaizen-metric--stale">
-							<span class="kaizen-metric-value">
-								{data.gamification.kaizen.stale}
-							</span>
-							<span class="kaizen-metric-label">{m.home_kaizen_stale()}</span>
-						</div>
-					</div>
-				</div>
-			{/if}
 		</section>
 	{/if}
+
+	<MaintenanceCard score={data.maintenance} />
 
 	{#if data.requiredDocs && data.requiredDocs.length > 0}
 		<section class="required-reading" aria-labelledby="reqread-heading">
@@ -599,113 +542,6 @@
 
 	.achievements-leaderboard-link:hover {
 		background: var(--color-bg-overlay);
-	}
-
-	/* ── Kaizen Score ── */
-	.kaizen-section {
-		margin-top: var(--space-3);
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--color-border, #e5e7eb);
-	}
-
-	.kaizen-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-
-	.kaizen-title {
-		font-size: var(--text-sm, 14px);
-		font-weight: var(--font-weight-semibold, 600);
-		color: var(--color-text);
-		margin: 0;
-	}
-
-	.kaizen-score-badge {
-		font-size: 12px;
-		font-weight: 700;
-		padding: 2px 8px;
-		border-radius: var(--radius-full, 99px);
-		line-height: 1.4;
-	}
-
-	.kaizen-score-badge.kaizen-high {
-		background: rgba(34, 197, 94, 0.12);
-		color: #16a34a;
-	}
-
-	.kaizen-score-badge.kaizen-medium {
-		background: rgba(234, 179, 8, 0.12);
-		color: #ca8a04;
-	}
-
-	.kaizen-score-badge.kaizen-low {
-		background: rgba(239, 68, 68, 0.12);
-		color: #dc2626;
-	}
-
-	.kaizen-subtitle {
-		font-size: var(--text-xs, 12px);
-		color: var(--color-text-tertiary);
-		margin: 2px 0 8px;
-	}
-
-	.kaizen-track {
-		height: 6px;
-		background: var(--color-bg-secondary, #f3f4f6);
-		border-radius: 99px;
-		overflow: hidden;
-		margin-bottom: var(--space-3);
-	}
-
-	.kaizen-fill {
-		height: 100%;
-		border-radius: 99px;
-		transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.kaizen-fill.kaizen-high {
-		background: linear-gradient(90deg, #22c55e, #4ade80);
-	}
-
-	.kaizen-fill.kaizen-medium {
-		background: linear-gradient(90deg, #eab308, #facc15);
-	}
-
-	.kaizen-fill.kaizen-low {
-		background: linear-gradient(90deg, #ef4444, #f87171);
-	}
-
-	.kaizen-metrics {
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: var(--space-2);
-	}
-
-	.kaizen-metric {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 1px;
-	}
-
-	.kaizen-metric-value {
-		font-size: var(--text-lg, 18px);
-		font-weight: var(--font-weight-bold, 700);
-		color: var(--color-text);
-		line-height: 1.2;
-	}
-
-	.kaizen-metric--stale .kaizen-metric-value {
-		color: var(--color-warning, #f59e0b);
-	}
-
-	.kaizen-metric-label {
-		font-size: 10px;
-		color: var(--color-text-tertiary);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
 	}
 
 	/* ── Recently viewed ── */
