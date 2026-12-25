@@ -13,6 +13,30 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.38](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.37...v0.1.0-beta.38) (2026-12-25)
+
+
+### Added
+
+* **api:** audit document writes made through the REST API ([37abec9](https://github.com/Orimora-app/orimora/commit/37abec9eaa9bc043ac178998671f8110d0296e25))
+* **docs:** the docs take the paper and ink of the website ([64d03e5](https://github.com/Orimora-app/orimora/commit/64d03e54db29b527f25e8afbe39d1acd687f4d3c))
+* **docs:** the heading link copies its address on click ([83fbd4e](https://github.com/Orimora-app/orimora/commit/83fbd4ee1dc8aa986e7ccd576e7ba117ed5d975b))
+* **history:** record the credential and every author of a change ([226e71b](https://github.com/Orimora-app/orimora/commit/226e71b7f875702ec15e2647b7bce07d058dae39))
+* **theme:** add the Orimora Blue palette and the Orimora Book font preset ([192a3b5](https://github.com/Orimora-app/orimora/commit/192a3b519ac87b7773ba4bb683f8766ce0595fa7))
+
+
+### Fixed
+
+* **collab:** keep the state-only safety net and never append the same entry twice ([d507cf7](https://github.com/Orimora-app/orimora/commit/d507cf768d46ca1da33f98ce97dae6975496cade))
+* **collab:** keep the text when the history log fails in more ways ([54f4328](https://github.com/Orimora-app/orimora/commit/54f43282d7d748ff49ca08118790efafaa2fe497))
+* **collab:** let the port answer with its size error while a history entry is owed ([1543f0c](https://github.com/Orimora-app/orimora/commit/1543f0ce6f2db7beb9bb546371312d64fb3214b5))
+* **collab:** no step of the history can cost the text, and none is lost for good ([a1d58f0](https://github.com/Orimora-app/orimora/commit/a1d58f01367c86a224fb302dc37c094ad3e6f10f))
+* **collab:** owe a lost history entry to its authors without crediting them twice ([e267c6f](https://github.com/Orimora-app/orimora/commit/e267c6fc6474faa8dd88d44ec90a91427018398f))
+* **collab:** write the editor's history entry with the commit ([a5defc3](https://github.com/Orimora-app/orimora/commit/a5defc3cfbb9e3b233b2c3c5175d63dbed809f0b))
+* **history:** start a document's history with the body it already has ([8e43ae1](https://github.com/Orimora-app/orimora/commit/8e43ae1deb80b6897fd60328e90becf0b33a21a4))
+* **mcp:** name the OAuth client in the audit trail ([99266d2](https://github.com/Orimora-app/orimora/commit/99266d236f5c5d095df2f85c7958ab818daad2ce))
+* **ui:** small caps headings stay in the interface font ([4120f66](https://github.com/Orimora-app/orimora/commit/4120f66cb3bdd1adf8d7eb5fba094c2d1ea7cc3b))
+
 ## [0.1.0-beta.37](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.36...v0.1.0-beta.37) (2026-12-23)
 
 
