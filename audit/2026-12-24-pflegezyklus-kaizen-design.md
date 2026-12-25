@@ -277,7 +277,10 @@ Wer ein Dokument bearbeiten darf, kann bestätigen, dass der Inhalt noch stimmt,
 
 - letzte Prüfbestätigung,
 - letzte inhaltliche Änderung durch die zuständige Person (ohne Pflegezyklus: Ersteller; mit
-  Pflegezyklus: Verantwortlicher).
+  Pflegezyklus: Verantwortlicher), **nur aus einer Sitzung** (Editor). Änderungen über
+  API-Schlüssel oder OAuth-Client zählen nicht, auch wenn sie der zuständigen Person gehören: Eine
+  stillschweigende Bestätigung soll heißen, dass ein Mensch den Text vor Augen hatte. Der Akteur
+  steht seit Stufe 0 am Verlaufseintrag (`actor_kind`).
 
 Änderungen durch andere verschieben `verifiedAt` nicht. Das Dokument zeigt dann „seit der letzten
 Bestätigung von anderen geändert". Eine Änderung zählt nur, wenn sich der normalisierte Text
@@ -289,7 +292,12 @@ Der Horizont ist die Zeit, nach der eine Bestätigung als überholt gilt:
 
 1. Prüfintervall des Dokuments, wenn gesetzt,
 2. sonst das der Sammlung,
-3. sonst der Standard des Teams (Vorschlag: 180 Tage).
+3. sonst der Standard des Teams: 180 Tage, je Team einstellbar zwischen 30 und 730 Tagen. Unter 30
+   Tagen wird die Bestätigung zum Durchklicken, über zwei Jahren sagt der Zustand nichts mehr.
+
+**Start für Bestandsdokumente:** Beim Einschalten gilt für jedes Dokument ohne Bestätigung die
+letzte inhaltliche Änderung als `verifiedAt`, gleich von wem. Das ist einmalig großzügiger als die
+Regel oben, sonst wäre am ersten Tag alles veraltet und die Anzeige wertlos.
 
 ### Zustand und Wert
 
@@ -315,6 +323,28 @@ Der Score ist der Mittelwert der Werte aller bewerteten Dokumente, für die die 
 ist. Die Bestandteile „wieder angesehen", „verfeinert" und „frisch" entfallen. Die Karte auf der
 Startseite zeigt Score, Zahl je Zustand und die Zahl der nicht bewerteten Dokumente.
 
+### Übergeordnete Werte
+
+Der Score ist kein Privatvergnügen: Wer einen Bereich führt, muss sehen, wo es hakt. Privat ist nur
+die Zahl je Person. Darüber gibt es denselben Mittelwert auf drei Ebenen:
+
+| Ebene    | Wert                                                                     | Wer sieht ihn                                            |
+| -------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Team     | Mittelwert aller bewerteten Dokumente                                    | Administratoren                                          |
+| Sammlung | Mittelwert der Dokumente der Sammlung                                    | Administratoren und wer die Sammlung verwaltet (`admin`) |
+| Gruppe   | Mittelwert der Dokumente, deren Verantwortliche Mitglied der Gruppe sind | Administratoren; erst ab fünf Mitgliedern                |
+| Person   | Mittelwert der eigenen Dokumente                                         | nur die Person                                           |
+
+Jede Ebene führt in die Liste der betroffenen Dokumente. Kleine Einheiten werden faktisch zum
+Wert einer Person: Bei Gruppen verhindert das die Mindestgröße; bei Sammlungen, in denen eine
+Person alles verantwortet, wird es hingenommen und in der Doku benannt.
+
+**Zurückgestellt: Gruppenleitung.** Gruppen tragen in Orimora Berechtigungen, haben aber keinen
+Leiter. Der Gruppen-Wert ist deshalb zunächst nur für Administratoren sichtbar. Eine Rolle
+„leitet die Gruppe" (sieht den Gruppen-Wert und die Pflegeliste der Mitglieder, ohne Administrator
+zu sein) ist ein eigener Schritt und hat keine Priorität (Entscheidung vom 2026-12-25). Im Backlog:
+`internal/backlog.md`, „Nach dem Launch: Gruppenleitung für den Pflegezustand".
+
 ### Dringlichkeit
 
 Für Sortierung und das spätere Diagramm, nicht Teil des Scores: Überfälligkeit mal Nutzung.
@@ -323,10 +353,14 @@ Nutzung ist die Zahl der Personen, die das Dokument in den letzten 30 Tagen geö
 
 ## Stufe 2: Modul Pflegezyklus
 
-Je Team schaltbar, Standard aus. Ausgeschaltet bleiben alle Daten erhalten.
+Je Team schaltbar, Standard aus (E4). Ausgeschaltet bleiben alle Daten erhalten
+(Verantwortliche, Intervalle, Bestätigungen); gerechnet wird dann wieder mit dem Ersteller, und
+beim Wiedereinschalten ist alles wieder da. Nichts schaltet sich von selbst ein: Administratoren
+sehen einen Hinweis in den Team-Einstellungen und einmalig auf der Startseite, sobald das Team mehr
+als ein Mitglied und mehr als etwa 50 Dokumente hat.
 
-- **Verantwortlicher:** eine Person oder eine Gruppe, getrennt vom Ersteller. Bei einer Gruppe
-  darf jedes Mitglied bestätigen.
+- **Verantwortlicher:** genau eine Person, getrennt vom Ersteller. Keine Gruppen (E3): Wer
+  zuständig ist, soll eindeutig sein. Ist jemand überlastet oder weg, wird neu zugeordnet.
 - **Prüfintervall:** am Dokument oder als Vorgabe der Sammlung. Kein Wert für Bestandsdokumente.
 - **Vorgaben der Sammlung:** Standard-Verantwortlicher und Standard-Intervall für neue Dokumente.
 - **Fälligkeitsliste:** eine Seite „Pflege" mit überfälligen und bald fälligen Dokumenten,
@@ -358,10 +392,9 @@ Neue Tabelle `document_reviews` (nur anfügen, nie ändern):
 
 Neue Spalten:
 
-- `documents`: `ownerUserId`, `ownerGroupId` (höchstens eines gesetzt, per CHECK),
-  `reviewIntervalDays`, `verifiedAt` (gepflegt beim Schreiben). Index `(team_id, owner_user_id)`, für Stufe 1
+- `documents`: `ownerUserId`, `reviewIntervalDays`, `verifiedAt` (gepflegt beim Schreiben). Index `(team_id, owner_user_id)`, für Stufe 1
   zusätzlich `(team_id, created_by_id)`.
-- `collections`: `defaultOwnerUserId`, `defaultOwnerGroupId`, `reviewIntervalDays`,
+- `collections`: `defaultOwnerUserId`, `reviewIntervalDays`,
   `maintenanceExempt`.
 - `teams`: `maintenanceCycleEnabled` (Standard `false`), `maintenanceHorizonDays` (Standard 180).
 
@@ -374,7 +407,7 @@ die Team-Spalten laufen über das Team-Repository.
 ## Rechte und Audit
 
 - Bestätigen: Schreibrecht am Dokument. Mit Pflegezyklus zusätzlich: zuständig sein
-  (Verantwortlicher oder Mitglied der Gruppe) oder die Capability `document.review_any`.
+  (Verantwortlicher) oder die Capability `document.review_any`.
 - Verantwortlichen und Intervall am Dokument setzen: Schreibrecht am Dokument.
 - Vorgaben der Sammlung: wie die übrigen Einstellungen der Sammlung.
 - Schalter und Horizont des Teams: neue Capability `settings.maintenance`.
@@ -399,8 +432,9 @@ Neue Audit-Aktionen, jeweils mit altem und neuem Wert, wo es einen gibt:
 
 Durchklicken lässt sich nicht verhindern, nur sichtbar machen. Die Doku sagt das offen.
 
-Teamansichten zeigen Dokumente und keine Vergleiche zwischen Personen. Der persönliche Score ist
-nur für die Person selbst sichtbar.
+Teamansichten zeigen Dokumente und Werte je Team, Sammlung und Gruppe, aber keine Vergleiche
+zwischen Personen. Der persönliche Score ist nur für die Person selbst sichtbar; die Seite „Pflege“
+lässt sich nach Verantwortlichem filtern, damit Administratoren umverteilen können.
 
 ## Schnittstellen
 
@@ -427,11 +461,17 @@ Prüfbestätigungen sind personenbezogen. Sie gehören in den persönlichen Date
 Vorlage zur Auftragsverarbeitung. Bei Löschung eines Kontos bleibt die Bestätigung erhalten, die
 Person wird entfernt. Zweck: Nachweis der Pflege. Aufbewahrung: so lange wie das Dokument.
 
+Wer Nachweise länger als die Audit-Frist braucht (Standard 365 Tage, `AUDIT_RETENTION_DAYS`), stellt
+sie höher; die Doku nennt das. Eine eigene Frist für Prüfbestätigungen kommt frühestens mit der
+Compliance-Stufe.
+
 Der Verzicht auf Personenvergleiche entschärft die Mitbestimmung (§ 87 Abs. 1 Nr. 6 BetrVG), ersetzt
 aber keine Bewertung durch den Betreiber.
 
 ## Spätere Stufen
 
+- **Vorbedingung für Stufe 3 (aus E7):** Sobald eine Lesebestätigung wiederholt werden kann, darf
+  sie für das Abzeichen nur einmal je Dokument zählen.
 - **Stufe 3: Lesebestätigung mit Stand.** Pflichtlektüre speichert denselben Stand; mehrere
   Bestätigungen je Person; erneute Bestätigung bewusst auslösbar.
 - **Stufe 4: Redigat und Status.** Der Weg bis zur Veröffentlichung, eigenes Designdokument.
@@ -443,17 +483,17 @@ aber keine Bewertung durch den Betreiber.
 
 ## Entscheidungen
 
-| Nr. | Frage                                                       | Vorschlag                                   |
-| --- | ----------------------------------------------------------- | ------------------------------------------- |
-| E1  | Zählt eine Änderung der zuständigen Person als Bestätigung? | Ja                                          |
-| E2  | Standard-Horizont des Teams                                 | 180 Tage, je Team einstellbar               |
-| E3  | Verantwortlicher: Person, Gruppe oder beides?               | Beides, höchstens eines gesetzt             |
-| E4  | Pflegezyklus bei neuen Teams                                | Aus                                         |
-| E5  | Punkte für Bestätigungen?                                   | Nein                                        |
-| E6  | `knowledge_maintained` an eine echte Textänderung binden?   | Ja, in Stufe 1                              |
-| E7  | Punkte für `required_document_completed` behalten?          | Bis Stufe 3 unverändert                     |
-| E8  | Persönlicher Score für andere sichtbar?                     | Nein                                        |
-| E9  | Werden Prüfbestätigungen mit dem Dokument gelöscht?         | Ja; das Audit-Ereignis bleibt bis zur Frist |
+| Nr. | Frage                                                       | Vorschlag                                                                                                                                                                                                                                                                                                                       |
+| --- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1  | Zählt eine Änderung der zuständigen Person als Bestätigung? | **Entschieden 2026-12-25:** Ja, nur Sitzung, nicht API/Agent                                                                                                                                                                                                                                                                    |
+| E2  | Standard-Horizont des Teams                                 | **Entschieden 2026-12-25:** 180 Tage, je Team 30 bis 730 Tage; Bestand startet mit der letzten inhaltlichen Änderung                                                                                                                                                                                                            |
+| E3  | Verantwortlicher: Person, Gruppe oder beides?               | **Entschieden 2026-12-25:** Nur eine Person. Gruppen führen zu weit; bei Bedarf wird neu zugeordnet                                                                                                                                                                                                                             |
+| E4  | Pflegezyklus bei neuen Teams                                | **Entschieden 2026-12-25:** Aus, mit Hinweis für Admins; Ausschalten behält alle Daten                                                                                                                                                                                                                                          |
+| E5  | Punkte für Bestätigungen?                                   | **Entschieden 2026-12-25:** Nein, auch keine Abzeichen oder Ranglisten; keine Sammelbestätigung; Hinweis nach drei Bestätigungen ohne Änderung                                                                                                                                                                                  |
+| E6  | `knowledge_maintained` an eine echte Textänderung binden?   | **Entschieden 2026-12-25:** Ja, in Stufe 1; normalisierter Text muss sich unterscheiden; keine Mindestmenge; keine rückwirkende Korrektur. Offen als eigener Befund: ob `document_updated` und `document_updated_other` dieselbe Lücke haben (nicht geprüft)                                                                    |
+| E7  | Punkte für `required_document_completed` behalten?          | **Entschieden 2026-12-25:** Nein, Punkte raus. Ein Abzeichen für gelesene Pflichtdokumente bleibt, als Überraschung: vorher nicht sichtbar, ohne Fortschrittsanzeige. Schwelle 10, keine Bonuspunkte. Es ersetzt „Compliant Reader“ (5) und „Fully Compliant“ (25); wer diese hat, behält sie, neu verdienen kann man sie nicht |
+| E8  | Persönlicher Score für andere sichtbar?                     | **Entschieden 2026-12-25:** Nein. Admins sehen die Seite „Pflege“ mit Filter nach Verantwortlichem, aber keine Tabelle oder Rangliste je Person; der Score kommt nicht in die Punkte-Rangliste. Übergeordnete Werte je Team, Sammlung und Gruppe siehe „Übergeordnete Werte“; Gruppenleitung zurückgestellt                     |
+| E9  | Werden Prüfbestätigungen mit dem Dokument gelöscht?         | **Entschieden 2026-12-25:** Ja, beim endgültigen Löschen (nicht im Papierkorb); das Audit-Ereignis bleibt bis zur Audit-Frist. Längere Nachweisfristen über `AUDIT_RETENTION_DAYS`, keine Sonderregel                                                                                                                           |
 
 ## Prüfung am Code vom 2026-12-24
 
@@ -479,8 +519,8 @@ tragende Angabe, `atSeq` ist optional. Zwei weitere Befunde aus derselben Prüfu
 
 Folge: Der Index auf `verifiedAt` entfällt, stattdessen `(team_id, owner_user_id)` und für Stufe 1
 `(team_id, created_by_id)`. Ein gespeichertes Fälligkeitsdatum wird nicht eingeführt; 76 ms bei
-200.000 Dokumenten reichen. Die Messung lief ohne Zugriffsprädikat und ohne Gruppen als
-Verantwortliche; beides kommt in der echten Abfrage dazu und ist vor der Umsetzung nachzumessen.
+200.000 Dokumenten reichen. Die Messung lief ohne Zugriffsprädikat; das kommt in der echten
+Abfrage dazu und ist vor der Umsetzung nachzumessen. Gruppen als Verantwortliche gibt es nicht (E3).
 
 **3. Nutzung.** `document_views` wird nur beim Laden der Dokumentseite in der Oberfläche
 geschrieben (`trackDocumentView`), eine Zeile je Person und Dokument mit dem letzten Aufruf.
