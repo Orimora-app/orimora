@@ -11,6 +11,7 @@ import {
 	requireApiOrCapability,
 	toServiceActor,
 	mapAppError,
+	logRestAudit,
 } from '#lib/server/api-helpers.ts';
 import { deleteDocument, renameDocument, updateDocument } from '#lib/server/services/documents.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
@@ -206,6 +207,22 @@ export const PATCH: RequestHandler = async (event) => {
 	const fresh = await findDocument(db, id, user.teamId);
 	if (!fresh) return restError('Document not found', 404);
 
+	// Which parts the request changed; IDs and field names only (A3-M-21).
+	const changed = [
+		bodyContent !== undefined ? 'body' : null,
+		title !== undefined ? 'title' : null,
+		published !== undefined ? 'published' : null,
+		tagNames !== undefined ? 'tags' : null,
+	].filter((field) => field !== null);
+	if (changed.length > 0) {
+		await logRestAudit(event, {
+			action: 'document.update',
+			resourceType: 'document',
+			resourceId: id,
+			metadata: { changed },
+		});
+	}
+
 	const actorLabel = user.name?.trim() || user.email;
 	const docTitle = fresh.title ?? 'Untitled';
 
@@ -292,6 +309,13 @@ export const DELETE: RequestHandler = async (event) => {
 		throw err;
 	}
 	if (!deleted) return restError('Document not found', 404);
+	await logRestAudit(event, {
+		action: 'document.delete',
+		resourceType: 'document',
+		resourceId: deleted.id,
+		metadata: { descendantCount: deleted.descendantCount },
+		severity: 'warning',
+	});
 	if (docSnapshot) {
 		bus.emit({
 			type: 'document.deleted',
