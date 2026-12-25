@@ -447,7 +447,12 @@ die Team-Spalten laufen über das Team-Repository.
   (Verantwortlicher) oder die Capability `document.review_any`.
 - Verantwortlichen und Intervall am Dokument setzen: Schreibrecht am Dokument.
 - Vorgaben der Sammlung: wie die übrigen Einstellungen der Sammlung.
-- Schalter und Horizont des Teams: neue Capability `settings.maintenance`.
+- Schalter und Horizont des Teams: neue Capability `settings.maintenance`. Umgesetzt für den Horizont:
+  Seite Einstellungen › Pflege (`/settings/admin/maintenance`), Migration 0113 für die
+  Capability-Prüfung der Datenbank, Audit-Aktion `team.maintenance.change` mit altem und neuem
+  Wert (nur bei tatsächlicher Änderung). Administratoren haben die Capability über die
+  Systemgruppe; für andere Gruppen lässt sie sich unter „Gruppen & Rollen" vergeben. Der
+  Navigationseintrag erscheint für alle, die sie haben.
 
 Beide Ebenen werden geprüft (Capability und Recht an genau dieser Ressource), die
 Fälligkeitsliste filtert über das Zugriffsprädikat im SQL.

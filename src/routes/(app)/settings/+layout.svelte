@@ -4,6 +4,7 @@
 	import type { LayoutData } from './$types';
 	import * as m from '#lib/paraglide/messages.js';
 	import { canClient } from '#lib/utils/can.ts';
+	import { navGroups } from './settings-nav.ts';
 
 	interface Props {
 		data: LayoutData;
@@ -16,169 +17,6 @@
 	const canManageGroups = $derived(canClient(data.capabilities, 'group.manage'));
 	const canPublishing = $derived(canClient(data.capabilities, 'publishing.manage'));
 
-	interface NavItem {
-		href: string;
-		label: () => string;
-		icon: string;
-		adminOnly?: boolean;
-		groupManageOnly?: boolean;
-		publishingManageOnly?: boolean;
-	}
-
-	interface NavGroup {
-		title: () => string;
-		items: NavItem[];
-	}
-
-	const navGroups: NavGroup[] = [
-		{
-			title: () => m.settings_nav_group_account(),
-			items: [
-				{
-					href: '/settings/profile',
-					label: () => m.settings_nav_profile(),
-					icon: 'user',
-				},
-
-				{
-					href: '/settings/security',
-					label: () => m.settings_nav_security(),
-					icon: 'shield',
-				},
-				{
-					href: '/settings/notifications',
-					label: () => m.settings_nav_notifications(),
-					icon: 'bell',
-				},
-				{
-					href: '/settings/account',
-					label: () => m.settings_nav_account_data(),
-					icon: 'shield',
-				},
-			],
-		},
-		{
-			title: () => m.settings_nav_group_appearance(),
-			items: [
-				{
-					href: '/settings/theme',
-					label: () => m.settings_nav_theme(),
-					icon: 'palette',
-				},
-				{
-					href: '/settings/typography',
-					label: () => m.settings_nav_typography(),
-					icon: 'type',
-				},
-			],
-		},
-		{
-			title: () => m.settings_nav_group_workspace(),
-			items: [
-				{
-					href: '/settings/team',
-					label: () => m.settings_nav_general(),
-					icon: 'building',
-				},
-
-				{
-					href: '/settings/members',
-					label: () => m.settings_nav_members(),
-					icon: 'users',
-				},
-
-				{
-					href: '/settings/groups',
-					label: () => m.settings_nav_groups(),
-					icon: 'shield',
-					groupManageOnly: true,
-				},
-				{
-					href: '/settings/templates',
-					label: () => m.settings_nav_templates(),
-					icon: 'file',
-				},
-				{ href: '/settings/tags', label: () => m.settings_nav_tags(), icon: 'tag' },
-			],
-		},
-		{
-			title: () => m.settings_nav_group_developer(),
-			items: [
-				{
-					href: '/settings/developers',
-					label: () => m.settings_nav_api(),
-					icon: 'code',
-				},
-
-				{
-					href: '/settings/ai',
-					label: () => m.settings_nav_ai(),
-					icon: 'sparkles',
-				},
-
-				{
-					href: '/settings/send-to',
-					label: () => m.settings_nav_send_to(),
-					icon: 'send',
-					publishingManageOnly: true,
-				},
-			],
-		},
-		{
-			title: () => m.settings_nav_group_admin(),
-			items: [
-				{
-					href: '/settings/admin/dashboard',
-					label: () => m.settings_nav_dashboard(),
-					icon: 'gauge',
-					adminOnly: true,
-				},
-				{
-					href: '/settings/admin/gamification',
-					label: () => m.settings_nav_gamification(),
-					icon: 'trophy',
-					adminOnly: true,
-				},
-				{
-					href: '/settings/admin/required-reading',
-					label: () => m.settings_nav_required_reading(),
-					icon: 'book-open',
-					adminOnly: true,
-				},
-				{
-					href: '/settings/admin/audit',
-					label: () => m.settings_nav_audit(),
-					icon: 'shield',
-					adminOnly: true,
-				},
-				{
-					href: '/settings/admin/audit-export',
-					label: () => m.settings_nav_audit_export(),
-					icon: 'share',
-					adminOnly: true,
-				},
-				{
-					href: '/settings/admin/backups',
-					label: () => m.settings_nav_backups(),
-					icon: 'database',
-					adminOnly: true,
-				},
-				{
-					href: '/settings/admin/storage',
-					label: () => m.settings_nav_storage(),
-					icon: 'hard-drive',
-					adminOnly: true,
-				},
-				{
-					href: '/settings/admin/identity',
-					label: () => m.settings_nav_identity(),
-					icon: 'shield',
-					adminOnly: true,
-				},
-			],
-		},
-	];
-
 	const filteredGroups = $derived(
 		navGroups
 			.map((g) => ({
@@ -186,6 +24,7 @@
 				items: g.items.filter(
 					(i) =>
 						(!i.adminOnly || isAdmin) &&
+						(!i.capability || canClient(data.capabilities, i.capability)) &&
 						(!i.groupManageOnly || canManageGroups) &&
 						(!i.publishingManageOnly || canPublishing)
 				),
@@ -362,6 +201,19 @@
 							>
 								<path d="M12 2a10 10 0 1 0 10 10"></path><path d="M12 6v6l4 2"
 								></path><circle cx="18" cy="6" r="3" fill="currentColor"></circle>
+							</svg>
+						{:else if item.icon === 'clock'}
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.75"
+								stroke-linecap="round"
+								aria-hidden="true"
+							>
+								<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>
 							</svg>
 						{:else if item.icon === 'shield'}
 							<svg

@@ -694,6 +694,13 @@
       "when": 1798227554081,
       "tag": "0112_required_reading_without_points",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798228070163,
+      "tag": "0113_group_capabilities_settings_maintenance",
+      "breakpoints": true
     }
   ]
 }

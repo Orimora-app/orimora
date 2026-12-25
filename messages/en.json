@@ -2278,5 +2278,17 @@
 	"doc_maintenance_confirm_title": "Confirm that the content is still correct",
 	"doc_maintenance_confirm_done": "Confirmed as still correct",
 	"doc_maintenance_confirm_failed": "The confirmation could not be saved",
-	"settings_admin_gami_rule_count_only": "This action is recorded without points. A rule for it would have no effect."
+	"settings_admin_gami_rule_count_only": "This action is recorded without points. A rule for it would have no effect.",
+	"settings_nav_maintenance": "Maintenance",
+	"settings_maintenance_title": "Maintenance",
+	"settings_maintenance_lead": "Every document shows whether its content was confirmed recently. Here you set when a confirmation counts as outdated.",
+	"settings_maintenance_horizon_title": "Horizon",
+	"settings_maintenance_horizon_desc": "A document is current until this many days have passed since its last confirmation. After that it is overdue, and after twice the time it is stale.",
+	"settings_maintenance_horizon_label": "Horizon in days",
+	"settings_maintenance_horizon_hint": "Between {min} and {max} days. Applies to all documents of the workspace.",
+	"settings_maintenance_horizon_invalid": "Enter a whole number between {min} and {max}.",
+	"settings_maintenance_forbidden": "You are not allowed to change this setting.",
+	"settings_maintenance_saved": "Horizon saved.",
+	"cap_settings_maintenance_label": "Maintenance",
+	"cap_settings_maintenance_desc": "Set when a document counts as overdue"
 }

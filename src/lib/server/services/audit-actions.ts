@@ -75,6 +75,7 @@ export const AUDIT_ACTIONS = {
 	'team.ownership_transferred': 'team',
 	'team.mfa_enforcement_enabled': 'team',
 	'team.mfa_enforcement_disabled': 'team',
+	'team.maintenance.change': 'team',
 
 	// Credentials & integrations
 	'api_key.create': 'api_key',

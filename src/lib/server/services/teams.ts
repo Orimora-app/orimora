@@ -6,6 +6,8 @@ import { userRepository } from '#lib/server/repositories/userRepository.ts';
 import { teamRepository } from '#lib/server/repositories/teamRepository.ts';
 import { getStorage, storageKeyFromUrl } from '#lib/server/services/storage/index.ts';
 import { logger } from '#lib/server/logger.ts';
+import { ValidationError } from '#lib/server/errors.ts';
+import { isAllowedTeamHorizon } from '#lib/maintenance-state.ts';
 export interface UpdateTeamInput {
 	name?: string;
 	allowedDomains?: string | null;
@@ -366,4 +368,34 @@ export async function deleteTeam(db: Db, teamId: string): Promise<boolean> {
 	}
 
 	return deleted;
+}
+
+/** The team's maintenance horizon in days; `null` for a team that does not exist. */
+export async function getTeamMaintenanceHorizon(db: Db, teamId: string): Promise<number | null> {
+	const [row] = await db
+		.select({ days: teams.maintenanceHorizonDays })
+		.from(teams)
+		.where(eq(teams.id, teamId))
+		.limit(1);
+	return row?.days ?? null;
+}
+
+/**
+ * Sets the team's maintenance horizon: the time after which a verification
+ * counts as outdated (design `audit/2026-12-24-pflegezyklus-kaizen-design.md`,
+ * decision E2). Caller verifies `settings.maintenance`. Returns the value
+ * before and after for the audit entry; `null` for a team that does not exist.
+ */
+export async function setTeamMaintenanceHorizon(
+	db: Db,
+	teamId: string,
+	days: number
+): Promise<{ previousDays: number; days: number } | null> {
+	if (!isAllowedTeamHorizon(days)) {
+		throw new ValidationError('Maintenance horizon is outside the allowed range');
+	}
+	const previousDays = await getTeamMaintenanceHorizon(db, teamId);
+	if (previousDays === null) return null;
+	await teamRepository.update(db, teamId, { maintenanceHorizonDays: days });
+	return { previousDays, days };
 }
