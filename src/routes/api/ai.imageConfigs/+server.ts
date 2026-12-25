@@ -13,7 +13,7 @@ import {
 import { IMAGE_PROVIDERS } from '#lib/server/db/schema/llm-configs.ts';
 import { assertSafeUnfurlUrl, UnfurlError } from '#lib/server/services/url-unfurl.ts';
 import { testImageProviderConnection } from '#lib/server/ai/index.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 /**
  * Validates a custom base URL for SSRF safety. Mirrors `/api/ai.configs`.
@@ -79,14 +79,14 @@ export const POST: RequestHandler = async (event) => {
 		if (!parsed.success) throw error(400, parsed.error.issues[0]?.message ?? 'Invalid');
 		const ok = await deleteLlmConfig(db, parsed.data.id, user.teamId);
 		if (!ok) throw error(404, 'Image config not found');
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'image_config.delete',
 			resourceType: 'image_config',
 			resourceId: parsed.data.id,
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 		return Response.json({ ok: true });
 	}
 
@@ -112,7 +112,7 @@ export const POST: RequestHandler = async (event) => {
 		await validateBaseUrl(rest.baseUrl);
 		const updated = await updateImageConfig(db, id, user.teamId, rest);
 		if (!updated) throw error(404, 'Image config not found');
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'image_config.update',
@@ -120,7 +120,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceId: id,
 			metadata: { hasApiKeyChanged: !!rest.apiKey, model: rest.model ?? null },
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 		return Response.json({ config: updated });
 	}
 
@@ -131,7 +131,7 @@ export const POST: RequestHandler = async (event) => {
 		...parsed.data,
 		provider: parsed.data.provider as (typeof IMAGE_PROVIDERS)[number],
 	});
-	await logAuditEvent(db, {
+	await auditBestEffort(db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'image_config.create',
@@ -139,6 +139,6 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: cfg.id,
 		metadata: { provider: cfg.provider, model: cfg.model },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 	return Response.json({ config: cfg });
 };

@@ -9,7 +9,7 @@ import { renderAccountDeletionConfirmEmail } from '#lib/server/email/index.ts';
 import { queueEmail } from '#lib/server/queues/index.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { logger } from '#lib/server/logger.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 /**
@@ -126,14 +126,14 @@ export const POST: RequestHandler = async (event) => {
 	// in confirm-delete/+page.server.ts after the user clicks the email link.
 	// Logging both ends of the flow lets forensics distinguish "abandoned
 	// request" (request logged, no confirm) from "successful deletion".
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'account.deletion_requested',
 		resourceType: 'user',
 		resourceId: user.id,
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({
 		message: 'Confirmation email sent. Please check your inbox to finalise deletion.',

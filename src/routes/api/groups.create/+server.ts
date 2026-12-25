@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { createGroup, createGroupSchema } from '#lib/server/services/groups.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);
@@ -20,7 +20,7 @@ export const POST: RequestHandler = async (event) => {
 
 	// F-06-001: audit trail for group creation. Groups carry capabilities —
 	// creating a group is the first step in any privilege-grant flow.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'group.create',
@@ -28,7 +28,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: group.id,
 		metadata: { name: group.name },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok(group, 201);
 };

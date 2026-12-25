@@ -10,7 +10,7 @@ import {
 	toggleWebhook,
 } from '#lib/server/services/webhooks.ts';
 import { SsrfError } from '#lib/server/utils/ssrf.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import {
 	isMcpEnabled,
 	setMcpEnabled,
@@ -211,14 +211,14 @@ export const actions: Actions = {
 		}
 
 		// F-06-005: audit trail for webhook creation.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: locals.user.teamId,
 			actorId: locals.user.id,
 			action: 'webhook.create',
 			resourceType: 'webhook',
 			resourceId: wh.id,
 			metadata: { name: wh.name, url: wh.url },
-		}).catch(() => {});
+		});
 
 		return { webhookSuccess: true, webhookSecret: wh.secret, webhookName: wh.name };
 	},
@@ -254,7 +254,7 @@ export const actions: Actions = {
 		if (!updated) return { webhookError: 'Webhook not found' };
 
 		// F-06-005: audit trail for webhook update.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: locals.user.teamId,
 			actorId: locals.user.id,
 			action: 'webhook.update',
@@ -263,7 +263,7 @@ export const actions: Actions = {
 			metadata: {
 				updatedFields: [name && 'name', url && 'url', events && 'events'].filter(Boolean),
 			},
-		}).catch(() => {});
+		});
 
 		return { webhookUpdated: true };
 	},
@@ -277,13 +277,13 @@ export const actions: Actions = {
 		await deleteWebhook(locals.db, id, locals.user!.teamId!);
 
 		// F-06-005: audit trail for webhook deletion.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: locals.user!.teamId!,
 			actorId: locals.user!.id,
 			action: 'webhook.delete',
 			resourceType: 'webhook',
 			resourceId: id,
-		}).catch(() => {});
+		});
 
 		return { webhookDeleted: true };
 	},
@@ -298,14 +298,14 @@ export const actions: Actions = {
 		await toggleWebhook(locals.db, id, locals.user!.teamId!, enabled);
 
 		// F-06-005: audit trail for webhook toggle (enable/disable).
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: locals.user!.teamId!,
 			actorId: locals.user!.id,
 			action: 'webhook.toggle',
 			resourceType: 'webhook',
 			resourceId: id,
 			metadata: { enabled },
-		}).catch(() => {});
+		});
 
 		return { webhookToggled: true };
 	},
@@ -329,14 +329,14 @@ export const actions: Actions = {
 		if (!clientId) return { authorizedAppError: 'Missing client ID' };
 
 		await revokeAuthorizedApp(locals.db, locals.user.id, clientId);
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: locals.user.teamId!,
 			actorId: locals.user.id,
 			action: 'oauth.app_revoked',
 			resourceType: 'oauth_client',
 			// resource_id is uuid-typed; OAuth client_id is a base64url string → metadata.
 			metadata: { clientId },
-		}).catch(() => {});
+		});
 		return { authorizedAppRevoked: true };
 	},
 

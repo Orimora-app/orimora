@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { cancelEmailChangeByToken } from '#lib/server/services/email-change.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 export const load: PageServerLoad = async ({ url, locals, getClientAddress }) => {
 	const token = url.searchParams.get('token');
@@ -11,14 +11,14 @@ export const load: PageServerLoad = async ({ url, locals, getClientAddress }) =>
 	const result = await cancelEmailChangeByToken(locals.db, token);
 
 	if (result.ok && locals.user?.teamId) {
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: locals.user.teamId,
 			actorId: locals.user.id,
 			action: 'account.email_change_cancelled',
 			resourceType: 'user',
 			resourceId: locals.user.id,
 			ipAddress: getClientAddress(),
-		}).catch(() => {});
+		});
 	}
 
 	return { rejected: result.ok };

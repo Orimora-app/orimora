@@ -33,8 +33,7 @@
 
 import type { DbOrTx } from '../db';
 import type { ValidatedApiKey } from '../services/api-keys';
-import { credentialAuditMetadata, logAuditEvent } from '../services/audit';
-import { logger } from '../logger';
+import { auditBestEffort, credentialAuditMetadata } from '../services/audit';
 
 export type McpToolName =
 	| 'create_document'
@@ -79,22 +78,17 @@ export interface LogMcpMutationParams {
 export async function logMcpMutation(params: LogMcpMutationParams): Promise<void> {
 	const { db, auth, tool, action, resourceId, metadata } = params;
 	const credential = credentialAuditMetadata(auth);
-	try {
-		await logAuditEvent(db, {
+	await auditBestEffort(
+		db,
+		{
 			teamId: auth.teamId,
 			actorId: auth.userId,
 			action,
 			resourceType: 'document',
 			resourceId,
 			metadata: { ...metadata, ...credential, mcpTool: tool, source: 'mcp' },
-		});
-	} catch (err) {
-		logger.warn('MCP audit log write failed', {
-			error: err instanceof Error ? err.message : String(err),
-			tool,
-			action,
-			...credential,
-			teamId: auth.teamId,
-		});
-	}
+		},
+		// Should the row be lost, the log still says which credential acted.
+		{ mcpTool: tool, ...credential }
+	);
 }

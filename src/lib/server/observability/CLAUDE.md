@@ -34,8 +34,12 @@ Passwörter, Session-IDs, Provider-Keys, Dokumentinhalte. Logge stattdessen IDs/
 - Registry + Counter/Histogram-Bundle. Über die Helper schreiben, nicht direkt:
   `recordAuditMetric`, `recordRateLimitBlock`, `recordAuthAttempt(method, 'success'|'failure')`.
 - Bestehende Serien: `httpRequestsTotal`, `httpRequestDuration`, `authAttemptsTotal`,
-  `rateLimitBlocksTotal`, `auditEventsTotal`. Neue Metrik → ins Bundle, nicht ad-hoc anlegen.
+  `rateLimitBlocksTotal`, `auditEventsTotal`, `auditWriteFailuresTotal`. Neue Metrik → ins Bundle, nicht ad-hoc anlegen.
 - **Keine hoch-kardinalen Labels** (keine User-IDs/Doc-IDs als Label) — das sprengt die TSDB.
+- **Audit-Schreibfehler nie selbst schlucken.** Best-effort-Audit läuft über `auditBestEffort`
+  (`services/audit.ts`). Scheitert der Eintrag, zählt `services/audit-write-failures.ts` ihn als
+  Metrik (`audit_write_failures_total`) und je Team in Redis für den Hinweis auf der
+  Admin-Audit-Seite. Kein eigenes `try/catch` oder `.catch()` um `logAuditEvent`.
 - `renderMetrics()` liefert den `/metrics`-Scrape-Body.
 
 ## Error-Tracking (`error-tracker.ts`)

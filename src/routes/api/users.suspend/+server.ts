@@ -3,7 +3,7 @@ import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-help
 import { can } from '#lib/server/policies/index.ts';
 import { suspendUser, LastAdminError } from '#lib/server/services/users.ts';
 import { OwnerProtectedError } from '#lib/server/services/member-protection.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -35,7 +35,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!updated) return fail('User not found', 404);
 
 	// F-06-004: audit trail for user suspension.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'user.suspend',
@@ -43,7 +43,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: parsed.data.userId,
 		metadata: { reason: parsed.data.reason ?? null },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok(updated);
 };

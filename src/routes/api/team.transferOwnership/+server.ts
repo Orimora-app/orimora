@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import { transferTeamOwnership } from '#lib/server/services/team-ownership.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({ newOwnerUserId: z.string().uuid() });
@@ -27,7 +27,7 @@ export const POST: RequestHandler = async (event) => {
 	});
 	if ('error' in result) return fail(result.error, 409);
 
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: result.teamId,
 		actorId: user.id,
 		action: 'team.ownership_transferred',
@@ -35,7 +35,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: result.teamId,
 		metadata: { previousOwnerId: result.previousOwnerId, newOwnerId: result.newOwnerId },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ newOwnerId: result.newOwnerId });
 };

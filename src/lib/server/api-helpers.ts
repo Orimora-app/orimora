@@ -12,7 +12,7 @@ import {
 } from '#lib/server/services/access-control.ts';
 import { AppError, InfrastructureError } from '#lib/server/errors.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
-import { credentialAuditMetadata, logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort, credentialAuditMetadata } from '#lib/server/services/audit.ts';
 import type { AuditOutcome, AuditSeverity } from '#lib/server/db/schema/index.ts';
 import type { AuditAction } from '#lib/server/services/audit-actions.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -284,6 +284,20 @@ export function mapAppError(
 }
 
 /**
+ * The client address for an audit event. `getClientAddress` throws when the
+ * adapter cannot determine it (address header configured but missing); the
+ * event is then written without an address instead of being lost.
+ */
+export function auditClientAddress(event: RequestEvent): string | undefined {
+	try {
+		return event.getClientAddress();
+	} catch (err) {
+		logger.warn('Client address unavailable; audit event written without it', { error: err });
+		return undefined;
+	}
+}
+
+/**
  * Records an audit event derived from the request (E1.2). Fills actor/team from
  * the authenticated user and ip/userAgent from the request; correlationId is
  * auto-attached by `logAuditEvent`. Best-effort: never throws into the handler
@@ -303,22 +317,18 @@ export async function logAuditFromEvent(
 ): Promise<void> {
 	const user = event.locals.user;
 	if (!user?.teamId) return;
-	try {
-		await logAuditEvent(event.locals.db, {
-			teamId: user.teamId,
-			actorId: user.id,
-			action: params.action,
-			resourceType: params.resourceType,
-			resourceId: params.resourceId,
-			metadata: params.metadata,
-			ipAddress: event.getClientAddress(),
-			userAgent: event.request.headers.get('user-agent') ?? undefined,
-			outcome: params.outcome,
-			severity: params.severity,
-		});
-	} catch (err) {
-		logger.warn('audit log failed', { action: params.action, error: String(err) });
-	}
+	await auditBestEffort(event.locals.db, {
+		teamId: user.teamId,
+		actorId: user.id,
+		action: params.action,
+		resourceType: params.resourceType,
+		resourceId: params.resourceId,
+		metadata: params.metadata,
+		ipAddress: auditClientAddress(event),
+		userAgent: event.request.headers.get('user-agent') ?? undefined,
+		outcome: params.outcome,
+		severity: params.severity,
+	});
 }
 
 /**

@@ -4,7 +4,7 @@ import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-help
 import { can } from '#lib/server/policies/index.ts';
 import { removeCollectionPermission } from '#lib/server/services/collection-permissions.ts';
 import { findCollection } from '#lib/server/services/collections.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const schema = z.object({
 	permissionId: z.string().uuid(),
@@ -32,7 +32,7 @@ export const POST: RequestHandler = async (event) => {
 
 	// F-06-001: audit trail for permission removal — privilege-revocation event,
 	// equally important as upsert for forensic timelines.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'collection.permission.remove',
@@ -40,7 +40,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: parsed.data.collectionId,
 		metadata: { permissionId: parsed.data.permissionId },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({});
 };

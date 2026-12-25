@@ -1326,6 +1326,8 @@
 	"settings_admin_audit_col_action": "Aktion",
 	"settings_admin_audit_col_resource": "Ressource",
 	"settings_admin_audit_col_ip": "IP",
+	"settings_admin_audit_write_failures_title": "Das Audit-Log hat Lücken",
+	"settings_admin_audit_write_failures_body": "Nicht geschriebene Audit-Ereignisse: {count} (erstes {first}, letztes {last}). Die Aktionen selbst wurden ausgeführt. Das Serverprotokoll nennt jede betroffene Aktion. Dieser Hinweis verschwindet 30 Tage nach dem letzten Fehler.",
 	"settings_admin_dashboard_title": "Admin-Dashboard",
 	"settings_admin_dashboard_users": "Benutzer",
 	"settings_admin_dashboard_documents": "Dokumente",

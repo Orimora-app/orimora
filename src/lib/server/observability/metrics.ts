@@ -16,6 +16,7 @@ interface MetricsBundle {
 	authAttemptsTotal: Counter<'method' | 'outcome'>;
 	rateLimitBlocksTotal: Counter<'bucket'>;
 	auditEventsTotal: Counter<'action' | 'outcome'>;
+	auditWriteFailuresTotal: Counter<'action'>;
 }
 
 function build(): MetricsBundle {
@@ -54,6 +55,12 @@ function build(): MetricsBundle {
 			labelNames: ['action', 'outcome'],
 			registers: [registry],
 		}),
+		auditWriteFailuresTotal: new Counter({
+			name: 'audit_write_failures_total',
+			help: 'Audit events that could not be written and are missing from the trail, by action.',
+			labelNames: ['action'],
+			registers: [registry],
+		}),
 	};
 }
 
@@ -71,6 +78,11 @@ export const auditEventsTotal = bundle.auditEventsTotal;
 /** Records an audit-event metric (called by the audit service). */
 export function recordAuditMetric(action: string, outcome: string): void {
 	auditEventsTotal.inc({ action, outcome });
+}
+
+/** Records an audit event that was not written (called by `audit-write-failures.ts`). */
+export function recordAuditWriteFailureMetric(action: string): void {
+	bundle.auditWriteFailuresTotal.inc({ action });
 }
 
 /** Records a rate-limit block (called by the rate-limit hook). */

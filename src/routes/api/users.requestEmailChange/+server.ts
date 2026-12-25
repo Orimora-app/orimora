@@ -12,7 +12,7 @@ import {
 	renderEmailChangeAuthorizeEmail,
 } from '#lib/server/email/index.ts';
 import { queueEmail } from '#lib/server/queues/index.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { z } from 'zod';
 
@@ -78,7 +78,7 @@ export const POST: RequestHandler = async (event) => {
 	// F-06-001: audit trail for the email-change REQUEST step. Pairs with
 	// account.email_changed (logged on confirm) so forensics can detect
 	// abandoned requests vs. completed changes.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'account.email_change_requested',
@@ -86,7 +86,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: user.id,
 		metadata: { newEmail: email },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ message: 'Confirmation emails sent. Check both your current and new inbox.' });
 };

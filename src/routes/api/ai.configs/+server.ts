@@ -9,7 +9,7 @@ import {
 	updateLlmConfig,
 	deleteLlmConfig,
 } from '#lib/server/services/llm-configs.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { testProviderConnection, listModels } from '#lib/server/ai/index.ts';
 import { getLlmConfigForUse } from '#lib/server/services/llm-configs.ts';
 import { AI_PROVIDERS } from '#lib/server/db/schema/llm-configs.ts';
@@ -102,14 +102,14 @@ export const POST: RequestHandler = async (event) => {
 		const ok = await deleteLlmConfig(db, parsed.data.id, user.teamId);
 		if (!ok) throw error(404, 'Config not found');
 		// F-06-007: insider-threat audit trail for AI config mutations.
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'llm_config.delete',
 			resourceType: 'llm_config',
 			resourceId: parsed.data.id,
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 		return Response.json({ ok: true });
 	}
 
@@ -143,7 +143,7 @@ export const POST: RequestHandler = async (event) => {
 		const updated = await updateLlmConfig(db, id, user.teamId, rest);
 		if (!updated) throw error(404, 'Config not found');
 		// F-06-007: log whether the API key was rotated (key value never logged).
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'llm_config.update',
@@ -151,7 +151,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceId: id,
 			metadata: { hasApiKeyChanged: !!rest.apiKey, model: rest.model ?? null },
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 		return Response.json({ config: updated });
 	}
 
@@ -163,7 +163,7 @@ export const POST: RequestHandler = async (event) => {
 		provider: parsed.data.provider as (typeof AI_PROVIDERS)[number],
 	});
 	// F-06-007: audit trail for new LLM config (provider + model, no secrets).
-	await logAuditEvent(db, {
+	await auditBestEffort(db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'llm_config.create',
@@ -171,6 +171,6 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: cfg.id,
 		metadata: { provider: cfg.provider, model: cfg.model },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 	return Response.json({ config: cfg });
 };

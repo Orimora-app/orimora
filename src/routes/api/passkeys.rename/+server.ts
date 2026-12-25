@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import { renamePasskey } from '#lib/server/services/webauthn.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const schema = z.object({
 	id: z.string().uuid(),
@@ -23,7 +23,7 @@ export const POST: RequestHandler = async (event) => {
 
 	// F-06-001: audit trail for passkey rename (low-severity, but part of the
 	// auth-material event timeline for completeness).
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'passkey.rename',
@@ -31,7 +31,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: parsed.data.id,
 		metadata: { name: parsed.data.name },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ renamed: true });
 };

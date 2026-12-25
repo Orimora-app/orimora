@@ -5,7 +5,7 @@ import {
 	peekAccountDeletionToken,
 } from '#lib/server/services/account-deletion.ts';
 import { logger } from '#lib/server/logger.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 /**
  * Confirm-page for the F-03-006 two-step account-deletion flow.
@@ -70,14 +70,14 @@ export const actions: Actions = {
 		// at a now-suspended/anonymised user row — but the event itself remains
 		// for forensic timelines. teamId is captured BEFORE detachment by the
 		// service so the row is correctly team-scoped.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: result.teamId,
 			actorId: result.userId,
 			action: 'account.deletion_confirmed',
 			resourceType: 'user',
 			resourceId: result.userId,
 			ipAddress: getClientAddress(),
-		}).catch(() => {});
+		});
 
 		// Sessions for this user are gone (deleted by `confirmAccountDeletion`).
 		// The redirect target's auth middleware will see the cookie's session

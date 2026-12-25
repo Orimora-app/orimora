@@ -129,6 +129,15 @@ Herkunft `mcp` oder `rest`, Autor ist der Besitzer des Schlüssels). Die Lücken
 
 Reihenfolge: S0-1, S0-2, S0-3 mit S0-4 (eine Migration), S0-5, S0-6, S0-7.
 
+S0-7 umgesetzt: Jeder verschluckte Audit-Schreibfehler läuft über `auditBestEffort` und wird in
+`services/audit-write-failures.ts` gezählt, als Metrik `audit_write_failures_total` (nach Aktion)
+und je Team in Redis (Anzahl, erster und letzter Zeitpunkt, 30 Tage nach dem letzten Fehler
+gelöscht). Die Admin-Audit-Seite zeigt daraus einen Hinweis. Redis statt Datenbank, weil die
+Datenbank der übliche Grund für den Fehler ist. Das Protokoll nennt nur noch den Fehlercode: Die
+Fehlermeldung enthielt bisher die Abfrageparameter, also IP-Adresse und User-Agent. Nicht erfasst:
+Audit-Einträge, die innerhalb einer Transaktion geschrieben werden und mit ihr scheitern. Dort
+scheitert auch die Aktion, es fehlt also nichts im Audit.
+
 ### S0-6 im Einzelnen: Editor-Verlauf im Commit
 
 Status: **Freigegeben am 2026-12-25, umgesetzt.** Berührt den Kernpfad, über den jeder getippte

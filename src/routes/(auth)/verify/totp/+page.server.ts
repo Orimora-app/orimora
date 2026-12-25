@@ -11,7 +11,7 @@ import {
 } from '#lib/server/auth/mfa-pending.ts';
 import { isSafeOAuthRedirectPath } from '#lib/server/auth/oauth-helpers.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { recordBackupCodeUse } from '#lib/server/services/mfa-recovery.ts';
 import { recordAuthAttempt } from '#lib/server/observability/metrics.ts';
 import { isProd } from '#lib/server/config.ts';
@@ -60,7 +60,7 @@ export const actions: Actions = {
 		if (!method) {
 			recordAuthAttempt('totp', 'failure');
 			if (user.teamId) {
-				await logAuditEvent(locals.db, {
+				await auditBestEffort(locals.db, {
 					teamId: user.teamId,
 					actorId: user.id,
 					action: 'mfa.verify_failed',
@@ -69,7 +69,7 @@ export const actions: Actions = {
 					outcome: 'failure',
 					severity: 'warning',
 					ipAddress: getClientAddress(),
-				}).catch(() => {});
+				});
 			}
 			return fail(400, { error: 'Invalid code. Try again or use a backup code.' });
 		}

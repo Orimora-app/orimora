@@ -4,7 +4,7 @@ import { can } from '#lib/server/policies/index.ts';
 import { setTagPermission, setTagPermissionSchema } from '#lib/server/services/tag-permissions.ts';
 import { tags } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);
@@ -27,7 +27,7 @@ export const POST: RequestHandler = async (event) => {
 	await setTagPermission(event.locals.db, user.teamId, parsed.data);
 
 	// F-06-001: audit trail for tag-permission grants/changes.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'tag.permission.set',
@@ -39,7 +39,7 @@ export const POST: RequestHandler = async (event) => {
 			principalId: parsed.data.userId ?? parsed.data.groupId,
 		},
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ success: true });
 };

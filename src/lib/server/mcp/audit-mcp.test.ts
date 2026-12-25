@@ -1,25 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const insertSpy = vi.fn();
+const failureSpy = vi.fn();
 
-vi.mock('../services/audit', async () => {
-	const actual = await vi.importActual<typeof import('../services/audit')>('../services/audit');
-	return {
-		...actual,
-		logAuditEvent: vi.fn(async (_db, params) => {
-			insertSpy(params);
-		}),
-	};
-});
-
-const warnSpy = vi.fn();
-vi.mock('../logger', () => ({
-	logger: {
-		warn: (...args: unknown[]) => warnSpy(...args),
-		error: vi.fn(),
-		info: vi.fn(),
-		debug: vi.fn(),
-	},
+vi.mock('../services/audit-write-failures', () => ({
+	recordAuditWriteFailure: (...args: unknown[]) => failureSpy(...args),
 }));
 
 import { logMcpMutation, type LogMcpMutationParams } from './audit-mcp';
@@ -35,12 +20,17 @@ const auth: ValidatedApiKey = {
 	publishedOnly: false,
 };
 
-const fakeDb = { __isFakeDb: true } as unknown as DB;
+/** Hands the row the audit service would insert to `insertSpy`. */
+const fakeDb = {
+	insert: () => ({
+		values: async (row: Record<string, unknown>) => insertSpy(row),
+	}),
+} as unknown as DB;
 
 describe('logMcpMutation (F-08-008)', () => {
 	beforeEach(() => {
 		insertSpy.mockReset();
-		warnSpy.mockReset();
+		failureSpy.mockReset();
 	});
 
 	it('records action, actor, and apiKeyId+mcpTool+source metadata', async () => {
@@ -99,7 +89,7 @@ describe('logMcpMutation (F-08-008)', () => {
 
 		expect(insertSpy).toHaveBeenCalledTimes(1);
 		const call = insertSpy.mock.calls[0]?.[0] as Record<string, unknown>;
-		expect(call.resourceId).toBeUndefined();
+		expect(call.resourceId).toBeNull();
 		expect(call.metadata).toEqual({
 			authKind: 'api_key',
 			apiKeyId: 'apikey-123',
@@ -108,9 +98,9 @@ describe('logMcpMutation (F-08-008)', () => {
 		});
 	});
 
-	it('swallows DB errors and logs a warn (audit-store outage MUST NOT block writes)', async () => {
-		const auditModule = await import('../services/audit');
-		vi.mocked(auditModule.logAuditEvent).mockRejectedValueOnce(new Error('DB down'));
+	it('should swallow a failed audit write and count it with tool and credential', async () => {
+		const failure = new Error('DB down');
+		insertSpy.mockRejectedValueOnce(failure);
 
 		await expect(
 			logMcpMutation({
@@ -122,11 +112,11 @@ describe('logMcpMutation (F-08-008)', () => {
 			} satisfies LogMcpMutationParams)
 		).resolves.toBeUndefined();
 
-		expect(warnSpy).toHaveBeenCalledTimes(1);
-		const warnArgs = warnSpy.mock.calls[0];
-		expect(warnArgs?.[0]).toBe('MCP audit log write failed');
-		const ctx = warnArgs?.[1] as Record<string, unknown>;
-		expect(ctx.tool).toBe('delete_document');
-		expect(ctx.apiKeyId).toBe('apikey-123');
+		expect(failureSpy).toHaveBeenCalledTimes(1);
+		expect(failureSpy).toHaveBeenCalledWith('team-1', 'document.delete', failure, {
+			mcpTool: 'delete_document',
+			authKind: 'api_key',
+			apiKeyId: 'apikey-123',
+		});
 	});
 });
