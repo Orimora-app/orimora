@@ -58,8 +58,9 @@ const owedHistory = new Map<string, string[]>();
 
 /** Marks `documentName`'s history entry as owed to `authors` (may be nobody known). */
 export function oweHistoryAuthors(documentName: string, authors: readonly string[]): void {
-	const known = owedHistory.get(documentName) ?? [];
-	owedHistory.set(documentName, [...known, ...authors.filter((id) => !known.includes(id))]);
+	owedHistory.set(documentName, [
+		...new Set([...(owedHistory.get(documentName) ?? []), ...authors]),
+	]);
 }
 
 /** The authors an owed history entry must name, oldest first; `null` when none is owed. */
