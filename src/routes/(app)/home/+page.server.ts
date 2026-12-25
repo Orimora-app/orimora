@@ -4,7 +4,7 @@ import { getRecentDocuments } from '#lib/server/services/views.ts';
 import { getUserXP } from '#lib/server/gamification/gamification-engine.ts';
 import { calculateStreak } from '#lib/server/gamification/gamification-config.ts';
 import { getUserBadges } from '#lib/server/gamification/gamification-queries.ts';
-import { calculateKaizenScore, type KaizenScore } from '#lib/server/gamification/kaizen.ts';
+import { getPersonalMaintenanceScore } from '#lib/server/services/maintenance-score.ts';
 import { getOpenRequiredDocuments } from '#lib/server/services/required-documents.ts';
 import { requirePageUser } from '#lib/server/api-helpers.ts';
 import { getGettingStartedSteps } from '#lib/server/services/getting-started.ts';
@@ -28,18 +28,19 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		isSystemAdmin: user.isSystemAdmin ?? false,
 	};
 
-	const [recentDocuments, recentlyViewed, requiredDocs] = await Promise.all([
+	const [recentDocuments, recentlyViewed, requiredDocs, maintenance] = await Promise.all([
 		listDocuments(locals.db, teamId, { recent: true, limit: 20, access }),
 		getRecentDocuments(locals.db, user.id, teamId, 8, access),
 		// Required reading is scoped by team / groups (Option A) — no role string.
 		getOpenRequiredDocuments(locals.db, user.id, teamId, user.isSystemAdmin ?? false),
+		// The user's own score (decision E8: private), independent of gamification.
+		getPersonalMaintenanceScore(locals.db, user.id, teamId, new Date()),
 	]);
 
 	let gamification: {
 		xp: number;
 		streak: number;
 		badges: Array<{ id: string; name: string; emoji: string; earnedAt: Date }>;
-		kaizen: KaizenScore;
 	} | null = null;
 
 	const [teamRow] = await locals.db
@@ -52,11 +53,10 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		.where(eq(users.id, user.id));
 
 	if (teamRow?.gamificationEnabled && !userRow?.optOut) {
-		const [xp, streak, earnedBadges, kaizen] = await Promise.all([
+		const [xp, streak, earnedBadges] = await Promise.all([
 			getUserXP(locals.db, user.id, teamId),
 			calculateStreak(locals.db, user.id, teamId),
 			getUserBadges(locals.db, user.id),
-			calculateKaizenScore(locals.db, user.id, teamId),
 		]);
 		gamification = {
 			xp,
@@ -67,7 +67,6 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 				emoji: b.emoji,
 				earnedAt: b.earnedAt,
 			})),
-			kaizen,
 		};
 	}
 
@@ -134,6 +133,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		recentDocuments,
 		recentlyViewed,
 		gamification,
+		maintenance,
 		requiredDocs,
 		showWelcome,
 		teamName: teamRow?.teamName ?? '',

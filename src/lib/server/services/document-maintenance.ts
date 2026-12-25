@@ -183,6 +183,25 @@ export async function recordDocumentReview(
 	});
 }
 
+/**
+ * Whether a document is left out of the rating: archived, in a collection
+ * marked as exempt, or in the team's inbox or journal. Templates are not
+ * documents, and documents in the trash are not read at all.
+ */
+export function isMaintenanceExempt(doc: {
+	archivedAt: Date | null;
+	collectionId: string | null;
+	collectionExempt: boolean | null;
+	inboxCollectionId: string | null;
+	journalCollectionId: string | null;
+}): boolean {
+	if (doc.archivedAt !== null || doc.collectionExempt === true) return true;
+	return (
+		doc.collectionId !== null &&
+		(doc.collectionId === doc.inboxCollectionId || doc.collectionId === doc.journalCollectionId)
+	);
+}
+
 /** What the interface needs to show and explain a document's maintenance state. */
 export interface DocumentMaintenanceView {
 	verifiedAt: Date;
@@ -243,14 +262,10 @@ export async function getDocumentMaintenance(
 		.limit(REPEATED_CONFIRMATIONS);
 
 	const latest = reviews[0];
-	const inBrainCollection =
-		row.collectionId !== null &&
-		(row.collectionId === row.inboxCollectionId ||
-			row.collectionId === row.journalCollectionId);
 	return {
 		verifiedAt: row.verifiedAt,
 		horizonDays: resolveHorizonDays({ teamHorizonDays: row.teamHorizonDays }),
-		exempt: row.archivedAt !== null || row.collectionExempt === true || inBrainCollection,
+		exempt: isMaintenanceExempt(row),
 		changedSinceVerified: row.unverifiedChangeAt !== null,
 		lastReview: latest
 			? { reviewedAt: latest.reviewedAt, reviewerName: latest.reviewerName }
