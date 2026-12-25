@@ -2315,6 +2315,10 @@
 	"maintenance_page_filter_owner": "Zuständig",
 	"maintenance_page_filter_all": "Alle",
 	"maintenance_page_filter_apply": "Anwenden",
+	"maintenance_page_groups": "Gruppen",
+	"maintenance_page_groups_hint": "Mittelwert über die Dokumente, deren zuständige Person Mitglied der Gruppe ist. Gruppen mit weniger als {min} Mitgliedern bekommen keinen Wert.",
+	"maintenance_page_group_members": "{count} Mitglieder",
+	"maintenance_page_filter_group": "Gruppe",
 	"home_kaizen_overview_link": "Pflege im Arbeitsbereich",
 	"settings_maintenance_overview_link": "Pflegezustand des Arbeitsbereichs ansehen"
 }

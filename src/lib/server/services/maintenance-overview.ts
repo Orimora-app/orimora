@@ -32,6 +32,7 @@ import { isMaintenanceExempt } from '#lib/server/services/document-maintenance.t
 import { resolveDocumentReadFilter } from '#lib/server/services/access-control.ts';
 import { listCollectionsVisibleTo } from '#lib/server/services/collections.ts';
 import { getUserGroupIds } from '#lib/server/services/groups.ts';
+import { groupMemberDocumentFilter } from '#lib/server/services/maintenance-groups.ts';
 
 /** How many documents one page of the list shows. */
 export const MAINTENANCE_LIST_LIMIT = 50;
@@ -83,6 +84,8 @@ export interface MaintenanceListItem {
 export interface MaintenanceListFilter {
 	collectionId?: string;
 	ownerId?: string;
+	/** Only documents whose responsible person is a member of this group. */
+	groupId?: string;
 }
 
 export interface MaintenanceDocumentList {
@@ -239,7 +242,8 @@ export async function getMaintenanceOverview(
 /**
  * The overdue and stale documents behind the values, longest unverified first.
  * Only documents `viewer` may read, and only within the units whose value they
- * may see. A `collectionId` outside those units yields an empty list.
+ * may see. A `collectionId` or `groupId` outside those units yields an empty
+ * list.
  */
 export async function listMaintenanceDocuments(
 	db: DbOrTx,
@@ -265,6 +269,11 @@ export async function listMaintenanceDocuments(
 	if (filter.collectionId !== undefined && !visibleIds.includes(filter.collectionId)) {
 		return empty;
 	}
+	const groupFilter =
+		filter.groupId !== undefined
+			? await groupMemberDocumentFilter(db, viewer, filter.groupId)
+			: undefined;
+	if (groupFilter === null) return empty;
 
 	const horizonDays = resolveHorizonDays({ teamHorizonDays: team.horizonDays });
 	const cutoff = new Date(now.getTime() - horizonDays * MS_PER_DAY);
@@ -288,6 +297,7 @@ export async function listMaintenanceDocuments(
 			: viewer.seesTeam
 				? undefined
 				: inArray(documents.collectionId, visibleIds),
+		groupFilter,
 		await resolveDocumentReadFilter(db, viewer),
 	];
 

@@ -389,7 +389,16 @@ Person alles verantwortet, wird es hingenommen und in der Doku benannt.
   zuständiger Person (E8); eine Sammlung außerhalb der eigenen Sicht ergibt eine leere Liste.
 - Verlinkt von der Karte auf der Startseite und von Einstellungen › Pflege. Ein Eintrag in der
   Hauptnavigation fehlt noch.
-- Der Gruppen-Wert ist nicht gebaut.
+- **Gruppen-Wert** (`services/maintenance-groups.ts`): Mittelwert über die Dokumente, deren
+  zuständige Person Mitglied der Gruppe ist; in Stufe 1 ist das, wer das Dokument angelegt hat.
+  Nur für Inhaber von `settings.maintenance`, nur für Gruppen ab fünf Mitgliedern des Teams.
+  Systemgruppen (Admins, Editors, Members, Viewers) bekommen keinen Wert: Sie
+  sind Rollen, keine Arbeitseinheiten. Die Liste lässt sich nach Gruppe filtern; eine Gruppe
+  ohne Wert (zu klein, fremdes Team, fehlende Capability) ergibt eine leere Liste, damit sich
+  die Mindestgröße nicht über den Filter umgehen lässt.
+  Bekannte Grenze: Unterscheiden sich zwei Gruppen nur um eine Person, lässt sich deren Wert aus
+  der Differenz schätzen. Wer `settings.maintenance` hat, sieht über den Filter „Zuständig"
+  ohnehin die wartenden Dokumente je Person; hingenommen.
 
 **Zurückgestellt: Gruppenleitung.** Gruppen tragen in Orimora Berechtigungen, haben aber keinen
 Leiter. Der Gruppen-Wert ist deshalb zunächst nur für Administratoren sichtbar. Eine Rolle

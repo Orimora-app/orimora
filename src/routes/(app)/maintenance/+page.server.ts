@@ -7,12 +7,16 @@ import {
 	getMaintenanceOverview,
 	listMaintenanceDocuments,
 } from '#lib/server/services/maintenance-overview.ts';
+import {
+	getGroupMaintenanceValues,
+	MAINTENANCE_GROUP_MIN_MEMBERS,
+} from '#lib/server/services/maintenance-groups.ts';
 
 const FORBIDDEN = 403;
 const OptionalId = z.string().uuid().optional().catch(undefined);
 
 /**
- * The maintenance values of the team and its collections (decision E8), with
+ * The maintenance values of the team, its collections and its groups (decision E8), with
  * the documents behind them. Who sees what is decided in the service.
  */
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -31,13 +35,21 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const filter = {
 		collectionId: OptionalId.parse(url.searchParams.get('collection') ?? undefined),
 		ownerId: OptionalId.parse(url.searchParams.get('owner') ?? undefined),
+		groupId: OptionalId.parse(url.searchParams.get('group') ?? undefined),
 	};
+	const groups = await getGroupMaintenanceValues(locals.db, viewer, now);
 	const list = await listMaintenanceDocuments(locals.db, viewer, now, filter);
 
 	return {
 		overview,
 		list,
-		filter: { collectionId: filter.collectionId ?? null, ownerId: filter.ownerId ?? null },
+		groups,
+		groupMinMembers: MAINTENANCE_GROUP_MIN_MEMBERS,
+		filter: {
+			collectionId: filter.collectionId ?? null,
+			ownerId: filter.ownerId ?? null,
+			groupId: filter.groupId ?? null,
+		},
 		canChangeSettings: viewer.seesTeam,
 	};
 };
