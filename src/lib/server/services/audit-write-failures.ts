@@ -18,6 +18,34 @@ const SECONDS_PER_DAY = 86_400;
 /** The hint disappears this long after the last failure. */
 export const AUDIT_WRITE_FAILURE_RETENTION_DAYS = 30;
 
+/**
+ * How long a request waits for Redis here. The shared client has no command
+ * timeout, and a stalled socket must not hold up an action that is done.
+ */
+const REDIS_WAIT_MS = 500;
+
+/** `work`, or a rejection once {@link REDIS_WAIT_MS} have passed. */
+async function withinRedisWait<T>(work: Promise<T>): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error('Redis did not answer in time')), REDIS_WAIT_MS);
+	});
+	try {
+		return await Promise.race([work, timeout]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/** Drizzle's query errors start like this and carry the query's parameters. */
+const QUERY_ERROR_PREFIX = 'Failed query';
+
+/** The message of an error that cannot hold query parameters, else `undefined`. */
+function safeMessage(err: unknown): string | undefined {
+	if (!(err instanceof Error) || dbErrorCode(err) !== null) return undefined;
+	return err.message.startsWith(QUERY_ERROR_PREFIX) ? undefined : err.message;
+}
+
 const keyOf = (teamId: string): string => `audit:write-failures:${teamId}`;
 
 export interface AuditWriteFailures {
@@ -30,8 +58,9 @@ export interface AuditWriteFailures {
  * Counts one audit event that was not written. Never throws: it runs where an
  * audit failure is being swallowed already.
  *
- * The error is logged by code only. Drizzle puts the query's parameters into
- * the message, here the event's metadata, IP address and user agent (M-7).
+ * A database error is logged by code only. Drizzle puts the query's
+ * parameters into the message, here the event's metadata, IP address and user
+ * agent (M-7). Any other error is logged with its message.
  */
 export async function recordAuditWriteFailure(
 	teamId: string,
@@ -45,18 +74,21 @@ export async function recordAuditWriteFailure(
 		teamId,
 		errorCode: dbErrorCode(err),
 		errorName: err instanceof Error ? err.name : typeof err,
+		errorMessage: safeMessage(err),
 	});
 	recordAuditWriteFailureMetric(action);
 	try {
 		const key = keyOf(teamId);
 		const now = new Date().toISOString();
-		await getRedis()
-			.multi()
-			.hincrby(key, 'count', 1)
-			.hsetnx(key, 'firstAt', now)
-			.hset(key, 'lastAt', now)
-			.expire(key, AUDIT_WRITE_FAILURE_RETENTION_DAYS * SECONDS_PER_DAY)
-			.exec();
+		await withinRedisWait(
+			getRedis()
+				.multi()
+				.hincrby(key, 'count', 1)
+				.hsetnx(key, 'firstAt', now)
+				.hset(key, 'lastAt', now)
+				.expire(key, AUDIT_WRITE_FAILURE_RETENTION_DAYS * SECONDS_PER_DAY)
+				.exec()
+		);
 	} catch (redisErr) {
 		logger.warn('Could not count the failed audit write for the admin hint', {
 			teamId,
@@ -72,7 +104,7 @@ export async function recordAuditWriteFailure(
  */
 export async function getAuditWriteFailures(teamId: string): Promise<AuditWriteFailures | null> {
 	try {
-		const stored = await getRedis().hgetall(keyOf(teamId));
+		const stored = await withinRedisWait(getRedis().hgetall(keyOf(teamId)));
 		const count = Number(stored.count);
 		const firstAt = new Date(stored.firstAt ?? '');
 		const lastAt = new Date(stored.lastAt ?? '');

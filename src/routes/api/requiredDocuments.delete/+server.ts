@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireCapabilityUser, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { z } from 'zod';
 import { deleteRequiredDocument } from '#lib/server/services/required-documents.ts';
@@ -30,7 +30,7 @@ export const POST: RequestHandler = async (event) => {
 		action: 'required_document.delete',
 		resourceType: 'required_document',
 		resourceId: parsed.data.id,
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({ deleted: true });

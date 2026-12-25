@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireCapabilityUser, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { z } from 'zod';
 import {
@@ -105,7 +105,7 @@ export const POST: RequestHandler = async (event) => {
 				groupIds: scope === 'group' ? uniqueGroupIds : [],
 				dueDate: dueDate ?? null,
 			},
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 
 		return ok(reqDoc, 201);

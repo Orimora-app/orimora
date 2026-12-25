@@ -288,7 +288,9 @@ export function mapAppError(
  * adapter cannot determine it (address header configured but missing); the
  * event is then written without an address instead of being lost.
  */
-export function auditClientAddress(event: RequestEvent): string | undefined {
+export function auditClientAddress(
+	event: Pick<RequestEvent, 'getClientAddress'>
+): string | undefined {
 	try {
 		return event.getClientAddress();
 	} catch (err) {

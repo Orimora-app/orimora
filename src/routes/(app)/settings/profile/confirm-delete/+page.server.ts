@@ -1,3 +1,4 @@
+import { auditClientAddress } from '#lib/server/api-helpers.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import {
@@ -76,7 +77,7 @@ export const actions: Actions = {
 			action: 'account.deletion_confirmed',
 			resourceType: 'user',
 			resourceId: result.userId,
-			ipAddress: getClientAddress(),
+			ipAddress: auditClientAddress({ getClientAddress }),
 		});
 
 		// Sessions for this user are gone (deleted by `confirmAccountDeletion`).

@@ -1,3 +1,4 @@
+import { auditClientAddress } from '#lib/server/api-helpers.ts';
 import type { PageServerLoad } from './$types';
 import { confirmEmailChange } from '#lib/server/services/email-change.ts';
 import { renderEmailChangedNotificationEmail } from '#lib/server/email/index.ts';
@@ -40,7 +41,7 @@ export const load: PageServerLoad = async ({ url, locals, getClientAddress }) =>
 			resourceType: 'user',
 			resourceId: s.userId,
 			metadata: { previousEmail: s.previousEmail, newEmail: s.newEmail },
-			ipAddress: getClientAddress(),
+			ipAddress: auditClientAddress({ getClientAddress }),
 		});
 
 		// Closes F-01-003 (P0): always notify the PREVIOUS address that the

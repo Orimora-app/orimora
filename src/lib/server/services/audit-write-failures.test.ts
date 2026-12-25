@@ -2,7 +2,7 @@
  * S0-7: audit writes that fail are counted, not only logged.
  * Runs against the real Redis configured in REDIS_URL.
  */
-import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Redis from 'ioredis';
 import { getRedis, __setRedisForTests } from '#lib/server/redis.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -18,9 +18,14 @@ import {
 const SECONDS_PER_DAY = 86_400;
 
 describe('audit write failures (S0-7)', () => {
-	const teamOf = () => crypto.randomUUID();
+	let teams: string[] = [];
+	const teamOf = () => {
+		const id = crypto.randomUUID();
+		teams.push(id);
+		return id;
+	};
 
-	beforeAll(async () => {
+	beforeEach(async () => {
 		// ioredis runs without an offline queue: wait until it answers.
 		const deadline = Date.now() + 2000;
 		while (Date.now() < deadline) {
@@ -33,8 +38,11 @@ describe('audit write failures (S0-7)', () => {
 		}
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
+		if (teams.length > 0)
+			await getRedis().del(...teams.map((id) => `audit:write-failures:${id}`));
+		teams = [];
 	});
 
 	it('should report nothing for a team without failures', async () => {
@@ -54,7 +62,6 @@ describe('audit write failures (S0-7)', () => {
 		expect(afterTwo?.count).toBe(2);
 		expect(afterTwo?.firstAt).toEqual(afterOne?.firstAt);
 		expect(afterTwo!.lastAt.getTime()).toBeGreaterThan(afterOne!.lastAt.getTime());
-		await getRedis().del(`audit:write-failures:${teamId}`);
 	});
 
 	it('should let the count expire after the retention window', async () => {
@@ -65,7 +72,6 @@ describe('audit write failures (S0-7)', () => {
 		const ttl = await getRedis().ttl(`audit:write-failures:${teamId}`);
 		expect(ttl).toBeGreaterThan(0);
 		expect(ttl).toBeLessThanOrEqual(AUDIT_WRITE_FAILURE_RETENTION_DAYS * SECONDS_PER_DAY);
-		await getRedis().del(`audit:write-failures:${teamId}`);
 	});
 
 	it('should keep one team from seeing the failures of another', async () => {
@@ -74,7 +80,6 @@ describe('audit write failures (S0-7)', () => {
 		await recordAuditWriteFailure(teamId, 'document.update', new Error('x'));
 
 		expect(await getAuditWriteFailures(teamOf())).toBeNull();
-		await getRedis().del(`audit:write-failures:${teamId}`);
 	});
 
 	it('should count the failure as a metric by action', async () => {
@@ -84,7 +89,6 @@ describe('audit write failures (S0-7)', () => {
 
 		const { body } = await renderMetrics();
 		expect(body).toMatch(/audit_write_failures_total\{action="api_key\.revoke"\} [1-9]/);
-		await getRedis().del(`audit:write-failures:${teamId}`);
 	});
 
 	it('should log the error code only, never the failed query', async () => {
@@ -101,7 +105,44 @@ describe('audit write failures (S0-7)', () => {
 		expect(logged).toContain('57014');
 		expect(logged).not.toContain('203.0.113.7');
 		expect(logged).not.toContain('Failed query');
-		await getRedis().del(`audit:write-failures:${teamId}`);
+	});
+
+	it('should log the message of an error that is not a query error', async () => {
+		const warn = vi.spyOn(logger, 'warn');
+
+		await recordAuditWriteFailure(
+			teamOf(),
+			'document.update',
+			new TypeError('x is not a function')
+		);
+
+		expect(JSON.stringify(warn.mock.calls)).toContain('x is not a function');
+	});
+
+	it('should give up on a Redis that does not answer instead of holding the request', async () => {
+		const real = getRedis();
+		const stalled = {
+			multi: () => {
+				const chain = {
+					hincrby: () => chain,
+					hsetnx: () => chain,
+					hset: () => chain,
+					expire: () => chain,
+					exec: () => new Promise(() => {}),
+				};
+				return chain;
+			},
+			hgetall: () => new Promise(() => {}),
+		} as unknown as Redis;
+		__setRedisForTests(stalled);
+		try {
+			const started = Date.now();
+			await recordAuditWriteFailure(crypto.randomUUID(), 'document.update', new Error('x'));
+			expect(await getAuditWriteFailures(crypto.randomUUID())).toBeNull();
+			expect(Date.now() - started).toBeLessThan(2000);
+		} finally {
+			__setRedisForTests(real);
+		}
 	});
 
 	it('should swallow and count a failed best-effort audit write', async () => {
@@ -122,7 +163,6 @@ describe('audit write failures (S0-7)', () => {
 		).resolves.toBeUndefined();
 
 		expect((await getAuditWriteFailures(teamId))?.count).toBe(1);
-		await getRedis().del(`audit:write-failures:${teamId}`);
 	});
 
 	describe('without Redis', () => {

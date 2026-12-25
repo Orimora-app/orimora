@@ -6,6 +6,7 @@ import {
 	ok,
 	fail,
 	logAuditFromEvent,
+	auditClientAddress,
 } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { normalizeEmail } from '#lib/server/utils/normalize-email.ts';
@@ -132,7 +133,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceType: 'invitation',
 			resourceId: invitationId,
 			metadata: { email, role },
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 
 		return ok({ email });

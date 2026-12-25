@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireAuth, parseBody, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import { verifyAndSavePasskey } from '#lib/server/services/webauthn.ts';
 import {
@@ -62,9 +62,9 @@ export const POST: RequestHandler = async (event) => {
 			actorId: user.id,
 			action: 'passkey.register',
 			resourceType: 'passkey',
-			resourceId: result.credentialId,
-			metadata: { name: parsed.data.name ?? null },
-			ipAddress: event.getClientAddress(),
+			// Not `resourceId`: that column is a uuid, a credential id is not.
+			metadata: { credentialId: result.credentialId, name: parsed.data.name ?? null },
+			ipAddress: auditClientAddress(event),
 		});
 
 		return ok({ credentialId: result.credentialId });

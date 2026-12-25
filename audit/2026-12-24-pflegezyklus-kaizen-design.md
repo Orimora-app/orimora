@@ -136,7 +136,12 @@ gelöscht). Die Admin-Audit-Seite zeigt daraus einen Hinweis. Redis statt Datenb
 Datenbank der übliche Grund für den Fehler ist. Das Protokoll nennt nur noch den Fehlercode: Die
 Fehlermeldung enthielt bisher die Abfrageparameter, also IP-Adresse und User-Agent. Nicht erfasst:
 Audit-Einträge, die innerhalb einer Transaktion geschrieben werden und mit ihr scheitern. Dort
-scheitert auch die Aktion, es fehlt also nichts im Audit.
+scheitert auch die Aktion, es fehlt also nichts im Audit. Vier Handler (Backup-Download, Off-Site-Ziel,
+Backup-Verschlüsselung, OAuth-Token) behandeln den Audit-Eintrag als Pflicht: Scheitert er,
+scheitert die Anfrage. Sie stehen im Gate `lint:audit-swallow` auf einer begründeten Ausnahmeliste.
+Nebenbefund aus der Review: Passkey-Registrierung, Abzeichen und Punkteregeln übergaben eine
+Kennung, die keine UUID ist, als `resourceId`. Diese Audit-Einträge sind bisher immer still
+gescheitert. Die Kennung steht jetzt in `metadata`.
 
 ### S0-6 im Einzelnen: Editor-Verlauf im Commit
 

@@ -1,5 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import {
+	requireCapabilityUser,
+	parseBody,
+	ok,
+	fail,
+	auditClientAddress,
+} from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { suspendUser, LastAdminError } from '#lib/server/services/users.ts';
 import { OwnerProtectedError } from '#lib/server/services/member-protection.ts';
@@ -42,7 +48,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceType: 'user',
 		resourceId: parsed.data.userId,
 		metadata: { reason: parsed.data.reason ?? null },
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok(updated);

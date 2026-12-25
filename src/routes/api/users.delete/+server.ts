@@ -1,5 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireUser, parseBody, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import {
 	requestAccountDeletion,
 	buildAccountDeletionConfirmUrl,
@@ -132,7 +132,7 @@ export const POST: RequestHandler = async (event) => {
 		action: 'account.deletion_requested',
 		resourceType: 'user',
 		resourceId: user.id,
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({

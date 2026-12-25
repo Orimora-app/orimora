@@ -16,7 +16,7 @@ import { listTeamUsers } from '#lib/server/services/users.ts';
 import { getTeamOwnerId } from '#lib/server/services/member-protection.ts';
 import { z } from 'zod';
 import { can } from '#lib/server/policies/index.ts';
-import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
+import { capabilityUserFromLocals, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { hasStepUpFactor, stepUpSatisfied } from '#lib/server/auth/step-up.ts';
 import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -183,7 +183,7 @@ export const actions: Actions = {
 			action: enabling ? 'team.mfa_enforcement_enabled' : 'team.mfa_enforcement_disabled',
 			resourceType: 'team',
 			resourceId: teamId,
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 
 		return { mfaSuccess: true, enforceMfa: enabling };
@@ -277,7 +277,7 @@ export const actions: Actions = {
 			action: 'team.delete',
 			resourceType: 'team',
 			resourceId: teamId!,
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 		logger.warn('Workspace permanently deleted', {
 			teamId: teamId!,

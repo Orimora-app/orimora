@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser } from '#lib/server/api-helpers.ts';
+import { requireCapabilityUser, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import {
 	listLlmConfigs,
@@ -108,7 +108,7 @@ export const POST: RequestHandler = async (event) => {
 			action: 'llm_config.delete',
 			resourceType: 'llm_config',
 			resourceId: parsed.data.id,
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 		return Response.json({ ok: true });
 	}
@@ -150,7 +150,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceType: 'llm_config',
 			resourceId: id,
 			metadata: { hasApiKeyChanged: !!rest.apiKey, model: rest.model ?? null },
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 		return Response.json({ config: updated });
 	}
@@ -170,7 +170,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceType: 'llm_config',
 		resourceId: cfg.id,
 		metadata: { provider: cfg.provider, model: cfg.model },
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 	return Response.json({ config: cfg });
 };
