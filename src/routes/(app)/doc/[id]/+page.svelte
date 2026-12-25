@@ -29,7 +29,8 @@
 	import type { CollaborationConnection } from '#lib/components/editor/collaboration-provider.ts';
 	import type { PageData } from './$types';
 	import { DEFAULT_READING_WPM, estimateReadingMinutes } from '#lib/utils/reading-time.ts';
-	import { classifyRelativeUpdate } from '#lib/utils/date.ts';
+	import { formatUpdatedAt } from '#lib/components/doc/updated-label.ts';
+	import DocMaintenance from '#lib/components/doc/DocMaintenance.svelte';
 	import { isTextEntryTarget, rovingIndex } from '#lib/utils/keyboard.ts';
 	import { zen } from '#lib/stores/zen.svelte.ts';
 	import { DocViewMode } from '#lib/stores/viewMode.svelte.ts';
@@ -417,23 +418,6 @@
 		}
 	}
 
-	/** Relative "updated …" label for the meta line under the title (moved out of
-	 *  the merged top bar). */
-	function formatUpdatedAt(date: Date | string): string {
-		const d = typeof date === 'string' ? new Date(date) : date;
-		const rel = classifyRelativeUpdate(Date.now(), d.getTime());
-		switch (rel.kind) {
-			case 'just_now':
-				return m.doc_updated_just_now();
-			case 'minutes':
-				return m.doc_updated_min_ago({ count: String(rel.count) });
-			case 'hours':
-				return m.doc_updated_hours_ago({ count: String(rel.count) });
-			case 'date':
-				return m.doc_updated_date({ date: d.toLocaleDateString() });
-		}
-	}
-
 	/**
 	 * Persists the document icon immediately (discrete action, not debounced).
 	 * Optimistic: updates local state first, reverts on failure. Invalidates
@@ -800,6 +784,13 @@
 						</span>
 					{/if}
 				</div>
+				{#if data.maintenance}
+					<DocMaintenance
+						documentId={data.document.id}
+						maintenance={data.maintenance}
+						canConfirm={data.canEdit}
+					/>
+				{/if}
 			</div>
 		</div>
 

@@ -23,6 +23,7 @@ import { listDocumentTags } from '#lib/server/services/tags.ts';
 import { isStarred } from '#lib/server/services/stars.ts';
 import { trackDocumentView } from '#lib/server/services/views.ts';
 import { getBacklinks } from '#lib/server/services/backlinks.ts';
+import { getDocumentMaintenance } from '#lib/server/services/document-maintenance.ts';
 import { userIdToColor } from '#lib/server/collaboration/hocuspocus.ts';
 import {
 	getRequiredDocStatus,
@@ -100,6 +101,7 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 		teamGroups,
 		childDocuments,
 		requiredDocAssignment,
+		maintenance,
 	] = await Promise.all([
 		listDocumentTags(locals.db, params.id, teamId),
 		isStarred(locals.db, userId, params.id),
@@ -115,6 +117,7 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 		canManageRequiredReading
 			? getRequiredDocAssignment(locals.db, params.id, teamId)
 			: Promise.resolve(null),
+		getDocumentMaintenance(locals.db, params.id, teamId),
 	]);
 
 	const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -139,6 +142,7 @@ export const load: PageServerLoad = async ({ params, locals, depends, url }) => 
 		requiredDocAssignment,
 		groups: teamGroups,
 		childDocuments,
+		maintenance,
 	};
 };
 

@@ -3,13 +3,25 @@
  * `audit/2026-12-24-pflegezyklus-kaizen-design.md`, "Stufe 1"). The state
  * itself is computed, never stored: `#lib/maintenance-state.ts`.
  *
- * `documents.verifiedAt` is written here and nowhere else.
+ * `documents.verifiedAt` and `documents.unverifiedChangeAt` are written here
+ * and nowhere else.
  */
 import { createHash } from 'node:crypto';
-import { and, eq, isNull, max, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, max, sql } from 'drizzle-orm';
 import type { DbOrTx } from '#lib/server/db/index.ts';
-import { documentReviews, documents, documentUpdates } from '#lib/server/db/schema/index.ts';
+import {
+	collections,
+	documentReviews,
+	documents,
+	documentUpdates,
+	teams,
+	users,
+} from '#lib/server/db/schema/index.ts';
+import { resolveHorizonDays } from '#lib/maintenance-state.ts';
 import { stableStringify } from '#lib/server/services/body-equality.ts';
+
+/** This many confirmations in a row on an unchanged body are pointed out (decision E5). */
+export const REPEATED_CONFIRMATIONS = 3;
 
 /** How long a confirmation waits for the document row before it gives up. */
 const REVIEW_LOCK_TIMEOUT = '5s';
@@ -54,12 +66,36 @@ export async function markVerifiedByChange(
 ): Promise<void> {
 	await tx
 		.update(documents)
-		.set({ verifiedAt: at })
+		.set({ verifiedAt: at, unverifiedChangeAt: null })
 		.where(
 			and(
 				eq(documents.id, documentId),
 				eq(documents.teamId, teamId),
 				isNull(documents.deletedAt)
+			)
+		);
+}
+
+/**
+ * Notes a text change that did not verify the document: by someone else, or
+ * through an API key or agent. Keeps the first such moment since `verifiedAt`.
+ * Runs in the transaction of the body commit, like {@link markVerifiedByChange}.
+ */
+export async function markChangedWithoutVerifying(
+	tx: DbOrTx,
+	documentId: string,
+	teamId: string,
+	at: Date
+): Promise<void> {
+	await tx
+		.update(documents)
+		.set({ unverifiedChangeAt: at })
+		.where(
+			and(
+				eq(documents.id, documentId),
+				eq(documents.teamId, teamId),
+				isNull(documents.deletedAt),
+				isNull(documents.unverifiedChangeAt)
 			)
 		);
 }
@@ -133,7 +169,7 @@ export async function recordDocumentReview(
 
 		await tx
 			.update(documents)
-			.set({ verifiedAt: at })
+			.set({ verifiedAt: at, unverifiedChangeAt: null })
 			.where(and(eq(documents.id, documentId), eq(documents.teamId, teamId)));
 
 		return {
@@ -145,4 +181,82 @@ export async function recordDocumentReview(
 			bodyVersion: current.bodyVersion,
 		};
 	});
+}
+
+/** What the interface needs to show and explain a document's maintenance state. */
+export interface DocumentMaintenanceView {
+	verifiedAt: Date;
+	horizonDays: number;
+	/** Not rated: archived, or in a collection that is exempt (inbox, journal, marked). */
+	exempt: boolean;
+	/** The text was changed after `verifiedAt` by a change that did not verify. */
+	changedSinceVerified: boolean;
+	/** The latest explicit confirmation; the name is `null` once the account is gone. */
+	lastReview: { reviewedAt: Date; reviewerName: string | null } | null;
+	/** The latest {@link REPEATED_CONFIRMATIONS} confirmations all met the same body. */
+	repeatedConfirmations: boolean;
+}
+
+/**
+ * The maintenance view of one document. Read access is the caller's job.
+ * Returns `null` for a document that is missing or in the trash.
+ */
+export async function getDocumentMaintenance(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string
+): Promise<DocumentMaintenanceView | null> {
+	const [row] = await db
+		.select({
+			verifiedAt: documents.verifiedAt,
+			unverifiedChangeAt: documents.unverifiedChangeAt,
+			archivedAt: documents.archivedAt,
+			collectionId: documents.collectionId,
+			collectionExempt: collections.maintenanceExempt,
+			teamHorizonDays: teams.maintenanceHorizonDays,
+			inboxCollectionId: teams.inboxCollectionId,
+			journalCollectionId: teams.journalCollectionId,
+		})
+		.from(documents)
+		.innerJoin(teams, eq(teams.id, documents.teamId))
+		.leftJoin(collections, eq(collections.id, documents.collectionId))
+		.where(
+			and(
+				eq(documents.id, documentId),
+				eq(documents.teamId, teamId),
+				isNull(documents.deletedAt)
+			)
+		)
+		.limit(1);
+	if (!row) return null;
+
+	const reviews = await db
+		.select({
+			reviewedAt: documentReviews.reviewedAt,
+			contentHash: documentReviews.contentHash,
+			reviewerName: users.name,
+		})
+		.from(documentReviews)
+		.leftJoin(users, eq(users.id, documentReviews.reviewerUserId))
+		.where(and(eq(documentReviews.documentId, documentId), eq(documentReviews.teamId, teamId)))
+		.orderBy(desc(documentReviews.reviewedAt))
+		.limit(REPEATED_CONFIRMATIONS);
+
+	const latest = reviews[0];
+	const inBrainCollection =
+		row.collectionId !== null &&
+		(row.collectionId === row.inboxCollectionId ||
+			row.collectionId === row.journalCollectionId);
+	return {
+		verifiedAt: row.verifiedAt,
+		horizonDays: resolveHorizonDays({ teamHorizonDays: row.teamHorizonDays }),
+		exempt: row.archivedAt !== null || row.collectionExempt === true || inBrainCollection,
+		changedSinceVerified: row.unverifiedChangeAt !== null,
+		lastReview: latest
+			? { reviewedAt: latest.reviewedAt, reviewerName: latest.reviewerName }
+			: null,
+		repeatedConfirmations:
+			reviews.length === REPEATED_CONFIRMATIONS &&
+			reviews.every((review) => review.contentHash === latest?.contentHash),
+	};
 }

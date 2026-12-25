@@ -301,6 +301,15 @@ unterscheidet (Leerraum zusammengefasst); reine Formatierung zählt nicht.
   nicht (`updatedAt` bleibt). Mehrere Bestätigungen ergeben mehrere Einträge. Die Route nimmt nur
   Sitzungen an; die Bestätigung über API oder MCP ist nicht gebaut.
 - Die eigenen Bestätigungen stehen in der Datenauskunft (`document_reviews.json`).
+- „Seit der letzten Bestätigung geändert" beruht auf `documents.unverified_change_at`: Der
+  Body-Commit setzt es bei der ersten Textänderung, die nicht bestätigt (andere Person, API,
+  Agent), jede Bestätigung leert es. Der Hinweis nennt deshalb nicht „von anderen": Auch eine
+  Änderung der zuständigen Person über einen API-Schlüssel löst ihn aus. Schreibwege außerhalb
+  des Body-Commits (eigenständiger stdio-MCP-Prozess) setzen ihn nicht.
+- Die Anzeige am Dokument (`DocMaintenance.svelte`) sehen alle, die das Dokument lesen dürfen;
+  den Knopf „Stimmt noch" nur, wer es bearbeiten darf. Nach einer Bestätigung heißt es „Bestätigt
+  … von …", sonst „Zuletzt geprüft …". Der Hinweis auf drei Bestätigungen in Folge vergleicht
+  den Hash der letzten drei Einträge. Nicht bewertete Dokumente zeigen die Marke ohne Knopf.
 
 ### Horizont
 
