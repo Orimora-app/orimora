@@ -5,6 +5,7 @@ import { getCorrelationId } from '#lib/server/observability/request-context.ts';
 import { recordAuditMetric } from '#lib/server/observability/metrics.ts';
 import { logger } from '#lib/server/logger.ts';
 import type { AuditAction } from './audit-actions';
+import type { ValidatedApiKey } from './api-keys';
 
 export interface LogEventParams {
 	teamId: string;
@@ -32,6 +33,25 @@ export interface LogEventParams {
 	outcome?: AuditOutcome;
 	/** Defaults to 'info' (E3.1). */
 	severity?: AuditSeverity;
+}
+
+/**
+ * How the caller authenticated, as audit metadata: a browser session, an API
+ * key (`apiKeyId`) or an MCP OAuth token (`oauthClientId` is stable,
+ * `oauthTokenId` changes on every refresh). IDs only, never the credential.
+ */
+export function credentialAuditMetadata(
+	credential: ValidatedApiKey | null
+): Record<string, string> {
+	if (!credential) return { authKind: 'session' };
+	if (credential.oauthClientId !== undefined) {
+		return {
+			authKind: 'oauth',
+			oauthClientId: credential.oauthClientId,
+			oauthTokenId: credential.id,
+		};
+	}
+	return { authKind: 'api_key', apiKeyId: credential.id };
 }
 
 /**

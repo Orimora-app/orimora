@@ -34,13 +34,14 @@ describe('oauth/validate-token (Integration)', () => {
 			clientId: client.clientId,
 			codeVerifier: verifier,
 		});
-		return { db, team, user, tokens };
+		return { db, team, user, tokens, client };
 	}
 
 	it('validates a live access token into the ValidatedApiKey shape', async () => {
-		const { db, team, user, tokens } = await mintToken('ok');
+		const { db, team, user, tokens, client } = await mintToken('ok');
 		const auth = await validateOAuthAccessToken(db, tokens.accessToken);
 		expect(auth).not.toBeNull();
+		expect(auth!.oauthClientId).toBe(client.clientId);
 		expect(auth!.userId).toBe(user.id);
 		expect(auth!.teamId).toBe(team.id);
 		expect(auth!.restrictedMode).toBe(false);
