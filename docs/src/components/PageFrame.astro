@@ -1,5 +1,6 @@
 ---
 import MobileMenuToggle from 'virtual:starlight/components/MobileMenuToggle';
+import HeadingCopy from './HeadingCopy.astro';
 import ReadingProgress from './ReadingProgress.astro';
 
 const { hasSidebar } = Astro.locals.starlightRoute;
@@ -7,6 +8,7 @@ const { hasSidebar } = Astro.locals.starlightRoute;
 
 <div class="page sl-flex">
 	<ReadingProgress />
+	<HeadingCopy />
 	<header class="header"><slot name="header" /></header>
 	{
 		hasSidebar && (
