@@ -176,14 +176,20 @@ export async function storeCollabDocument(
  * the next store writes the entry and credits them, and a body command that
  * comes first sees editor changes still owed (`settleEditorChanges`) and does
  * not log their text under its own actor. A failure that passes on its own
- * gets another store right away, counted like any retry; one that does not is
- * left to the next edit or the next load, which both log what the log lacks.
+ * gets another store right away, counted like any retry; one that does not,
+ * or whose retries are used up, is left to the next edit or the next load,
+ * which both log what the log lacks.
+ *
+ * Intended consequence: while the entry keeps failing, body commands on this
+ * document fail too. The port is strict about history anyway: it fails when
+ * it cannot write its own entry.
  */
 function oweHistoryEntry(payload: CollabStorePayload, authors: string[], failure: Error): void {
 	const documentId = payload.documentName;
 	restoreAuthors(documentId, authors);
-	reportLostHistoryEntry(documentId, failure);
-	if (!isTransientDbError(failure) || !scheduleRetry(payload)) retries.delete(documentId);
+	const retried = isTransientDbError(failure) && scheduleRetry(payload);
+	if (!retried) retries.delete(documentId);
+	reportLostHistoryEntry(documentId, failure, { retried });
 }
 
 interface EditorCommit {
@@ -238,7 +244,19 @@ async function commitWithHistory(db: DbOrTx, commit: EditorCommit): Promise<Edit
 		});
 	} catch (err) {
 		// Redacted: the queries carry the body and the Yjs update (review 3, D).
-		throw redactDbError('Collab store commit', err);
+		const failure = redactDbError('Collab store commit', err);
+		if (isTransientDbError(failure)) throw failure;
+		// The transaction as a whole failed for good (at its COMMIT, or ended by
+		// the server). Inside it, the commit's own safety net was only a
+		// savepoint and went with it. Store the body again on its own, where
+		// `commitBody` can still fall back to the state alone; the entry is owed.
+		const result = await commitBody(db, {
+			documentId,
+			teamId,
+			snapshot,
+			authorUserId: authors.at(-1) ?? null,
+		});
+		return { result, authors, historyRecorded: false, historyFailure: failure };
 	}
 }
 

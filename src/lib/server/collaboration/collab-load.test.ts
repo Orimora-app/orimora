@@ -140,6 +140,40 @@ describe('loadCollabInitialState — trashed documents are never served (P0-3)',
 		expect(tiptapJsonToPlainText(body ?? {})).toBe('');
 	});
 
+	it('should add nothing when the log holds more than the stored state', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Log ahead',
+			content: simpleDoc('first'),
+		});
+		await loadCollabInitialState(db, doc.id);
+		// The log moves on without the stored state: one more entry than it holds.
+		const ahead = new Y.Doc();
+		const [row] = await db
+			.select({ state: yjsDocuments.state })
+			.from(yjsDocuments)
+			.where(eq(yjsDocuments.documentId, doc.id));
+		Y.applyUpdate(ahead, row?.state ?? new Uint8Array());
+		const before = Y.encodeStateVector(ahead);
+		ahead.getXmlFragment('prosemirror').insert(0, [new Y.XmlElement('paragraph')]);
+		await updateLog.appendDocumentUpdate(db, {
+			documentId: doc.id,
+			teamId,
+			update: Buffer.from(Y.encodeStateAsUpdate(ahead, before)),
+			authorUserId: userId,
+			origin: 'editor',
+		});
+		ahead.destroy();
+
+		await loadCollabInitialState(db, doc.id);
+		await loadCollabInitialState(db, doc.id);
+
+		expect(await listDocumentUpdates(db, doc.id, teamId)).toHaveLength(2);
+	});
+
 	it('should open the document even when its history cannot be written', async () => {
 		const db = getDb();
 		const doc = await createDocument(db, {

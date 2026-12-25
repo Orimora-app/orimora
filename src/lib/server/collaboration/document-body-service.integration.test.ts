@@ -372,13 +372,14 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 			await db.select().from(documents).where(eq(documents.id, created.id))
 		);
 		const actor = makeTestActor({ userId, teamId, isSystemAdmin: true });
-		// Transaction 1 loads the document, transaction 2 is the command's commit:
-		// that one fails, after the mutation is already in the live document.
+		// Transaction 1 loads the document, transaction 2 brings its history log
+		// level, transaction 3 is the command's commit: that one fails, after the
+		// mutation is already in the live document.
 		const transaction = db.transaction.bind(db);
 		let calls = 0;
 		vi.spyOn(db, 'transaction').mockImplementation(((fn: never) => {
 			calls += 1;
-			if (calls === 2) return Promise.reject(new ValidationError('commit failed'));
+			if (calls === 3) return Promise.reject(new ValidationError('commit failed'));
 			return transaction(fn);
 		}) as never);
 
@@ -394,7 +395,7 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		const after = takeFirst(
 			await db.select().from(documents).where(eq(documents.id, created.id))
 		);
-		expect(calls).toBeGreaterThanOrEqual(2);
+		expect(calls).toBeGreaterThanOrEqual(3);
 		expect(JSON.stringify(after.content)).not.toContain('never');
 		expect(after.revision).toBe(before.revision);
 	});

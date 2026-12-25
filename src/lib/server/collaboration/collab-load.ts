@@ -58,6 +58,24 @@ export async function loadCollabInitialState(
 	db: DbOrTx,
 	documentId: string
 ): Promise<Buffer | null> {
+	const loaded = await loadOrCreateState(db, documentId);
+	if (!loaded) return null;
+	// After the transaction, so the row lock is not held while the log is
+	// replayed. Nothing writes this body in between: the document is not loaded
+	// yet, and the legacy writer refuses a document that has a state row.
+	await recordBaseline(db, documentId, loaded.teamId, loaded.state);
+	return loaded.served;
+}
+
+interface LoadedState {
+	teamId: string;
+	/** The stored Yjs state. */
+	state: Buffer;
+	/** What Hocuspocus is given: the state, or `null` for an empty body. */
+	served: Buffer | null;
+}
+
+async function loadOrCreateState(db: DbOrTx, documentId: string): Promise<LoadedState | null> {
 	// Under the document row lock, like every body writer (collaboration/CLAUDE.md):
 	// the Yjs row is created here, also for an empty body, so the legacy writer of
 	// the stdio MCP process, which takes the same lock and refuses documents with a
@@ -83,19 +101,15 @@ export async function loadCollabInitialState(
 			.from(yjsDocuments)
 			.where(eq(yjsDocuments.documentId, documentId))
 			.limit(1);
-		if (row?.state) {
-			await recordBaseline(tx, documentId, doc.teamId, row.state);
-			return row.state;
-		}
+		if (row?.state) return { teamId: doc.teamId, state: row.state, served: row.state };
 
 		const state = doc.content ? await convertOrFail(documentId, doc.content) : EMPTY_YJS_STATE;
 		await storeInitialState(tx, documentId, state);
-		await recordBaseline(tx, documentId, doc.teamId, state);
 		logger.info('Created initial Yjs state from document content', {
 			documentId,
 			stateSize: state.length,
 		});
-		return doc.content ? state : null;
+		return { teamId: doc.teamId, state, served: doc.content ? state : null };
 	});
 }
 
@@ -111,9 +125,10 @@ export async function loadCollabInitialState(
  *   - an earlier store kept the text but could not write its entry
  *     (`history-capture.ts`), or stored the state alone.
  *
- * Here, because every writer loads the document before it changes it, and
- * under the row lock the load already holds. In a savepoint, and never fatal
- * for the load: a document must open even when its history cannot be written.
+ * Here, because every writer loads the document before it changes it. In its
+ * own transaction and never fatal for the load: a document must open even when
+ * its history cannot be written. A log that holds more than the stored state
+ * gets nothing appended (`editorHistoryDelta`).
  */
 async function recordBaseline(
 	tx: DbOrTx,
