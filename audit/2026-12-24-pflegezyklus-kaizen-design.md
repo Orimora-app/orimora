@@ -156,6 +156,20 @@ Zeilen der Falltabelle unten:
 - _Meldungen._ Erst nach dem Commit, und `fatal` nur einmal je Dokument, bis wieder ein Eintrag
   gelingt.
 
+- _Gesamt-Commit scheitert dauerhaft._ Scheitert die gemeinsame Transaktion als Ganzes (etwa an
+  ihrem COMMIT), wird der Text noch einmal allein gespeichert, mit dem alten Rückfall „nur
+  Zustand". Der Eintrag bleibt offen.
+- _Verlauf weiter als der Zustand._ Hält der Verlauf mehr als der gespeicherte Zustand, wird
+  nichts angehängt (`Y.snapshotContainsUpdate`). Sonst entstünde bei jedem Laden ein neuer Eintrag.
+- _Nachholen außerhalb der Zeilensperre._ Das Laden bringt den Verlauf erst nach seiner
+  Transaktion auf Stand, damit die Dokumentzeile nicht gesperrt bleibt, während der Verlauf
+  abgespielt wird.
+- _Ehrliche Meldung._ „Wird wiederholt" steht nur im Protokoll, wenn wirklich ein weiterer
+  Speichervorgang geplant ist. Sonst gilt der Eintrag als verloren und wird gemeldet.
+- _Bewusst so:_ Solange der Eintrag eines Dokuments dauerhaft scheitert, scheitern dort auch
+  Body-Commands (MCP, REST) mit 503. Der Port scheitert ohnehin, wenn er seinen eigenen Eintrag
+  nicht schreiben kann.
+
 Offen geblieben: Ein verlorener Eintrag in einem Fenster ohne bekannten Autor lässt keinen Autor
 offen; ein Body-Command direkt danach würde diesen Text mitprotokollieren. Kein Test für den Port
 nach einem verlorenen Editor-Eintrag.

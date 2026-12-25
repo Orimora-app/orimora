@@ -538,6 +538,55 @@ describe('storeCollabDocument (Integration)', () => {
 		expect(takeAuthors(created.id)).toEqual([userId]);
 	});
 
+	it('should still store the text when the transaction of body and entry fails for good', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Outer transaction fails',
+		});
+		const db = getDb();
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		// Only the first transaction: the one that holds body and entry together.
+		vi.spyOn(db, 'transaction').mockRejectedValueOnce(
+			Object.assign(new Error('terminating connection due to idle-in-transaction timeout'), {
+				code: '25P03',
+			})
+		);
+		const document = ydocFrom(simpleDoc('stored on the second way'));
+
+		const result = await storeLive(created.id, document, [userId]);
+		document.destroy();
+
+		expect(result?.status).toBe('committed');
+		expect((await row(created.id)).doc.text).toBe('stored on the second way');
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(0);
+		expect(capture).toHaveBeenCalledWith(
+			expect.any(BodyDbError),
+			expect.objectContaining({ level: 'fatal', transaction: 'collab.editorHistory' })
+		);
+		expect(takeAuthors(created.id)).toEqual([userId]);
+	});
+
+	it('should report a momentary entry failure as lost when nothing can store again', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'No retry possible',
+		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(
+			Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+		);
+		const document = ydocFrom(simpleDoc('typed'));
+
+		// No Hocuspocus instance in the payload: nobody to schedule another store.
+		const result = await storeLive(created.id, document, [userId]);
+		document.destroy();
+
+		expect(result?.status).toBe('committed');
+		expect(capture).toHaveBeenCalledTimes(1);
+	});
+
 	it('should report a lost entry once, not on every store', async () => {
 		const created = await createDocument(getDb(), {
 			teamId,
@@ -706,9 +755,10 @@ describe('storeCollabDocument (Integration)', () => {
 
 		it('should start counting afresh after a failure that is not retried', async () => {
 			const documentId = await nearlyUsedUp();
-			// Not transient: the store's transaction itself fails, so nothing is stored.
+			// Not transient: the store's transaction, the commit on its own and its
+			// state-only fallback all fail, so nothing is stored.
 			const broken = Object.assign(new Error('check'), { code: '23514' });
-			const { outcome } = await storeFailing(documentId, broken);
+			const { outcome } = await storeFailing(documentId, broken, 3);
 			expect(outcome).toMatchObject({ code: '23514' });
 
 			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);

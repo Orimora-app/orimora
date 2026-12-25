@@ -34,7 +34,12 @@ import { appendDocumentUpdate } from '#lib/server/services/document-update-log.t
 /** The Yjs functions the delta needs, loaded ahead so the delta itself is synchronous. */
 export type HistoryDeltaModule = Pick<
 	typeof import('yjs'),
-	'encodeStateAsUpdate' | 'snapshot' | 'decodeSnapshot' | 'equalSnapshots' | 'emptySnapshot'
+	| 'encodeStateAsUpdate'
+	| 'snapshot'
+	| 'decodeSnapshot'
+	| 'equalSnapshots'
+	| 'emptySnapshot'
+	| 'snapshotContainsUpdate'
 >;
 
 /**
@@ -43,6 +48,10 @@ export type HistoryDeltaModule = Pick<
  * state vector alone: deleting text moves no clock, and a change that only
  * deletes would otherwise never be recorded.
  *
+ * "Nothing new" also covers a log that holds more than `doc` (a stored state
+ * that fell behind its log): the update would add nothing to the log, and
+ * appending it on every call would never make the two equal.
+ *
  * Synchronous on purpose: call it in the same tick as `snapshotYDoc`.
  */
 export function editorHistoryDelta(
@@ -50,12 +59,13 @@ export function editorHistoryDelta(
 	doc: YDoc,
 	logged: LoggedCoverage | null
 ): Buffer | null {
-	const current = Y.snapshot(doc);
 	const known = logged ? Y.decodeSnapshot(logged.snapshot) : Y.emptySnapshot;
-	if (Y.equalSnapshots(current, known)) return null;
-	return Buffer.from(
-		logged ? Y.encodeStateAsUpdate(doc, logged.stateVector) : Y.encodeStateAsUpdate(doc)
-	);
+	if (Y.equalSnapshots(Y.snapshot(doc), known)) return null;
+	const delta = logged
+		? Y.encodeStateAsUpdate(doc, logged.stateVector)
+		: Y.encodeStateAsUpdate(doc);
+	if (logged && Y.snapshotContainsUpdate(known, delta)) return null;
+	return Buffer.from(delta);
 }
 
 export interface EditorHistoryEntry {
@@ -175,13 +185,18 @@ export async function writeHistoryEntry(
 const reportedLost = new Set<string>();
 
 /**
- * The body is committed, its history entry is not. Reported as fatal once per
- * document until an entry is written again ({@link forgetLostHistoryEntry}); a
- * failure that passes on its own is only logged, the store tries again.
+ * The body is committed, its history entry is not. While another store is
+ * scheduled for the entry (`retried`), that is only logged. Otherwise it is
+ * reported as fatal, once per document until an entry is written again
+ * ({@link forgetLostHistoryEntry}).
  */
-export function reportLostHistoryEntry(documentId: string, failure: Error): void {
+export function reportLostHistoryEntry(
+	documentId: string,
+	failure: Error,
+	opts: { retried: boolean }
+): void {
 	const context = { documentId, errorCode: dbErrorCode(failure) };
-	if (isTransientDbError(failure)) {
+	if (opts.retried) {
 		logger.warn('Editor change stored; its history entry is retried', context);
 		return;
 	}
