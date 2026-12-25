@@ -13,7 +13,14 @@ import {
 import { seedBadges } from '#lib/server/gamification/gamification-config.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
 import { logger } from '#lib/server/logger.ts';
-import { listDocumentUpdates } from '#lib/server/services/document-history.ts';
+import {
+	listDocumentUpdates,
+	reconstructDocumentAt,
+} from '#lib/server/services/document-history.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
+import { applyContentToYDoc } from './document-body-service';
+import * as ypm from 'y-prosemirror';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
 import {
 	COLLAB_AWARD_MESSAGE,
@@ -312,6 +319,89 @@ describe('storeCollabDocument (Integration)', () => {
 
 		expect(result?.status).toBe('state_only');
 		expect(takeAuthors(created.id)).toEqual([userId]);
+		// No entry for a body that was not fully stored; the next store logs it.
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(0);
+	});
+
+	/** Stores the same live document again, as Hocuspocus does, after `authors` edited it. */
+	async function storeLive(id: string, document: YDoc, authors: string[]) {
+		forgetAuthors(id);
+		for (const author of authors) {
+			await collabAuthorHooks.onChange({
+				documentName: id,
+				context: { user: { id: author } },
+			});
+		}
+		return storeCollabDocument(getDb(), { documentName: id, document });
+	}
+	const retype = (document: YDoc, text: string) =>
+		applyContentToYDoc(document, ypm, getEditorSchema(), () => simpleDoc(text));
+
+	it('should record a store that only deleted text', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Delete only',
+		});
+		const document = ydocFrom(simpleDoc('keep this and remove that'));
+		await storeLive(created.id, document, [userId]);
+
+		retype(document, 'keep this');
+		await storeLive(created.id, document, [coUserId]);
+		document.destroy();
+
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log).toHaveLength(2);
+		expect(log[0]!.authorUserId).toBe(coUserId);
+		const latest = await reconstructDocumentAt(getDb(), created.id, teamId);
+		expect(tiptapJsonToPlainText(latest!)).toBe('keep this');
+	});
+
+	it('should add no entry when the same state is stored again', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Stored twice',
+		});
+		const document = ydocFrom(simpleDoc('once'));
+		await storeLive(created.id, document, [userId]);
+		await storeLive(created.id, document, [userId]);
+		document.destroy();
+
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(1);
+	});
+
+	it('should keep the text and report it when the history entry cannot be written', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'History fails',
+		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		const document = ydocFrom(simpleDoc('typed and kept'));
+		// An author who is no user: the entry's author rows violate their foreign
+		// key. The body commit is credited to the last author and goes through.
+		const nobody = crypto.randomUUID();
+
+		const result = await storeLive(created.id, document, [nobody, userId]);
+
+		expect(result?.status).toBe('committed');
+		expect((await row(created.id)).doc.text).toBe('typed and kept');
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(0);
+		expect(capture).toHaveBeenCalledWith(
+			expect.any(Error),
+			expect.objectContaining({ level: 'fatal', transaction: 'collab.editorHistory' })
+		);
+		expect(JSON.stringify(capture.mock.calls)).not.toContain('typed and kept');
+
+		// The next store logs what the failed entry would have held.
+		retype(document, 'typed and kept, then more');
+		await storeLive(created.id, document, [userId]);
+		document.destroy();
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log).toHaveLength(1);
+		const latest = await reconstructDocumentAt(getDb(), created.id, teamId);
+		expect(tiptapJsonToPlainText(latest!)).toBe('typed and kept, then more');
 	});
 
 	it('should credit the history entry to the window main author', async () => {

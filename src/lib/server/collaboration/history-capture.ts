@@ -1,90 +1,94 @@
 /**
- * Editor-side capture for the collaborative-history log (Option C, Phase 1).
- * Called from the Hocuspocus store hook (debounced) to record what the editor
- * changed since the last LOGGED state. Own module (design §12a) — keeps the
- * capture out of the documents.ts monolith and the hocuspocus.ts hot path lean.
+ * The editor's entries in the collaborative-history log (Option C; design
+ * `audit/2026-12-24-pflegezyklus-kaizen-design.md`, S0-6). Three steps, used by
+ * the store hook (`collab-store.ts`) under the document's save mutex:
  *
- * No double-counting with the Body-Command Port: BOTH writers diff against the
- * DB log (`getLoggedStateVector`), so a change the Port already logged is absent
- * from the store-hook delta (the state vectors match → skip). No shared in-memory
- * cursor needed; self-correcting.
+ *   1. {@link getLoggedCoverage} (asynchronous): what the log already holds.
+ *   2. {@link editorHistoryDelta} (synchronous): the difference between the
+ *      live document and the log, taken in the same tick as the snapshot that
+ *      is stored, so the entry never holds more than the stored body.
+ *   3. {@link recordEditorHistory}: the entry, in the transaction of the commit.
  *
- * One delta per save window. Its author is the last person who typed in the
+ * No double-counting with the Body-Command Port: both writers diff against the
+ * log, so a change the port already logged is absent from the editor's delta.
+ *
+ * One entry per save window. Its author is the last person who typed in the
  * window; everyone who typed in it is recorded next to the entry
  * (`document_update_authors`). The delta itself is not split per author.
  */
-import { and, eq, isNull } from 'drizzle-orm';
 import type { Doc as YDoc } from 'yjs';
 import type { DbOrTx } from '#lib/server/db/index.ts';
-import { documents } from '#lib/server/db/schema/index.ts';
 import { logger } from '#lib/server/logger.ts';
-import {
-	getLoggedStateVector,
-	maybeCreateSnapshot,
-} from '#lib/server/services/document-history.ts';
+import type { LoggedCoverage } from '#lib/server/services/document-history.ts';
 import { appendDocumentUpdate } from '#lib/server/services/document-update-log.ts';
 
+/** The Yjs functions the delta needs, loaded ahead so the delta itself is synchronous. */
+export type HistoryDeltaModule = Pick<
+	typeof import('yjs'),
+	'encodeStateAsUpdate' | 'snapshot' | 'decodeSnapshot' | 'equalSnapshots' | 'emptySnapshot'
+>;
+
 /**
- * Records the editor's delta since the last logged state. `authors` are the
- * users who edited in this save window, oldest first; the last one is credited
- * as the author. No-op when nothing new has been logged-vs-current (e.g. the
- * store fired only because the Port already persisted the change).
+ * What `doc` holds that the log does not, as a Yjs update; `null` when there is
+ * nothing new. Compared by Yjs snapshot (state vector and delete set), not by
+ * state vector alone: deleting text moves no clock, and a change that only
+ * deletes would otherwise never be recorded.
+ *
+ * Synchronous on purpose: call it in the same tick as `snapshotYDoc`.
  */
-export async function captureEditorUpdate(
-	db: DbOrTx,
-	documentId: string,
+export function editorHistoryDelta(
+	Y: HistoryDeltaModule,
 	doc: YDoc,
-	authors: readonly string[]
-): Promise<void> {
-	// Active documents only — don't log edits to a trashed doc (soft-delete gate).
-	const [row] = await db
-		.select({ teamId: documents.teamId })
-		.from(documents)
-		.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)))
-		.limit(1);
-	if (!row) return; // document gone or trashed — nothing to attribute history to
-	const teamId = row.teamId;
-	const authorUserId = authors.at(-1) ?? null;
-
-	const Y = await import('yjs');
-	const loggedSV = await getLoggedStateVector(db, documentId, teamId);
-	const currentSV = Buffer.from(Y.encodeStateVector(doc));
-	// Already-logged (Port or a prior store) — nothing new to record.
-	if (loggedSV && currentSV.equals(loggedSV)) return;
-
-	const delta = Buffer.from(
-		loggedSV ? Y.encodeStateAsUpdate(doc, loggedSV) : Y.encodeStateAsUpdate(doc)
+	logged: LoggedCoverage | null
+): Buffer | null {
+	const current = Y.snapshot(doc);
+	const known = logged ? Y.decodeSnapshot(logged.snapshot) : Y.emptySnapshot;
+	if (Y.equalSnapshots(current, known)) return null;
+	return Buffer.from(
+		logged ? Y.encodeStateAsUpdate(doc, logged.stateVector) : Y.encodeStateAsUpdate(doc)
 	);
+}
+
+export interface EditorHistoryEntry {
+	documentId: string;
+	teamId: string;
+	delta: Buffer;
+	/** Who edited in this save window, oldest first; the last one is the author. */
+	authors: readonly string[];
+}
+
+/**
+ * Appends the editor's entry. Returns whether it was recorded: an entry over
+ * the size limit or one that does not decode is reported and left out, the
+ * body it belongs to is stored regardless. Database errors propagate; the
+ * caller decides what a failed history write may cost.
+ */
+export async function recordEditorHistory(db: DbOrTx, entry: EditorHistoryEntry): Promise<boolean> {
+	const authorUserId = entry.authors.at(-1) ?? null;
 	const res = await appendDocumentUpdate(db, {
-		documentId,
-		teamId,
-		update: delta,
+		documentId: entry.documentId,
+		teamId: entry.teamId,
+		update: entry.delta,
 		authorUserId,
 		origin: 'editor',
 		// The editor only connects with a browser session (`onAuthenticate`).
 		actor: { kind: 'session', ref: null },
-		coAuthorUserIds: authors,
+		coAuthorUserIds: entry.authors,
 	});
-	if (!res.ok) {
-		// Error-level (M-4 visibility / T-C-4): a dropped capture means the history
-		// log silently falls behind the live document — surface it for alerting
-		// instead of a quiet warn. `invalid` is an internal bug; `too_large` means
-		// the document exceeds the collaborative size limit (its persistence is
-		// blocked too) and its history stops until it shrinks.
-		if (res.reason === 'invalid') {
-			logger.error('Editor history update failed validation, dropped from history log', {
-				documentId,
-				authorUserId,
-			});
-		} else {
-			logger.error(
-				'Editor history update exceeds the size limit — change NOT recorded in history (document over the collaborative size limit)',
-				{ documentId, limitBytes: res.limit }
-			);
-		}
-		return;
+	if (res.ok) return true;
+	// Error-level (M-4 visibility / T-C-4): the history log falls behind the
+	// live document. `invalid` is an internal bug; `too_large` means the document
+	// exceeds the collaborative size limit and its history stops until it shrinks.
+	if (res.reason === 'invalid') {
+		logger.error('Editor history update failed validation, dropped from history log', {
+			documentId: entry.documentId,
+			authorUserId,
+		});
+	} else {
+		logger.error(
+			'Editor history update exceeds the size limit: change NOT recorded in history',
+			{ documentId: entry.documentId, limitBytes: res.limit }
+		);
 	}
-
-	// Bound the replay window: snapshot once enough deltas have accrued.
-	await maybeCreateSnapshot(db, documentId, teamId);
+	return false;
 }

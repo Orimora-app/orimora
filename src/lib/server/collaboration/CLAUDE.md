@@ -36,6 +36,15 @@ durch den Guard.
   API-Akteurs. Scheitert der Commit, macht ein `Y.UndoManager` genau diese Mutation rückgängig.
 - Zustand und Projektion stammen aus **einem** synchronen Schnappschuss (`snapshotYDoc`), kein
   `await` dazwischen.
+- **Verlauf im Commit** (`audit/2026-12-24-pflegezyklus-kaizen-design.md`, S0-6): Auch der
+  Store-Hook schreibt seinen Verlaufseintrag in der Transaktion des Commits. Das Delta
+  (`editorHistoryDelta`) entsteht im selben Takt wie der Schnappschuss, gegen den vorher
+  gelesenen Verlaufsstand. „Schon protokolliert?" vergleicht **Yjs-Snapshots**
+  (`Y.equalSnapshots`), nie nur Zustandsvektoren: Reines Löschen bewegt keine Clock.
+- **Der Text hat Vorrang vor dem Verlauf.** Der Verlaufseintrag des Editors läuft in einem
+  Savepoint. Scheitert er dauerhaft, bleibt der Text gespeichert und der Fehler geht als `fatal`
+  an den Error-Tracker; der nächste Store holt den Inhalt nach. Vorübergehende Fehler lassen den
+  ganzen Store neu laufen. Der Port bleibt strenger: Dort scheitert der Aufruf.
 - Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
   Commit und nur bei `changed` (`body-effects.ts`). Autoren erfasst `collab-authors.ts` je
   Speicherfenster aus dem Kontext jeder Verbindung, nie aus `lastContext`.

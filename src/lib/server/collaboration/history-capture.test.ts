@@ -1,6 +1,6 @@
 /**
- * Option C Phase 1 — editor-side history capture. Verifies the store-hook capture
- * logic directly (no WS round-trip): genesis capture + replay, the
+ * Option C Phase 1 — editor-side history capture. Verifies the store hook's
+ * capture steps directly (no WS round-trip, no commit around them): genesis capture + replay, the
  * skip-when-nothing-new guard (no double-count, since it diffs against the DB
  * log), and incremental deltas with attribution.
  *
@@ -16,10 +16,14 @@ import { documentUpdateAuthors, documentUpdates, users } from '#lib/server/db/sc
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
 import { createCollection } from '../services/collections';
 import { createDocument } from '../services/documents';
-import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
+import {
+	getLoggedCoverage,
+	listDocumentUpdates,
+	reconstructDocumentAt,
+} from '../services/document-history';
 import { getEditorSchema } from '#lib/editor-schema.ts';
 import { applyContentToYDoc, type DocJson } from './document-body-service';
-import { captureEditorUpdate } from './history-capture';
+import { editorHistoryDelta, recordEditorHistory } from './history-capture';
 import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 function paragraph(text: string): DocJson {
@@ -46,6 +50,17 @@ describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
 		return d.id;
 	}
 	const db = getDb;
+	/** The store hook's three steps, without the commit around them. */
+	async function captureEditorUpdate(
+		database: ReturnType<typeof getDb>,
+		documentId: string,
+		ydoc: Y.Doc,
+		authors: string[]
+	): Promise<void> {
+		const logged = await getLoggedCoverage(database, documentId, teamId);
+		const delta = editorHistoryDelta(Y, ydoc, logged);
+		if (delta) await recordEditorHistory(database, { documentId, teamId, delta, authors });
+	}
 	const edit = (ydoc: Y.Doc, content: DocJson) =>
 		applyContentToYDoc(ydoc, ypm, getEditorSchema(), () => content);
 
@@ -129,11 +144,40 @@ describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
 		expect(tiptapJsonToPlainText(atGenesis!)).not.toContain('then second');
 	});
 
-	it('skips when the document no longer exists', async () => {
+	it('should record a change that only deletes text', async () => {
+		const documentId = await freshDoc('Delete only');
 		const ydoc = new Y.Doc();
-		edit(ydoc, paragraph('x'));
-		await expect(
-			captureEditorUpdate(db(), '00000000-0000-0000-0000-000000000000', ydoc, [ownerId])
-		).resolves.toBeUndefined();
+		edit(ydoc, paragraph('keep this and remove that'));
+		await captureEditorUpdate(db(), documentId, ydoc, [ownerId]);
+		const before = Buffer.from(Y.encodeStateVector(ydoc));
+
+		// Deleting moves no clock: the state vector stays where it was.
+		edit(ydoc, paragraph('keep this'));
+		expect(Buffer.from(Y.encodeStateVector(ydoc)).equals(before)).toBe(true);
+		await captureEditorUpdate(db(), documentId, ydoc, [ownerId]);
+
+		const log = await listDocumentUpdates(db(), documentId, teamId);
+		expect(log).toHaveLength(2);
+		const latest = await reconstructDocumentAt(db(), documentId, teamId);
+		expect(tiptapJsonToPlainText(latest!)).toBe('keep this');
+	});
+
+	it('should find nothing new in an empty document without history', () => {
+		expect(editorHistoryDelta(Y, new Y.Doc(), null)).toBeNull();
+	});
+
+	it('should hold only what the document held when the delta was taken', async () => {
+		const documentId = await freshDoc('Same tick');
+		const ydoc = new Y.Doc();
+		edit(ydoc, paragraph('stored'));
+		const logged = await getLoggedCoverage(db(), documentId, teamId);
+		const delta = editorHistoryDelta(Y, ydoc, logged)!; // the document is not empty
+
+		// Typed after the snapshot was taken, before the commit ran.
+		edit(ydoc, paragraph('stored and typed later'));
+		await recordEditorHistory(db(), { documentId, teamId, delta, authors: [ownerId] });
+
+		const latest = await reconstructDocumentAt(db(), documentId, teamId);
+		expect(tiptapJsonToPlainText(latest!)).toBe('stored');
 	});
 });

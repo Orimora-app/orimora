@@ -20,14 +20,23 @@ import {
 	type BodyCommitResult,
 	type BodySnapshot,
 } from '#lib/server/collaboration/body-commit.ts';
-import { captureEditorUpdate } from '#lib/server/collaboration/history-capture.ts';
+import {
+	editorHistoryDelta,
+	recordEditorHistory,
+} from '#lib/server/collaboration/history-capture.ts';
+import {
+	getLoggedCoverage,
+	maybeCreateSnapshot,
+	type LoggedCoverage,
+} from '#lib/server/services/document-history.ts';
+import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import { publishBodyChanged } from '#lib/server/collaboration/body-effects.ts';
 import {
 	collabAuthorHooks,
 	restoreAuthors,
 	takeAuthors,
 } from '#lib/server/collaboration/collab-authors.ts';
-import { redactDbError } from '#lib/server/collaboration/db-error.ts';
+import { dbErrorCode, redactDbError } from '#lib/server/collaboration/db-error.ts';
 import { COLLAB_AWARD_MESSAGE, COLLAB_STORED_MESSAGE } from '#lib/shared/collab-messages.ts';
 
 /** What the store needs from a live Hocuspocus document; a plain Y.Doc in tests. */
@@ -54,8 +63,8 @@ function userIdFrom(context: unknown): string | null {
 }
 
 /**
- * Persists the live document: state and projection through the single writer,
- * the history delta (best effort), then the side effects of a change.
+ * Persists the live document: state, projection and the history entry in one
+ * transaction, then the side effects of a change.
  *
  * A transient database failure (lock timeout, deadlock) schedules another
  * store. Hocuspocus 4.9 does not: it only logs a failed store, and once nothing
@@ -70,17 +79,23 @@ export async function storeCollabDocument(
 ): Promise<BodyCommitResult | null> {
 	const { documentName: documentId, document } = payload;
 	const modules = await loadSnapshotModules();
+	const Y = await import('yjs');
 	let row: { teamId: string } | undefined;
+	let logged: LoggedCoverage | null = null;
 	try {
 		[row] = await db
 			.select({ teamId: documents.teamId })
 			.from(documents)
 			.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)))
 			.limit(1);
+		// What the history log holds, read before the snapshot. Nobody else
+		// appends meanwhile: the port holds the same save mutex.
+		if (row) logged = await getLoggedCoverage(db, documentId, row.teamId);
 	} catch (err) {
 		// The database can be gone here as well as in the commit (restart).
-		if (isTransientDbError(err) && scheduleRetry(payload)) return null;
-		throw err;
+		const failure = redactDbError('Reading before the collab store', err);
+		if (isTransientDbError(failure) && scheduleRetry(payload)) return null;
+		throw failure;
 	}
 	if (!row) {
 		retries.delete(documentId);
@@ -88,16 +103,20 @@ export async function storeCollabDocument(
 		return null;
 	}
 
-	// The window's authors and the snapshot belong together: take both now.
+	// The window's authors, the snapshot and the history delta belong together:
+	// all three in this tick, no await in between. Taken later, the delta would
+	// hold what was typed since, before it is stored and under these authors.
 	const authors = takeAuthors(documentId);
 	const snapshot = snapshotYDoc(document, modules);
-	let result: BodyCommitResult;
+	const historyDelta = editorHistoryDelta(Y, document, logged);
+	let committed: { result: BodyCommitResult; historyRecorded: boolean };
 	try {
-		result = await commitBody(db, {
+		committed = await commitWithHistory(db, {
 			documentId,
 			teamId: row.teamId,
 			snapshot,
-			authorUserId: authors.at(-1) ?? null,
+			authors,
+			historyDelta,
 		});
 	} catch (err) {
 		restoreAuthors(documentId, authors);
@@ -107,6 +126,7 @@ export async function storeCollabDocument(
 		throw err;
 	}
 	retries.delete(documentId);
+	const { result } = committed;
 
 	if (result.status === 'too_large') {
 		logger.warn('Yjs state exceeds size limit, dropping update', { documentId });
@@ -126,20 +146,95 @@ export async function storeCollabDocument(
 		return result;
 	}
 
-	// Collaborative history: the editor's delta since the last logged state,
-	// credited to everyone who edited in this window. Best effort: the body is stored.
-	try {
-		await captureEditorUpdate(db, documentId, document, authors);
-	} catch (err) {
-		// Redacted: the history insert's parameters are the Yjs update (review 3, D).
-		logger.error('Failed to capture editor update into history log', {
-			documentId,
-			error: redactDbError('History capture', err),
-		});
-	}
-
+	if (committed.historyRecorded) await boundHistoryReplay(db, documentId, row.teamId);
 	await publishEditorChange(db, { documentId, teamId: row.teamId, result, authors, document });
 	return result;
+}
+
+interface EditorCommit {
+	documentId: string;
+	teamId: string;
+	snapshot: BodySnapshot;
+	authors: string[];
+	/** What the log lacks, from the same tick as `snapshot`; `null` when nothing. */
+	historyDelta: Buffer | null;
+}
+
+/**
+ * The body and its history entry in one transaction: a crash between the two
+ * cannot leave the log behind the stored body. The entry is written only with
+ * a full commit; when the projection could not be written (`state_only`), the
+ * next store logs the change, and the window's authors are kept for it.
+ */
+async function commitWithHistory(
+	db: DbOrTx,
+	commit: EditorCommit
+): Promise<{ result: BodyCommitResult; historyRecorded: boolean }> {
+	const { documentId, teamId, snapshot, authors, historyDelta } = commit;
+	try {
+		return await db.transaction(async (tx) => {
+			const result = await commitBody(tx, {
+				documentId,
+				teamId,
+				snapshot,
+				authorUserId: authors.at(-1) ?? null,
+			});
+			if (result.status !== 'committed' || !historyDelta) {
+				return { result, historyRecorded: false };
+			}
+			const historyRecorded = await recordHistoryOrReport(tx, {
+				documentId,
+				teamId,
+				delta: historyDelta,
+				authors,
+			});
+			return { result, historyRecorded };
+		});
+	} catch (err) {
+		// Redacted: the queries carry the body and the Yjs update (review 3, D).
+		throw redactDbError('Collab store commit', err);
+	}
+}
+
+/**
+ * Writes the history entry in a savepoint. The text comes first: an entry that
+ * cannot be written must not cost what was typed. A failure that passes on its
+ * own propagates, and the whole store is retried. Any other failure rolls back
+ * the savepoint only and is reported as fatal; the next store logs the change,
+ * credited to the authors of that window.
+ */
+async function recordHistoryOrReport(
+	tx: DbOrTx,
+	entry: Parameters<typeof recordEditorHistory>[1]
+): Promise<boolean> {
+	try {
+		return await tx.transaction((savepoint) => recordEditorHistory(savepoint, entry));
+	} catch (err) {
+		const failure = redactDbError('Editor history entry', err);
+		if (isTransientDbError(failure)) throw failure;
+		logger.error('Editor change stored, but its history entry could not be written', {
+			documentId: entry.documentId,
+			errorCode: dbErrorCode(failure),
+		});
+		getErrorTracker().captureException(failure, {
+			level: 'fatal',
+			transaction: 'collab.editorHistory',
+			tags: { subsystem: 'collab' },
+		});
+		return false;
+	}
+}
+
+/** Bounds the replay window: snapshots the log once enough entries have accrued. Best effort. */
+async function boundHistoryReplay(db: DbOrTx, documentId: string, teamId: string): Promise<void> {
+	try {
+		await maybeCreateSnapshot(db, documentId, teamId);
+	} catch (err) {
+		logger.error('Failed to snapshot the history log after an editor store', {
+			documentId,
+			error: redactDbError('History snapshot', err),
+		});
+	}
 }
 
 /**
