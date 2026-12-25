@@ -25,7 +25,9 @@ export type IconName =
 	| 'save-template'
 	| 'broadcast'
 	| 'link'
-	| 'clock';
+	| 'clock'
+	| 'star'
+	| 'pin';
 
 export interface MenuItem {
 	type: 'item';

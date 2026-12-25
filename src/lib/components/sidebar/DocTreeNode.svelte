@@ -42,8 +42,8 @@
 		expandedDocs: SvelteSet<string>;
 		isStarred: (docId: string) => boolean;
 		isPinned: (docId: string) => boolean;
-		onToggleStar: (docId: string, e: MouseEvent) => Promise<void>;
-		onTogglePin: (docId: string, e: MouseEvent) => Promise<void>;
+		onToggleStar: (docId: string, e?: MouseEvent) => Promise<void>;
+		onTogglePin: (docId: string, e?: MouseEvent) => Promise<void>;
 		onAddSubdoc: (collectionId: string, parentId: string) => Promise<void>;
 		onDuplicate: (id: string) => Promise<void>;
 		onArchive: (id: string) => Promise<void>;
@@ -127,6 +127,13 @@
 	const isExpanded = $derived(expandedDocs.has(doc.id));
 	const isActive = $derived(currentDocId === doc.id);
 	const hasChildren = $derived(localChildren.length > 0);
+	/** Star and pin for the menus: touch has no hover to reach the buttons. */
+	const marks = $derived({
+		starred: isStarred(doc.id),
+		pinned: isPinned(doc.id),
+		onToggleStar: (id: string) => onToggleStar(id),
+		onTogglePin: (id: string) => onTogglePin(id),
+	});
 
 	/**
 	 * Tree-item hitbox mode — controls which Instructions are returned.
@@ -391,6 +398,7 @@
 		docTitle={doc.title}
 		{canWrite}
 		onAddSubdoc={canWrite ? (id) => onAddSubdoc(collectionId, id) : undefined}
+		{marks}
 		{onDuplicate}
 		{onArchive}
 		{onTrash}
@@ -459,50 +467,49 @@
 					<span class="doc-title">{doc.title || m.sidebar_untitled()}</span>
 				</a>
 
-				<!-- Star -->
-				<button
-					class="action-btn doc-star-btn"
-					class:starred={isStarred(doc.id)}
-					onclick={(e) => onToggleStar(doc.id, e)}
-					title={isStarred(doc.id) ? m.sidebar_star_remove() : m.sidebar_star_add()}
-					aria-label={isStarred(doc.id)
-						? m.sidebar_unstar_label()
-						: m.sidebar_star_label()}
-					aria-pressed={isStarred(doc.id)}
-					type="button"
-				>
-					{@render iconStar(isStarred(doc.id))}
-				</button>
-
-				<!-- Pin -->
-				<button
-					class="action-btn doc-pin-btn"
-					class:pinned={isPinned(doc.id)}
-					onclick={(e) => onTogglePin(doc.id, e)}
-					title={isPinned(doc.id) ? m.sidebar_pin_remove() : m.sidebar_pin_add()}
-					aria-label={isPinned(doc.id)
-						? m.sidebar_unpin_label_short()
-						: m.sidebar_pin_label()}
-					aria-pressed={isPinned(doc.id)}
-					type="button"
-				>
-					{@render iconMapPin(11)}
-				</button>
-
-				<!-- Add child document -->
-				{#if canWrite}
+				<div class="doc-actions">
 					<button
-						class="action-btn doc-add-btn"
-						onclick={() => onAddSubdoc(collectionId, doc.id)}
-						title={m.sidebar_add_subdoc()}
-						aria-label={m.sidebar_add_subdoc_to({
-							name: doc.title || m.sidebar_untitled(),
-						})}
+						class="action-btn doc-star-btn"
+						class:starred={isStarred(doc.id)}
+						onclick={(e) => onToggleStar(doc.id, e)}
+						title={isStarred(doc.id) ? m.sidebar_star_remove() : m.sidebar_star_add()}
+						aria-label={isStarred(doc.id)
+							? m.sidebar_unstar_label()
+							: m.sidebar_star_label()}
+						aria-pressed={isStarred(doc.id)}
 						type="button"
 					>
-						{@render iconPlus(11)}
+						{@render iconStar(isStarred(doc.id))}
 					</button>
-				{/if}
+
+					<button
+						class="action-btn doc-pin-btn"
+						class:pinned={isPinned(doc.id)}
+						onclick={(e) => onTogglePin(doc.id, e)}
+						title={isPinned(doc.id) ? m.sidebar_pin_remove() : m.sidebar_pin_add()}
+						aria-label={isPinned(doc.id)
+							? m.sidebar_unpin_label_short()
+							: m.sidebar_pin_label()}
+						aria-pressed={isPinned(doc.id)}
+						type="button"
+					>
+						{@render iconMapPin(11)}
+					</button>
+
+					{#if canWrite}
+						<button
+							class="action-btn doc-add-btn"
+							onclick={() => onAddSubdoc(collectionId, doc.id)}
+							title={m.sidebar_add_subdoc()}
+							aria-label={m.sidebar_add_subdoc_to({
+								name: doc.title || m.sidebar_untitled(),
+							})}
+							type="button"
+						>
+							{@render iconPlus(11)}
+						</button>
+					{/if}
+				</div>
 
 				<!-- Kebab menu -->
 				<div class="doc-menu-wrap">
@@ -511,6 +518,7 @@
 						docTitle={doc.title}
 						{canWrite}
 						onAddSubdoc={canWrite ? (id) => onAddSubdoc(collectionId, id) : undefined}
+						{marks}
 						{onDuplicate}
 						{onArchive}
 						{onTrash}
@@ -711,10 +719,17 @@
 		margin: 0 4px;
 		border-radius: 6px;
 		transition: background 0.1s;
+		/* What the action group paints over the end of the title. */
+		--row-bg: var(--color-sidebar-bg);
 	}
 
 	.doc-row:hover {
+		--row-bg: var(--color-sidebar-item-hover);
 		background: var(--color-sidebar-item-hover);
+	}
+
+	.doc-row:has(.doc-link.active) {
+		--row-bg: var(--color-accent-subtle);
 	}
 
 	/* ── Expand toggle ── */
@@ -826,81 +841,42 @@
 		pointer-events: auto !important;
 	}
 
-	/* Star button. The star follows the tag-favorite pattern: starred
-	   docs always show a filled amber star (so the user can scan the
-	   sidebar for favorites without hovering); non-starred docs reveal a
-	   subtle outline-only affordance on hover. We keep pointer-events
-	   even when transparent so the click target stays predictable. */
-	.doc-star-btn {
-		opacity: 0;
-		transition:
-			opacity 0.1s,
-			background 0.1s,
-			color 0.1s;
-		margin-right: 2px;
+	/* Star, pin and "add sub-document" form one group. At rest only a set star
+	   or pin shows, in the row's flow. On hover, keyboard focus or an open menu
+	   the whole group lies over the end of the title, so the title keeps the
+	   row's width instead of reserving room for buttons nobody sees. */
+	.doc-actions {
+		display: flex;
+		align-items: center;
 		flex-shrink: 0;
-		color: var(--color-text-tertiary);
+		gap: 2px;
 	}
 
-	.doc-row:hover .doc-star-btn,
-	.doc-row:focus-within .doc-star-btn,
-	.doc-row:has([data-state='open']) .doc-star-btn {
-		opacity: 0.55;
+	.doc-actions .action-btn:not(.starred, .pinned) {
+		display: none;
 	}
 
-	.doc-star-btn.starred {
-		opacity: 1;
-		color: var(--color-warning, #f59e0b);
+	.doc-row:is(:hover, :focus-within, :has([data-state='open'])) .doc-actions {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: 26px;
+		padding-inline: 2px;
+		background: var(--row-bg);
+		box-shadow: -8px 0 6px var(--row-bg);
 	}
 
+	.doc-row:is(:hover, :focus-within, :has([data-state='open'])) .doc-actions .action-btn {
+		display: flex;
+	}
+
+	.doc-star-btn.starred,
 	.doc-star-btn:hover {
-		opacity: 1 !important;
-		color: var(--color-warning, #f59e0b) !important;
+		color: var(--color-warning);
 	}
 
-	/* Pin button */
-	.doc-pin-btn {
-		opacity: 0;
-		pointer-events: none;
-		transition:
-			opacity 0.1s,
-			background 0.1s,
-			color 0.1s;
-		flex-shrink: 0;
-	}
-
-	.doc-row:hover .doc-pin-btn,
-	.doc-row:focus-within .doc-pin-btn,
-	.doc-row:has([data-state='open']) .doc-pin-btn,
-	.doc-pin-btn.pinned {
-		opacity: 1;
-		pointer-events: auto;
-	}
-
-	.doc-pin-btn.pinned {
-		color: var(--color-accent);
-	}
-
+	.doc-pin-btn.pinned,
 	.doc-pin-btn:hover {
-		color: var(--color-accent) !important;
-	}
-
-	/* Add subdoc button */
-	.doc-add-btn {
-		opacity: 0;
-		pointer-events: none;
-		transition:
-			opacity 0.1s,
-			background 0.1s,
-			color 0.1s;
-		margin-right: 4px;
-	}
-
-	.doc-row:hover .doc-add-btn,
-	.doc-row:focus-within .doc-add-btn,
-	.doc-row:has([data-state='open']) .doc-add-btn {
-		opacity: 1;
-		pointer-events: auto;
+		color: var(--color-accent);
 	}
 
 	/* Menu wrapper */

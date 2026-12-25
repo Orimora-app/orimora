@@ -32,6 +32,19 @@ export interface DocumentMenuActions {
 	 * (the hover + button was mouse-only).
 	 */
 	onAddSubdoc?: (id: string) => void | Promise<void>;
+	/**
+	 * Star and pin. In the tree these are buttons that only show on hover, which
+	 * touch does not have; the menu makes them reachable there. Independent of
+	 * `canWrite`: both are personal marks.
+	 */
+	marks?: DocumentMarks;
+}
+
+export interface DocumentMarks {
+	starred: boolean;
+	pinned: boolean;
+	onToggleStar: (id: string) => void | Promise<void>;
+	onTogglePin: (id: string) => void | Promise<void>;
 }
 
 export interface DocumentLike {
@@ -61,6 +74,29 @@ export function buildDocumentMenuItems(
 				onSelect: () => actions.onAddSubdoc!(doc.id),
 			},
 			{ type: 'separator', id: 'sep-new' }
+		);
+	}
+
+	const marks = actions.marks;
+	if (marks) {
+		items.push(
+			{
+				type: 'item',
+				id: 'star',
+				label: marks.starred ? m.sidebar_star_remove() : m.sidebar_star_add(),
+				icon: 'star',
+				testid: 'menu-doc-star',
+				onSelect: () => marks.onToggleStar(doc.id),
+			},
+			{
+				type: 'item',
+				id: 'pin',
+				label: marks.pinned ? m.sidebar_pin_remove() : m.sidebar_pin_add(),
+				icon: 'pin',
+				testid: 'menu-doc-pin',
+				onSelect: () => marks.onTogglePin(doc.id),
+			},
+			{ type: 'separator', id: 'sep-marks' }
 		);
 	}
 

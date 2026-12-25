@@ -41,3 +41,18 @@ export interface TagItem {
 	color?: string | null;
 	favorite: boolean;
 }
+
+export interface StarItem {
+	id: string;
+	documentId: string;
+	title: string | null;
+	emoji: string | null;
+	createdAt: Date | string;
+}
+
+export interface PinItem {
+	pinId: string;
+	id: string;
+	title: string;
+	emoji: string | null;
+}

@@ -35,6 +35,7 @@
 		onMoveUp,
 		onMoveDown,
 		onAddSubdoc,
+		marks,
 		trigger,
 	}: Props = $props();
 
@@ -51,6 +52,7 @@
 				onSendTo,
 				onMoveUp,
 				onMoveDown,
+				marks,
 			}
 		)
 	);
