@@ -52,15 +52,20 @@ export async function settleEditorChanges(
 	live: YDoc
 ): Promise<Uint8Array | null> {
 	for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
+		let tooLarge = false;
 		if (hasUnsettledEditorWork(documentId)) {
-			await storeCollabDocument(db, {
+			const stored = await storeCollabDocument(db, {
 				documentName: documentId,
 				document: live,
 				callerRetries: true,
 			});
+			tooLarge = stored?.status === 'too_large';
 		}
 		const loggedSV = await getLoggedStateVector(db, documentId, teamId);
-		if (!hasUnsettledEditorWork(documentId)) return loggedSV;
+		// Over the size limit nothing of the editors' can be stored, however often
+		// this repeats. The port's own commit meets the same limit and answers
+		// with its size error, which says more than "try again".
+		if (tooLarge || !hasUnsettledEditorWork(documentId)) return loggedSV;
 	}
 	// Editors never paused, or their changes could not be stored: the port
 	// does not write over them. The caller may retry.

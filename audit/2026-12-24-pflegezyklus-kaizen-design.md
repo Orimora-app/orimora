@@ -177,6 +177,9 @@ Zeilen der Falltabelle unten:
   Speichert der Port selbst erneut (`settleEditorChanges`), gilt ein vorübergehender Fehler als
   wiederholt. Ein gespeicherter Zustand, der sich nicht dekodieren lässt, wird als solcher
   protokolliert, nicht als Verlaufsfehler.
+- _Hingenommen:_ Wird ein Eintrag ohne Fehler abgelehnt (Delta zu groß oder ungültig), bleibt
+  nichts geschuldet, wie schon bisher bei den Autoren des Fensters. Sonst bliebe der Port für
+  dieses Dokument dauerhaft gesperrt.
 - _Hingenommen:_ Scheitert die gemeinsame Transaktion dauerhaft und danach auch das Speichern
   allein, gibt es zwei Versuche und zwei Meldungen für denselben Vorfall.
 - _Bewusst so:_ Solange der Eintrag eines Dokuments dauerhaft scheitert, scheitern dort auch
