@@ -13,6 +13,19 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.39](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.38...v0.1.0-beta.39) (2026-12-25)
+
+
+### Added
+
+* **audit:** count audit events that could not be written and show them to admins ([fab8b48](https://github.com/Orimora-app/orimora/commit/fab8b4885dc41c04c502f236da5d3e52ab795848))
+
+
+### Fixed
+
+* **audit:** an audit failure no longer undoes a backup key, off-site target or token grant ([0084810](https://github.com/Orimora-app/orimora/commit/0084810890af68b19a79a60aff276deb2e2b7f53))
+* **audit:** close the gaps the review found in the audit failure count ([dc652b6](https://github.com/Orimora-app/orimora/commit/dc652b64f3a666fe621f0c7b4f67508410090846))
+
 ## [0.1.0-beta.38](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.37...v0.1.0-beta.38) (2026-12-25)
 
 
