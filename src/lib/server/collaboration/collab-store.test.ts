@@ -35,7 +35,12 @@ import {
 import * as Y from 'yjs';
 import { config } from '#lib/server/config.ts';
 import { MAX_STORE_RETRIES, forgetUnloadedDocument, storeCollabDocument } from './collab-store';
-import { collabAuthorHooks, forgetAuthors, takeAuthors } from './collab-authors';
+import {
+	collabAuthorHooks,
+	forgetAuthors,
+	hasUnsettledEditorWork,
+	takeAuthors,
+} from './collab-authors';
 
 const simpleDoc = (text: string) => ({
 	type: 'doc',
@@ -433,7 +438,9 @@ describe('storeCollabDocument (Integration)', () => {
 		expect((reported as Error).message).not.toContain('Failed query');
 		expect((reported as Error).message).not.toContain('typed and kept');
 		// Still owed their entry: a body command must not log this text as its own.
-		expect(takeAuthors(created.id)).toEqual([userId]);
+		// Not back in the window: they were credited for this change already.
+		expect(hasUnsettledEditorWork(created.id)).toBe(true);
+		expect(takeAuthors(created.id)).toEqual([]);
 
 		// The next store logs what the failed entry would have held.
 		retype(document, 'typed and kept, then more');
@@ -535,7 +542,8 @@ describe('storeCollabDocument (Integration)', () => {
 		expect((await row(created.id)).doc.text).toBe('typed anyway');
 		expect(capture).toHaveBeenCalledTimes(1);
 		// Still owed their history entry.
-		expect(takeAuthors(created.id)).toEqual([userId]);
+		expect(hasUnsettledEditorWork(created.id)).toBe(true);
+		expect(takeAuthors(created.id)).toEqual([]);
 	});
 
 	it('should still store the text when the transaction of body and entry fails for good', async () => {
@@ -564,7 +572,118 @@ describe('storeCollabDocument (Integration)', () => {
 			expect.any(BodyDbError),
 			expect.objectContaining({ level: 'fatal', transaction: 'collab.editorHistory' })
 		);
-		expect(takeAuthors(created.id)).toEqual([userId]);
+		expect(hasUnsettledEditorWork(created.id)).toBe(true);
+		expect(takeAuthors(created.id)).toEqual([]);
+	});
+
+	it('should name the authors of a lost entry in the next one without crediting them again', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Owed authors',
+		});
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(
+			Object.assign(new Error('check'), { code: '23514' })
+		);
+		const document = ydocFrom(simpleDoc('by the first'));
+		await storeLive(created.id, document, [userId]);
+		const pointsOf = async (id: string) =>
+			(await getDb().select().from(pointEvents).where(eq(pointEvents.userId, id))).length;
+		const before = await pointsOf(userId);
+
+		// Someone else types; the first author's entry is still owed.
+		retype(document, 'by the first, then the second');
+		await collabAuthorHooks.onChange({
+			documentName: created.id,
+			context: { user: { id: coUserId } },
+		});
+		const result = await storeCollabDocument(getDb(), { documentName: created.id, document });
+		document.destroy();
+
+		expect(result?.status).toBe('committed');
+		expect((await row(created.id)).doc.lastModifiedById).toBe(coUserId);
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log).toHaveLength(1);
+		expect((await authorRowsOf(created.id)).map((a) => a.userId).sort()).toEqual(
+			[userId, coUserId].sort()
+		);
+		// The second change is not the first author's: no points for it.
+		expect(await pointsOf(userId)).toBe(before);
+		expect(hasUnsettledEditorWork(created.id)).toBe(false);
+	});
+
+	it('should write an owed entry on a store that changes nothing', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Owed, then idle',
+		});
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(
+			Object.assign(new Error('check'), { code: '23514' })
+		);
+		const document = ydocFrom(simpleDoc('typed once'));
+		await storeLive(created.id, document, [userId]);
+
+		// What the port's settle does before a body command: store again, nothing typed.
+		await storeCollabDocument(getDb(), {
+			documentName: created.id,
+			document,
+			callerRetries: true,
+		});
+		document.destroy();
+
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log.map((entry) => entry.authorUserId)).toEqual([userId]);
+		expect(hasUnsettledEditorWork(created.id)).toBe(false);
+	});
+
+	it('should not report a lost entry when nothing changed and the log cannot be read', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Idle, log unreadable',
+		});
+		const document = ydocFrom(simpleDoc('stored and logged'));
+		await storeLive(created.id, document, [userId]);
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		vi.spyOn(history, 'getLoggedCoverage').mockRejectedValueOnce(
+			Object.assign(new Error('check'), { code: '23514' })
+		);
+
+		const result = await storeLive(created.id, document, []);
+		document.destroy();
+
+		expect(result?.status).toBe('committed');
+		expect(capture).not.toHaveBeenCalled();
+		expect(hasUnsettledEditorWork(created.id)).toBe(false);
+	});
+
+	it('should leave a momentary entry failure to a caller that stores again itself', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Caller retries',
+		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(
+			Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+		);
+		const document = ydocFrom(simpleDoc('typed'));
+		forgetAuthors(created.id);
+		await collabAuthorHooks.onChange({
+			documentName: created.id,
+			context: { user: { id: userId } },
+		});
+
+		await storeCollabDocument(getDb(), {
+			documentName: created.id,
+			document,
+			callerRetries: true,
+		});
+		document.destroy();
+
+		expect(capture).not.toHaveBeenCalled();
+		expect(hasUnsettledEditorWork(created.id)).toBe(true);
 	});
 
 	it('should report a momentary entry failure as lost when nothing can store again', async () => {

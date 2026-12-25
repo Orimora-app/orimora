@@ -45,6 +45,37 @@ export function hasPendingAuthors(documentName: string): boolean {
 
 export function forgetAuthors(documentName: string): void {
 	pending.delete(documentName);
+	owedHistory.delete(documentName);
+}
+
+/**
+ * Documents whose body is stored but whose history entry is not, with the
+ * authors that entry must still name. Kept apart from {@link pending}: those
+ * authors were already credited for their change (points, notifications), and
+ * putting them back there would credit them again for someone else's.
+ */
+const owedHistory = new Map<string, string[]>();
+
+/** Marks `documentName`'s history entry as owed to `authors` (may be nobody known). */
+export function oweHistoryAuthors(documentName: string, authors: readonly string[]): void {
+	const known = owedHistory.get(documentName) ?? [];
+	owedHistory.set(documentName, [...known, ...authors.filter((id) => !known.includes(id))]);
+}
+
+/** The authors an owed history entry must name, oldest first; `null` when none is owed. */
+export function takeOwedHistoryAuthors(documentName: string): string[] | null {
+	const authors = owedHistory.get(documentName) ?? null;
+	owedHistory.delete(documentName);
+	return authors;
+}
+
+/**
+ * Whether the editors still have something to be stored: an edit since the
+ * last store, or a history entry for one already stored. A body command waits
+ * for both, or it would log their text as its own (`settleEditorChanges`).
+ */
+export function hasUnsettledEditorWork(documentName: string): boolean {
+	return hasPendingAuthors(documentName) || owedHistory.has(documentName);
 }
 
 /** Hocuspocus hooks that keep the list; registered on every collab server. */

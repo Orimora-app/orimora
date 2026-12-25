@@ -44,12 +44,16 @@ durch den Guard.
 - **Der Text hat Vorrang vor dem Verlauf.** Nichts am Verlauf darf das Speichern des Getippten
   verhindern: Verlaufsstand lesen, Delta bilden und Eintrag schreiben (`history-capture.ts`)
   geben einen Fehler zurück, statt zu werfen; der Eintrag läuft in einem Savepoint. Der Text
-  wird gespeichert, der Fehler nach dem Commit gemeldet (`fatal`, einmal je Dokument), und die
-  Autoren des Fensters bleiben stehen. Ein vorübergehender Fehler plant sofort einen weiteren
-  Store für den Eintrag. Was ein Eintrag verpasst hat, holt der nächste Store nach, sonst das
-  nächste Laden (`recordBaseline`, Herkunft `system`). Der Port bleibt strenger: Solange
-  Editor-Autoren offen sind, schreibt er nicht (`settleEditorChanges`), und scheitert sein
-  eigener Eintrag, scheitert der Aufruf.
+  wird gespeichert, der Fehler nach dem Commit gemeldet (`fatal`, einmal je Dokument), und der
+  Eintrag bleibt seinen Autoren **geschuldet** (`oweHistoryAuthors` in `collab-authors.ts`).
+  Geschuldete Autoren stehen nur im nächsten Verlaufseintrag, nie wieder unter den Autoren des
+  Fensters: Punkte und Benachrichtigungen haben sie für diese Änderung schon bekommen. Ein
+  vorübergehender Fehler plant sofort einen weiteren Store für den Eintrag. Was ein Eintrag
+  verpasst hat, holt der nächste Store nach, sonst das nächste Laden (`recordBaseline`,
+  Herkunft `system`, unter der Zeilensperre des Dokuments). Der Port bleibt strenger: Solange
+  Editor-Autoren offen sind **oder ein Eintrag geschuldet ist**, schreibt er nicht
+  (`settleEditorChanges`, `hasUnsettledEditorWork`), und scheitert sein eigener Eintrag,
+  scheitert der Aufruf.
 - Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
   Commit und nur bei `changed` (`body-effects.ts`). Autoren erfasst `collab-authors.ts` je
   Speicherfenster aus dem Kontext jeder Verbindung, nie aus `lastContext`.

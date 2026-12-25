@@ -33,8 +33,10 @@ import { maybeCreateSnapshot } from '#lib/server/services/document-history.ts';
 import { publishBodyChanged } from '#lib/server/collaboration/body-effects.ts';
 import {
 	collabAuthorHooks,
+	oweHistoryAuthors,
 	restoreAuthors,
 	takeAuthors,
+	takeOwedHistoryAuthors,
 } from '#lib/server/collaboration/collab-authors.ts';
 import { dbErrorCode, redactDbError } from '#lib/server/collaboration/db-error.ts';
 import { COLLAB_AWARD_MESSAGE, COLLAB_STORED_MESSAGE } from '#lib/shared/collab-messages.ts';
@@ -45,6 +47,11 @@ type StoredDocument = YDoc & {
 };
 
 export interface CollabStorePayload {
+	/**
+	 * Set by a caller that stores again itself (the port's settle loop): a
+	 * momentary history failure is then its to retry, not a lost entry.
+	 */
+	callerRetries?: boolean;
 	documentName: string;
 	document: StoredDocument;
 	/** The Hocuspocus instance, to schedule another store after a transient failure. */
@@ -72,8 +79,8 @@ function userIdFrom(context: unknown): string | null {
  * was not stored. A scheduled store counts as pending, which also keeps the
  * document loaded through a shutdown until it is stored. Other failures throw.
  *
- * The window's authors are kept for the next store whenever something of
- * theirs is still owed: the body, or only its history entry.
+ * When the body is not stored, the window's authors are kept for the next
+ * store. When only its history entry is missing, the entry stays owed to them.
  */
 export async function storeCollabDocument(
 	db: DbOrTx,
@@ -109,23 +116,31 @@ export async function storeCollabDocument(
 	// all three in this tick, no await in between. Taken later, the delta would
 	// hold what was typed since, before it is stored and under these authors.
 	const authors = takeAuthors(documentId);
+	// Authors of an earlier window whose body is stored and whose entry is not.
+	const owed = takeOwedHistoryAuthors(documentId);
 	let snapshot: BodySnapshot;
 	let history: HistoryPlan;
 	let committed: EditorCommitOutcome;
 	try {
 		snapshot = snapshotYDoc(document, modules);
 		history = planEditorHistory(Y, document, log);
+		// An account deleted while its edit sat in the window would fail the
+		// commit's and the entry's foreign keys.
+		const existing = await existingAuthors(db, [
+			...(owed ?? []).filter((id) => !authors.includes(id)),
+			...authors,
+		]);
 		committed = await commitWithHistory(db, {
 			documentId,
 			teamId: row.teamId,
 			snapshot,
-			// An account deleted while its edit sat in the window would fail the
-			// commit's and the entry's foreign keys.
-			authors: await existingAuthors(db, authors),
+			authors: existing.filter((id) => authors.includes(id)),
+			historyAuthors: existing,
 			historyDelta: history.delta,
 		});
 	} catch (err) {
 		restoreAuthors(documentId, authors);
+		if (owed) oweHistoryAuthors(documentId, owed);
 		if (isTransientDbError(err) && scheduleRetry(payload)) return null;
 		// Given up or not transient: the next failure starts a fresh count.
 		retries.delete(documentId);
@@ -133,11 +148,16 @@ export async function storeCollabDocument(
 	}
 	const { result } = committed;
 	// Only from here on is "stored" true: the transaction is committed.
+	const entryExpected = result.changed || authors.length > 0 || owed !== null;
 	const lostEntry =
-		result.status === 'committed' ? (history.failure ?? committed.historyFailure) : undefined;
+		result.status === 'committed'
+			? (committed.historyFailure ?? (entryExpected ? history.failure : undefined))
+			: undefined;
 	if (lostEntry) {
-		oweHistoryEntry(payload, authors, lostEntry);
+		oweHistoryEntry(payload, [...(owed ?? []), ...authors], lostEntry);
 	} else {
+		// Not fully committed: whatever entry was owed before still is.
+		if (owed && result.status !== 'committed') oweHistoryAuthors(documentId, owed);
 		retries.delete(documentId);
 		if (committed.historyRecorded) forgetLostHistoryEntry(documentId);
 	}
@@ -172,13 +192,15 @@ export async function storeCollabDocument(
 }
 
 /**
- * The body is stored, its history entry is not. The window's authors go back:
- * the next store writes the entry and credits them, and a body command that
- * comes first sees editor changes still owed (`settleEditorChanges`) and does
- * not log their text under its own actor. A failure that passes on its own
- * gets another store right away, counted like any retry; one that does not,
- * or whose retries are used up, is left to the next edit or the next load,
- * which both log what the log lacks.
+ * The body is stored, its history entry is not. The entry stays owed to its
+ * authors (`collab-authors.ts`): the next store writes it and names them, and
+ * a body command that comes first waits for it (`settleEditorChanges`) and
+ * does not log their text under its own actor. They are not put back among
+ * the window's authors: they were credited for this change already.
+ *
+ * A failure that passes on its own gets another store right away, counted like
+ * any retry; one that does not, or whose retries are used up, is left to the
+ * next edit or the next load, which both log what the log lacks.
  *
  * Intended consequence: while the entry keeps failing, body commands on this
  * document fail too. The port is strict about history anyway: it fails when
@@ -186,8 +208,9 @@ export async function storeCollabDocument(
  */
 function oweHistoryEntry(payload: CollabStorePayload, authors: string[], failure: Error): void {
 	const documentId = payload.documentName;
-	restoreAuthors(documentId, authors);
-	const retried = isTransientDbError(failure) && scheduleRetry(payload);
+	oweHistoryAuthors(documentId, authors);
+	const retried =
+		isTransientDbError(failure) && (payload.callerRetries === true || scheduleRetry(payload));
 	if (!retried) retries.delete(documentId);
 	reportLostHistoryEntry(documentId, failure, { retried });
 }
@@ -198,6 +221,8 @@ interface EditorCommit {
 	snapshot: BodySnapshot;
 	/** Who edited in this window and still has an account, oldest first. */
 	authors: string[];
+	/** Whom the history entry names: `authors`, and those an earlier entry is owed to. */
+	historyAuthors: string[];
 	/** What the log lacks, from the same tick as `snapshot`; `null` when nothing. */
 	historyDelta: Buffer | null;
 }
@@ -217,7 +242,7 @@ interface EditorCommitOutcome {
  * next store logs the change, and the window's authors are kept for it.
  */
 async function commitWithHistory(db: DbOrTx, commit: EditorCommit): Promise<EditorCommitOutcome> {
-	const { documentId, teamId, snapshot, authors, historyDelta } = commit;
+	const { documentId, teamId, snapshot, authors, historyAuthors, historyDelta } = commit;
 	try {
 		return await db.transaction(async (tx) => {
 			const result = await commitBody(tx, {
@@ -233,7 +258,7 @@ async function commitWithHistory(db: DbOrTx, commit: EditorCommit): Promise<Edit
 				documentId,
 				teamId,
 				delta: historyDelta,
-				authors,
+				authors: historyAuthors,
 			});
 			return {
 				result,
