@@ -134,6 +134,18 @@ describe('v1 documents: a full-access key of a member without access to a restri
 		expect(res.status).toBe(200);
 	});
 
+	it('should report when the document was verified and its maintenance state', async () => {
+		const res = await getDocument(
+			await call('GET', `/api/v1/documents/${openDocId}`, { params: { id: openDocId } })
+		);
+		const { data } = (await res.json()) as {
+			data: { verifiedAt: string; health: { state: string; value: number | null } };
+		};
+
+		expect(Number.isNaN(Date.parse(data.verifiedAt))).toBe(false);
+		expect(data.health).toEqual({ state: 'current', value: 100 });
+	});
+
 	it('should not list documents of the restricted collection', async () => {
 		const all = await listDocuments(
 			await call('GET', '/api/v1/documents', { searchParams: { limit: '100' } })

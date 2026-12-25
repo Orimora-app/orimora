@@ -153,6 +153,20 @@ describe('buildCollection*Zip — per-collection ACL gate (F-04-008)', () => {
 		expect(files.some((f) => f.includes('PublicDoc'))).toBe(true);
 	});
 
+	it('should write the verified date into the head of each Markdown file', async () => {
+		const result = await buildCollectionMarkdownZip(
+			getDb(),
+			makeTestActor({ userId: viewerId, teamId }),
+			publicColId
+		);
+		const zip = await JSZip.loadAsync(result.body);
+		const file = Object.values(zip.files).find((f) => f.name.endsWith('.md'));
+		const head = ((await file?.async('string')) ?? '').split('\n---')[0] ?? '';
+
+		expect(head).toMatch(/^---\ntitle: ".+"\nid: /);
+		expect(head).toMatch(/\nverified: \d{4}-\d{2}-\d{2}T/);
+	});
+
 	it('owner of the team can export the RestrictedCollection (owner-bypass)', async () => {
 		const db = getDb();
 		const actor = makeTestActor({ userId: ownerId, teamId });

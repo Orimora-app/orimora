@@ -4,6 +4,7 @@ import {
 	getDocumentMaintenance,
 	recordDocumentReview,
 	REPEATED_CONFIRMATIONS,
+	getDocumentHealth,
 } from './document-maintenance';
 import { archiveDocument, createDocument, deleteDocument } from './documents';
 import { createCollection } from './collections';
@@ -146,5 +147,43 @@ describe('getDocumentMaintenance', () => {
 
 		expect(foreign).toBeNull();
 		expect(await view()).toBeNull();
+	});
+
+	describe('getDocumentHealth', () => {
+		const HORIZON = MAINTENANCE_HORIZON_DEFAULT_DAYS;
+		const verifiedDaysAgo = (now: Date, days: number) =>
+			getDb()
+				.update(documents)
+				.set({ verifiedAt: new Date(now.getTime() - days * DAY_MS) })
+				.where(eq(documents.id, documentId));
+		const health = (now: Date) => getDocumentHealth(getDb(), documentId, teamId, now);
+
+		it('should report the state and value for the horizon of the team', async () => {
+			await verifiedDaysAgo(START, HORIZON * 1.5);
+
+			const result = await health(START);
+
+			expect(result?.health).toEqual({ state: 'overdue', value: 50 });
+			expect(result?.verifiedAt.getTime()).toBe(START.getTime() - HORIZON * 1.5 * DAY_MS);
+		});
+
+		it('should report a document of an exempt collection as unrated without a value', async () => {
+			await verifiedDaysAgo(START, HORIZON * 3);
+			await getDb()
+				.update(collections)
+				.set({ maintenanceExempt: true })
+				.where(eq(collections.id, collectionId));
+
+			expect((await health(START))?.health).toEqual({ state: 'unrated', value: null });
+		});
+
+		it('should return nothing for a document in the trash or of another team', async () => {
+			const other = await seedTestTeam('health-other-' + crypto.randomUUID(), getDb());
+			const foreign = await getDocumentHealth(getDb(), documentId, other.team.id, START);
+			await deleteDocument(getDb(), admin(), documentId);
+
+			expect(foreign).toBeNull();
+			expect(await health(START)).toBeNull();
+		});
 	});
 });

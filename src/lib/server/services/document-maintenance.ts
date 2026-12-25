@@ -17,7 +17,11 @@ import {
 	teams,
 	users,
 } from '#lib/server/db/schema/index.ts';
-import { resolveHorizonDays } from '#lib/maintenance-state.ts';
+import {
+	rateMaintenance,
+	resolveHorizonDays,
+	type MaintenanceState,
+} from '#lib/maintenance-state.ts';
 import { stableStringify } from '#lib/server/services/body-equality.ts';
 
 /** This many confirmations in a row on an unchanged body are pointed out (decision E5). */
@@ -202,6 +206,33 @@ export function isMaintenanceExempt(doc: {
 	);
 }
 
+/** What rating one document takes; `undefined` when it is missing or in the trash. */
+async function loadRatingRow(db: DbOrTx, documentId: string, teamId: string) {
+	const [row] = await db
+		.select({
+			verifiedAt: documents.verifiedAt,
+			unverifiedChangeAt: documents.unverifiedChangeAt,
+			archivedAt: documents.archivedAt,
+			collectionId: documents.collectionId,
+			collectionExempt: collections.maintenanceExempt,
+			teamHorizonDays: teams.maintenanceHorizonDays,
+			inboxCollectionId: teams.inboxCollectionId,
+			journalCollectionId: teams.journalCollectionId,
+		})
+		.from(documents)
+		.innerJoin(teams, eq(teams.id, documents.teamId))
+		.leftJoin(collections, eq(collections.id, documents.collectionId))
+		.where(
+			and(
+				eq(documents.id, documentId),
+				eq(documents.teamId, teamId),
+				isNull(documents.deletedAt)
+			)
+		)
+		.limit(1);
+	return row;
+}
+
 /** What the interface needs to show and explain a document's maintenance state. */
 export interface DocumentMaintenanceView {
 	verifiedAt: Date;
@@ -225,28 +256,7 @@ export async function getDocumentMaintenance(
 	documentId: string,
 	teamId: string
 ): Promise<DocumentMaintenanceView | null> {
-	const [row] = await db
-		.select({
-			verifiedAt: documents.verifiedAt,
-			unverifiedChangeAt: documents.unverifiedChangeAt,
-			archivedAt: documents.archivedAt,
-			collectionId: documents.collectionId,
-			collectionExempt: collections.maintenanceExempt,
-			teamHorizonDays: teams.maintenanceHorizonDays,
-			inboxCollectionId: teams.inboxCollectionId,
-			journalCollectionId: teams.journalCollectionId,
-		})
-		.from(documents)
-		.innerJoin(teams, eq(teams.id, documents.teamId))
-		.leftJoin(collections, eq(collections.id, documents.collectionId))
-		.where(
-			and(
-				eq(documents.id, documentId),
-				eq(documents.teamId, teamId),
-				isNull(documents.deletedAt)
-			)
-		)
-		.limit(1);
+	const row = await loadRatingRow(db, documentId, teamId);
 	if (!row) return null;
 
 	const reviews = await db
@@ -274,4 +284,31 @@ export async function getDocumentMaintenance(
 			reviews.length === REPEATED_CONFIRMATIONS &&
 			reviews.every((review) => review.contentHash === latest?.contentHash),
 	};
+}
+
+/** The maintenance state as the interfaces (REST v1, MCP) report it. */
+export interface DocumentHealth {
+	verifiedAt: Date;
+	health: { state: MaintenanceState; value: number | null };
+}
+
+/**
+ * The rating of one document at `now`. Read access is the caller's job.
+ * Returns `null` for a document that is missing or in the trash.
+ */
+export async function getDocumentHealth(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string,
+	now: Date
+): Promise<DocumentHealth | null> {
+	const row = await loadRatingRow(db, documentId, teamId);
+	if (!row) return null;
+	const rating = rateMaintenance({
+		verifiedAt: row.verifiedAt,
+		horizonDays: resolveHorizonDays({ teamHorizonDays: row.teamHorizonDays }),
+		now,
+		exempt: isMaintenanceExempt(row),
+	});
+	return { verifiedAt: row.verifiedAt, health: { state: rating.state, value: rating.value } };
 }

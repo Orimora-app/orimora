@@ -1,3 +1,4 @@
+import { exportFrontmatter } from '#lib/server/services/export-frontmatter.ts';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { documents, collections } from '#lib/server/db/schema/index.ts';
 import {
@@ -172,17 +173,7 @@ export async function buildCollectionMarkdownZip(
 					},
 				})
 			: '';
-		const frontmatter = [
-			'---',
-			`title: "${title.replace(/"/g, '\\"')}"`,
-			`id: ${doc.id}`,
-			`created: ${doc.createdAt.toISOString()}`,
-			`updated: ${doc.updatedAt.toISOString()}`,
-			doc.publishedAt ? `published: ${doc.publishedAt.toISOString()}` : null,
-			'---',
-		]
-			.filter(Boolean)
-			.join('\n');
+		const frontmatter = exportFrontmatter({ ...doc, title });
 		zip.file(zipPath, `${frontmatter}\n\n# ${title}\n\n${markdown}`);
 	}
 
@@ -444,8 +435,8 @@ export async function buildTeamExportZip(
 							},
 						})
 					: '';
-				const frontmatter = `---\ntitle: "${title.replace(/"/g, '\\"')}"\nid: ${doc.id}\ncollection: "${col.name.replace(/"/g, '\\"')}"\nupdated: ${doc.updatedAt.toISOString()}\n---\n\n`;
-				zip.file(filename, `${frontmatter}# ${title}\n\n${markdown}`);
+				const frontmatter = exportFrontmatter({ ...doc, title, collection: col.name });
+				zip.file(filename, `${frontmatter}\n\n# ${title}\n\n${markdown}`);
 			}
 		}
 	}
