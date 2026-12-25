@@ -1,0 +1,377 @@
+# Pflegezustand je Dokument, Pflegezyklus und Kaizen-Score: Design
+
+Stand: 2026-12-24. Status: **Entwurf, wartet auf Freigabe der Entscheidungen E1 bis E9.** Kein Code
+davor. Anlass ist das Anforderungspapier „Nachweisfähige Metadaten in Orimora" vom 2026-12-24, das
+ohne Kenntnis des Codes entstand. Dieses Dokument übernimmt dessen Kern und schneidet ihn auf den
+heutigen Stand zu.
+
+## Befund
+
+Der Kaizen-Score (`src/lib/server/gamification/kaizen.ts`) misst Aktivität und nicht, ob Wissen
+stimmt:
+
+- 40 von 100 Punkten gibt es für den Anteil eigener Dokumente, die in den letzten 30 Tagen
+  geändert wurden. Ein Dokument, das seit einem Jahr richtig ist, gilt nach 90 Tagen als veraltet.
+- „Verfeinert" und „frisch" messen fast dasselbe; sie unterscheiden sich nur durch
+  `revision > 1`.
+- „Wieder angesehen" zählt alle im Team angesehenen Dokumente der Person, teilt aber durch die
+  Zahl der selbst erstellten. Das ist ein Fehler.
+- Den Score gibt es nur je Person auf der Startseite, nicht je Dokument.
+- Zwei Punkteaktionen setzen schon heute falsche Anreize: `knowledge_maintained` belohnt jede
+  Änderung an einem Dokument, das älter als 14 Tage ist, auch ein eingefügtes Leerzeichen.
+  `required_document_completed` belohnt den Klick auf „gelesen".
+
+Orimora kennt keinen Verantwortlichen, kein Prüfdatum und keine Aussage „geprüft, stimmt noch".
+„Eigentümer" ist heute stillschweigend der Ersteller (`documents.createdById`).
+
+## Lösung in einem Satz
+
+Jedes Dokument bekommt einen berechneten Pflegezustand, der sich auf die letzte Bestätigung durch
+einen Menschen stützt; der Kaizen-Score fasst diese Zustände zusammen, und ein je Team schaltbarer
+Pflegezyklus ergänzt Verantwortliche, Intervalle und Fälligkeiten.
+
+## Grundsätze
+
+1. **Der Zustand beschreibt Dokumente und belohnt keine Personen.** Daraus folgen die Regeln gegen
+   Fehlanreize weiter unten.
+2. **Das Datenmodell ist immer da, der Prozess ist schaltbar.** Ein Schalter je Team blendet
+   Oberfläche, Fälligkeitsliste und Benachrichtigungen ein oder aus. Es gibt nur einen Codepfad für
+   die Daten.
+3. **Eine Formel in beiden Betriebsarten.** Der Score funktioniert ohne Pflegezyklus und wird mit
+   ihm nur genauer.
+4. **Nachweise von Anfang an belastbar.** Jede Bestätigung speichert Person, Zeitpunkt und Stand
+   und erzeugt ein Audit-Ereignis. Darauf setzt die spätere Compliance-Stufe auf, ohne Migration.
+
+## Begriff „Stand"
+
+Ein Stand bezeichnet den **Textkörper** eines Dokuments zu einem Zeitpunkt. Titel, Tags und
+Stammdaten gehören nicht dazu; die Oberfläche und die Doku sagen das ausdrücklich.
+
+Gespeichert werden drei Angaben:
+
+- `contentHash`: SHA-256 über den gespeicherten Inhalt (`documents.content`, kanonisch
+  serialisiert). Immer vorhanden. Er belegt, welcher Inhalt bestätigt wurde, und macht „seit der
+  Bestätigung unverändert" prüfbar.
+- `bodyVersion`: der Zähler, den jeder Schreibweg des Textkörpers erhöht. Immer vorhanden.
+- `atSeq`: Position im Änderungsverlauf (`document_updates.seq`). Nur vorhanden, wenn das Dokument
+  einen Verlauf hat. Nur mit `atSeq` lässt sich der bestätigte Text später wiederherstellen.
+
+`atSeq` allein trägt nicht, weil nicht jedes Dokument einen Verlauf hat (Prüfung vom 2026-12-24):
+
+- Ein Dokument, das über REST, MCP, Import oder Vorlage mit Inhalt angelegt und nie im Editor
+  geöffnet oder über den Body-Port geändert wurde, hat keinen Eintrag in `document_updates`.
+- Der Schreibweg des eigenständigen stdio-MCP-Prozesses (`legacy-body-write.ts`) schreibt für
+  nicht kollaborative Dokumente gar keinen Verlauf.
+- Ein Verlaufseintrag kann verworfen werden (zu groß oder ungültig); der Verlauf bleibt dann
+  hinter dem Dokument zurück und es gibt nur einen Fehler im Serverprotokoll.
+
+Zwei verbindliche Regeln für die Bestätigung:
+
+1. **Erst speichern, dann bestätigen.** Änderungen aus dem Editor werden verzögert gespeichert.
+   Die Bestätigung läuft deshalb unter der Speichersperre des Dokuments und lässt offene
+   Editor-Änderungen zuerst festschreiben (`settleEditorChanges`), sonst bestätigt jemand einen
+   älteren Stand als den auf dem Bildschirm.
+2. **Bereinigung alter Deltas** (im Schema als „Phase 2b" vorgesehen, nicht gebaut): Jede
+   Position, auf die eine Prüfbestätigung oder später eine Lesebestätigung zeigt, bleibt
+   rekonstruierbar, so wie heute die benannten Versionen (`document_checkpoints`).
+
+Für die spätere Compliance-Stufe kann eine Bestätigung zusätzlich einen Verlaufseintrag
+erzwingen (Grundstand mit Herkunft `system`), damit `atSeq` nie leer ist. In Stufe 1 und 2 ist das
+nicht nötig.
+
+## Stufe 0: Verlauf und Audit für jeden Schreibweg
+
+Freigegeben am 2026-12-25. Läuft vorab in getrennten PRs und hängt nicht an den Entscheidungen
+E1 bis E9. Grund: Agenten und Schnittstellen schreiben künftig mehr als die Oberfläche. Ohne
+vollständigen Verlauf und ohne Audit weiß niemand, wer was wann geändert hat, und die Nachweise
+aus Stufe 1 hätten keine Grundlage.
+
+Ausgangslage am Code (2026-12-25): Änderungen über HTTP-MCP und REST v1 laufen über den
+Body-Command-Port und schreiben den Verlauf in der Transaktion des Textes (`port-commit.ts`,
+Herkunft `mcp` oder `rest`, Autor ist der Besitzer des Schlüssels). Die Lücken liegen woanders.
+
+| Nr.  | Schritt                                                  | Lücke heute                                                                                                                                                                                     |
+| ---- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0-1 | OAuth-Client im MCP-Audit                                | `logMcpMutation` schreibt die Kennung der Access-Token-Zeile als `apiKeyId`. Sie wechselt mit jedem Token und führt nicht zum Client.                                                           |
+| S0-2 | Audit-Ereignis für REST-Schreibzugriffe auf Dokumente    | MCP schreibt Audit-Ereignisse, REST v1 für Dokumente nicht.                                                                                                                                     |
+| S0-3 | Akteur am Verlaufseintrag                                | `document_updates` kennt Nutzer und Herkunft, aber weder API-Schlüssel noch OAuth-Client. Mehrere Agenten eines Nutzers sind nicht unterscheidbar.                                              |
+| S0-4 | Alle Autoren eines Speicherfensters am Eintrag           | Der Editor schreibt je Fenster (2 s, höchstens 10 s) einen Eintrag und nennt nur den letzten Autor. `collab-authors.ts` kennt alle.                                                             |
+| S0-5 | Grundstand-Eintrag beim Anlegen, Nachführung für Bestand | Anlegen mit Inhalt (REST, MCP, Import, Vorlage) schreibt keinen Verlauf. Der erste spätere Schreiber bekommt den ganzen Bestandstext zugeschrieben, weil sein Delta den vollen Zustand enthält. |
+| S0-6 | Editor-Verlauf in die Commit-Transaktion                 | Der Editor schreibt den Verlauf nach dem Commit und außerhalb der Transaktion. Ein Fehler steht nur im Protokoll; der nächste Speichervorgang holt nach, aber unter dem dann aktiven Autor.     |
+| S0-7 | Fehlgeschlagene Audit-Schreibvorgänge sichtbar           | Heute nur eine Warnung im Serverprotokoll. Soll: Zähler als Metrik und Hinweis im Administrationsbereich.                                                                                       |
+
+### Festlegungen
+
+- **Akteur (S0-1, S0-3).** Einheitlich zwei Felder: Art der Anmeldung (`session`, `api_key`,
+  `oauth`) und Kennung (Schlüssel-ID bzw. OAuth-Client-ID, bei `session` leer). Im Audit in den
+  Metadaten, am Verlaufseintrag als Spalten `actor_kind` und `actor_ref`. `actor_ref` ist kein
+  Fremdschlüssel: Der Eintrag überlebt das Widerrufen des Schlüssels.
+- **Autoren (S0-4).** Eigene Tabelle `document_update_authors` (`update_id`, `user_id`, beide mit
+  Löschweitergabe) statt eines Arrays, damit eine Kontolöschung ohne Sonderpfad greift.
+  `author_user_id` am Eintrag bleibt der Hauptautor. Keine Zuschreibung je Zeichen.
+- **Grundstand (S0-5).** Beim Anlegen mit Inhalt entsteht der Yjs-Zustand sofort, zusammen mit
+  einem Verlaufseintrag: Herkunft `import` für Import, sonst die Herkunft des Schreibwegs, Autor
+  ist der Anleger. Bestandsdokumente ohne Verlauf bekommen einmalig einen Eintrag mit Herkunft
+  `system` und ohne Autor, bevor ihr erster neuer Eintrag entsteht (beim Laden unter der
+  Zeilensperre, kein Massenlauf). Zu klären im PR: Der stdio-Prozess darf keinen zweiten
+  Collab-Server starten; der Grundstand muss dort ohne ihn entstehen (`contentToYState`).
+- **Transaktion (S0-6).** Unter der Speichersperre: Verlaufsstand lesen, dann Schnappschuss und
+  Delta im selben Takt, dann Commit und Verlaufseintrag in einer Transaktion, wie es der Port
+  schon tut. Fällt der Commit auf „nur Zustand" zurück, entsteht kein Eintrag; die Autoren
+  bleiben für das nächste Fenster erhalten (heutiges Verhalten). Dieser Schritt berührt den
+  Kernpfad des Editors und bekommt vor dem Code eine eigene kurze Prüfung mit Review.
+- **Verdacht, im PR zu S0-6 zuerst mit einem Test zu belegen:** `captureEditorUpdate` überspringt
+  ein Fenster, wenn sich der Zustandsvektor nicht bewegt hat. Reines Löschen bewegt ihn nicht.
+  Eine Löschung käme dann erst mit der nächsten Einfügung in den Verlauf, unter deren Autor,
+  oder gar nicht. Nicht nachgestellt.
+- **Zurückgestellt:** Herkunft `ai` für übernommene KI-Vorschläge im Editor. Die Markierung käme
+  vom Browser und wäre kein Nachweis; ein Nachweis verlangt, dass die Einfügung über den Port läuft.
+
+Reihenfolge: S0-1, S0-2, S0-3 mit S0-4 (eine Migration), S0-5, S0-6, S0-7.
+
+## Stufe 1: Pflegezustand je Dokument
+
+Gilt für jedes Team, unabhängig vom Schalter. Kein neuer Prozess, eine neue Handlung.
+
+### Die eine neue Handlung: „Stimmt noch"
+
+Wer ein Dokument bearbeiten darf, kann bestätigen, dass der Inhalt noch stimmt, ohne ihn zu
+ändern. Gespeichert werden Person, Zeitpunkt und Stand.
+
+### Bezugszeitpunkt `verifiedAt`
+
+`verifiedAt` ist der jüngere der beiden Zeitpunkte:
+
+- letzte Prüfbestätigung,
+- letzte inhaltliche Änderung durch die zuständige Person (ohne Pflegezyklus: Ersteller; mit
+  Pflegezyklus: Verantwortlicher).
+
+Änderungen durch andere verschieben `verifiedAt` nicht. Das Dokument zeigt dann „seit der letzten
+Bestätigung von anderen geändert". Eine Änderung zählt nur, wenn sich der normalisierte Text
+unterscheidet (Leerraum zusammengefasst); reine Formatierung zählt nicht.
+
+### Horizont
+
+Der Horizont ist die Zeit, nach der eine Bestätigung als überholt gilt:
+
+1. Prüfintervall des Dokuments, wenn gesetzt,
+2. sonst das der Sammlung,
+3. sonst der Standard des Teams (Vorschlag: 180 Tage).
+
+### Zustand und Wert
+
+| Zustand        | Bedingung                          | Wert            |
+| -------------- | ---------------------------------- | --------------- |
+| aktuell        | Alter seit `verifiedAt` ≤ Horizont | 100             |
+| überfällig     | Alter zwischen 1× und 2× Horizont  | 100 → 0, linear |
+| veraltet       | Alter > 2× Horizont                | 0               |
+| nicht bewertet | siehe Ausnahmen                    | kein Wert       |
+
+Die Oberfläche zeigt Zustand und Begründung („bestätigt vor 40 Tagen von …, Horizont 90 Tage"),
+nicht nur eine Zahl.
+
+### Ausnahmen
+
+Nicht bewertet werden: archivierte und gelöschte Dokumente, Vorlagen, die Sammlungen Eingang und
+Journal des Teams sowie Sammlungen, die als „ohne Pflege" markiert sind. Wie viele Dokumente
+ausgenommen sind, zeigt die Oberfläche neben dem Score an (siehe Fehlanreize).
+
+### Kaizen-Score je Person
+
+Der Score ist der Mittelwert der Werte aller bewerteten Dokumente, für die die Person zuständig
+ist. Die Bestandteile „wieder angesehen", „verfeinert" und „frisch" entfallen. Die Karte auf der
+Startseite zeigt Score, Zahl je Zustand und die Zahl der nicht bewerteten Dokumente.
+
+### Dringlichkeit
+
+Für Sortierung und das spätere Diagramm, nicht Teil des Scores: Überfälligkeit mal Nutzung.
+Nutzung ist die Zahl der Personen, die das Dokument in den letzten 30 Tagen geöffnet haben
+(`document_views`, ohne die zuständige Person) plus die Zahl eingehender Verweise (`backlinks`).
+
+## Stufe 2: Modul Pflegezyklus
+
+Je Team schaltbar, Standard aus. Ausgeschaltet bleiben alle Daten erhalten.
+
+- **Verantwortlicher:** eine Person oder eine Gruppe, getrennt vom Ersteller. Bei einer Gruppe
+  darf jedes Mitglied bestätigen.
+- **Prüfintervall:** am Dokument oder als Vorgabe der Sammlung. Kein Wert für Bestandsdokumente.
+- **Vorgaben der Sammlung:** Standard-Verantwortlicher und Standard-Intervall für neue Dokumente.
+- **Fälligkeitsliste:** eine Seite „Pflege" mit überfälligen und bald fälligen Dokumenten,
+  sortiert nach Dringlichkeit.
+- **Benachrichtigung:** eine Sammelnachricht je Woche an den Verantwortlichen, keine Nachricht je
+  Dokument. Abbestellbar wie andere Benachrichtigungen.
+- **Verwaiste Dokumente:** Wird das Konto des Verantwortlichen gesperrt oder gelöscht, fällt die
+  Zuständigkeit auf die Vorgabe der Sammlung zurück; ohne Vorgabe erscheint das Dokument in einer
+  Liste „ohne Verantwortlichen" für Administratoren.
+
+Es gibt **kein manuelles Statusfeld**. „Aktuell", „überfällig" und „veraltet" ergeben sich aus
+`verifiedAt` und Horizont. Ein Status wie „Entwurf" oder „abgelöst" gehört zum Redigat (Stufe 4)
+und wird hier nicht vorweggenommen.
+
+## Datenmodell
+
+Neue Tabelle `document_reviews` (nur anfügen, nie ändern):
+
+| Spalte           | Typ          | Bemerkung                                      |
+| ---------------- | ------------ | ---------------------------------------------- |
+| `id`             | uuid         |                                                |
+| `documentId`     | uuid         | `on delete cascade`, wie der Änderungsverlauf  |
+| `teamId`         | uuid         | in jeder Abfrage Teil der Bedingung            |
+| `reviewerUserId` | uuid, null   | `on delete set null`                           |
+| `reviewedAt`     | timestamptz  |                                                |
+| `atSeq`          | bigint, null | Position im Verlauf; null ohne Verlaufseintrag |
+| `contentHash`    | text         | SHA-256 des bestätigten Inhalts                |
+| `bodyVersion`    | integer      |                                                |
+
+Neue Spalten:
+
+- `documents`: `ownerUserId`, `ownerGroupId` (höchstens eines gesetzt, per CHECK),
+  `reviewIntervalDays`, `verifiedAt` (gepflegt beim Schreiben). Index `(team_id, owner_user_id)`, für Stufe 1
+  zusätzlich `(team_id, created_by_id)`.
+- `collections`: `defaultOwnerUserId`, `defaultOwnerGroupId`, `reviewIntervalDays`,
+  `maintenanceExempt`.
+- `teams`: `maintenanceCycleEnabled` (Standard `false`), `maintenanceHorizonDays` (Standard 180).
+
+Migration: `verifiedAt` wird für Bestandsdokumente einmalig auf `updatedAt` gesetzt. Kein
+Verantwortlicher und kein Intervall von Amts wegen.
+
+Schreibwege: `verifiedAt` wird nur im Dokumenten-Service gesetzt (Bestätigung und Body-Schreibweg);
+die Team-Spalten laufen über das Team-Repository.
+
+## Rechte und Audit
+
+- Bestätigen: Schreibrecht am Dokument. Mit Pflegezyklus zusätzlich: zuständig sein
+  (Verantwortlicher oder Mitglied der Gruppe) oder die Capability `document.review_any`.
+- Verantwortlichen und Intervall am Dokument setzen: Schreibrecht am Dokument.
+- Vorgaben der Sammlung: wie die übrigen Einstellungen der Sammlung.
+- Schalter und Horizont des Teams: neue Capability `settings.maintenance`.
+
+Beide Ebenen werden geprüft (Capability und Recht an genau dieser Ressource), die
+Fälligkeitsliste filtert über das Zugriffsprädikat im SQL.
+
+Neue Audit-Aktionen, jeweils mit altem und neuem Wert, wo es einen gibt:
+`document.review.confirm`, `document.owner.change`, `document.review_interval.change`,
+`collection.maintenance.change`, `team.maintenance.change`.
+
+## Fehlanreize
+
+| Fehlanreiz                                    | Gegenmaßnahme                                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Durchklicken ohne zu lesen                    | Keine Sammelbestätigung; Bestätigung nur aus dem geöffneten Dokument; drei Bestätigungen in Folge ohne Änderung werden am Dokument angezeigt |
+| Intervall entfernen oder strecken             | Ohne Intervall gilt der Horizont des Teams; Vorgaben setzt die Sammlung                                                                      |
+| Dokumente aus der Bewertung nehmen            | Ausnahme nur je Sammlung; Zahl der nicht bewerteten Dokumente steht am Score                                                                 |
+| Scheinänderung, damit ein Dokument frisch ist | Nur Änderungen am normalisierten Text zählen, und nur die der zuständigen Person                                                             |
+| Aufteilen oder Löschen für die Quote          | Kein Gegenmittel; Archivieren alter Dokumente ist erwünscht                                                                                  |
+| Wettbewerb um den Score                       | Keine Punkte, Abzeichen oder Ranglisten für Bestätigungen oder Score                                                                         |
+
+Durchklicken lässt sich nicht verhindern, nur sichtbar machen. Die Doku sagt das offen.
+
+Teamansichten zeigen Dokumente und keine Vergleiche zwischen Personen. Der persönliche Score ist
+nur für die Person selbst sichtbar.
+
+## Schnittstellen
+
+- **REST v1:** Die Dokument-Antwort erhält optionale Felder `verifiedAt`, `health`
+  (`state`, `value`), `owner`, `reviewIntervalDays`. Neuer Endpunkt für die Bestätigung. Filter
+  nach Zustand und Verantwortlichem. OpenAPI wird mitgezogen. Kein Bruch in v1.
+- **MCP:** `get_document` gibt Zustand und `verifiedAt` zurück, damit ein Agent erkennt, dass er
+  auf überholtem Wissen arbeitet. Kein Werkzeug zum Bestätigen; die Bestätigung bleibt eine
+  Handlung von Menschen.
+- **Export:** Der Kopf der Markdown-Dateien erhält `verified` und, wenn gesetzt, `owner`. Die
+  Angleichung der beiden Exportwege läuft als eigene kleine Aufgabe.
+
+## Oberfläche
+
+- Metazeile des Dokuments: Zustand als Marke mit Begründung, daneben „Stimmt noch".
+- Startseite: neue Kaizen-Karte.
+- Mit Pflegezyklus: Felder für Verantwortlichen und Intervall, Seite „Pflege", Einstellungen der
+  Sammlung.
+- Bedienbar bei 375 px, Ziele mindestens 44 px, alle Texte auf Deutsch und Englisch.
+
+## Datenschutz
+
+Prüfbestätigungen sind personenbezogen. Sie gehören in den persönlichen Datenexport und in die
+Vorlage zur Auftragsverarbeitung. Bei Löschung eines Kontos bleibt die Bestätigung erhalten, die
+Person wird entfernt. Zweck: Nachweis der Pflege. Aufbewahrung: so lange wie das Dokument.
+
+Der Verzicht auf Personenvergleiche entschärft die Mitbestimmung (§ 87 Abs. 1 Nr. 6 BetrVG), ersetzt
+aber keine Bewertung durch den Betreiber.
+
+## Spätere Stufen
+
+- **Stufe 3: Lesebestätigung mit Stand.** Pflichtlektüre speichert denselben Stand; mehrere
+  Bestätigungen je Person; erneute Bestätigung bewusst auslösbar.
+- **Stufe 4: Redigat und Status.** Der Weg bis zur Veröffentlichung, eigenes Designdokument.
+- **Diagramm.** Blasen je Dokument oder Sammlung: Nutzung gegen Zustand, Größe nach eingehenden
+  Verweisen. Viel genutzt und veraltet ist kritisch. Reine Idee.
+- **Compliance-Stufe.** Leseprotokoll für MCP und REST, Grundlage von KI-Ausgaben, verkettete
+  Audit-Einträge. Je ein eigenes Modul je Team, Standard aus, mit eigenem Design und
+  Bedrohungsmodell.
+
+## Entscheidungen
+
+| Nr. | Frage                                                       | Vorschlag                                   |
+| --- | ----------------------------------------------------------- | ------------------------------------------- |
+| E1  | Zählt eine Änderung der zuständigen Person als Bestätigung? | Ja                                          |
+| E2  | Standard-Horizont des Teams                                 | 180 Tage, je Team einstellbar               |
+| E3  | Verantwortlicher: Person, Gruppe oder beides?               | Beides, höchstens eines gesetzt             |
+| E4  | Pflegezyklus bei neuen Teams                                | Aus                                         |
+| E5  | Punkte für Bestätigungen?                                   | Nein                                        |
+| E6  | `knowledge_maintained` an eine echte Textänderung binden?   | Ja, in Stufe 1                              |
+| E7  | Punkte für `required_document_completed` behalten?          | Bis Stufe 3 unverändert                     |
+| E8  | Persönlicher Score für andere sichtbar?                     | Nein                                        |
+| E9  | Werden Prüfbestätigungen mit dem Dokument gelöscht?         | Ja; das Audit-Ereignis bleibt bis zur Frist |
+
+## Prüfung am Code vom 2026-12-24
+
+Vier Punkte waren vor dem Code zu klären. Ergebnis:
+
+**1. Hat jedes Dokument einen Verlauf?** Nein, siehe „Begriff Stand". Folge: `contentHash` ist die
+tragende Angabe, `atSeq` ist optional. Zwei weitere Befunde aus derselben Prüfung:
+
+- Der Autor eines Editor-Eintrags ist der Nutzer, dessen Verbindung gerade speichert
+  („last writer per debounce", `history-capture.ts`). Arbeiten zwei Personen gleichzeitig, kann
+  eine Änderung der falschen Person zugeschrieben werden. Für E1 heißt das: Ob eine Änderung „von
+  der zuständigen Person" stammt, ist bei gleichzeitiger Arbeit unscharf. Das wird hingenommen und
+  dokumentiert; die ausdrückliche Bestätigung ist davon nicht betroffen.
+- Von den sechs Herkunftsarten im Schema werden nur vier geschrieben: `editor`, `mcp`, `rest`,
+  `restore`. `import` und `system` sind definiert, aber unbenutzt.
+
+**2. Kosten.** Lokal gemessen mit 200.000 Dokumenten in einem Team, 500 Sammlungen, Postgres 18:
+
+- Score einer Person (500 eigene Dokumente) über einen Index `(team_id, owner_user_id)`: unter
+  1 ms. Heute sind es vier Zählabfragen ohne passenden Index.
+- Fälligkeitsliste des Teams, sortiert, erste 50: rund 76 ms mit vollständigem Durchlauf, weil der
+  Horizont von der Sammlung geerbt wird und sich deshalb nicht indizieren lässt.
+
+Folge: Der Index auf `verifiedAt` entfällt, stattdessen `(team_id, owner_user_id)` und für Stufe 1
+`(team_id, created_by_id)`. Ein gespeichertes Fälligkeitsdatum wird nicht eingeführt; 76 ms bei
+200.000 Dokumenten reichen. Die Messung lief ohne Zugriffsprädikat und ohne Gruppen als
+Verantwortliche; beides kommt in der echten Abfrage dazu und ist vor der Umsetzung nachzumessen.
+
+**3. Nutzung.** `document_views` wird nur beim Laden der Dokumentseite in der Oberfläche
+geschrieben (`trackDocumentView`), eine Zeile je Person und Dokument mit dem letzten Aufruf.
+„Personen in den letzten 30 Tagen" lässt sich daraus zählen. Nicht erfasst sind MCP, REST,
+öffentliche Freigaben und veröffentlichte Seiten. Für Teams, die viel über Agenten lesen, ist die
+Dringlichkeit damit zu niedrig. Folge: Die Dringlichkeit ist in Stufe 1 und 2 nur ein
+Sortierkriterium und wird nicht als Zahl gezeigt. Für das Diagramm braucht es später einen
+Zähler je Dokument und Tag ohne Personenbezug; das ist kein Leseprotokoll.
+
+**4. Wer liest den Score?** Im Code nur die Startseite (`home/+page.server.ts` und
+`+page.svelte`, dazu vier Texte je Sprache). Die Rangliste nutzt „Kaizen" nur als Kategorie von
+Abzeichen, nicht den Score. Außerhalb des Codes beschreibt die Website den Score mit seinen vier
+Bestandteilen und zeigt Bildschirmfotos davon (`orimora-homepage/src/i18n/book-de.ts` und
+`book-en.ts`). Texte und Bilder dort müssen mit Stufe 1 neu entstehen. In der Doku gibt es keine
+Seite zum Score.
+
+## Tests
+
+- Berechnung von Zustand und Wert an den Grenzen (genau Horizont, genau doppelter Horizont, ohne
+  `verifiedAt`).
+- Bestätigung: speichert Stand, erzeugt Audit-Ereignis, verweigert ohne Schreibrecht, verweigert
+  im Papierkorb, verweigert Nichtzuständigen bei eingeschaltetem Pflegezyklus.
+- Änderung durch andere verschiebt `verifiedAt` nicht; reine Leerraumänderung auch nicht.
+- Ausgeschalteter Pflegezyklus: keine Fälligkeitsliste, keine Benachrichtigung, Score unverändert
+  berechenbar.
+- Fälligkeitsliste zeigt nur lesbare Dokumente (Zugriffsprädikat).
+- Kontolöschung: Bestätigung bleibt, Person ist entfernt; Verantwortung fällt zurück.

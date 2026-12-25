@@ -1,11 +1,12 @@
 import { userIdentityRepository } from '../repositories/userIdentityRepository';
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
+import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
 import {
 	documents,
 	comments,
 	documentUpdates,
+	documentUpdateAuthors,
 	documentCheckpoints,
 } from '#lib/server/db/schema/index.ts';
 import { logAuditEvent } from './audit';
@@ -144,9 +145,28 @@ describe('user-export service (E1.5)', () => {
 			update: Buffer.from([9, 9, 9]),
 		});
 
+		// A save window the user typed in, credited to the other user as last author.
+		const shared = takeFirst(
+			await db
+				.insert(documentUpdates)
+				.values({
+					documentId: doc.id,
+					teamId: team.id,
+					authorUserId: other.id,
+					origin: 'editor',
+					update: Buffer.from([7, 7, 7]),
+				})
+				.returning({ id: documentUpdates.id, seq: documentUpdates.seq })
+		);
+		await db.insert(documentUpdateAuthors).values([
+			{ updateId: shared.id, userId: other.id },
+			{ updateId: shared.id, userId: user.id },
+		]);
+
 		const exp = await collectUserExport(db, user.id);
-		// Only the user's own authored update (the other user's is excluded).
-		expect(exp.documentHistory).toHaveLength(1);
+		// The user's own update and the shared one; the other user's alone is excluded.
+		expect(exp.documentHistory).toHaveLength(2);
+		expect(exp.documentHistory.map((h) => h.seq)).toContain(shared.seq);
 		expect(exp.documentHistory[0]!.documentId).toBe(doc.id);
 		expect(exp.checkpoints).toHaveLength(1);
 		expect(exp.checkpoints[0]!.label).toBe('My checkpoint');

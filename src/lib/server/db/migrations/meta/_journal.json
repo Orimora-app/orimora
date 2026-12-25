@@ -666,6 +666,13 @@
       "when": 1797321781018,
       "tag": "0108_deleted_collections_hold_no_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798204780199,
+      "tag": "0109_document_update_actor_and_authors",
+      "breakpoints": true
     }
   ]
 }

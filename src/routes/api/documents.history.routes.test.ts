@@ -12,7 +12,7 @@ import { GET as historyDiff } from './documents.historyDiff/+server';
 import { seedTestTeam, useTestTransaction } from '../../tests/helpers/db';
 import { createCollection } from '#lib/server/services/collections.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
-import { appendDocumentUpdate } from '#lib/server/services/document-history.ts';
+import { appendDocumentUpdate } from '#lib/server/services/document-update-log.ts';
 import { users } from '#lib/server/db/schema/index.ts';
 import { getEditorSchema } from '#lib/editor-schema.ts';
 import {

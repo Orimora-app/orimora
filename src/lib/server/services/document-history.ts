@@ -1,7 +1,7 @@
 /**
  * Collaborative document history (Option C, Phase 1) — the append-only Yjs-update
- * log. This module owns appending deltas (with author + origin), reconstructing a
- * past state by replaying the log, and listing the raw log. Snapshots/compaction
+ * log. This module owns reconstructing a past state by replaying the log and
+ * listing the raw log; appending lives in `document-update-log.ts`. Snapshots/compaction
  * (Phase 2), burst-grouped blame (Phase 3) and restore (Phase 4) build on it.
  *
  * Deliberately its own module (design §12a) so the history feature does not grow
@@ -14,12 +14,11 @@ import {
 	documentSnapshots,
 	documentCheckpoints,
 	users,
+	type DocumentUpdateActorKind,
 	type DocumentUpdateOrigin,
 } from '#lib/server/db/schema/index.ts';
-import { firstRowOrThrow, type DbOrTx } from '#lib/server/db/index.ts';
+import type { DbOrTx } from '#lib/server/db/index.ts';
 import { logger } from '#lib/server/logger.ts';
-import { config } from '#lib/server/config.ts';
-import { checkYjsStateSize } from '#lib/server/collaboration/yjs-state-size-guard.ts';
 import { assertDocumentReadableById, type ServiceActor } from './access-control';
 import {
 	diffTipTapJsonToLines,
@@ -46,60 +45,6 @@ export const COMPACT_KEEP_INTERVALS = 20;
  * deltas) and the snapshot-build cost (amortized O(log)/N per write).
  */
 export const SNAPSHOT_EVERY = 100;
-
-export interface AppendUpdateInput {
-	documentId: string;
-	teamId: string;
-	/** The Yjs update (delta), or a merged author-burst (`Y.mergeUpdates`). */
-	update: Buffer;
-	/** Authenticated author; null only for system/import origins. Never client-supplied. */
-	authorUserId: string | null;
-	origin: DocumentUpdateOrigin;
-}
-
-export type AppendUpdateResult =
-	| { ok: true; seq: number }
-	| { ok: false; reason: 'too_large'; limit: number }
-	| { ok: false; reason: 'invalid' };
-
-/**
- * Appends one update to the history log. Two boundary checks before persisting
- * (T-C-4 / T-C-8): size-guarded with the same ceiling as the collab state, and
- * validated as a decodable Yjs update so a malformed delta is rejected here rather
- * than breaking reconstruction later. Returns the assigned `seq`, or a failure
- * reason so the caller can decide (capture skips + surfaces; the Port fails the
- * write on `invalid`).
- */
-export async function appendDocumentUpdate(
-	db: DbOrTx,
-	input: AppendUpdateInput
-): Promise<AppendUpdateResult> {
-	const sizeCheck = checkYjsStateSize(input.update, config.collabMaxYjsStateBytes);
-	if (!sizeCheck.ok) return { ok: false, reason: 'too_large', limit: sizeCheck.limit };
-
-	// Integrity check (T-C-8): reject bytes that are not a decodable Yjs update.
-	const Y = await import('yjs');
-	try {
-		Y.decodeUpdate(input.update);
-	} catch {
-		return { ok: false, reason: 'invalid' };
-	}
-
-	const row = firstRowOrThrow(
-		await db
-			.insert(documentUpdates)
-			.values({
-				documentId: input.documentId,
-				teamId: input.teamId,
-				authorUserId: input.authorUserId,
-				origin: input.origin,
-				update: input.update,
-			})
-			.returning({ seq: documentUpdates.seq }),
-		'appendDocumentUpdate'
-	);
-	return { ok: true, seq: row.seq };
-}
 
 /**
  * Internal: build a live Y.Doc from history = nearest snapshot with
@@ -424,6 +369,9 @@ export interface DocumentUpdateLogEntry {
 	seq: number;
 	authorUserId: string | null;
 	origin: DocumentUpdateOrigin;
+	/** The credential that acted; null for rows written before it was recorded. */
+	actorKind: DocumentUpdateActorKind | null;
+	actorRef: string | null;
 	createdAt: Date;
 }
 
@@ -442,6 +390,8 @@ export async function listDocumentUpdates(
 			seq: documentUpdates.seq,
 			authorUserId: documentUpdates.authorUserId,
 			origin: documentUpdates.origin,
+			actorKind: documentUpdates.actorKind,
+			actorRef: documentUpdates.actorRef,
 			createdAt: documentUpdates.createdAt,
 		})
 		.from(documentUpdates)
