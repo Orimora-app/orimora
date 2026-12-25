@@ -134,17 +134,31 @@ Reihenfolge: S0-1, S0-2, S0-3 mit S0-4 (eine Migration), S0-5, S0-6, S0-7.
 Status: **Freigegeben am 2026-12-25, umgesetzt.** Berührt den Kernpfad, über den jeder getippte
 Text gespeichert wird.
 
-Nachträge aus dem Review von PR #153:
+Nachträge aus zwei Reviews von PR #153. Sie verschärfen „Text vor Verlauf" und ändern zwei
+Zeilen der Falltabelle unten:
 
-- _Verlauf nicht lesbar._ Lässt sich der Verlaufsstand dauerhaft nicht lesen, wird der Text
-  trotzdem gespeichert, ohne Eintrag, mit Meldung `fatal`. „Unbekannt" ist nicht „leer": Ein als
-  leer angenommener Verlauf würde das ganze Dokument ein zweites Mal eintragen.
-- _Gelöschter Mitautor._ Scheitert der Eintrag, weil ein Autor des Fensters kein Konto mehr hat,
-  wird er einmal mit den noch vorhandenen Autoren wiederholt.
-- _Meldung nach dem Commit._ „Text gespeichert, Verlauf fehlt" wird erst gemeldet, wenn die
-  Transaktion wirklich abgeschlossen ist.
-- _Autoren bei Fehlern im Schnappschuss._ Auch ein Fehler beim Bilden von Schnappschuss oder
-  Delta gibt die Autoren des Fensters zurück (Altbefund).
+- _Kein Schritt am Verlauf wirft mehr._ Verlaufsstand nicht lesbar, Delta nicht bildbar, Eintrag
+  nicht schreibbar: In allen drei Fällen wird der Text gespeichert, ohne Eintrag. „Unbekannt" ist
+  nicht „leer": Ein als leer angenommener Verlauf würde das ganze Dokument ein zweites Mal
+  eintragen.
+- _Vorübergehender Fehler nur im Eintrag._ Abweichend von der Tabelle wird der Text sofort
+  gespeichert und ein weiterer Speichervorgang für den Eintrag geplant (gezählt wie jeder
+  Wiederholungsversuch). Sonst könnte eine blockierte Verlaufstabelle nach 30 Versuchen Text kosten.
+- _Autoren bleiben offen._ Nach einem verlorenen Eintrag bleiben die Autoren des Fensters stehen.
+  Der nächste Eintrag nennt sie, und ein Body-Command, der vorher kommt, schreibt nicht, solange
+  Editor-Autoren offen sind. So landet ihr Text nicht unter dem API-Akteur.
+- _Nachholen beim Laden._ Tippt niemand mehr, käme kein weiterer Speichervorgang. Das Laden bringt
+  den Verlauf deshalb auf den Stand des gespeicherten Texts (Herkunft `system`). Das ist dieselbe
+  Stelle wie der Grundstand aus S0-5, nur allgemeiner, und heilt auch alte Lücken durch den
+  Lösch-Fehler. Scheitert es, öffnet das Dokument trotzdem.
+- _Gelöschte Konten._ Die Autoren des Fensters werden vor dem Commit auf vorhandene Konten
+  gefiltert. Vorher führte ein gelöschter letzter Autor dauerhaft zu „nur Zustand" (Altbefund).
+- _Meldungen._ Erst nach dem Commit, und `fatal` nur einmal je Dokument, bis wieder ein Eintrag
+  gelingt.
+
+Offen geblieben: Ein verlorener Eintrag in einem Fenster ohne bekannten Autor lässt keinen Autor
+offen; ein Body-Command direkt danach würde diesen Text mitprotokollieren. Kein Test für den Port
+nach einem verlorenen Editor-Eintrag.
 
 **Drei Fehler im heutigen Ablauf** (`storeCollabDocument`, danach `captureEditorUpdate`):
 

@@ -432,6 +432,8 @@ describe('storeCollabDocument (Integration)', () => {
 		expect(reported).toBeInstanceOf(BodyDbError);
 		expect((reported as Error).message).not.toContain('Failed query');
 		expect((reported as Error).message).not.toContain('typed and kept');
+		// Still owed their entry: a body command must not log this text as its own.
+		expect(takeAuthors(created.id)).toEqual([userId]);
 
 		// The next store logs what the failed entry would have held.
 		retype(document, 'typed and kept, then more');
@@ -443,13 +445,14 @@ describe('storeCollabDocument (Integration)', () => {
 		expect(tiptapJsonToPlainText(latest ?? {})).toBe('typed and kept, then more');
 	});
 
-	it('should store nothing and try again when the history entry fails for a moment', async () => {
+	it('should store the text and store again for the entry when the entry fails for a moment', async () => {
 		const created = await createDocument(getDb(), {
 			teamId,
 			createdById: userId,
 			title: 'History lock timeout',
 			content: simpleDoc('before'),
 		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
 		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(
 			Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
 		);
@@ -466,14 +469,21 @@ describe('storeCollabDocument (Integration)', () => {
 			document,
 			instance: { storeDocumentHooks },
 		});
-		document.destroy();
 
-		// Body and entry are one transaction: neither is stored, both are retried.
-		expect(result).toBeNull();
-		expect(storeDocumentHooks).toHaveBeenCalledTimes(1);
-		expect((await row(created.id)).doc.text).toBe('before');
+		// The text does not wait for the history table: it is stored, and another
+		// store is scheduled for the entry. Its authors are still owed.
+		expect(result?.status).toBe('committed');
+		expect((await row(created.id)).doc.text).toBe('typed during the lock');
 		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(0);
-		expect(takeAuthors(created.id)).toEqual([userId]);
+		expect(storeDocumentHooks).toHaveBeenCalledTimes(1);
+		expect(capture).not.toHaveBeenCalled();
+
+		// That store writes the entry, credited to the window that typed it.
+		await storeCollabDocument(getDb(), { documentName: created.id, document });
+		document.destroy();
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log).toHaveLength(1);
+		expect(log[0]?.authorUserId).toBe(userId);
 	});
 
 	it('should keep the text and report it when the history log cannot be read', async () => {
@@ -505,22 +515,73 @@ describe('storeCollabDocument (Integration)', () => {
 		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(1);
 	});
 
-	it('should keep the authors when the snapshot itself fails', async () => {
+	it('should keep the text when the history delta cannot be built', async () => {
 		const created = await createDocument(getDb(), {
 			teamId,
 			createdById: userId,
-			title: 'Snapshot throws',
+			title: 'Delta throws',
 		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
 		vi.spyOn(history, 'getLoggedCoverage').mockResolvedValueOnce({
 			stateVector: Buffer.from([0]),
-			snapshot: Buffer.from([255, 255, 255]), // does not decode: the delta throws
+			snapshot: Buffer.from([255, 255, 255]), // does not decode
 		});
-		const document = ydocFrom(simpleDoc('typed'));
+		const document = ydocFrom(simpleDoc('typed anyway'));
 
-		await expect(storeLive(created.id, document, [userId])).rejects.toThrow();
+		const result = await storeLive(created.id, document, [userId]);
 		document.destroy();
 
+		expect(result?.status).toBe('committed');
+		expect((await row(created.id)).doc.text).toBe('typed anyway');
+		expect(capture).toHaveBeenCalledTimes(1);
+		// Still owed their history entry.
 		expect(takeAuthors(created.id)).toEqual([userId]);
+	});
+
+	it('should report a lost entry once, not on every store', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Reported once',
+		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		const broken = () => Object.assign(new Error('check'), { code: '23514' });
+		vi.spyOn(updateLog, 'appendDocumentUpdate')
+			.mockRejectedValueOnce(broken())
+			.mockRejectedValueOnce(broken());
+		const document = ydocFrom(simpleDoc('one'));
+
+		await storeLive(created.id, document, [userId]);
+		retype(document, 'one two');
+		await storeLive(created.id, document, [userId]);
+		expect(capture).toHaveBeenCalledTimes(1);
+
+		// An entry is written again: a later loss is a new incident.
+		retype(document, 'one two three');
+		await storeLive(created.id, document, [userId]);
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(broken());
+		retype(document, 'one two three four');
+		await storeLive(created.id, document, [userId]);
+		document.destroy();
+		expect(capture).toHaveBeenCalledTimes(2);
+	});
+
+	it('should store body and entry in full when the last author of the window has no account any more', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Deleted last author',
+		});
+		const document = ydocFrom(simpleDoc('the last one to type is gone'));
+
+		const result = await storeLive(created.id, document, [userId, crypto.randomUUID()]);
+		document.destroy();
+
+		// Not `state_only`: the commit is credited to the last author who exists.
+		expect(result?.status).toBe('committed');
+		expect((await row(created.id)).doc.lastModifiedById).toBe(userId);
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log.map((entry) => entry.authorUserId)).toEqual([userId]);
 	});
 
 	it('should credit the history entry to the window main author', async () => {

@@ -41,10 +41,15 @@ durch den Guard.
   (`editorHistoryDelta`) entsteht im selben Takt wie der Schnappschuss, gegen den vorher
   gelesenen Verlaufsstand. „Schon protokolliert?" vergleicht **Yjs-Snapshots**
   (`Y.equalSnapshots`), nie nur Zustandsvektoren: Reines Löschen bewegt keine Clock.
-- **Der Text hat Vorrang vor dem Verlauf.** Der Verlaufseintrag des Editors läuft in einem
-  Savepoint. Scheitert er dauerhaft, bleibt der Text gespeichert und der Fehler geht als `fatal`
-  an den Error-Tracker; der nächste Store holt den Inhalt nach. Vorübergehende Fehler lassen den
-  ganzen Store neu laufen. Der Port bleibt strenger: Dort scheitert der Aufruf.
+- **Der Text hat Vorrang vor dem Verlauf.** Nichts am Verlauf darf das Speichern des Getippten
+  verhindern: Verlaufsstand lesen, Delta bilden und Eintrag schreiben (`history-capture.ts`)
+  geben einen Fehler zurück, statt zu werfen; der Eintrag läuft in einem Savepoint. Der Text
+  wird gespeichert, der Fehler nach dem Commit gemeldet (`fatal`, einmal je Dokument), und die
+  Autoren des Fensters bleiben stehen. Ein vorübergehender Fehler plant sofort einen weiteren
+  Store für den Eintrag. Was ein Eintrag verpasst hat, holt der nächste Store nach, sonst das
+  nächste Laden (`recordBaseline`, Herkunft `system`). Der Port bleibt strenger: Solange
+  Editor-Autoren offen sind, schreibt er nicht (`settleEditorChanges`), und scheitert sein
+  eigener Eintrag, scheitert der Aufruf.
 - Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
   Commit und nur bei `changed` (`body-effects.ts`). Autoren erfasst `collab-authors.ts` je
   Speicherfenster aus dem Kontext jeder Verbindung, nie aus `lastContext`.
