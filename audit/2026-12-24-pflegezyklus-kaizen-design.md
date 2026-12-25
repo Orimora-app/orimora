@@ -295,6 +295,12 @@ unterscheidet (Leerraum zusammengefasst); reine Formatierung zählt nicht.
   zurückholt, bestätigt sie ausdrücklich.
 - Der Zeitpunkt wird in der Transaktion des Body-Commits gesetzt (`commitBody`,
   `services/document-maintenance.ts`).
+- Die Prüfbestätigung (`confirmDocumentReview`, `POST /api/documents.review.confirm`) hält den
+  gespeicherten Stand fest: SHA-256 über den kanonisch serialisierten Inhalt, `bodyVersion` und
+  die jüngste Position im Verlauf (`atSeq`, leer ohne Verlaufseintrag). Sie ändert das Dokument
+  nicht (`updatedAt` bleibt). Mehrere Bestätigungen ergeben mehrere Einträge. Die Route nimmt nur
+  Sitzungen an; die Bestätigung über API oder MCP ist nicht gebaut.
+- Die eigenen Bestätigungen stehen in der Datenauskunft (`document_reviews.json`).
 
 ### Horizont
 

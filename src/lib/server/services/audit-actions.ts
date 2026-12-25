@@ -20,6 +20,7 @@ export const AUDIT_ACTIONS = {
 	'document.move': 'document',
 	'document.copy': 'document',
 	'document.restore': 'document',
+	'document.review.confirm': 'document',
 	'brain.quick_capture': 'document',
 	'brain.journal_append': 'document',
 	'attachment.upload': 'document',
