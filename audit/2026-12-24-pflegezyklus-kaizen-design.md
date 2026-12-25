@@ -509,6 +509,14 @@ aber keine Bewertung durch den Betreiber.
 
 - **Vorbedingung für Stufe 3 (aus E7):** Sobald eine Lesebestätigung wiederholt werden kann, darf
   sie für das Abzeichen nur einmal je Dokument zählen.
+- **E7 umgesetzt** (Migration 0112, `gamification/actions.ts` → `COUNT_ONLY_ACTIONS`): Die
+  Handlung `required_document_completed` wird mit 0 Punkten erfasst, ohne Abklingzeit, Tageslimit
+  und Serienbonus, gleich was eine Punkteregel sagt; die Regel ist gelöscht und lässt sich im
+  Admin-Formular nicht neu anlegen. Bereits verdiente Punkte bleiben. Das Abzeichen
+  `required_reading_10` („Well Read") ist verborgen (`badges.hidden`), bis es verdient ist, und
+  bringt keine Bonuspunkte. `compliant_reader` und `fully_compliant` werden nicht mehr vergeben
+  (`manual`, verborgen); wer sie hat, behält sie. Das Gate `check-gamification-actions.mjs` kennt
+  die Regel: Eine solche Handlung braucht keine Punkteregel und darf keine haben.
 - **Stufe 3: Lesebestätigung mit Stand.** Pflichtlektüre speichert denselben Stand; mehrere
   Bestätigungen je Person; erneute Bestätigung bewusst auslösbar.
 - **Stufe 4: Redigat und Status.** Der Weg bis zur Veröffentlichung, eigenes Designdokument.

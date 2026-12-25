@@ -41,6 +41,21 @@ export const ALL_GAMIFICATION_ACTIONS: readonly GamificationAction[] =
 	Object.values(GAMIFICATION_ACTIONS);
 
 /**
+ * Actions that are recorded but never earn points, whatever a point rule says
+ * (decision E7 of `audit/2026-12-24-pflegezyklus-kaizen-design.md`): points
+ * for confirming required reading reward the click, not the reading. The event
+ * is still written with 0 points, so a count badge can build on it.
+ */
+export const COUNT_ONLY_ACTIONS: ReadonlySet<GamificationAction> = new Set([
+	GAMIFICATION_ACTIONS.REQUIRED_DOCUMENT_COMPLETED,
+]);
+
+/** Whether `action` (any string, e.g. from the admin form) is count-only. */
+export function isCountOnlyAction(action: string): boolean {
+	return (COUNT_ONLY_ACTIONS as ReadonlySet<string>).has(action);
+}
+
+/**
  * A document untouched for longer than this counts as "maintained" when edited
  * again — drives the `KNOWLEDGE_MAINTAINED` action (reviving stale knowledge).
  * The document-update producer derives one of UPDATED / UPDATED_OTHER /

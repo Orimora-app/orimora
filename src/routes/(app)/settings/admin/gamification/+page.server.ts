@@ -23,6 +23,8 @@ import {
 	adminAwardPoints,
 } from '#lib/server/gamification/gamification-admin.ts';
 import { z } from 'zod';
+import * as m from '#lib/paraglide/messages.js';
+import { isCountOnlyAction } from '#lib/server/gamification/actions.ts';
 
 const BadgeUpsertSchema = z.object({
 	id: z
@@ -210,6 +212,10 @@ export const actions: Actions = {
 		if (raw.description === '') raw.description = null as unknown as string;
 		const parsed = PointRuleSchema.safeParse(raw);
 		if (!parsed.success) return { ruleError: parsed.error.issues[0]?.message };
+		// Decision E7: the engine records these with 0 points whatever a rule says.
+		if (isCountOnlyAction(parsed.data.action)) {
+			return { ruleError: m.settings_admin_gami_rule_count_only() };
+		}
 
 		await upsertPointRule(locals.db, {
 			...parsed.data,

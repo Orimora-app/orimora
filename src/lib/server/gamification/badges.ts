@@ -209,27 +209,21 @@ export const DEFAULT_BADGES: BadgeSeed[] = [
 	},
 
 	// ── Required Reading ────────────────────────────────────────────────────
+	// Decision E7: one badge, hidden until earned and without bonus points, so
+	// that nobody clicks through required reading to reach it. It replaces
+	// `compliant_reader` (5) and `fully_compliant` (25); migration 0112 retires
+	// those two for new earners, holders keep them.
 	{
-		id: 'compliant_reader',
-		name: 'Compliant Reader',
-		description: 'Completed 5 required documents',
+		id: 'required_reading_10',
+		name: 'Well Read',
+		description: 'Completed 10 required documents',
 		emoji: '📖',
 		category: 'kaizen',
-		bonusPoints: 100,
+		bonusPoints: 0,
+		hidden: true,
 		conditionType: 'count',
 		conditionEvent: GA.REQUIRED_DOCUMENT_COMPLETED,
-		conditionThreshold: 5,
-	},
-	{
-		id: 'fully_compliant',
-		name: 'Fully Compliant',
-		description: 'Completed 25 required documents',
-		emoji: '🎓',
-		category: 'kaizen',
-		bonusPoints: 300,
-		conditionType: 'count',
-		conditionEvent: GA.REQUIRED_DOCUMENT_COMPLETED,
-		conditionThreshold: 25,
+		conditionThreshold: 10,
 	},
 
 	// ── Milestones ───────────────────────────────────────────────────────────
@@ -379,13 +373,6 @@ export const DEFAULT_POINT_RULES: PointRuleSeed[] = [
 		cooldownMinutes: 0,
 		maxPerDay: 10,
 		description: 'Wissen gepflegt (Dokument >14 Tage aktualisiert)',
-	},
-	{
-		action: GA.REQUIRED_DOCUMENT_COMPLETED,
-		points: 15,
-		cooldownMinutes: 0,
-		maxPerDay: 50,
-		description: 'Pflichtdokument abgearbeitet',
 	},
 ];
 

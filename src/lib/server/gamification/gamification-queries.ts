@@ -30,19 +30,22 @@ export interface BadgeProgress {
 }
 
 /**
- * Returns progress for all badges (earned + unearned) for a user.
+ * Returns progress for all badges (earned + unearned) for a user. A hidden
+ * badge appears only once it is earned: showing its progress would turn the
+ * surprise into a target.
  */
 export async function getBadgeProgress(
 	db: Db,
 	userId: string,
 	teamId: string
 ): Promise<BadgeProgress[]> {
-	const allBadges = await db.select().from(badges).orderBy(badges.category, badges.id);
+	const everyBadge = await db.select().from(badges).orderBy(badges.category, badges.id);
 	const earned = await db
 		.select({ badgeId: userBadges.badgeId })
 		.from(userBadges)
 		.where(eq(userBadges.userId, userId));
 	const earnedSet = new Set(earned.map((e) => e.badgeId));
+	const allBadges = everyBadge.filter((badge) => !badge.hidden || earnedSet.has(badge.id));
 
 	// Pre-fetch needed stats. total_points badges respect the team's
 	// expiry window — count badges intentionally do not.

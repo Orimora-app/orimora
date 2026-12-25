@@ -1,4 +1,13 @@
-import { pgTable, text, timestamp, uuid, integer, unique, index } from 'drizzle-orm/pg-core';
+import {
+	pgTable,
+	text,
+	timestamp,
+	uuid,
+	integer,
+	unique,
+	index,
+	boolean,
+} from 'drizzle-orm/pg-core';
 import { teams } from './teams';
 import { users } from './users';
 
@@ -34,6 +43,11 @@ export const badges = pgTable('badges', {
 	conditionEvent: text('condition_event'),
 	/** Numeric threshold that must be met for automatic award */
 	conditionThreshold: integer('condition_threshold').notNull().default(1),
+	/**
+	 * Not shown before it is earned: no entry in the badge overview, no progress.
+	 * Set by the seed and by migrations only, not by the admin form.
+	 */
+	hidden: boolean('hidden').notNull().default(false),
 });
 
 // ─── Point rules (admin-editable, replaces hardcoded ACTION_POINTS) ──────────
