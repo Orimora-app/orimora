@@ -54,6 +54,12 @@ durch den Guard.
   Editor-Autoren offen sind **oder ein Eintrag geschuldet ist**, schreibt er nicht
   (`settleEditorChanges`, `hasUnsettledEditorWork`), und scheitert sein eigener Eintrag,
   scheitert der Aufruf.
+- **Pflegezustand** (`audit/2026-12-24-pflegezyklus-kaizen-design.md`, Stufe 1): `commitBody`
+  setzt `documents.verifiedAt`, wenn sich der normalisierte Text geändert hat und die zuständige
+  Person unter den **Sitzungs-Autoren** des Commits ist (`changeVerifies` in
+  `services/document-maintenance.ts`). Nur der Store-Hook übergibt `sessionAuthorUserIds`; der Port
+  (MCP, REST, Wiederherstellen) nie, auch nicht für die zuständige Person. `textChanged` im
+  Ergebnis steuert außerdem die Punkte-Handlung „Wissen gepflegt".
 - Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
   Commit und nur bei `changed` (`body-effects.ts`). Autoren erfasst `collab-authors.ts` je
   Speicherfenster aus dem Kontext jeder Verbindung, nie aus `lastContext`.

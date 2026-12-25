@@ -17,6 +17,7 @@ const webhooksFor = (emit: { mock: { calls: unknown[][] } }, documentId: string)
 const changed = (newMentionUserIds: string[] = []): BodyCommitResult => ({
 	status: 'committed',
 	changed: true,
+	textChanged: true,
 	revision: 2,
 	newMentionUserIds,
 	previousUpdatedAt: new Date(),

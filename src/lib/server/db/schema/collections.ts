@@ -16,6 +16,8 @@ export const collections = pgTable(
 		createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
 		sortOrder: integer('sort_order').notNull().default(0),
 		isRestricted: boolean('is_restricted').notNull().default(false),
+		/** Documents of this collection are not rated (maintenance state "unrated"). */
+		maintenanceExempt: boolean('maintenance_exempt').notNull().default(false),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

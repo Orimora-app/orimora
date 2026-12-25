@@ -28,6 +28,12 @@ export const teams = pgTable('teams', {
 	 */
 	gamificationPointsExpiryDays: integer('gamification_points_expiry_days'),
 	/**
+	 * After how many days a document's confirmation counts as outdated, unless
+	 * the document or its collection says otherwise. 30 to 730, enforced by a
+	 * CHECK constraint (`MAINTENANCE_HORIZON_*` in `#lib/maintenance-state.ts`).
+	 */
+	maintenanceHorizonDays: integer('maintenance_horizon_days').notNull().default(180),
+	/**
 	 * Brain collections used by the MCP `quick_capture` and `journal_append`
 	 * tools (see docs/karpathy-brain). Nullable — if unset, the tools refuse
 	 * with a helpful error rather than guessing a target.
