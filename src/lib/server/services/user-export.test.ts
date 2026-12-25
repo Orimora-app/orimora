@@ -8,6 +8,7 @@ import {
 	documentUpdates,
 	documentUpdateAuthors,
 	documentCheckpoints,
+	documentReviews,
 } from '#lib/server/db/schema/index.ts';
 import { logAuditEvent } from './audit';
 import { collectUserExport, buildUserExportZip } from './user-export';
@@ -91,6 +92,7 @@ describe('user-export service (E1.5)', () => {
 			'attachments.json',
 			'document_history.json',
 			'checkpoints.json',
+			'document_reviews.json',
 		]) {
 			expect(zip.file(name), `missing ${name}`).not.toBeNull();
 		}
@@ -137,6 +139,22 @@ describe('user-export service (E1.5)', () => {
 		});
 		// Another user's update on the same doc must NOT appear.
 		const { user: other } = await seedTestTeam('export-history-other', db);
+		await db.insert(documentReviews).values([
+			{
+				documentId: doc.id,
+				teamId: team.id,
+				reviewerUserId: user.id,
+				contentHash: 'mine',
+				bodyVersion: 1,
+			},
+			{
+				documentId: doc.id,
+				teamId: team.id,
+				reviewerUserId: other.id,
+				contentHash: 'theirs',
+				bodyVersion: 1,
+			},
+		]);
 		await db.insert(documentUpdates).values({
 			documentId: doc.id,
 			teamId: team.id,
@@ -170,6 +188,7 @@ describe('user-export service (E1.5)', () => {
 		expect(exp.documentHistory[0]!.documentId).toBe(doc.id);
 		expect(exp.checkpoints).toHaveLength(1);
 		expect(exp.checkpoints[0]!.label).toBe('My checkpoint');
+		expect(exp.documentReviews.map((r) => r.contentHash)).toEqual(['mine']);
 		// The raw Yjs binary (`update` bytea) is deliberately NOT exported.
 		expect(Object.keys(exp.documentHistory[0]!)).not.toContain('update');
 	});

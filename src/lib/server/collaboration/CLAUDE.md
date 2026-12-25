@@ -60,6 +60,12 @@ durch den Guard.
   `services/document-maintenance.ts`). Nur der Store-Hook übergibt `sessionAuthorUserIds`; der Port
   (MCP, REST, Wiederherstellen) nie, auch nicht für die zuständige Person. `textChanged` im
   Ergebnis steuert außerdem die Punkte-Handlung „Wissen gepflegt".
+- **Prüfbestätigung „Stimmt noch"** (`document-review-service.ts` → `confirmDocumentReview`):
+  erst speichern, dann bestätigen. Sie läuft unter `saveMutex`, lässt offene Editor-Änderungen
+  über `settleEditorChanges` festschreiben und schreibt dann in einer Transaktion auf der
+  gesperrten `documents`-Zeile den Eintrag in `document_reviews` (Hash, `bodyVersion`, `atSeq`)
+  und `verifiedAt` (`recordDocumentReview`). Den Body ändert sie nie. Nur aus einer Sitzung; die
+  Route `POST /api/documents.review.confirm` weist API-Schlüssel ab. Keine Punkte (E5).
 - Nebenwirkungen (Punkte, Webhook, Leser-Benachrichtigung, Erwähnungen) laufen nach dem
   Commit und nur bei `changed` (`body-effects.ts`). Autoren erfasst `collab-authors.ts` je
   Speicherfenster aus dem Kontext jeder Verbindung, nie aus `lastContext`.

@@ -18,6 +18,7 @@ import {
 	documentUpdates,
 	documentUpdateAuthors,
 	documentCheckpoints,
+	documentReviews,
 } from '#lib/server/db/schema/index.ts';
 import { safeResolveInside } from '#lib/server/utils/path-containment.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -75,6 +76,8 @@ export interface UserExport {
 	// the resulting document content is already in `documents.json`.
 	documentHistory: Array<Record<string, unknown>>;
 	checkpoints: Array<Record<string, unknown>>;
+	/** Review confirmations the user gave ("still correct"), without the body. */
+	documentReviews: Array<Record<string, unknown>>;
 	// A3-L-17: previously-omitted personal-data categories (metadata only, no secrets).
 	webPushSubscriptions: Array<Record<string, unknown>>;
 	mfa: {
@@ -202,7 +205,7 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 	// T-C-9: the user's authored history bursts + the checkpoints they created.
 	// Metadata only (no raw Yjs binary). Scoped to the user as author or
 	// co-author of an entry, and to `createdById`.
-	const [historyRows, checkpointRows] = await Promise.all([
+	const [historyRows, checkpointRows, reviewRows] = await Promise.all([
 		db
 			.select({
 				documentId: documentUpdates.documentId,
@@ -233,6 +236,16 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 			})
 			.from(documentCheckpoints)
 			.where(eq(documentCheckpoints.createdById, userId)),
+		db
+			.select({
+				documentId: documentReviews.documentId,
+				reviewedAt: documentReviews.reviewedAt,
+				atSeq: documentReviews.atSeq,
+				bodyVersion: documentReviews.bodyVersion,
+				contentHash: documentReviews.contentHash,
+			})
+			.from(documentReviews)
+			.where(eq(documentReviews.reviewerUserId, userId)),
 	]);
 
 	const identityRows = await db
@@ -254,6 +267,7 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 		attachments: storageRows.map((r) => ({ ...r, bundledAs: null })),
 		documentHistory: historyRows,
 		checkpoints: checkpointRows,
+		documentReviews: reviewRows,
 		webPushSubscriptions: pushRows,
 		mfa: {
 			totp: totpRows.map((r) => ({ enrolled: r.confirmedAt != null, ...r })),
@@ -284,6 +298,8 @@ Contents:
 - document_history.json  Edit-history entries attributed to you (which document,
                      when, and via which client) — metadata only.
 - checkpoints.json   Named version checkpoints you created.
+- document_reviews.json  Confirmations that a document is still correct, given
+                     by you (which document and when) — no document text.
 - web_push_subscriptions.json  Your registered browser push endpoints (no keys).
 - mfa.json           Your TOTP enrolment + backup-code counts (no secrets).
 - passkeys.json      Your registered passkeys (names + timestamps, no key material).
@@ -345,6 +361,7 @@ export async function buildUserExportZip(db: DbOrTx, userId: string): Promise<Ui
 	// T-C-9: collaborative-history contributions (metadata only).
 	zip.file('document_history.json', json(data.documentHistory));
 	zip.file('checkpoints.json', json(data.checkpoints));
+	zip.file('document_reviews.json', json(data.documentReviews));
 	// A3-L-17: additional Art. 15/20 categories (metadata only, no secrets).
 	zip.file('web_push_subscriptions.json', json(data.webPushSubscriptions));
 	zip.file('mfa.json', json(data.mfa));
