@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import { deletePasskey } from '#lib/server/services/webauthn.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const schema = z.object({ id: z.string().uuid() });
 
@@ -25,14 +25,14 @@ export const POST: RequestHandler = async (event) => {
 	// F-06-001: audit trail for passkey deletion. Removes an authentication
 	// factor — must be detectable to investigate suspicious account activity
 	// (e.g. attacker drops the legitimate user's passkey after stealing a session).
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'passkey.delete',
 		resourceType: 'passkey',
 		resourceId: parsed.data.id,
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ deleted: true });
 };

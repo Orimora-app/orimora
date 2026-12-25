@@ -8,7 +8,7 @@ import {
 } from '#lib/server/services/tag-permissions.ts';
 import { tags } from '#lib/server/db/schema/index.ts';
 import { eq, and } from 'drizzle-orm';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);
@@ -35,7 +35,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!removed) return fail('Permission entry not found', 404);
 
 	// F-06-001: audit trail for tag-permission removal.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'tag.permission.remove',
@@ -46,7 +46,7 @@ export const POST: RequestHandler = async (event) => {
 			principalId: parsed.data.userId ?? parsed.data.groupId,
 		},
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ success: true });
 };

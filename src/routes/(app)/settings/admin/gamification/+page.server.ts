@@ -1,7 +1,7 @@
 import { redirect, error } from '@sveltejs/kit';
 import { can } from '#lib/server/policies/index.ts';
 import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { invalidateRuleCache } from '#lib/server/gamification/gamification-config.ts';
 import {
@@ -116,14 +116,14 @@ export const actions: Actions = {
 		const enabled = formData.get('enabled') === 'true';
 		await setTeamGamification(locals.db, teamId, enabled);
 		// F-10-006: audit admin gamification toggle.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'gamification.toggle',
 			resourceType: 'team',
 			resourceId: teamId,
 			metadata: { enabled },
-		}).catch(() => {});
+		});
 		return { adminGamificationSuccess: true };
 	},
 
@@ -138,14 +138,14 @@ export const actions: Actions = {
 		if (!parsed.success) return { expiryError: parsed.error.issues[0]?.message };
 		const next = parsed.data.enabled ? parsed.data.days : null;
 		await setTeamGamificationPointsExpiry(locals.db, teamId, next);
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'gamification.points_expiry_update',
 			resourceType: 'team',
 			resourceId: teamId,
 			metadata: { expiryDays: next },
-		}).catch(() => {});
+		});
 		return { expirySuccess: true };
 	},
 
@@ -163,14 +163,14 @@ export const actions: Actions = {
 			conditionEvent: parsed.data.conditionEvent ?? null,
 		});
 		// F-10-006: audit badge upsert.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'badge.upsert',
 			resourceType: 'badge',
 			resourceId: parsed.data.id,
 			metadata: { name: parsed.data.name },
-		}).catch(() => {});
+		});
 		return { badgeSuccess: true };
 	},
 
@@ -193,13 +193,13 @@ export const actions: Actions = {
 		const deleted = await deleteBadge(locals.db, parsed.data.id);
 		if (!deleted) return { badgeError: 'Badge not found' };
 		// F-10-006: audit badge deletion.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'badge.delete',
 			resourceType: 'badge',
 			resourceId: parsed.data.id,
-		}).catch(() => {});
+		});
 		return { badgeSuccess: true };
 	},
 
@@ -218,14 +218,14 @@ export const actions: Actions = {
 		});
 		invalidateRuleCache();
 		// F-10-006: audit point rule upsert.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'point_rule.upsert',
 			resourceType: 'point_rule',
 			resourceId: parsed.data.action,
 			metadata: { points: parsed.data.points },
-		}).catch(() => {});
+		});
 		return { ruleSuccess: true };
 	},
 
@@ -249,13 +249,13 @@ export const actions: Actions = {
 		if (!deleted) return { ruleError: 'Rule not found' };
 		invalidateRuleCache();
 		// F-10-006: audit point rule deletion.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'point_rule.delete',
 			resourceType: 'point_rule',
 			resourceId: parsed.data.action,
-		}).catch(() => {});
+		});
 		return { ruleSuccess: true };
 	},
 
@@ -269,13 +269,13 @@ export const actions: Actions = {
 		if (!parsed.success) return { pointsError: 'Invalid user ID' };
 		await resetUserPoints(locals.db, parsed.data.userId, teamId);
 		// F-10-006: audit admin points reset.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'points.admin_reset',
 			resourceType: 'user',
 			resourceId: parsed.data.userId,
-		}).catch(() => {});
+		});
 		return { pointsSuccess: true };
 	},
 
@@ -295,14 +295,14 @@ export const actions: Actions = {
 			parsed.data.reason
 		);
 		// F-10-006: audit manual points award.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: 'points.admin_award',
 			resourceType: 'user',
 			resourceId: parsed.data.userId,
 			metadata: { points: parsed.data.points, reason: parsed.data.reason },
-		}).catch(() => {});
+		});
 		return { pointsSuccess: true };
 	},
 };

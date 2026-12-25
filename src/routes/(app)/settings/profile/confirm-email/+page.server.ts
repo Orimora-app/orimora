@@ -4,7 +4,7 @@ import { renderEmailChangedNotificationEmail } from '#lib/server/email/index.ts'
 import { queueEmail } from '#lib/server/queues/index.ts';
 import { config } from '#lib/server/config.ts';
 import { logger } from '#lib/server/logger.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 export const load: PageServerLoad = async ({ url, locals, getClientAddress }) => {
 	const token = url.searchParams.get('token');
@@ -33,7 +33,7 @@ export const load: PageServerLoad = async ({ url, locals, getClientAddress }) =>
 
 		// F-06-001: audit trail for the actual email change. previousEmail
 		// captured for forensic correlation with the request event.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: s.teamId,
 			actorId: s.userId,
 			action: 'account.email_changed',
@@ -41,7 +41,7 @@ export const load: PageServerLoad = async ({ url, locals, getClientAddress }) =>
 			resourceId: s.userId,
 			metadata: { previousEmail: s.previousEmail, newEmail: s.newEmail },
 			ipAddress: getClientAddress(),
-		}).catch(() => {});
+		});
 
 		// Closes F-01-003 (P0): always notify the PREVIOUS address that the
 		// change completed. Dispatched through the queue so a transient SMTP

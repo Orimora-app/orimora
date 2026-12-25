@@ -13,6 +13,19 @@
 	<h1 class="audit-title">{m.settings_admin_audit_title()}</h1>
 	<p class="audit-desc">{m.settings_admin_audit_desc()}</p>
 
+	{#if data.writeFailures}
+		<div class="audit-warning" role="status">
+			<strong>{m.settings_admin_audit_write_failures_title()}</strong>
+			<p>
+				{m.settings_admin_audit_write_failures_body({
+					count: data.writeFailures.count,
+					first: formatDate(data.writeFailures.firstAt),
+					last: formatDate(data.writeFailures.lastAt),
+				})}
+			</p>
+		</div>
+	{/if}
+
 	{#if data.events.length === 0}
 		<p class="audit-empty">{m.settings_admin_audit_empty()}</p>
 	{:else}
@@ -60,6 +73,19 @@
 		color: var(--text-secondary, #6b7280);
 		font-size: 14px;
 		margin: 0 0 24px;
+	}
+
+	.audit-warning {
+		margin-block: 0 var(--space-6, 1.5rem);
+		padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+		border: 1px solid var(--color-warning, #b45309);
+		border-radius: var(--radius-md, 0.375rem);
+		background: color-mix(in srgb, var(--color-warning, #b45309) 10%, transparent);
+		font-size: 0.875rem;
+	}
+
+	.audit-warning p {
+		margin-block: var(--space-1, 0.25rem) 0;
 	}
 
 	.audit-empty {

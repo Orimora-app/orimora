@@ -9,7 +9,7 @@ import { createProvider } from '#lib/server/ai/index.ts';
 import type { StopReason } from '#lib/server/ai/index.ts';
 import { logger } from '#lib/server/logger.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const AI_RATE_LIMIT_MAX = 20;
 const AI_RATE_LIMIT_WINDOW_SEC = 60;
@@ -247,7 +247,7 @@ export const POST: RequestHandler = async (event) => {
 			}
 
 			// Audit log: record AI usage (fire-and-forget)
-			logAuditEvent(db, {
+			void auditBestEffort(db, {
 				teamId: user.teamId,
 				actorId: user.id,
 				action: 'ai.chat',
@@ -266,7 +266,7 @@ export const POST: RequestHandler = async (event) => {
 					failed: failureMessage !== null,
 				},
 				ipAddress,
-			}).catch((e) => logger.warn('Failed to write AI audit log', { error: e }));
+			});
 
 			closed = true;
 			try {

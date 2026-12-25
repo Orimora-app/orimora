@@ -8,7 +8,7 @@ import {
 } from '#lib/server/services/required-documents.ts';
 import { documents, groups } from '#lib/server/db/schema/index.ts';
 import { and, eq, isNull, inArray } from 'drizzle-orm';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const CreateSchema = z
 	.object({
@@ -93,7 +93,7 @@ export const POST: RequestHandler = async (event) => {
 		// F-06-001: audit trail — compliance-Pflichtdoku is forensic-critical.
 		// Required-reading assignments are the legal "we made you read this"
 		// evidence; the create event must be preserved alongside the row itself.
-		await logAuditEvent(event.locals.db, {
+		await auditBestEffort(event.locals.db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'required_document.create',
@@ -106,7 +106,7 @@ export const POST: RequestHandler = async (event) => {
 				dueDate: dueDate ?? null,
 			},
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 
 		return ok(reqDoc, 201);
 	} catch (err) {

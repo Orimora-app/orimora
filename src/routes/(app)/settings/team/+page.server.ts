@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { can } from '#lib/server/policies/index.ts';
 import { capabilityUserFromLocals } from '#lib/server/api-helpers.ts';
 import { hasStepUpFactor, stepUpSatisfied } from '#lib/server/auth/step-up.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { logger } from '#lib/server/logger.ts';
 
 const UpdateTeamSchema = z.object({
@@ -177,14 +177,14 @@ export const actions: Actions = {
 
 		await setTeamMfaEnforcement(locals.db, teamId, enabling);
 
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId,
 			actorId: locals.user!.id,
 			action: enabling ? 'team.mfa_enforcement_enabled' : 'team.mfa_enforcement_disabled',
 			resourceType: 'team',
 			resourceId: teamId,
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 
 		return { mfaSuccess: true, enforceMfa: enabling };
 	},
@@ -271,14 +271,14 @@ export const actions: Actions = {
 		// intentionally cascade-deleted with the team (migration 0054 / GDPR
 		// Art. 17), so the audit-export stream + this logger line are the
 		// surviving forensic trail of who tore the workspace down.
-		await logAuditEvent(locals.db, {
+		await auditBestEffort(locals.db, {
 			teamId: teamId!,
 			actorId: locals.user!.id,
 			action: 'team.delete',
 			resourceType: 'team',
 			resourceId: teamId!,
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 		logger.warn('Workspace permanently deleted', {
 			teamId: teamId!,
 			actorId: locals.user!.id,

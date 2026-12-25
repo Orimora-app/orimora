@@ -3,7 +3,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { isMcpOAuthEnabled } from '#lib/server/config.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { logger } from '#lib/server/logger.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort, logAuditEvent } from '#lib/server/services/audit.ts';
 import {
 	grantAuthorizationCode,
 	grantRefreshToken,
@@ -108,7 +108,7 @@ export const POST: RequestHandler = async (event) => {
 		if (err instanceof TokenError) {
 			// Reuse-detection / failures carry a known user+team → audit them.
 			if (err.context?.userId && err.context?.teamId) {
-				await logAuditEvent(event.locals.db, {
+				await auditBestEffort(event.locals.db, {
 					teamId: err.context.teamId,
 					actorId: err.context.userId,
 					action: err.context.reuse
@@ -121,7 +121,7 @@ export const POST: RequestHandler = async (event) => {
 						reason: err.message,
 					},
 					ipAddress: ip,
-				}).catch(() => {});
+				});
 			}
 			if (err.context?.reuse) {
 				logger.warn('oauth.refresh_reuse_detected', {

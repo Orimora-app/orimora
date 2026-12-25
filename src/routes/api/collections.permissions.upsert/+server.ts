@@ -6,7 +6,7 @@ import { can } from '#lib/server/policies/index.ts';
 import { upsertCollectionPermission } from '#lib/server/services/collection-permissions.ts';
 import { findCollection } from '#lib/server/services/collections.ts';
 import { users, groups } from '#lib/server/db/schema/index.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const schema = z
 	.object({
@@ -59,7 +59,7 @@ export const POST: RequestHandler = async (event) => {
 	// F-06-001: audit trail for permission grants/changes — privilege-escalation
 	// surface. Metadata captures the principal type + ID so forensics can answer
 	// "who got read_write on collection X, when, by whom".
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'collection.permission.upsert',
@@ -71,7 +71,7 @@ export const POST: RequestHandler = async (event) => {
 			principalId: parsed.data.userId ?? parsed.data.groupId,
 		},
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({});
 };

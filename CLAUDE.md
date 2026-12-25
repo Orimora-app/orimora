@@ -166,6 +166,11 @@ oxlint (keine Errors), Prettier, TypeScript kompiliert (`strict: true`), betroff
       erreicht, beantwortet nur `services/api-key-reach.ts`; die rohen Funktionen darunter
       dürfen sonst niemand importieren. Details:
       `src/lib/server/policies/CLAUDE.md` („API-Key-Scope").
+    - `lint:audit-swallow` (`scripts/check-audit-swallow.mjs`) — kein Audit-Schreibvorgang
+      schluckt seinen Fehler selbst (`.catch()`, eigenes `try/catch`, nicht abgewartet).
+      Best-effort läuft über `auditBestEffort` (`services/audit.ts`), das den Fehler zählt
+      (Metrik + Hinweis auf der Admin-Audit-Seite). Details:
+      `src/lib/server/observability/CLAUDE.md`.
     - `lint:file-size` (`scripts/check-file-size.mjs`) — Monolithen-Budget: neue Dateien
       über 500 Zeilen blocken; Bestandssünder sind in `scripts/file-size-baseline.json`
       eingefroren (Ratchet, dürfen nur schrumpfen). Nach Refactor `--write` neu seeden.

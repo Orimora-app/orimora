@@ -3,7 +3,7 @@ import { requireCapabilityUser, ok, fail } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { z } from 'zod';
 import { deleteRequiredDocument } from '#lib/server/services/required-documents.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const DeleteSchema = z.object({
 	id: z.string().uuid(),
@@ -24,14 +24,14 @@ export const POST: RequestHandler = async (event) => {
 	// F-06-001: audit trail for required-doc removal. Compliance-relevant:
 	// removing a required-reading assignment is the legal equivalent of
 	// "this requirement no longer applies" — must be timestamped + attributed.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'required_document.delete',
 		resourceType: 'required_document',
 		resourceId: parsed.data.id,
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ deleted: true });
 };

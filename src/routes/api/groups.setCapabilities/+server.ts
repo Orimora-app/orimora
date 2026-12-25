@@ -5,7 +5,7 @@ import { findGroup } from '#lib/server/services/groups.ts';
 import { setGroupCapabilities, AdminsGroupProtected } from '#lib/server/services/capabilities.ts';
 import { CAPABILITIES } from '#lib/server/policies/capabilities.ts';
 import type { Capability } from '#lib/server/policies/capabilities.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -46,7 +46,7 @@ export const POST: RequestHandler = async (event) => {
 	// F-06-001: audit trail — capability assignment is THE privilege-escalation
 	// surface for groups. Store the full capability list (small, bounded set)
 	// so forensics can diff "what could group X do at time T".
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'group.set_capabilities',
@@ -54,7 +54,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: parsed.data.groupId,
 		metadata: { capabilities: caps, capabilityCount: caps.length },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ success: true, capabilities: caps });
 };

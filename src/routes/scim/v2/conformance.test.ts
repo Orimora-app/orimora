@@ -28,6 +28,7 @@ function event(opts: EvtOpts) {
 			...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
 		}),
 		params: { id: opts.id ?? '' },
+		getClientAddress: () => '203.0.113.7',
 	} as never;
 }
 

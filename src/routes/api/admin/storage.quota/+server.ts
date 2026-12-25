@@ -6,7 +6,7 @@ import {
 	setUserSoftLimit,
 	resetUserNotice,
 } from '#lib/server/services/storage-quota.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const GiByte = 1024 * 1024 * 1024;
@@ -70,14 +70,14 @@ export const PATCH: RequestHandler = async (event) => {
 			teamId: user.teamId,
 			newQuotaBytes: parsed.data.quotaBytes,
 		});
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'storage.team_quota_update',
 			resourceType: 'team',
 			resourceId: user.teamId,
 			metadata: { quotaBytes: parsed.data.quotaBytes },
-		}).catch(() => {});
+		});
 		return ok({ updated: true });
 	}
 
@@ -94,14 +94,14 @@ export const PATCH: RequestHandler = async (event) => {
 			teamId: user.teamId,
 			newSoftLimitBytes: parsed.data.softLimitBytes,
 		});
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'storage.user_soft_limit_update',
 			resourceType: 'user',
 			resourceId: parsed.data.userId,
 			metadata: { softLimitBytes: parsed.data.softLimitBytes },
-		}).catch(() => {});
+		});
 		return ok({ updated: true });
 	}
 
@@ -110,13 +110,13 @@ export const PATCH: RequestHandler = async (event) => {
 		if (!parsed.success) return fail('Invalid user ID', 400);
 
 		await resetUserNotice(db, parsed.data.userId, user.teamId);
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'storage.notice_reset',
 			resourceType: 'user',
 			resourceId: parsed.data.userId,
-		}).catch(() => {});
+		});
 		return ok({ updated: true });
 	}
 

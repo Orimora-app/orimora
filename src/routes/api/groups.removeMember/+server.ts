@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { findGroup, removeGroupMember } from '#lib/server/services/groups.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -35,7 +35,7 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	// F-06-001: audit trail — removing a member revokes group capabilities.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'group.remove_member',
@@ -43,7 +43,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceId: parsed.data.groupId,
 		metadata: { targetUserId: parsed.data.userId },
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok({ success: true });
 };

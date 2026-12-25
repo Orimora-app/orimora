@@ -1326,6 +1326,8 @@
 	"settings_admin_audit_col_action": "Action",
 	"settings_admin_audit_col_resource": "Resource",
 	"settings_admin_audit_col_ip": "IP",
+	"settings_admin_audit_write_failures_title": "The audit log has gaps",
+	"settings_admin_audit_write_failures_body": "Audit events that could not be written: {count} (first {first}, last {last}). The actions themselves were carried out. The server log names each affected action. This notice disappears 30 days after the last failure.",
 	"settings_admin_dashboard_title": "Admin Dashboard",
 	"settings_admin_dashboard_users": "Users",
 	"settings_admin_dashboard_documents": "Documents",

@@ -3,7 +3,7 @@ import type { DbOrTx } from '../db';
 import { auditEvents, type AuditOutcome, type AuditSeverity } from '../db/schema';
 import { getCorrelationId } from '#lib/server/observability/request-context.ts';
 import { recordAuditMetric } from '#lib/server/observability/metrics.ts';
-import { logger } from '#lib/server/logger.ts';
+import { recordAuditWriteFailure } from '#lib/server/services/audit-write-failures.ts';
 import type { AuditAction } from './audit-actions';
 import type { ValidatedApiKey } from './api-keys';
 
@@ -78,18 +78,20 @@ export async function logAuditEvent(db: DbOrTx, params: LogEventParams): Promise
 /**
  * Best-effort audit write for the non-blocking path: records the event but
  * never lets an audit failure break the surrounding operation. Unlike a bare
- * `.catch(() => {})`, a persistent failure (e.g. DB pressure) stays visible in
- * the logs (no PII — the action verb + ids only). Use this instead of swallowing.
+ * `.catch(() => {})`, the failure stays visible: in the logs (no PII, the
+ * action verb and ids only), as a metric and on the admin audit page
+ * (`audit-write-failures.ts`). Use this instead of swallowing.
  */
-export async function auditBestEffort(db: DbOrTx, params: LogEventParams): Promise<void> {
+export async function auditBestEffort(
+	db: DbOrTx,
+	params: LogEventParams,
+	/** Ids worth having in the log if the row is lost. No PII, no content. */
+	logContext?: Record<string, string | undefined>
+): Promise<void> {
 	try {
 		await logAuditEvent(db, params);
 	} catch (err) {
-		logger.warn('Audit write failed (best-effort, ignored)', {
-			error: err,
-			action: params.action,
-			teamId: params.teamId,
-		});
+		await recordAuditWriteFailure(params.teamId, params.action, err, logContext);
 	}
 }
 

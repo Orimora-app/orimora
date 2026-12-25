@@ -1,8 +1,8 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { ValidatedScimToken } from '#lib/server/services/scim-tokens.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
+import { auditClientAddress } from '#lib/server/api-helpers.ts';
 import type { AuditAction } from '#lib/server/services/audit-actions.ts';
-import { logger } from '#lib/server/logger.ts';
 
 /**
  * Shared SCIM 2.0 HTTP helpers (E2.3): the `application/scim+json` content type,
@@ -97,24 +97,20 @@ export async function logScimMutation(
 		metadata?: Record<string, unknown>;
 	}
 ): Promise<void> {
-	try {
-		await logAuditEvent(event.locals.db, {
+	await auditBestEffort(
+		event.locals.db,
+		{
 			teamId: auth.teamId,
 			actorId: null,
 			action: params.action,
 			resourceType: params.resourceType,
 			resourceId: params.resourceId,
 			metadata: { scimTokenId: auth.id, ...params.metadata },
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 			userAgent: event.request.headers.get('user-agent') ?? undefined,
-		});
-	} catch (err) {
-		logger.error('Failed to write SCIM audit event', {
-			action: params.action,
-			scimTokenId: auth.id,
-			error: err,
-		});
-	}
+		},
+		{ scimTokenId: auth.id }
+	);
 }
 
 /**

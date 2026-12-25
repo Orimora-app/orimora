@@ -6,7 +6,7 @@ import { renderEmailChangedNotificationEmail } from '#lib/server/email/index.ts'
 import { queueEmail } from '#lib/server/queues/index.ts';
 import { config } from '#lib/server/config.ts';
 import { logger } from '#lib/server/logger.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -37,7 +37,7 @@ export const POST: RequestHandler = async (event) => {
 	});
 	if ('error' in result) return fail(result.error, 409);
 
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: result.teamId,
 		actorId: user.id,
 		action: 'account.email_changed',
@@ -49,7 +49,7 @@ export const POST: RequestHandler = async (event) => {
 			recovery: true,
 		},
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	// Notify the PREVIOUS address (security signal, consistent with self-service).
 	const { subject, html, text } = renderEmailChangedNotificationEmail({

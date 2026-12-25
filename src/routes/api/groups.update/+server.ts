@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { updateGroup, updateGroupSchema } from '#lib/server/services/groups.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { user, capabilityUser } = requireCapabilityUser(event);
@@ -21,7 +21,7 @@ export const POST: RequestHandler = async (event) => {
 
 	// F-06-001: audit trail — captures which fields were updated for forensic
 	// queries (e.g. "show me all group renames in the last 30 days").
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'group.update',
@@ -35,7 +35,7 @@ export const POST: RequestHandler = async (event) => {
 			].filter(Boolean),
 		},
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok(group);
 };

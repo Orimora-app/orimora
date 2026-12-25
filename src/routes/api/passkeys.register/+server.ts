@@ -8,7 +8,7 @@ import {
 	WebAuthnStoreUnavailable,
 } from '#lib/server/services/webauthn-challenge-store.ts';
 import { logger } from '#lib/server/logger.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const schema = z.object({
 	response: z.record(z.string(), z.unknown()),
@@ -57,7 +57,7 @@ export const POST: RequestHandler = async (event) => {
 
 		// F-06-001: audit trail for passkey registration. Auth-material change
 		// (new credential bound to the account) — must be detectable in forensics.
-		await logAuditEvent(event.locals.db, {
+		await auditBestEffort(event.locals.db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'passkey.register',
@@ -65,7 +65,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceId: result.credentialId,
 			metadata: { name: parsed.data.name ?? null },
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 
 		return ok({ credentialId: result.credentialId });
 	} catch (err) {

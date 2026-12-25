@@ -19,7 +19,7 @@ import { queueEmail } from '#lib/server/queues/index.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { logger } from '#lib/server/logger.ts';
 import { getTeamEmailBranding } from '#lib/server/services/teams.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 
 const Schema = z.object({
 	email: z.string().email(),
@@ -125,7 +125,7 @@ export const POST: RequestHandler = async (event) => {
 		// F-06-001: audit trail — invitations are the primary onboarding vector
 		// AND a potential exfiltration vector (invite an external party to access
 		// internal data). Both invite + role assignment captured.
-		await logAuditEvent(db, {
+		await auditBestEffort(db, {
 			teamId: user.teamId,
 			actorId: user.id,
 			action: 'invitation.create',
@@ -133,7 +133,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceId: invitationId,
 			metadata: { email, role },
 			ipAddress: event.getClientAddress(),
-		}).catch(() => {});
+		});
 
 		return ok({ email });
 	} catch (err) {

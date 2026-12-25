@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { unsuspendUser } from '#lib/server/services/users.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { z } from 'zod';
 
 const schema = z.object({ userId: z.string().uuid() });
@@ -19,14 +19,14 @@ export const POST: RequestHandler = async (event) => {
 	if (!updated) return fail('User not found', 404);
 
 	// F-06-004: audit trail for user unsuspension.
-	await logAuditEvent(event.locals.db, {
+	await auditBestEffort(event.locals.db, {
 		teamId: user.teamId,
 		actorId: user.id,
 		action: 'user.unsuspend',
 		resourceType: 'user',
 		resourceId: parsed.data.userId,
 		ipAddress: event.getClientAddress(),
-	}).catch(() => {});
+	});
 
 	return ok(updated);
 };
