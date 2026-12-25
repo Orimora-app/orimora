@@ -347,6 +347,74 @@ describe('storeCollabDocument (Integration)', () => {
 	const retype = (document: YDoc, text: string) =>
 		applyContentToYDoc(document, ypm, getEditorSchema(), () => simpleDoc(text));
 
+	describe('verifiedAt (maintenance state, E1)', () => {
+		const LONG_AGO = new Date('2026-01-01T00:00:00Z');
+		/** A document of `userId` with text, last verified long ago. */
+		async function agedDocument(title: string) {
+			const created = await createDocument(getDb(), { teamId, createdById: userId, title });
+			const document = ydocFrom(simpleDoc('The limit is 500 euros.'));
+			await storeLive(created.id, document, [userId]);
+			await getDb()
+				.update(documents)
+				.set({ verifiedAt: LONG_AGO })
+				.where(eq(documents.id, created.id));
+			return { id: created.id, document };
+		}
+		const verifiedAtOf = async (id: string) => (await row(id)).doc.verifiedAt;
+
+		it('should verify the document when its creator changes the text in the editor', async () => {
+			const { id, document } = await agedDocument('Creator edits');
+
+			retype(document, 'The limit is 800 euros.');
+			await storeLive(id, document, [userId]);
+			document.destroy();
+
+			expect((await verifiedAtOf(id)).getTime()).toBeGreaterThan(LONG_AGO.getTime());
+		});
+
+		it('should verify when the creator is one of several authors of the window', async () => {
+			const { id, document } = await agedDocument('Creator among authors');
+
+			retype(document, 'The limit is 800 euros.');
+			await storeLive(id, document, [userId, coUserId]);
+			document.destroy();
+
+			expect((await verifiedAtOf(id)).getTime()).toBeGreaterThan(LONG_AGO.getTime());
+		});
+
+		it('should not verify when someone else changes the text', async () => {
+			const { id, document } = await agedDocument('Someone else edits');
+
+			retype(document, 'The limit is 800 euros.');
+			await storeLive(id, document, [coUserId]);
+			document.destroy();
+
+			expect(await verifiedAtOf(id)).toEqual(LONG_AGO);
+		});
+
+		it('should not verify when the creator changes only whitespace', async () => {
+			const { id, document } = await agedDocument('Whitespace only');
+
+			retype(document, 'The limit  is 500 euros. ');
+			const result = await storeLive(id, document, [userId]);
+			document.destroy();
+
+			expect(result?.changed).toBe(true);
+			expect(result?.textChanged).toBe(false);
+			expect(await verifiedAtOf(id)).toEqual(LONG_AGO);
+		});
+
+		it('should not verify when nobody is known to have typed', async () => {
+			const { id, document } = await agedDocument('No author');
+
+			retype(document, 'The limit is 800 euros.');
+			await storeLive(id, document, []);
+			document.destroy();
+
+			expect(await verifiedAtOf(id)).toEqual(LONG_AGO);
+		});
+	});
+
 	it('should record a store that only deleted text', async () => {
 		const created = await createDocument(getDb(), {
 			teamId,

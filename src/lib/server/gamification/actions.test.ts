@@ -24,6 +24,7 @@ describe('resolveDocumentUpdateAction (PR-2 — no point stacking)', () => {
 			actorId: ACTOR,
 			ownerId: 'user-2',
 			lastUpdatedAt: new Date(now), // age irrelevant for foreign docs
+			textChanged: true,
 			now,
 		});
 		expect(action).toBe(GAMIFICATION_ACTIONS.DOCUMENT_UPDATED_OTHER);
@@ -34,6 +35,7 @@ describe('resolveDocumentUpdateAction (PR-2 — no point stacking)', () => {
 			actorId: ACTOR,
 			ownerId: 'user-2',
 			lastUpdatedAt: new Date(now - 100 * dayMs), // also stale, but foreign takes precedence
+			textChanged: true,
 			now,
 		});
 		expect(action).toBe(GAMIFICATION_ACTIONS.DOCUMENT_UPDATED_OTHER);
@@ -44,9 +46,21 @@ describe('resolveDocumentUpdateAction (PR-2 — no point stacking)', () => {
 			actorId: ACTOR,
 			ownerId: ACTOR,
 			lastUpdatedAt: new Date(now - (KNOWLEDGE_MAINTENANCE_WINDOW_DAYS + 1) * dayMs),
+			textChanged: true,
 			now,
 		});
 		expect(action).toBe(GAMIFICATION_ACTIONS.KNOWLEDGE_MAINTAINED);
+	});
+
+	it('should not count an edit that left the text unchanged as maintenance (E6)', () => {
+		const action = resolveDocumentUpdateAction({
+			actorId: ACTOR,
+			ownerId: ACTOR,
+			lastUpdatedAt: new Date(now - (KNOWLEDGE_MAINTENANCE_WINDOW_DAYS + 1) * dayMs),
+			textChanged: false,
+			now,
+		});
+		expect(action).toBe(GAMIFICATION_ACTIONS.DOCUMENT_UPDATED);
 	});
 
 	it('returns DOCUMENT_UPDATED for own recently-edited doc', () => {
@@ -54,6 +68,7 @@ describe('resolveDocumentUpdateAction (PR-2 — no point stacking)', () => {
 			actorId: ACTOR,
 			ownerId: ACTOR,
 			lastUpdatedAt: new Date(now - 1 * dayMs),
+			textChanged: true,
 			now,
 		});
 		expect(action).toBe(GAMIFICATION_ACTIONS.DOCUMENT_UPDATED);
@@ -64,6 +79,7 @@ describe('resolveDocumentUpdateAction (PR-2 — no point stacking)', () => {
 			actorId: ACTOR,
 			ownerId: ACTOR,
 			lastUpdatedAt: new Date(now - KNOWLEDGE_MAINTENANCE_WINDOW_DAYS * dayMs),
+			textChanged: true,
 			now,
 		});
 		expect(action).toBe(GAMIFICATION_ACTIONS.DOCUMENT_UPDATED);

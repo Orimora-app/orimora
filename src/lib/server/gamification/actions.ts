@@ -52,9 +52,13 @@ export const KNOWLEDGE_MAINTENANCE_WINDOW_DAYS = 14;
  * Picks the single gamification action for a document edit — mutually exclusive,
  * so one edit never stacks points across multiple actions:
  *   - editing someone else's document → `DOCUMENT_UPDATED_OTHER` (collaboration)
- *   - editing your own document untouched beyond the maintenance window
- *     → `KNOWLEDGE_MAINTAINED` (reviving stale knowledge)
+ *   - changing the text of your own document untouched beyond the maintenance
+ *     window → `KNOWLEDGE_MAINTAINED` (reviving stale knowledge)
  *   - otherwise → `DOCUMENT_UPDATED`
+ *
+ * `textChanged` is whether the plain text differs beyond whitespace (decision
+ * E6 of `audit/2026-12-24-pflegezyklus-kaizen-design.md`): an inserted space or
+ * a change of formatting in an old document is an edit, not maintenance.
  *
  * `lastUpdatedAt` is the document's pre-edit `updatedAt`. `now` is injectable for
  * deterministic tests.
@@ -63,12 +67,15 @@ export function resolveDocumentUpdateAction(params: {
 	actorId: string;
 	ownerId: string | null;
 	lastUpdatedAt: Date;
+	textChanged: boolean;
 	now?: number;
 }): GamificationAction {
 	const { actorId, ownerId, lastUpdatedAt } = params;
 	if (ownerId !== actorId) return GAMIFICATION_ACTIONS.DOCUMENT_UPDATED_OTHER;
 	const now = params.now ?? Date.now();
 	const staleMs = KNOWLEDGE_MAINTENANCE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-	if (now - lastUpdatedAt.getTime() > staleMs) return GAMIFICATION_ACTIONS.KNOWLEDGE_MAINTAINED;
+	if (params.textChanged && now - lastUpdatedAt.getTime() > staleMs) {
+		return GAMIFICATION_ACTIONS.KNOWLEDGE_MAINTAINED;
+	}
 	return GAMIFICATION_ACTIONS.DOCUMENT_UPDATED;
 }

@@ -286,6 +286,16 @@ Wer ein Dokument bearbeiten darf, kann bestätigen, dass der Inhalt noch stimmt,
 Bestätigung von anderen geändert". Eine Änderung zählt nur, wenn sich der normalisierte Text
 unterscheidet (Leerraum zusammengefasst); reine Formatierung zählt nicht.
 
+**Festlegungen bei der Umsetzung:**
+
+- Ein neues Dokument startet mit `verifiedAt` = Zeitpunkt des Anlegens, gleich über welchen Weg.
+  Sonst wären von einem Agenten angelegte Dokumente vom ersten Tag an veraltet.
+- Wiederherstellen einer früheren Version zählt nicht als stillschweigende Bestätigung, auch nicht
+  aus einer Sitzung: Es läuft über den Body-Port, und der bestätigt nie. Wer eine alte Version
+  zurückholt, bestätigt sie ausdrücklich.
+- Der Zeitpunkt wird in der Transaktion des Body-Commits gesetzt (`commitBody`,
+  `services/document-maintenance.ts`).
+
 ### Horizont
 
 Der Horizont ist die Zeit, nach der eine Bestätigung als überholt gilt:

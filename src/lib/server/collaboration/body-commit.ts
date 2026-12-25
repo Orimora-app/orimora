@@ -15,6 +15,12 @@
  *      foreign-key locks of backlink inserts, and two documents linking each
  *      other would deadlock when saved at the same time.
  */
+import { bodyTextChanged } from '#lib/maintenance-state.ts';
+import {
+	changeVerifies,
+	markVerifiedByChange,
+	responsibleUserIdOf,
+} from '#lib/server/services/document-maintenance.ts';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Doc as YDoc } from 'yjs';
 import type { DbOrTx } from '#lib/server/db/index.ts';
@@ -108,6 +114,12 @@ export interface BodyCommitInput {
 	snapshot: BodySnapshot;
 	/** Credited as last editor; `null` when no user made the change. */
 	authorUserId: string | null;
+	/**
+	 * Who made this change in a session (the editor's window authors). A content
+	 * change of the responsible person among them verifies the document
+	 * (`changeVerifies`). Left out by every API-driven writer.
+	 */
+	sessionAuthorUserIds?: readonly string[];
 }
 
 export type BodyCommitStatus =
@@ -123,6 +135,8 @@ export type BodyCommitStatus =
 export interface BodyCommitResult {
 	status: BodyCommitStatus;
 	changed: boolean;
+	/** The plain text differs beyond whitespace; `false` for a change of formatting alone. */
+	textChanged: boolean;
 	revision: number | null;
 	/** Users mentioned now who were not mentioned before this commit. */
 	newMentionUserIds: string[];
@@ -133,6 +147,7 @@ export interface BodyCommitResult {
 const nothing = (status: BodyCommitStatus): BodyCommitResult => ({
 	status,
 	changed: false,
+	textChanged: false,
 	revision: null,
 	newMentionUserIds: [],
 	previousUpdatedAt: null,
@@ -166,6 +181,8 @@ async function commitInTransaction(tx: DbOrTx, input: BodyCommitInput): Promise<
 	const [current] = await tx
 		.select({
 			content: documents.content,
+			text: documents.text,
+			createdById: documents.createdById,
 			deletedAt: documents.deletedAt,
 			updatedAt: documents.updatedAt,
 		})
@@ -188,11 +205,20 @@ async function commitInTransaction(tx: DbOrTx, input: BodyCommitInput): Promise<
 		content
 	);
 
+	const textChanged = bodyTextChanged(current.text, text);
+	const verifies = changeVerifies({
+		textChanged,
+		responsibleUserId: responsibleUserIdOf(current),
+		sessionAuthorUserIds: input.sessionAuthorUserIds ?? [],
+	});
+	if (verifies) await markVerifiedByChange(tx, documentId, teamId, new Date());
+
 	const before = extractMentionUserIds(current.content);
 	const newMentionUserIds = [...extractMentionUserIds(content)].filter((id) => !before.has(id));
 	return {
 		status: 'committed',
 		changed: true,
+		textChanged,
 		revision: updated?.revision ?? null,
 		newMentionUserIds,
 		previousUpdatedAt: current.updatedAt,

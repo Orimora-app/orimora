@@ -106,6 +106,7 @@ async function awardAuthors(
 				actorId: author,
 				ownerId: doc.createdById,
 				lastUpdatedAt,
+				textChanged: change.result.textChanged,
 			});
 			const award = await awardPoints(db, author, change.teamId, action, doc.id, 'document');
 			const meta = buildGamificationMeta(award);

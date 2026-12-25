@@ -250,6 +250,7 @@ async function commitWithHistory(db: DbOrTx, commit: EditorCommit): Promise<Edit
 				teamId,
 				snapshot,
 				authorUserId: authors.at(-1) ?? null,
+				sessionAuthorUserIds: authors,
 			});
 			if (result.status !== 'committed' || !historyDelta) {
 				return { result, authors, historyRecorded: false };
@@ -280,6 +281,7 @@ async function commitWithHistory(db: DbOrTx, commit: EditorCommit): Promise<Edit
 			teamId,
 			snapshot,
 			authorUserId: authors.at(-1) ?? null,
+			sessionAuthorUserIds: authors,
 		});
 		return { result, authors, historyRecorded: false, historyFailure: failure };
 	}
