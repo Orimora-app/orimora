@@ -2315,6 +2315,10 @@
 	"maintenance_page_filter_owner": "Responsible",
 	"maintenance_page_filter_all": "All",
 	"maintenance_page_filter_apply": "Apply",
+	"maintenance_page_groups": "Groups",
+	"maintenance_page_groups_hint": "Mean over the documents whose responsible person is a member of the group. Groups with fewer than {min} members get no value.",
+	"maintenance_page_group_members": "{count} members",
+	"maintenance_page_filter_group": "Group",
 	"home_kaizen_overview_link": "Maintenance of the workspace",
 	"settings_maintenance_overview_link": "Show the maintenance state of the workspace"
 }

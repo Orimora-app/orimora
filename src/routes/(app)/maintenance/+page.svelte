@@ -10,6 +10,13 @@
 	const selectedCollection = $derived(
 		data.overview.collections.find((c) => c.id === data.filter.collectionId) ?? null
 	);
+	const selectedGroup = $derived(data.groups.find((g) => g.id === data.filter.groupId) ?? null);
+	const listTitle = $derived.by(() => {
+		const unit = selectedCollection ?? selectedGroup;
+		return unit
+			? m.maintenance_page_documents_in({ name: unit.name })
+			: m.maintenance_page_documents();
+	});
 </script>
 
 <svelte:head>
@@ -99,12 +106,35 @@
 		{/if}
 	</section>
 
+	{#if data.groups.length > 0}
+		<section class="card" aria-labelledby="maintenance-groups">
+			<h2 id="maintenance-groups" class="card-title">{m.maintenance_page_groups()}</h2>
+			<p class="muted">
+				{m.maintenance_page_groups_hint({ min: String(data.groupMinMembers) })}
+			</p>
+			<ul class="units">
+				{#each data.groups as group (group.id)}
+					<li class="unit">
+						<div class="card-head">
+							<a class="unit-name" href="?group={group.id}#documents">{group.name}</a>
+							<span class="score">
+								{group.score === null
+									? m.maintenance_page_no_value()
+									: m.home_kaizen_score_label({ score: String(group.score) })}
+							</span>
+						</div>
+						<p class="muted">
+							{m.maintenance_page_group_members({ count: String(group.memberCount) })}
+						</p>
+						{@render counts(group)}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	<section id="documents" class="card" aria-labelledby="maintenance-documents">
-		<h2 id="maintenance-documents" class="card-title">
-			{selectedCollection
-				? m.maintenance_page_documents_in({ name: selectedCollection.name })
-				: m.maintenance_page_documents()}
-		</h2>
+		<h2 id="maintenance-documents" class="card-title">{listTitle}</h2>
 		<p class="muted">{m.maintenance_page_documents_hint()}</p>
 
 		<form method="GET" action="#documents" class="filters">
@@ -124,6 +154,19 @@
 					{/each}
 				</select>
 			</label>
+			{#if data.groups.length > 0}
+				<label class="filter">
+					<span class="filter-label">{m.maintenance_page_filter_group()}</span>
+					<select name="group" class="filter-select">
+						<option value="">{m.maintenance_page_filter_all()}</option>
+						{#each data.groups as group (group.id)}
+							<option value={group.id} selected={group.id === data.filter.groupId}>
+								{group.name}
+							</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 			<label class="filter">
 				<span class="filter-label">{m.maintenance_page_filter_owner()}</span>
 				<select name="owner" class="filter-select">

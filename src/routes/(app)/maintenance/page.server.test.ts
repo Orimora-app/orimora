@@ -6,13 +6,23 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { load } from './+page.server';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
-import { collectionPermissions, documents, users } from '#lib/server/db/schema/index.ts';
+import {
+	collectionPermissions,
+	documents,
+	groupMemberships,
+	groups,
+	users,
+} from '#lib/server/db/schema/index.ts';
 import { createCollection } from '#lib/server/services/collections.ts';
 import { createDocument } from '#lib/server/services/documents.ts';
 import type {
 	MaintenanceDocumentList,
 	MaintenanceOverview,
 } from '#lib/server/services/maintenance-overview.ts';
+import {
+	MAINTENANCE_GROUP_MIN_MEMBERS,
+	type GroupMaintenanceValue,
+} from '#lib/server/services/maintenance-groups.ts';
 import type { Capability } from '#lib/server/policies/capabilities.ts';
 
 const HTTP_FORBIDDEN = 403;
@@ -55,7 +65,9 @@ describe('Maintenance overview page', () => {
 	interface PageData {
 		overview: MaintenanceOverview;
 		list: MaintenanceDocumentList;
-		filter: { collectionId: string | null; ownerId: string | null };
+		groups: GroupMaintenanceValue[];
+		groupMinMembers: number;
+		filter: { collectionId: string | null; ownerId: string | null; groupId: string | null };
 		canChangeSettings: boolean;
 	}
 	async function run(capabilities: Capability[], query = ''): Promise<PageData> {
@@ -95,9 +107,9 @@ describe('Maintenance overview page', () => {
 	});
 
 	it('should ignore filter values that are not ids', async () => {
-		const data = await run(['settings.maintenance'], '?collection=nope&owner=1%27--');
+		const data = await run(['settings.maintenance'], '?collection=nope&owner=1%27--&group=x');
 
-		expect(data.filter).toEqual({ collectionId: null, ownerId: null });
+		expect(data.filter).toEqual({ collectionId: null, ownerId: null, groupId: null });
 		expect(data.list.items).toHaveLength(1);
 	});
 
@@ -105,5 +117,48 @@ describe('Maintenance overview page', () => {
 		const data = await run(['settings.maintenance'], `?collection=${crypto.randomUUID()}`);
 
 		expect(data.list.items).toEqual([]);
+	});
+
+	async function groupOf(size: number): Promise<string> {
+		const db = getDb();
+		const group = takeFirst(
+			await db.insert(groups).values({ teamId, name: 'Engineering' }).returning()
+		);
+		for (let i = 0; i < size; i += 1) {
+			const user = takeFirst(
+				await db
+					.insert(users)
+					.values({
+						email: `g-${crypto.randomUUID()}@example.com`,
+						name: `G${i}`,
+						teamId,
+					})
+					.returning()
+			);
+			await db.insert(groupMemberships).values({ groupId: group.id, userId: user.id });
+		}
+		return group.id;
+	}
+
+	it('should show group values to a capability holder and apply the group filter', async () => {
+		const groupId = await groupOf(MAINTENANCE_GROUP_MIN_MEMBERS);
+
+		const data = await run(['settings.maintenance'], `?group=${groupId}`);
+
+		expect(data.groups.map((g) => g.name)).toEqual(['Engineering']);
+		expect(data.groupMinMembers).toBe(MAINTENANCE_GROUP_MIN_MEMBERS);
+		expect(data.filter.groupId).toBe(groupId);
+		expect(data.list.items).toEqual([]);
+	});
+
+	it('should show no group values to a collection manager', async () => {
+		await groupOf(MAINTENANCE_GROUP_MIN_MEMBERS);
+		await getDb()
+			.insert(collectionPermissions)
+			.values({ collectionId, teamId, userId: memberId, permission: 'admin' });
+
+		const data = await run([]);
+
+		expect(data.groups).toEqual([]);
 	});
 });
