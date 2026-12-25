@@ -254,7 +254,8 @@ describe('editIdentityProvider', () => {
 				.select()
 				.from(auditEvents)
 				.where(eq(auditEvents.teamId, teamId))
-				.orderBy(auditEvents.createdAt);
+				// Written order: `created_at` is the same for every row of one test.
+				.orderBy(auditEvents.seq);
 			return rows.map((row) => ({
 				action: row.action,
 				resourceId: row.resourceId,
