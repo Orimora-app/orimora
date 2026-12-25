@@ -8,10 +8,9 @@ import { logger } from '#lib/server/logger.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import { redactDbError } from '#lib/server/collaboration/db-error.ts';
 import { LOCK_TIMEOUT } from '#lib/server/collaboration/body-commit.ts';
-import {
-	appendDocumentUpdate,
-	hasDocumentHistory,
-} from '#lib/server/services/document-update-log.ts';
+import { appendDocumentUpdate } from '#lib/server/services/document-update-log.ts';
+import { getLoggedCoverage } from '#lib/server/services/document-history.ts';
+import { editorHistoryDelta } from '#lib/server/collaboration/history-capture.ts';
 
 /**
  * The stored body of a document could not be turned into a Yjs state. Thrown
@@ -101,16 +100,20 @@ export async function loadCollabInitialState(
 }
 
 /**
- * Gives a document without history its first entry: the body as it stands,
- * credited to nobody (origin `system`). Every writer logs its change as the
- * difference to what the log already holds. Without this entry, the first
- * person to change a document that was created with content (REST, MCP,
- * import, template) or that predates the log would have the whole body
- * recorded as their own change.
+ * Brings the history log level with the stored body, credited to nobody
+ * (origin `system`). Every writer logs its change as the difference to what
+ * the log already holds, so whatever the log lacks would be recorded as the
+ * next writer's own change. The log lacks something when:
+ *
+ *   - the document was created with content (REST, MCP, import, template) or
+ *     predates the log: it has no entry at all, and the first person to change
+ *     it would have the whole body recorded as theirs;
+ *   - an earlier store kept the text but could not write its entry
+ *     (`history-capture.ts`), or stored the state alone.
  *
  * Here, because every writer loads the document before it changes it, and
- * under the row lock the load already holds. An empty body gets no entry:
- * there is nothing to mis-credit.
+ * under the row lock the load already holds. In a savepoint, and never fatal
+ * for the load: a document must open even when its history cannot be written.
  */
 async function recordBaseline(
 	tx: DbOrTx,
@@ -119,30 +122,41 @@ async function recordBaseline(
 	state: Buffer
 ): Promise<void> {
 	const Y = await import('yjs');
-	if (Y.decodeStateVector(Y.encodeStateVectorFromUpdate(state)).size === 0) return;
-	let result;
+	const stored = new Y.Doc();
 	try {
-		if (await hasDocumentHistory(tx, documentId)) return;
-		result = await appendDocumentUpdate(tx, {
-			documentId,
-			teamId,
-			update: state,
-			authorUserId: null,
-			origin: 'system',
+		const result = await tx.transaction(async (savepoint) => {
+			Y.applyUpdate(stored, state);
+			const logged = await getLoggedCoverage(savepoint, documentId, teamId);
+			const delta = editorHistoryDelta(Y, stored, logged);
+			if (!delta) return null;
+			return appendDocumentUpdate(savepoint, {
+				documentId,
+				teamId,
+				update: delta,
+				authorUserId: null,
+				origin: 'system',
+			});
 		});
+		if (result && !result.ok) {
+			logger.error('History log not brought level with the stored body', {
+				documentId,
+				reason: result.reason,
+			});
+		}
 	} catch (err) {
 		// Redacted: the insert's parameters are the Yjs state (review 3, finding D).
-		const failure = redactDbError('Recording the history baseline', err);
-		logger.error('Failed to record the history baseline', {
+		const failure = redactDbError('Bringing the history log level', err);
+		logger.error('Failed to bring the history log level with the stored body', {
 			documentId,
 			error: failure.message,
 		});
-		throw new InfrastructureError('db', { cause: failure });
-	}
-	if (!result.ok) {
-		// The document still opens; its history starts with the first change and
-		// credits the existing body to whoever makes it.
-		logger.error('History baseline not recorded', { documentId, reason: result.reason });
+		getErrorTracker().captureException(failure, {
+			level: 'error',
+			transaction: 'collab.loadInitialState',
+			tags: { subsystem: 'collab' },
+		});
+	} finally {
+		stored.destroy();
 	}
 }
 

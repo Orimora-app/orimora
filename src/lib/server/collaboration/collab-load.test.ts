@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
+import * as Y from 'yjs';
+import * as updateLog from '#lib/server/services/document-update-log.ts';
 import { eq } from 'drizzle-orm';
 import { CollabLoadError, loadCollabInitialState } from './collab-load';
 import { createDocument } from '../services/documents';
@@ -102,6 +104,63 @@ describe('loadCollabInitialState — trashed documents are never served (P0-3)',
 		const log = await listDocumentUpdates(db, doc.id, teamId);
 		expect(log).toHaveLength(1);
 		expect(log[0]!.origin).toBe('system');
+	});
+
+	it('should log what an earlier store kept without an entry', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Log behind',
+			content: simpleDoc('first'),
+		});
+		await loadCollabInitialState(db, doc.id);
+		// The stored state moves on without a history entry, as after a lost entry.
+		const live = new Y.Doc();
+		const [row] = await db
+			.select({ state: yjsDocuments.state })
+			.from(yjsDocuments)
+			.where(eq(yjsDocuments.documentId, doc.id));
+		expect(row).toBeDefined();
+		Y.applyUpdate(live, row?.state ?? new Uint8Array());
+		live.getXmlFragment('prosemirror').delete(0, 1);
+		await db
+			.update(yjsDocuments)
+			.set({ state: Buffer.from(Y.encodeStateAsUpdate(live)) })
+			.where(eq(yjsDocuments.documentId, doc.id));
+		live.destroy();
+
+		await loadCollabInitialState(db, doc.id);
+
+		const log = await listDocumentUpdates(db, doc.id, teamId);
+		expect(log).toHaveLength(2);
+		expect(log[0]?.origin).toBe('system');
+		const body = await reconstructDocumentAt(db, doc.id, teamId);
+		expect(tiptapJsonToPlainText(body ?? {})).toBe('');
+	});
+
+	it('should open the document even when its history cannot be written', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'History broken',
+			content: simpleDoc('opens anyway'),
+		});
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(
+			Object.assign(new Error('check'), { code: '23514' })
+		);
+
+		const state = await loadCollabInitialState(db, doc.id);
+		vi.restoreAllMocks();
+
+		expect(state).not.toBeNull();
+		expect(await listDocumentUpdates(db, doc.id, teamId)).toHaveLength(0);
+		// The next load brings the log level.
+		await loadCollabInitialState(db, doc.id);
+		expect(await listDocumentUpdates(db, doc.id, teamId)).toHaveLength(1);
 	});
 
 	it('should record no baseline for an empty document', async () => {
