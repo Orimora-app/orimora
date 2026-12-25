@@ -5,8 +5,9 @@ import { getUserXP } from '#lib/server/gamification/gamification-engine.ts';
 import { calculateStreak } from '#lib/server/gamification/gamification-config.ts';
 import { getUserBadges } from '#lib/server/gamification/gamification-queries.ts';
 import { getPersonalMaintenanceScore } from '#lib/server/services/maintenance-score.ts';
+import { canViewMaintenanceOverview } from '#lib/server/services/maintenance-overview.ts';
 import { getOpenRequiredDocuments } from '#lib/server/services/required-documents.ts';
-import { requirePageUser } from '#lib/server/api-helpers.ts';
+import { capabilityUserFromLocals, requirePageUser } from '#lib/server/api-helpers.ts';
 import { getGettingStartedSteps } from '#lib/server/services/getting-started.ts';
 import { canApplyWorkspaceTemplates } from '#lib/server/services/workspace-templates.ts';
 import { can } from '#lib/server/policies/index.ts';
@@ -28,14 +29,20 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		isSystemAdmin: user.isSystemAdmin ?? false,
 	};
 
-	const [recentDocuments, recentlyViewed, requiredDocs, maintenance] = await Promise.all([
-		listDocuments(locals.db, teamId, { recent: true, limit: 20, access }),
-		getRecentDocuments(locals.db, user.id, teamId, 8, access),
-		// Required reading is scoped by team / groups (Option A) — no role string.
-		getOpenRequiredDocuments(locals.db, user.id, teamId, user.isSystemAdmin ?? false),
-		// The user's own score (decision E8: private), independent of gamification.
-		getPersonalMaintenanceScore(locals.db, user.id, teamId, new Date()),
-	]);
+	const [recentDocuments, recentlyViewed, requiredDocs, maintenance, seesOverview] =
+		await Promise.all([
+			listDocuments(locals.db, teamId, { recent: true, limit: 20, access }),
+			getRecentDocuments(locals.db, user.id, teamId, 8, access),
+			// Required reading is scoped by team / groups (Option A) — no role string.
+			getOpenRequiredDocuments(locals.db, user.id, teamId, user.isSystemAdmin ?? false),
+			// The user's own score (decision E8: private), independent of gamification.
+			getPersonalMaintenanceScore(locals.db, user.id, teamId, new Date()),
+			// The values above the person: for whoever sets the rules or manages a collection.
+			canViewMaintenanceOverview(locals.db, {
+				...access,
+				seesTeam: can(capabilityUserFromLocals(locals), 'settings.maintenance'),
+			}),
+		]);
 
 	let gamification: {
 		xp: number;
@@ -134,6 +141,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		recentlyViewed,
 		gamification,
 		maintenance,
+		maintenanceOverviewHref: seesOverview ? '/maintenance' : null,
 		requiredDocs,
 		showWelcome,
 		teamName: teamRow?.teamName ?? '',

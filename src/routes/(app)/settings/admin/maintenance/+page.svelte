@@ -13,6 +13,9 @@
 <div class="maintenance-settings">
 	<h1 class="page-title">{m.settings_maintenance_title()}</h1>
 	<p class="lead">{m.settings_maintenance_lead()}</p>
+	<p class="lead">
+		<a class="overview-link" href="/maintenance">{m.settings_maintenance_overview_link()}</a>
+	</p>
 
 	<section class="card">
 		<h2 class="card-title">{m.settings_maintenance_horizon_title()}</h2>
@@ -87,6 +90,24 @@
 		margin: 0 0 var(--space-6);
 		font-size: var(--text-sm);
 		color: var(--color-text-secondary);
+	}
+
+	.overview-link {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--touch-target);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-accent);
+		text-decoration: none;
+	}
+
+	.overview-link:hover {
+		text-decoration: underline;
+	}
+
+	.overview-link:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
 	}
 
 	.card {

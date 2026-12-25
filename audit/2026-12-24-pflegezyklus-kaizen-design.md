@@ -376,6 +376,21 @@ Jede Ebene führt in die Liste der betroffenen Dokumente. Kleine Einheiten werde
 Wert einer Person: Bei Gruppen verhindert das die Mindestgröße; bei Sammlungen, in denen eine
 Person alles verantwortet, wird es hingenommen und in der Doku benannt.
 
+**Umgesetzt für Team und Sammlung** (`services/maintenance-overview.ts`, Seite `/maintenance`):
+
+- Wer `settings.maintenance` hat, sieht den Team-Wert und jede Sammlung, die er sehen darf. Wer
+  eine Sammlung verwaltet (`admin`, direkt oder über eine Gruppe), sieht nur deren Wert. Alle
+  anderen bekommen 403.
+- Die Werte sind Aggregate über alle bewerteten Dokumente der Einheit. Der Team-Wert schließt
+  deshalb auch Dokumente in eingeschränkten Sammlungen ein, die die Person nicht lesen darf; ihre
+  Namen und die Sammlung selbst erscheinen nicht.
+- Die Liste darunter zeigt überfällige und veraltete Dokumente, die am längsten unbestätigten
+  zuerst, höchstens 50, gefiltert über das Zugriffsprädikat im SQL. Filter nach Sammlung und nach
+  zuständiger Person (E8); eine Sammlung außerhalb der eigenen Sicht ergibt eine leere Liste.
+- Verlinkt von der Karte auf der Startseite und von Einstellungen › Pflege. Ein Eintrag in der
+  Hauptnavigation fehlt noch.
+- Der Gruppen-Wert ist nicht gebaut.
+
 **Zurückgestellt: Gruppenleitung.** Gruppen tragen in Orimora Berechtigungen, haben aber keinen
 Leiter. Der Gruppen-Wert ist deshalb zunächst nur für Administratoren sichtbar. Eine Rolle
 „leitet die Gruppe" (sieht den Gruppen-Wert und die Pflegeliste der Mitglieder, ohne Administrator

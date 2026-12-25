@@ -2,7 +2,13 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PersonalMaintenanceScore } from '#lib/server/services/maintenance-score.ts';
 
-	let { score }: { score: PersonalMaintenanceScore } = $props();
+	interface Props {
+		score: PersonalMaintenanceScore;
+		/** The team and collection values; only for those who may see them. */
+		overviewHref?: string | null;
+	}
+
+	let { score, overviewHref = null }: Props = $props();
 
 	const SCORE_MAX = 100;
 
@@ -16,7 +22,7 @@
 	]);
 </script>
 
-{#if documentCount > 0}
+{#if documentCount > 0 || overviewHref}
 	<section class="maintenance-card" aria-labelledby="maintenance-heading">
 		<div class="maintenance-card__head">
 			<h2 id="maintenance-heading" class="maintenance-card__title">
@@ -85,6 +91,12 @@
 					</li>
 				{/each}
 			</ul>
+		{/if}
+
+		{#if overviewHref}
+			<a href={overviewHref} class="maintenance-card__overview">
+				{m.home_kaizen_overview_link()}
+			</a>
 		{/if}
 	</section>
 {/if}
@@ -188,6 +200,26 @@
 		font-size: var(--text-xs);
 		font-weight: var(--font-weight-semibold);
 		color: var(--color-text-secondary);
+	}
+
+	.maintenance-card__overview {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--touch-target);
+		margin-block-start: var(--space-2);
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-accent);
+		text-decoration: none;
+	}
+
+	.maintenance-card__overview:hover {
+		text-decoration: underline;
+	}
+
+	.maintenance-card__overview:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
 	}
 
 	.maintenance-card__attention {

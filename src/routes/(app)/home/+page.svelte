@@ -174,7 +174,7 @@
 		</section>
 	{/if}
 
-	<MaintenanceCard score={data.maintenance} />
+	<MaintenanceCard score={data.maintenance} overviewHref={data.maintenanceOverviewHref} />
 
 	{#if data.requiredDocs && data.requiredDocs.length > 0}
 		<section class="required-reading" aria-labelledby="reqread-heading">
