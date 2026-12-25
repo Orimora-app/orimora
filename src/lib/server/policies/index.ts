@@ -114,6 +114,7 @@ type ResourceFreeCapability =
 	| 'settings.team_edit'
 	| 'settings.required_reading'
 	| 'settings.gamification'
+	| 'settings.maintenance'
 	| 'settings.audit'
 	| 'settings.backup'
 	| 'settings.ai'
@@ -135,6 +136,7 @@ const RESOURCE_LEVEL_FREE: ReadonlySet<ResourceFreeCapability> = new Set<Resourc
 	'settings.team_edit',
 	'settings.required_reading',
 	'settings.gamification',
+	'settings.maintenance',
 	'settings.audit',
 	'settings.backup',
 	'settings.ai',

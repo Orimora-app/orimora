@@ -2278,5 +2278,17 @@
 	"doc_maintenance_confirm_title": "Bestätigen, dass der Inhalt noch stimmt",
 	"doc_maintenance_confirm_done": "Als weiterhin richtig bestätigt",
 	"doc_maintenance_confirm_failed": "Die Bestätigung konnte nicht gespeichert werden",
-	"settings_admin_gami_rule_count_only": "Diese Handlung wird ohne Punkte erfasst. Eine Regel dafür hätte keine Wirkung."
+	"settings_admin_gami_rule_count_only": "Diese Handlung wird ohne Punkte erfasst. Eine Regel dafür hätte keine Wirkung.",
+	"settings_nav_maintenance": "Pflege",
+	"settings_maintenance_title": "Pflege",
+	"settings_maintenance_lead": "Jedes Dokument zeigt, ob sein Inhalt vor Kurzem bestätigt wurde. Hier legst du fest, ab wann eine Bestätigung als überholt gilt.",
+	"settings_maintenance_horizon_title": "Horizont",
+	"settings_maintenance_horizon_desc": "Ein Dokument gilt als aktuell, bis seit der letzten Bestätigung so viele Tage vergangen sind. Danach ist es überfällig, nach der doppelten Zeit veraltet.",
+	"settings_maintenance_horizon_label": "Horizont in Tagen",
+	"settings_maintenance_horizon_hint": "Zwischen {min} und {max} Tagen. Gilt für alle Dokumente des Arbeitsbereichs.",
+	"settings_maintenance_horizon_invalid": "Gib eine ganze Zahl zwischen {min} und {max} ein.",
+	"settings_maintenance_forbidden": "Du darfst diese Einstellung nicht ändern.",
+	"settings_maintenance_saved": "Horizont gespeichert.",
+	"cap_settings_maintenance_label": "Pflege",
+	"cap_settings_maintenance_desc": "Festlegen, ab wann ein Dokument als überfällig gilt"
 }

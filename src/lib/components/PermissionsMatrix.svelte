@@ -72,6 +72,7 @@
 				'settings.team_edit',
 				'settings.required_reading',
 				'settings.gamification',
+				'settings.maintenance',
 				'settings.audit',
 				'settings.backup',
 				'settings.ai',

@@ -78,6 +78,8 @@ export const CAPABILITIES = [
 	'settings.required_reading',
 	/** Configure gamification (enable/disable, manage badges). */
 	'settings.gamification',
+	/** Set the team's maintenance horizon (when a document counts as overdue). */
+	'settings.maintenance',
 	/** View the audit log. */
 	'settings.audit',
 	/** Trigger and restore backups. */
