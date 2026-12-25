@@ -153,10 +153,16 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 			{ server, origin: 'mcp', credential: { kind: 'api_key', ref: 'key-of-agent-a' } }
 		);
 
-		// One attributed history entry for this external write, with the
-		// credential that made it.
+		// The body the document was created with is the baseline, credited to
+		// nobody; the external write is its own entry, with the credential that
+		// made it, and holds only what it added.
 		const log1 = await listDocumentUpdates(db, created.id, teamId);
-		expect(log1).toHaveLength(1);
+		expect(log1).toHaveLength(2);
+		expect(log1[1]!.origin).toBe('system');
+		expect(log1[1]!.authorUserId).toBeNull();
+		const baseline = await reconstructDocumentAt(db, created.id, teamId, log1[1]!.seq);
+		expect(tiptapJsonToPlainText(baseline!)).toContain('start');
+		expect(tiptapJsonToPlainText(baseline!)).not.toContain('added via mcp');
 		expect(log1[0]!.origin).toBe('mcp');
 		expect(log1[0]!.authorUserId).toBe(userId);
 		expect(log1[0]!.actorKind).toBe('api_key');
@@ -171,7 +177,7 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 			{ server, origin: 'rest' }
 		);
 		const log2 = await listDocumentUpdates(db, created.id, teamId);
-		expect(log2).toHaveLength(2);
+		expect(log2).toHaveLength(3);
 		expect(log2[0]!.origin).toBe('rest'); // newest first
 		// No credential passed: unknown, not guessed.
 		expect(log2[0]!.actorKind).toBeNull();

@@ -109,12 +109,20 @@ Herkunft `mcp` oder `rest`, Autor ist der Besitzer des Schlüssels). Die Lücken
 - **Autoren (S0-4).** Eigene Tabelle `document_update_authors` (`update_id`, `user_id`, beide mit
   Löschweitergabe) statt eines Arrays, damit eine Kontolöschung ohne Sonderpfad greift.
   `author_user_id` am Eintrag bleibt der Hauptautor. Keine Zuschreibung je Zeichen.
-- **Grundstand (S0-5).** Beim Anlegen mit Inhalt entsteht der Yjs-Zustand sofort, zusammen mit
-  einem Verlaufseintrag: Herkunft `import` für Import, sonst die Herkunft des Schreibwegs, Autor
-  ist der Anleger. Bestandsdokumente ohne Verlauf bekommen einmalig einen Eintrag mit Herkunft
-  `system` und ohne Autor, bevor ihr erster neuer Eintrag entsteht (beim Laden unter der
-  Zeilensperre, kein Massenlauf). Zu klären im PR: Der stdio-Prozess darf keinen zweiten
-  Collab-Server starten; der Grundstand muss dort ohne ihn entstehen (`contentToYState`).
+- **Grundstand (S0-5).** Umgesetzt abweichend vom ersten Entwurf: Der Grundstand entsteht beim
+  **Laden** (`loadCollabInitialState`), nicht beim Anlegen. Hat ein Dokument mit Inhalt noch
+  keinen Verlauf, schreibt das Laden unter der Zeilensperre einen Eintrag mit dem vorhandenen
+  Text, Herkunft `system`, ohne Autor. Jeder Schreiber lädt das Dokument, bevor er es ändert;
+  sein Eintrag enthält danach nur noch seine Änderung. Ein Weg deckt neue und alte Dokumente
+  ab, ohne Massenlauf. Leere Dokumente bekommen keinen Eintrag.
+  Gründe gegen „beim Anlegen": Ein Yjs-Zustand ab dem Anlegen würde jedes mit Inhalt angelegte
+  Dokument für den stdio-Prozess ohne `ORIMORA_API_URL` unschreibbar machen (der Altpfad lehnt
+  Dokumente mit Zustand ab). Ein Verlaufseintrag ohne Zustand würde beim späteren Laden nicht
+  zum neu gebauten Zustand passen und den Text beim Abspielen verdoppeln.
+  Folge: Der Anleger steht nicht als Autor des Anfangstexts im Verlauf. Wer angelegt hat, sagen
+  `documents.created_by_id` und das Audit-Ereignis `document.create` (mit Akteur). Die Herkunft
+  `import` bleibt unbenutzt. Schreibt der stdio-Altpfad, entsteht weiterhin kein Verlauf; seine
+  Änderungen gehen beim ersten Laden im Grundstand auf.
 - **Transaktion (S0-6).** Unter der Speichersperre: Verlaufsstand lesen, dann Schnappschuss und
   Delta im selben Takt, dann Commit und Verlaufseintrag in einer Transaktion, wie es der Port
   schon tut. Fällt der Commit auf „nur Zustand" zurück, entsteht kein Eintrag; die Autoren
