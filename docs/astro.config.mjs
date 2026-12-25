@@ -187,6 +187,11 @@ export default defineConfig({
 							slug: 'guides/templates',
 						},
 						{
+							label: 'Maintenance state',
+							translations: { de: 'Pflegezustand' },
+							slug: 'guides/maintenance',
+						},
+						{
 							label: 'Gamification',
 							translations: { de: 'Gamification' },
 							slug: 'guides/gamification',

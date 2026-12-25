@@ -1,0 +1,101 @@
+---
+title: Maintenance state
+description: How Orimora shows whether a document's content was confirmed recently, how the Kaizen Score is calculated, and what an administrator can set.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every document shows whether somebody has confirmed its content recently. Orimora derives this **maintenance state** from one date. There is no status field to set by hand and nothing to switch on: it applies to every workspace.
+
+## The states
+
+A document carries the date it was **last verified**. The time since that date is compared with the **horizon**, 180 days unless your administrator changed it.
+
+| State     | Condition                            | Value               |
+| --------- | ------------------------------------ | ------------------- |
+| Current   | Verified within the horizon          | 100                 |
+| Overdue   | Between one and two horizons ago     | Falls from 100 to 0 |
+| Stale     | More than two horizons ago           | 0                   |
+| Not rated | The document is excluded (see below) | None                |
+
+With the default horizon a document is current for 180 days, loses value evenly over the next 180 days, and is stale after 360 days.
+
+The state appears at the top of the document, together with its reason: who confirmed it and when, and which horizon applies. Everyone who can read the document sees it.
+
+## What counts as verified
+
+Two things move the date:
+
+- **You confirm the document.** Anyone who can edit a document can press **Still correct**. This records who confirmed, when, and the exact content that was confirmed. It does not change the document.
+- **The responsible person edits the text in the editor.** The responsible person is whoever created the document. A change counts only if the text differs; formatting alone does not.
+
+These do **not** move the date:
+
+- Edits by anyone else.
+- Edits through an API key or an MCP client, including the responsible person's own. A silent confirmation should mean that a person had the text in front of them.
+- Restoring an earlier version. Confirm the restored version yourself if it is correct.
+
+After such a change the document shows **Changed since the last confirmation**, until someone confirms it again.
+
+A new document starts as verified on the day it is created, whichever way it is created.
+
+<Aside type="note">
+	If a document was confirmed three times in a row without any change to its content, it says so.
+	This is a hint for the reader, not a penalty: a document that never changes may be fine, or
+	nobody may be reading it before confirming.
+</Aside>
+
+## What is not rated
+
+- Archived documents and documents in the trash.
+- Documents in the workspace's inbox and journal collections.
+- Documents in a collection that was excluded from maintenance.
+
+Use the exclusion for collections where age says nothing, such as meeting notes or an archive of decisions. Open the collection's menu in the sidebar and choose **Exclude from maintenance**. This needs the **Maintenance** capability.
+
+## Kaizen Score
+
+The card **Kaizen Score** on the home page shows the mean value of the rated documents you are responsible for, the number of documents per state, how many are not rated, and up to five documents that have waited longest.
+
+Only you see your score. There is no ranking, and confirming earns no points or badges. The score is meant to show you where to look, and a number that is rewarded stops being honest.
+
+The card is independent of [gamification](/guides/gamification/): it stays visible when points are turned off.
+
+## Workspace overview
+
+The page **Maintenance** shows the same mean for the whole workspace and for each collection, followed by the overdue and stale documents, the longest unverified first. The list can be filtered by collection and by responsible person, and it contains only documents you can read.
+
+| Who                                         | Sees                                                  |
+| ------------------------------------------- | ----------------------------------------------------- |
+| Members with the **Maintenance** capability | The workspace value and every collection they can see |
+| Members who manage a collection             | The value of that collection                          |
+| Everyone else                               | Their own score on the home page                      |
+
+Holders of the **Maintenance** capability also see a value per **group**: the mean over the documents whose responsible person is a member. Groups with fewer than five members get no value, because it would come close to the value of one person. The built-in role groups (Admins, Editors, Members, Viewers) get none either.
+
+The page shows no value per person.
+
+<Aside type="caution">
+	In a collection where one person created every document, the collection's value is in effect
+	that person's value. Keep this in mind before sharing such figures.
+</Aside>
+
+## Settings (admin)
+
+Under **Settings → Admin → Maintenance** you set the horizon for the workspace, between 30 and 730 days. Below 30 days confirming turns into clicking through; above two years the state says nothing.
+
+Administrators hold the **Maintenance** capability by default. Grant it to other groups under [Permissions & groups](/guides/permissions/). Changes to the horizon and to a collection's exclusion are written to the audit log with the old and the new value.
+
+## API, MCP and export
+
+- `GET /api/v1/documents/{id}` and the MCP tool `get_document` return `verifiedAt` and `health` with `state` and `value`. `health` is `null` for a document that is not rated.
+- The Markdown export writes `verified` into the head of each file.
+- Confirming is only possible in the interface, for the same reason an API edit does not verify.
+
+## Retention of confirmations
+
+Confirmations are kept as long as the document exists and are removed when it is deleted permanently. Moving a document to the trash keeps them. Each confirmation also writes the audit event `document.review.confirm`, which follows the audit retention: 365 days by default.
+
+If you need proof of maintenance for longer, raise `AUDIT_RETENTION_DAYS` or stream the audit log to an external system with the [audit export](/guides/audit-export/).
+
+Your own confirmations are part of your personal data export. When an account is deleted, its confirmations remain without the person's name.

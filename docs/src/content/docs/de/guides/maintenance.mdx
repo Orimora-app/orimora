@@ -1,0 +1,101 @@
+---
+title: Pflegezustand
+description: Wie Orimora zeigt, ob der Inhalt eines Dokuments vor Kurzem bestätigt wurde, wie sich der Kaizen-Score berechnet und was die Administration einstellen kann.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Jedes Dokument zeigt, ob jemand seinen Inhalt vor Kurzem bestätigt hat. Orimora leitet diesen **Pflegezustand** aus einem einzigen Datum ab. Es gibt kein Statusfeld zum Setzen von Hand und nichts einzuschalten: Er gilt in jedem Arbeitsbereich.
+
+## Die Zustände
+
+Ein Dokument trägt das Datum, an dem es **zuletzt geprüft** wurde. Die Zeit seit diesem Datum wird mit dem **Horizont** verglichen. Er beträgt 180 Tage, solange die Administration ihn nicht geändert hat.
+
+| Zustand        | Bedingung                                  | Wert                |
+| -------------- | ------------------------------------------ | ------------------- |
+| Aktuell        | Innerhalb des Horizonts geprüft            | 100                 |
+| Überfällig     | Vor einem bis zwei Horizonten geprüft      | Fällt von 100 auf 0 |
+| Veraltet       | Vor mehr als zwei Horizonten geprüft       | 0                   |
+| Nicht bewertet | Das Dokument ist ausgenommen (siehe unten) | Keiner              |
+
+Mit dem voreingestellten Horizont ist ein Dokument 180 Tage aktuell, verliert in den folgenden 180 Tagen gleichmäßig an Wert und ist nach 360 Tagen veraltet.
+
+Der Zustand steht oben im Dokument, zusammen mit seiner Begründung: wer wann bestätigt hat und welcher Horizont gilt. Alle, die das Dokument lesen dürfen, sehen ihn.
+
+## Was als geprüft zählt
+
+Zwei Dinge verschieben das Datum:
+
+- **Du bestätigst das Dokument.** Wer ein Dokument bearbeiten darf, kann auf **Stimmt noch** klicken. Festgehalten wird, wer bestätigt hat, wann, und welcher Inhalt genau bestätigt wurde. Das Dokument selbst ändert sich dadurch nicht.
+- **Die zuständige Person ändert den Text im Editor.** Zuständig ist, wer das Dokument angelegt hat. Eine Änderung zählt nur, wenn sich der Text unterscheidet; reine Formatierung zählt nicht.
+
+Diese Dinge verschieben das Datum **nicht**:
+
+- Änderungen durch andere.
+- Änderungen über einen API-Schlüssel oder einen MCP-Client, auch die der zuständigen Person. Eine stillschweigende Bestätigung soll heißen, dass ein Mensch den Text vor Augen hatte.
+- Das Wiederherstellen einer früheren Version. Bestätige die wiederhergestellte Version selbst, wenn sie stimmt.
+
+Nach einer solchen Änderung zeigt das Dokument **Seit der letzten Bestätigung geändert**, bis es jemand erneut bestätigt.
+
+Ein neues Dokument gilt am Tag des Anlegens als geprüft, gleich auf welchem Weg es entsteht.
+
+<Aside type="note">
+	Wurde ein Dokument dreimal in Folge bestätigt, ohne dass sich sein Inhalt geändert hat, steht
+	das dabei. Das ist ein Hinweis für Lesende, keine Strafe: Ein Dokument, das sich nie ändert,
+	kann in Ordnung sein, oder niemand liest es vor dem Bestätigen.
+</Aside>
+
+## Was nicht bewertet wird
+
+- Archivierte Dokumente und Dokumente im Papierkorb.
+- Dokumente in den Sammlungen Eingang und Journal des Arbeitsbereichs.
+- Dokumente in einer Sammlung, die aus der Pflege genommen wurde.
+
+Nutze die Ausnahme für Sammlungen, bei denen das Alter nichts aussagt, etwa Besprechungsnotizen oder ein Archiv von Entscheidungen. Öffne in der Seitenleiste das Menü der Sammlung und wähle **Aus der Pflege nehmen**. Dafür brauchst du das Recht **Pflege**.
+
+## Kaizen-Score
+
+Die Karte **Kaizen-Score** auf der Startseite zeigt den Mittelwert der bewerteten Dokumente, für die du zuständig bist, die Zahl der Dokumente je Zustand, die Zahl der nicht bewerteten und bis zu fünf Dokumente, die am längsten warten.
+
+Deinen Score siehst nur du. Es gibt keine Rangliste, und für Bestätigungen gibt es weder Punkte noch Abzeichen. Der Score soll dir zeigen, wo ein Blick nötig ist; eine Zahl, die belohnt wird, bleibt nicht ehrlich.
+
+Die Karte hängt nicht an der [Gamification](/de/guides/gamification/): Sie bleibt sichtbar, wenn Punkte abgeschaltet sind.
+
+## Übersicht für den Arbeitsbereich
+
+Die Seite **Pflege** zeigt denselben Mittelwert für den ganzen Arbeitsbereich und für jede Sammlung, darunter die überfälligen und veralteten Dokumente, die am längsten unbestätigten zuerst. Die Liste lässt sich nach Sammlung und nach zuständiger Person filtern und enthält nur Dokumente, die du lesen darfst.
+
+| Wer                                     | Sieht                                                         |
+| --------------------------------------- | ------------------------------------------------------------- |
+| Mitglieder mit dem Recht **Pflege**     | Den Wert des Arbeitsbereichs und jede Sammlung, die sie sehen |
+| Mitglieder, die eine Sammlung verwalten | Den Wert dieser Sammlung                                      |
+| Alle anderen                            | Den eigenen Score auf der Startseite                          |
+
+Wer das Recht **Pflege** hat, sieht außerdem einen Wert je **Gruppe**: den Mittelwert über die Dokumente, deren zuständige Person Mitglied ist. Gruppen mit weniger als fünf Mitgliedern bekommen keinen Wert, weil er dem Wert einer einzelnen Person zu nahe käme. Die eingebauten Rollengruppen (Admins, Editors, Members, Viewers) bekommen ebenfalls keinen.
+
+Einen Wert je Person zeigt die Seite nicht.
+
+<Aside type="caution">
+	In einer Sammlung, in der eine Person jedes Dokument angelegt hat, ist der Wert der Sammlung
+	faktisch der Wert dieser Person. Bedenke das, bevor du solche Zahlen weitergibst.
+</Aside>
+
+## Einstellungen (Admin)
+
+Unter **Einstellungen → Admin → Pflege** legst du den Horizont des Arbeitsbereichs fest, zwischen 30 und 730 Tagen. Unter 30 Tagen wird das Bestätigen zum Durchklicken, über zwei Jahren sagt der Zustand nichts mehr.
+
+Administratoren haben das Recht **Pflege** von Haus aus. Für andere Gruppen lässt es sich unter [Berechtigungen & Gruppen](/de/guides/permissions/) vergeben. Änderungen am Horizont und an der Ausnahme einer Sammlung stehen mit altem und neuem Wert im Audit-Protokoll.
+
+## API, MCP und Export
+
+- `GET /api/v1/documents/{id}` und das MCP-Werkzeug `get_document` liefern `verifiedAt` und `health` mit `state` und `value`. Bei einem nicht bewerteten Dokument ist `health` gleich `null`.
+- Der Markdown-Export schreibt `verified` in den Kopf jeder Datei.
+- Bestätigen geht nur in der Oberfläche, aus demselben Grund, aus dem eine Änderung über die API nicht als Prüfung zählt.
+
+## Aufbewahrung der Bestätigungen
+
+Bestätigungen bleiben so lange erhalten wie das Dokument und werden entfernt, wenn es endgültig gelöscht wird. Im Papierkorb bleiben sie bestehen. Jede Bestätigung schreibt außerdem das Audit-Ereignis `document.review.confirm`. Dieses folgt der Audit-Frist: 365 Tage in der Voreinstellung.
+
+Wer Nachweise der Pflege länger braucht, setzt `AUDIT_RETENTION_DAYS` höher oder leitet das Audit-Protokoll mit dem [Audit-Export](/de/guides/audit-export/) an ein externes System weiter.
+
+Deine eigenen Bestätigungen gehören zu deiner Datenauskunft. Wird ein Konto gelöscht, bleiben seine Bestätigungen ohne den Namen der Person erhalten.
