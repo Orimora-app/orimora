@@ -153,11 +153,30 @@ export async function getLoggedStateVector(
 	documentId: string,
 	teamId: string
 ): Promise<Buffer | null> {
+	return (await getLoggedCoverage(db, documentId, teamId))?.stateVector ?? null;
+}
+
+/** What the history log holds for a document: its state vector and its Yjs snapshot. */
+export interface LoggedCoverage {
+	stateVector: Buffer;
+	/** Encoded Yjs snapshot: state vector and delete set. A deletion moves only the latter. */
+	snapshot: Buffer;
+}
+
+/** {@link getLoggedStateVector} with the delete set; `null` if there is no history. */
+export async function getLoggedCoverage(
+	db: DbOrTx,
+	documentId: string,
+	teamId: string
+): Promise<LoggedCoverage | null> {
 	const Y = await import('yjs');
 	const { doc, hasAny } = await loadReconstructedDoc(db, documentId, teamId, undefined, Y);
 	try {
 		if (!hasAny) return null;
-		return Buffer.from(Y.encodeStateVector(doc));
+		return {
+			stateVector: Buffer.from(Y.encodeStateVector(doc)),
+			snapshot: Buffer.from(Y.encodeSnapshot(Y.snapshot(doc))),
+		};
 	} finally {
 		doc.destroy();
 	}

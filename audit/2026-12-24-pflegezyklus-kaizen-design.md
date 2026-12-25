@@ -123,19 +123,71 @@ Herkunft `mcp` oder `rest`, Autor ist der Besitzer des Schlüssels). Die Lücken
   `documents.created_by_id` und das Audit-Ereignis `document.create` (mit Akteur). Die Herkunft
   `import` bleibt unbenutzt. Schreibt der stdio-Altpfad, entsteht weiterhin kein Verlauf; seine
   Änderungen gehen beim ersten Laden im Grundstand auf.
-- **Transaktion (S0-6).** Unter der Speichersperre: Verlaufsstand lesen, dann Schnappschuss und
-  Delta im selben Takt, dann Commit und Verlaufseintrag in einer Transaktion, wie es der Port
-  schon tut. Fällt der Commit auf „nur Zustand" zurück, entsteht kein Eintrag; die Autoren
-  bleiben für das nächste Fenster erhalten (heutiges Verhalten). Dieser Schritt berührt den
-  Kernpfad des Editors und bekommt vor dem Code eine eigene kurze Prüfung mit Review.
-- **Verdacht, im PR zu S0-6 zuerst mit einem Test zu belegen:** `captureEditorUpdate` überspringt
-  ein Fenster, wenn sich der Zustandsvektor nicht bewegt hat. Reines Löschen bewegt ihn nicht.
-  Eine Löschung käme dann erst mit der nächsten Einfügung in den Verlauf, unter deren Autor,
-  oder gar nicht. Nicht nachgestellt.
+- **Transaktion (S0-6).** Eigener Abschnitt „S0-6 im Einzelnen" unten.
 - **Zurückgestellt:** Herkunft `ai` für übernommene KI-Vorschläge im Editor. Die Markierung käme
   vom Browser und wäre kein Nachweis; ein Nachweis verlangt, dass die Einfügung über den Port läuft.
 
 Reihenfolge: S0-1, S0-2, S0-3 mit S0-4 (eine Migration), S0-5, S0-6, S0-7.
+
+### S0-6 im Einzelnen: Editor-Verlauf im Commit
+
+Status: **Freigegeben am 2026-12-25, umgesetzt.** Berührt den Kernpfad, über den jeder getippte
+Text gespeichert wird. Ohne eigenen Test geblieben: ein vorübergehender Fehler genau im
+Verlaufseintrag (der Fall „vorübergehender Fehler im Commit" ist getestet).
+
+**Drei Fehler im heutigen Ablauf** (`storeCollabDocument`, danach `captureEditorUpdate`):
+
+1. _Reines Löschen fehlt im Verlauf._ Belegt am 2026-12-25 mit einem Test, der heute scheitert
+   (`history-capture.test.ts`, „should record a change that only deletes text"). Der Vergleich
+   „schon protokolliert?" prüft nur den Zustandsvektor, und Löschen bewegt ihn nicht. Die
+   Löschung landet erst mit der nächsten Einfügung im Verlauf, unter deren Autoren, oder nie.
+   Ein Wiederherstellen auf den letzten Verlaufsstand brächte gelöschten Text zurück.
+2. _Der Verlauf steht außerhalb der Transaktion._ Er wird nach dem Commit geschrieben. Ein Absturz
+   dazwischen oder ein Datenbankfehler lässt den Verlauf hinter dem Text zurück.
+3. _Das Delta stammt nicht aus dem gespeicherten Schnappschuss._ Es wird nach mehreren `await`s
+   aus dem lebenden Dokument gebildet. Was in der Zwischenzeit getippt wurde, steht im Verlauf,
+   bevor es gespeichert ist, und wird den Autoren des vorigen Fensters zugeschrieben.
+
+**Neuer Ablauf**, unter der Speichersperre, die Hocuspocus schon hält:
+
+1. Stand des Verlaufs lesen: Zustandsvektor **und** Löschmenge (Yjs-Snapshot des aus dem Verlauf
+   aufgebauten Dokuments). Unter der Sperre schreibt niemand sonst in den Verlauf; der Port hält
+   dieselbe Sperre.
+2. Ohne `await` dazwischen: Autoren des Fensters nehmen, Schnappschuss ziehen, Delta gegen den
+   Verlaufsstand bilden. „Nichts Neues" heißt: Snapshot des Dokuments gleich Snapshot des Verlaufs
+   (`Y.equalSnapshots`), nicht mehr nur gleicher Zustandsvektor.
+3. Eine Transaktion: `commitBody`, danach der Verlaufseintrag. Sperrreihenfolge wie beim Port
+   (Sperre, `documents`-Zeile, `yjs_documents`, dann `document_updates`).
+4. Nach dem Commit wie bisher: Gespeichertes melden, Verlaufs-Schnappschuss bei Bedarf,
+   Nebenwirkungen.
+
+**Der Text hat Vorrang vor dem Verlauf.** Der Verlaufseintrag läuft in einem Savepoint:
+
+| Fall                                                  | Text                | Verlauf                                            | Meldung                               |
+| ----------------------------------------------------- | ------------------- | -------------------------------------------------- | ------------------------------------- |
+| Alles gelingt                                         | gespeichert         | geschrieben, atomar mit dem Text                   | keine                                 |
+| Vorübergehender Fehler (Sperre, Verbindung), egal wo  | nicht gespeichert   | nicht geschrieben                                  | Warnung, neuer Versuch wie heute      |
+| Verlaufseintrag scheitert dauerhaft                   | gespeichert         | fehlt, das nächste Fenster holt den Inhalt nach    | Fehler an den Error-Tracker (`fatal`) |
+| Eintrag zu groß oder ungültig                         | gespeichert         | fehlt                                              | Fehler im Protokoll, wie heute        |
+| Projektion lässt sich nicht schreiben („nur Zustand") | Zustand gespeichert | kein Eintrag, Autoren bleiben fürs nächste Fenster | `fatal`, wie heute                    |
+
+Bewusst so: Ein Verlauf, der sich nicht schreiben lässt, darf das Speichern des Getippten nicht
+verhindern. Holt ein späteres Fenster Inhalt nach, steht er unter dessen Autoren; das ist die
+eine verbleibende Unschärfe und tritt nur nach einem gemeldeten Fehler auf.
+
+**Schnitt im Code.** `history-capture.ts` bekommt drei Teile: Verlaufsstand lesen (asynchron),
+Delta bilden (synchron, rein, gut testbar), Eintrag schreiben. `captureEditorUpdate` entfällt.
+`getLoggedStateVector` liefert zusätzlich den Snapshot; der Port nutzt weiter nur den Vektor.
+`commitBody` bleibt unverändert der einzige Schreiber der Projektion.
+
+**Nicht Teil von S0-6:** Jedes Delta enthält die gesamte Löschmenge des Dokuments (Eigenschaft
+von `Y.encodeStateAsUpdate`, gilt heute schon für Editor und Port). Bei sehr alten, viel
+bearbeiteten Dokumenten wachsen die Einträge damit. Beobachten, nicht jetzt lösen.
+
+**Tests:** der Lösch-Test; Delta aus dem Schnappschuss und nicht aus später Getipptem;
+dauerhafter Fehler beim Verlaufseintrag lässt den Text gespeichert und meldet; vorübergehender
+Fehler plant den ganzen Speichervorgang neu; „nur Zustand" schreibt keinen Eintrag; Port und
+Editor zählen dieselbe Änderung weiterhin nicht doppelt.
 
 ## Stufe 1: Pflegezustand je Dokument
 
