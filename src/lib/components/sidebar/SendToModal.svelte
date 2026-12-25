@@ -510,7 +510,7 @@
 	}
 	.btn--primary {
 		background: var(--color-accent, #0069db);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 	}
 	.btn--primary:hover:not(:disabled) {
 		background: var(--color-accent-hover, #0052b3);

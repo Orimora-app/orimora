@@ -439,7 +439,7 @@
 		border: none;
 		border-radius: var(--radius-md, 6px);
 		background: var(--color-accent, #4f46e5);
-		color: #ffffff;
+		color: var(--color-on-accent, #fff);
 		cursor: pointer;
 		min-height: var(--touch-target);
 		min-width: 80px;

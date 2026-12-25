@@ -905,7 +905,7 @@
 		padding: 0 3px;
 		border-radius: 8px;
 		background: var(--color-accent, var(--accent, #3b82f6));
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		font-size: 10px;
 		font-weight: 600;
 		line-height: 1;

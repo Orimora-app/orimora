@@ -31,6 +31,7 @@
 	const palettes: Palette[] = [
 		'neutral',
 		'orimora',
+		'orimora-blue',
 		'warm',
 		'cool',
 		'dracula',
@@ -41,6 +42,7 @@
 	const paletteLabels: Record<Palette, () => string> = {
 		neutral: m.settings_theme_palette_neutral,
 		orimora: m.settings_theme_palette_orimora,
+		'orimora-blue': m.settings_theme_palette_orimora_blue,
 		warm: m.settings_theme_palette_warm,
 		cool: m.settings_theme_palette_cool,
 		dracula: m.settings_theme_palette_dracula,
@@ -50,6 +52,7 @@
 	const paletteDescs: Record<Palette, () => string> = {
 		neutral: m.settings_theme_palette_neutral_desc,
 		orimora: m.settings_theme_palette_orimora_desc,
+		'orimora-blue': m.settings_theme_palette_orimora_blue_desc,
 		warm: m.settings_theme_palette_warm_desc,
 		cool: m.settings_theme_palette_cool_desc,
 		dracula: m.settings_theme_palette_dracula_desc,

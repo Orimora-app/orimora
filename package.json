@@ -107,6 +107,7 @@
 		"@aws-sdk/client-s3": "^3.1186.0",
 		"@aws-sdk/s3-request-presigner": "^3.1186.0",
 		"@floating-ui/dom": "^1.6.0",
+		"@fontsource-variable/schibsted-grotesk": "^5.3.1",
 		"@hocuspocus/extension-database": "^4.11.0",
 		"@hocuspocus/extension-throttle": "^4.11.0",
 		"@hocuspocus/server": "^4.0.0",

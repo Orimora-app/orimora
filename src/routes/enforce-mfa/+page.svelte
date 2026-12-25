@@ -254,7 +254,7 @@
 	}
 	.btn-primary {
 		background: var(--color-accent, #5b8cff);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 	}
 	.btn-secondary {
 		background: transparent;

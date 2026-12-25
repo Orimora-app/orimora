@@ -22,6 +22,7 @@
 export const PALETTES = [
 	'neutral',
 	'orimora',
+	'orimora-blue',
 	'warm',
 	'cool',
 	'dracula',
@@ -46,9 +47,14 @@ export const PALETTE_META: Record<Palette, PaletteMeta> = {
 		swatch: { bg: '#ffffff', surface: '#f8f9fa', text: '#1a1a1a', accent: '#0069db' },
 	},
 	orimora: {
-		label: 'Orimora',
+		label: 'Orimora Terrakotta',
 		description: 'Die Markenfarben — Pergament & Terrakotta (hell), Espresso (dunkel).',
 		swatch: { bg: '#f3eee4', surface: '#fcfaf5', text: '#211d18', accent: '#c5562c' },
+	},
+	'orimora-blue': {
+		label: 'Orimora Blau',
+		description: 'Papier, Tinte und Preußischblau — die Farben von orimora.com.',
+		swatch: { bg: '#f6f2ea', surface: '#fbf9f3', text: '#1e1a15', accent: '#0a4475' },
 	},
 	warm: {
 		label: 'Warm',
@@ -152,3 +158,24 @@ export function luminance(hex: string): number {
 export function readableTextFor(bgHex: string): string {
 	return luminance(bgHex) > 0.45 ? '#1a1a1a' : '#f5f5f5';
 }
+
+/**
+ * The inline custom-properties a team's brand colour sets on <html>. They win
+ * over every palette's accent (inline > stylesheet). `--color-on-accent` follows
+ * the brand colour, so text on a light brand colour stays readable.
+ */
+export function brandColorVars(brand: string): [string, string][] {
+	return [
+		['--color-accent', brand],
+		['--color-accent-hover', `color-mix(in srgb, ${brand} 80%, black)`],
+		['--color-accent-subtle', `color-mix(in srgb, ${brand} 10%, white)`],
+		['--color-on-accent', readableTextFor(brand)],
+	];
+}
+
+export const BRAND_COLOR_PROPS = [
+	'--color-accent',
+	'--color-accent-hover',
+	'--color-accent-subtle',
+	'--color-on-accent',
+] as const;

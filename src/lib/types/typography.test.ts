@@ -56,6 +56,22 @@ describe('typographyPrefsToCSS — font stacks', () => {
 		expect(css['--font-reading-code']).toContain('JetBrains Mono');
 	});
 
+	it('the Orimora Buch preset uses Schibsted Grotesk for UI and Literata for text and headings', () => {
+		const css = vars(
+			typographyPrefsToCSS({ ...DEFAULT_TYPOGRAPHY_PREFS, fontPreset: 'orimora-book' })
+		);
+		expect(css['--font-sans']).toContain('Schibsted Grotesk Variable');
+		expect(css['--font-reading']).toContain('Literata Variable');
+		expect(css['--font-reading-heading']).toContain('Literata Variable');
+		expect(css['--font-ui-heading']).toContain('Literata Variable');
+	});
+
+	it('parses the orimora-book preset from preferences', () => {
+		expect(parseTypographyPrefs({ fontPreset: 'orimora-book' }).fontPreset).toBe(
+			'orimora-book'
+		);
+	});
+
 	it('parses the orimora preset from preferences', () => {
 		expect(parseTypographyPrefs({ fontPreset: 'orimora' }).fontPreset).toBe('orimora');
 	});

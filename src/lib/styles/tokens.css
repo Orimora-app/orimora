@@ -31,6 +31,9 @@
 	   on any background. Defined once; `color-mix` resolves against the active
 	   `--color-accent` in dark mode too. */
 	--color-selection: color-mix(in srgb, var(--color-accent) 22%, transparent);
+	/* Text and icons on a solid accent fill. A palette whose accent is light
+	   (dark themes) overrides this with a dark tone. */
+	--color-on-accent: #ffffff;
 
 	--color-sidebar-bg: #fbfbfb;
 	--color-sidebar-item-hover: #f0f1f3;
@@ -413,6 +416,80 @@
 	--color-accent: #c5562c; /* Terrakotta */
 	--color-accent-hover: #d86a3c;
 	--color-accent-subtle: #3a2418;
+}
+
+[data-palette='orimora-blue'][data-theme='light'] {
+	/* The paper and ink of orimora.com (book.css there) — Prussian blue accent. */
+	--color-bg: #f6f2ea; /* paper */
+	--color-bg-secondary: #ede9df; /* paper-deep */
+	--color-bg-tertiary: #e5e1d6;
+	--color-bg-overlay: rgba(30, 26, 21, 0.05);
+
+	--color-surface: #fbf9f3;
+	--color-surface-raised: #fefdfa;
+	--color-surface-overlay: #fefdfa;
+
+	--color-border: #ddd9cf;
+	--color-border-strong: #c2bdb2;
+
+	--color-scrollbar-thumb: rgba(30, 26, 21, 0.2);
+	--color-scrollbar-thumb-hover: rgba(30, 26, 21, 0.35);
+
+	--color-text: #1e1a15; /* ink */
+	--color-text-secondary: #57514c; /* ink-soft */
+	--color-text-tertiary: #706b64;
+	--color-text-disabled: #96918a;
+	--color-text-inverse: #fbf9f3;
+
+	/* Sidebar on the page tone, like the Terrakotta sibling (one surface with
+	   the breadcrumb and meta bars). */
+	--color-sidebar-bg: var(--color-bg);
+	--color-sidebar-item-hover: #ede9df;
+	--color-sidebar-item-active: #e5e1d6;
+	--color-sidebar-text: #413c36;
+
+	--doc-title-bg: transparent;
+
+	--color-accent: #0a4475; /* Prussian blue */
+	--color-accent-hover: #002f58;
+	--color-accent-subtle: #dae6f3;
+	--color-on-accent: #fbf9f3;
+}
+
+[data-palette='orimora-blue'][data-theme='dark'] {
+	/* Night edition of orimora.com — the accent turns light, so text on it is dark. */
+	--color-bg: #141210;
+	--color-bg-secondary: #1e1b18;
+	--color-bg-tertiary: #272320;
+	--color-bg-overlay: rgba(226, 222, 212, 0.05);
+
+	--color-surface: #1e1b18;
+	--color-surface-raised: #272320;
+	--color-surface-overlay: #302c28;
+
+	--color-border: #302d2a;
+	--color-border-strong: #56524d;
+
+	--color-scrollbar-thumb: rgba(226, 222, 212, 0.18);
+	--color-scrollbar-thumb-hover: rgba(226, 222, 212, 0.32);
+
+	--color-text: #e2ded4;
+	--color-text-secondary: #bbb7ae;
+	--color-text-tertiary: #9c9890;
+	--color-text-disabled: #66635d;
+	--color-text-inverse: #141210;
+
+	--color-sidebar-bg: var(--color-bg);
+	--color-sidebar-item-hover: #1e1b18;
+	--color-sidebar-item-active: #272320;
+	--color-sidebar-text: #cecac1;
+
+	--doc-title-bg: transparent;
+
+	--color-accent: #85b6e9;
+	--color-accent-hover: #b4d5f8;
+	--color-accent-subtle: #233447;
+	--color-on-accent: #141210;
 }
 
 [data-palette='dracula'][data-theme='light'] {

@@ -219,7 +219,7 @@
 	}
 	.btn-primary {
 		background: var(--color-accent, #2563eb);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		border-color: var(--color-accent, #2563eb);
 	}
 	button:disabled {

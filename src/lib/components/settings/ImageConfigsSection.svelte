@@ -781,7 +781,7 @@
 		padding: 0 var(--space-4);
 		border: none;
 		background: var(--color-accent);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 	}
 	.btn-primary:hover:not(:disabled) {
 		opacity: 0.88;

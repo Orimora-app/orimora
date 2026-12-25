@@ -767,7 +767,7 @@
 		width: var(--touch-target);
 		height: var(--touch-target);
 		background: var(--color-accent, #6366f1);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 	}
 
 	.ai-panel__btn--send:hover:not(:disabled) {
@@ -826,7 +826,7 @@
 
 	.ai-panel__action-btn--primary {
 		background: var(--color-accent, #6366f1);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 	}
 
 	.ai-panel__action-btn--primary:hover:not(:disabled) {

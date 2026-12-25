@@ -939,7 +939,7 @@
 		min-width: 24px;
 		border-radius: 50%;
 		background: var(--accent);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		font-size: 11px;
 		font-weight: 600;
 		display: flex;
@@ -1148,7 +1148,7 @@
 
 	.comment-btn--primary {
 		background: var(--accent);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		border-color: var(--accent);
 	}
 

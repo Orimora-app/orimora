@@ -391,7 +391,7 @@
 		padding: 0 5px;
 		border-radius: 9999px;
 		background: var(--color-accent, #0069db);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		font-size: 11px;
 		font-weight: 600;
 	}

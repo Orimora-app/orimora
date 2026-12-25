@@ -139,7 +139,7 @@
 		border: none;
 		border-radius: var(--radius-md, 8px);
 		background: var(--color-accent, #6366f1);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		font-size: 0.95rem;
 		font-weight: 600;
 		cursor: pointer;

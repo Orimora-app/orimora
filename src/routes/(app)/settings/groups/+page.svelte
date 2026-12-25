@@ -2005,7 +2005,7 @@
 		font-size: var(--text-xs);
 		border-radius: 50%;
 		background: var(--color-accent);
-		color: white;
+		color: var(--color-on-accent, #fff);
 		display: flex;
 		align-items: center;
 		justify-content: center;

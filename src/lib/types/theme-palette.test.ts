@@ -9,11 +9,15 @@ import {
 	customColorsToVars,
 	luminance,
 	readableTextFor,
+	brandColorVars,
+	BRAND_COLOR_PROPS,
 } from './theme-palette';
 
 describe('theme-palette — parsePalette', () => {
 	it('accepts every known palette', () => {
 		expect(parsePalette({ palette: 'neutral' })).toBe('neutral');
+		expect(parsePalette({ palette: 'orimora' })).toBe('orimora');
+		expect(parsePalette({ palette: 'orimora-blue' })).toBe('orimora-blue');
 		expect(parsePalette({ palette: 'warm' })).toBe('warm');
 		expect(parsePalette({ palette: 'cool' })).toBe('cool');
 		expect(parsePalette({ palette: 'dracula' })).toBe('dracula');
@@ -38,6 +42,7 @@ describe('theme-palette — paletteAttr', () => {
 	});
 
 	it('returns the palette name for non-neutral palettes', () => {
+		expect(paletteAttr('orimora-blue')).toBe('orimora-blue');
 		expect(paletteAttr('warm')).toBe('warm');
 		expect(paletteAttr('cool')).toBe('cool');
 		expect(paletteAttr('dracula')).toBe('dracula');
@@ -83,5 +88,19 @@ describe('theme-palette — custom colours', () => {
 		expect(readableTextFor('#f4ecd8')).toBe('#1a1a1a'); // papyrus → dark text
 		expect(readableTextFor('#1c1712')).toBe('#f5f5f5'); // dark brown → light text
 		expect(readableTextFor('#000000')).toBe('#f5f5f5');
+	});
+});
+
+describe('theme-palette — brandColorVars', () => {
+	it('should set exactly the properties that are removed again', () => {
+		expect(brandColorVars('#0069db').map(([prop]) => prop)).toEqual([...BRAND_COLOR_PROPS]);
+	});
+
+	it('should put light text on a dark brand colour', () => {
+		expect(Object.fromEntries(brandColorVars('#0a4475'))['--color-on-accent']).toBe('#f5f5f5');
+	});
+
+	it('should put dark text on a light brand colour', () => {
+		expect(Object.fromEntries(brandColorVars('#ffd400'))['--color-on-accent']).toBe('#1a1a1a');
 	});
 });

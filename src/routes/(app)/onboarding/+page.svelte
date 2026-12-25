@@ -234,7 +234,7 @@
 
 	.step.active {
 		background: var(--color-accent);
-		color: white;
+		color: var(--color-on-accent, #fff);
 	}
 
 	.step.done {
@@ -309,7 +309,7 @@
 		width: 100%;
 		padding: var(--space-3) var(--space-4);
 		background: var(--color-accent);
-		color: white;
+		color: var(--color-on-accent, #fff);
 		border: none;
 		border-radius: var(--radius-md);
 		font-size: var(--text-base);

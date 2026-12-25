@@ -22,6 +22,7 @@
 	import { tour } from '#lib/stores/tour.svelte.ts';
 	import NotificationBell from '#lib/components/ui/NotificationBell.svelte';
 	import { parseTypographyPrefs, typographyPrefsToCSS } from '#lib/types/typography.ts';
+	import { BRAND_COLOR_PROPS, brandColorVars } from '#lib/types/theme-palette.ts';
 	import { canClient } from '#lib/utils/can.ts';
 
 	interface Props {
@@ -147,19 +148,9 @@
 		const el = document.documentElement;
 		const brandColor = data.teamBranding?.brandColor;
 		if (brandColor) {
-			el.style.setProperty('--color-accent', brandColor);
-			el.style.setProperty(
-				'--color-accent-hover',
-				`color-mix(in srgb, ${brandColor} 80%, black)`
-			);
-			el.style.setProperty(
-				'--color-accent-subtle',
-				`color-mix(in srgb, ${brandColor} 10%, white)`
-			);
+			for (const [prop, val] of brandColorVars(brandColor)) el.style.setProperty(prop, val);
 		} else {
-			el.style.removeProperty('--color-accent');
-			el.style.removeProperty('--color-accent-hover');
-			el.style.removeProperty('--color-accent-subtle');
+			for (const prop of BRAND_COLOR_PROPS) el.style.removeProperty(prop);
 		}
 	});
 
@@ -181,10 +172,7 @@
 		const brand = data.teamBranding?.brandColor;
 
 		if (brand && /^#[0-9a-fA-F]{6}$/.test(brand)) {
-			css +=
-				`--color-accent:${brand};` +
-				`--color-accent-hover:color-mix(in srgb, ${brand} 80%, black);` +
-				`--color-accent-subtle:color-mix(in srgb, ${brand} 10%, white);`;
+			for (const [prop, val] of brandColorVars(brand)) css += `${prop}:${val};`;
 		}
 		return css;
 	});
@@ -887,7 +875,7 @@
 		height: 28px;
 		border-radius: var(--radius-full);
 		background: var(--color-accent);
-		color: white;
+		color: var(--color-on-accent, #fff);
 		font-size: var(--text-xs);
 		font-weight: var(--font-weight-semibold);
 		flex-shrink: 0;

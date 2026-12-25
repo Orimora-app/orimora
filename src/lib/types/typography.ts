@@ -14,6 +14,7 @@ export const FONT_PRESETS = [
 	'jakarta',
 	'mono-doc',
 	'orimora',
+	'orimora-book',
 ] as const;
 export type FontPreset = (typeof FONT_PRESETS)[number];
 
@@ -91,6 +92,17 @@ export const FONT_PRESET_META: Record<FontPreset, FontPresetMeta> = {
 		// Brand preset: Hanken across the whole app chrome, Newsreader for headings.
 		uiStack: "'Hanken Grotesk Variable', system-ui, sans-serif",
 		displayStack: "'Newsreader Variable', Georgia, serif",
+	},
+	'orimora-book': {
+		label: 'Orimora Buch',
+		description: 'Literata (Text & Überschriften) + Schibsted Grotesk (UI) · wie orimora.com',
+		readingStack: "'Literata Variable', Georgia, serif",
+		codeStack: "'JetBrains Mono Variable', ui-monospace, monospace",
+		sampleFont: "'Literata Variable', Georgia, serif",
+		// The typography of orimora.com: Literata for reading and headings,
+		// Schibsted Grotesk across the app chrome.
+		uiStack: "'Schibsted Grotesk Variable', system-ui, sans-serif",
+		displayStack: "'Literata Variable', Georgia, serif",
 	},
 };
 

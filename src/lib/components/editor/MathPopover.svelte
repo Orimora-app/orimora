@@ -261,7 +261,7 @@
 		flex-shrink: 0;
 		padding: 4px 12px;
 		background: var(--color-accent, #6366f1);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		border: none;
 		border-radius: var(--radius-md, 6px);
 		font-size: 0.8125rem;

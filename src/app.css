@@ -29,6 +29,9 @@
 @import '@fontsource-variable/hanken-grotesk/wght-italic.css';
 @import '@fontsource-variable/newsreader/opsz.css';
 @import '@fontsource-variable/newsreader/opsz-italic.css';
+/* Preset "Orimora Buch": Schibsted Grotesk (UI); Literata is imported above */
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import '@fontsource-variable/schibsted-grotesk/wght-italic.css';
 
 @import './lib/styles/tokens.css';
 @import './lib/styles/typography.css';

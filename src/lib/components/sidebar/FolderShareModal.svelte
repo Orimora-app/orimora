@@ -784,7 +784,7 @@
 		border: none;
 		border-radius: var(--radius-md, 6px);
 		background: var(--color-accent, #0069db);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		font-size: var(--text-sm, 14px);
 		font-weight: var(--font-weight-medium, 500);
 		font-family: inherit;
