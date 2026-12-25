@@ -5,7 +5,7 @@
  */
 import type { RequestHandler } from '@sveltejs/kit';
 
-import { requireApiOrCapability, mapAppError } from '#lib/server/api-helpers.ts';
+import { requireApiOrCapability, mapAppError, logRestAudit } from '#lib/server/api-helpers.ts';
 import { restoreDocument } from '#lib/server/services/documents.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
 import { buildDocumentModel } from '#lib/server/services/webhooks.ts';
@@ -45,6 +45,11 @@ export const POST: RequestHandler = async (event) => {
 		throw err;
 	}
 	if (!restored) return restError('Document not found or not in trash', 404);
+	await logRestAudit(event, {
+		action: 'document.restore',
+		resourceType: 'document',
+		resourceId: restored.id,
+	});
 
 	const fresh = await findDocument(db, id, user.teamId);
 	if (fresh) {

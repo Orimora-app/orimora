@@ -10,6 +10,7 @@ import {
 	requireApiOrCapability,
 	mapAppError,
 	toServiceActor,
+	logRestAudit,
 } from '#lib/server/api-helpers.ts';
 import { createDocument, togglePublish } from '#lib/server/services/documents.ts';
 import {
@@ -295,6 +296,13 @@ export const POST: RequestHandler = async (event) => {
 			});
 		}
 	}
+
+	await logRestAudit(event, {
+		action: 'document.create',
+		resourceType: 'document',
+		resourceId: doc.id,
+		metadata: { collectionId: doc.collectionId, published: publish === true },
+	});
 
 	const created = fresh ?? doc;
 	const tagList =

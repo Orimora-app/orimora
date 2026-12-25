@@ -12,7 +12,7 @@ import {
 } from '#lib/server/services/access-control.ts';
 import { AppError, InfrastructureError } from '#lib/server/errors.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { credentialAuditMetadata, logAuditEvent } from '#lib/server/services/audit.ts';
 import type { AuditOutcome, AuditSeverity } from '#lib/server/db/schema/index.ts';
 import type { AuditAction } from '#lib/server/services/audit-actions.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -319,6 +319,25 @@ export async function logAuditFromEvent(
 	} catch (err) {
 		logger.warn('audit log failed', { action: params.action, error: String(err) });
 	}
+}
+
+/**
+ * {@link logAuditFromEvent} for the public REST API (`/api/v1`): adds the
+ * surface and the credential (session or API key) to the metadata, so a change
+ * made through a key can be told apart from one made in the browser.
+ */
+export async function logRestAudit(
+	event: RequestEvent,
+	params: Parameters<typeof logAuditFromEvent>[1]
+): Promise<void> {
+	await logAuditFromEvent(event, {
+		...params,
+		metadata: {
+			...params.metadata,
+			...credentialAuditMetadata(event.locals.apiKey ?? null),
+			source: 'rest',
+		},
+	});
 }
 
 /** Parses and returns JSON body; throws 400 on invalid JSON. */
