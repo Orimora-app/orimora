@@ -56,7 +56,7 @@ export function diffMarkdownToLines(fromMd: string, toMd: string): RevisionDiffL
 }
 
 /**
- * Word-level diff for inline highlighting (Outline-style) on Markdown source text.
+ * Word-level diff for inline highlighting on Markdown source text.
  */
 export function diffMarkdownToInlineParts(fromMd: string, toMd: string): InlineDiffPart[] {
 	const raw = diffWordsWithSpace(fromMd, toMd);
