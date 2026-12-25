@@ -233,7 +233,9 @@ describe('Settings → Identity: update action', () => {
 			})
 			.from(auditEvents)
 			.where(eq(auditEvents.teamId, ctx.team.id))
-			.orderBy(auditEvents.createdAt);
+			// `created_at` is the start of the transaction, which is the same for
+			// all three rows inside a test; `seq` is the order they were written in.
+			.orderBy(auditEvents.seq);
 		expect(trail.map((entry) => entry.action)).toEqual([
 			'identity_provider.create',
 			'identity_provider.disable',
