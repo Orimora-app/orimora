@@ -60,9 +60,7 @@ export async function loadCollabInitialState(
 ): Promise<Buffer | null> {
 	const loaded = await loadOrCreateState(db, documentId);
 	if (!loaded) return null;
-	// After the transaction, so the row lock is not held while the log is
-	// replayed. Nothing writes this body in between: the document is not loaded
-	// yet, and the legacy writer refuses a document that has a state row.
+	// In a transaction of its own, so a failure there cannot undo the state row.
 	await recordBaseline(db, documentId, loaded.teamId, loaded.state);
 	return loaded.served;
 }
@@ -127,11 +125,13 @@ async function loadOrCreateState(db: DbOrTx, documentId: string): Promise<Loaded
  *
  * Here, because every writer loads the document before it changes it. In its
  * own transaction and never fatal for the load: a document must open even when
- * its history cannot be written. A log that holds more than the stored state
- * gets nothing appended (`editorHistoryDelta`).
+ * its history cannot be written. Under the document row lock, like every body
+ * writer, so a store of the same document that another process is still
+ * flushing (a rolling deploy) is not read half-way. A log that holds more than
+ * the stored state gets nothing appended (`editorHistoryDelta`).
  */
 async function recordBaseline(
-	tx: DbOrTx,
+	db: DbOrTx,
 	documentId: string,
 	teamId: string,
 	state: Buffer
@@ -139,12 +139,25 @@ async function recordBaseline(
 	const Y = await import('yjs');
 	const stored = new Y.Doc();
 	try {
-		const result = await tx.transaction(async (savepoint) => {
+		try {
 			Y.applyUpdate(stored, state);
-			const logged = await getLoggedCoverage(savepoint, documentId, teamId);
+		} catch {
+			// Not a history problem: the stored body itself does not decode.
+			// Hocuspocus is handed the same bytes and fails the load on them.
+			logger.error('Stored Yjs state does not decode; history left as it is', { documentId });
+			return;
+		}
+		const result = await db.transaction(async (tx) => {
+			await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`));
+			await tx
+				.select({ id: documents.id })
+				.from(documents)
+				.where(eq(documents.id, documentId))
+				.for('no key update');
+			const logged = await getLoggedCoverage(tx, documentId, teamId);
 			const delta = editorHistoryDelta(Y, stored, logged);
 			if (!delta) return null;
-			return appendDocumentUpdate(savepoint, {
+			return appendDocumentUpdate(tx, {
 				documentId,
 				teamId,
 				update: delta,

@@ -25,7 +25,7 @@ import {
 	type BodyCommitResult,
 	type BodySnapshot,
 } from '#lib/server/collaboration/body-commit.ts';
-import { hasPendingAuthors } from '#lib/server/collaboration/collab-authors.ts';
+import { hasUnsettledEditorWork } from '#lib/server/collaboration/collab-authors.ts';
 import { announceStored, storeCollabDocument } from '#lib/server/collaboration/collab-store.ts';
 import { redactDbError } from '#lib/server/collaboration/db-error.ts';
 
@@ -35,8 +35,9 @@ const MAX_SETTLE_ROUNDS = 5;
 /**
  * Commits editor changes that arrived before this command through the store
  * path, credited to their authors, then reads the history log's state vector.
- * Repeats while editors keep sending during those awaits, so that it returns
- * with nothing of theirs uncommitted. The caller applies the mutation and takes
+ * Repeats while editors keep sending during those awaits, or while a history
+ * entry for a stored edit is still owed, so that it returns with nothing of
+ * theirs uncommitted or unlogged. The caller applies the mutation and takes
  * the snapshot right after, without an await, so no editor change lands in the
  * port's commit under the API actor (review 3, finding C).
  *
@@ -51,11 +52,15 @@ export async function settleEditorChanges(
 	live: YDoc
 ): Promise<Uint8Array | null> {
 	for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
-		if (hasPendingAuthors(documentId)) {
-			await storeCollabDocument(db, { documentName: documentId, document: live });
+		if (hasUnsettledEditorWork(documentId)) {
+			await storeCollabDocument(db, {
+				documentName: documentId,
+				document: live,
+				callerRetries: true,
+			});
 		}
 		const loggedSV = await getLoggedStateVector(db, documentId, teamId);
-		if (!hasPendingAuthors(documentId)) return loggedSV;
+		if (!hasUnsettledEditorWork(documentId)) return loggedSV;
 	}
 	// Editors never paused, or their changes could not be stored: the port
 	// does not write over them. The caller may retry.

@@ -134,7 +134,7 @@ Reihenfolge: S0-1, S0-2, S0-3 mit S0-4 (eine Migration), S0-5, S0-6, S0-7.
 Status: **Freigegeben am 2026-12-25, umgesetzt.** Berührt den Kernpfad, über den jeder getippte
 Text gespeichert wird.
 
-Nachträge aus zwei Reviews von PR #153. Sie verschärfen „Text vor Verlauf" und ändern zwei
+Nachträge aus vier Review-Runden zu PR #153. Sie verschärfen „Text vor Verlauf" und ändern zwei
 Zeilen der Falltabelle unten:
 
 - _Kein Schritt am Verlauf wirft mehr._ Verlaufsstand nicht lesbar, Delta nicht bildbar, Eintrag
@@ -144,9 +144,13 @@ Zeilen der Falltabelle unten:
 - _Vorübergehender Fehler nur im Eintrag._ Abweichend von der Tabelle wird der Text sofort
   gespeichert und ein weiterer Speichervorgang für den Eintrag geplant (gezählt wie jeder
   Wiederholungsversuch). Sonst könnte eine blockierte Verlaufstabelle nach 30 Versuchen Text kosten.
-- _Autoren bleiben offen._ Nach einem verlorenen Eintrag bleiben die Autoren des Fensters stehen.
-  Der nächste Eintrag nennt sie, und ein Body-Command, der vorher kommt, schreibt nicht, solange
-  Editor-Autoren offen sind. So landet ihr Text nicht unter dem API-Akteur.
+- _Der Eintrag bleibt geschuldet._ Nach einem verlorenen Eintrag merkt sich der Server, dass der
+  Eintrag aussteht und wen er nennen muss, getrennt von den Autoren des laufenden Fensters. Der
+  nächste Eintrag nennt sie, und ein Body-Command, der vorher kommt, schreibt nicht, solange
+  Editor-Autoren offen sind oder ein Eintrag aussteht. So landet ihr Text nicht unter dem
+  API-Akteur. Die Trennung ist nötig (Review 4): Zurück im Fenster bekämen sie beim nächsten
+  Speichern noch einmal Punkte und fielen aus den Benachrichtigungen, auch für fremde Änderungen.
+  Das gilt auch für ein Fenster ohne bekannten Autor.
 - _Nachholen beim Laden._ Tippt niemand mehr, käme kein weiterer Speichervorgang. Das Laden bringt
   den Verlauf deshalb auf den Stand des gespeicherten Texts (Herkunft `system`). Das ist dieselbe
   Stelle wie der Grundstand aus S0-5, nur allgemeiner, und heilt auch alte Lücken durch den
@@ -161,18 +165,28 @@ Zeilen der Falltabelle unten:
   Zustand". Der Eintrag bleibt offen.
 - _Verlauf weiter als der Zustand._ Hält der Verlauf mehr als der gespeicherte Zustand, wird
   nichts angehängt (`Y.snapshotContainsUpdate`). Sonst entstünde bei jedem Laden ein neuer Eintrag.
-- _Nachholen außerhalb der Zeilensperre._ Das Laden bringt den Verlauf erst nach seiner
-  Transaktion auf Stand, damit die Dokumentzeile nicht gesperrt bleibt, während der Verlauf
-  abgespielt wird.
+- _Nachholen in eigener Transaktion, unter der Zeilensperre._ Das Laden bringt den Verlauf nach
+  seiner eigenen Transaktion auf Stand, damit ein Fehler dort die Zustandszeile nicht zurücknimmt.
+  Es sperrt dabei die Dokumentzeile wie jeder Schreiber (Review 4): Ohne Sperre könnte es bei
+  einem Rolling-Deploy den Speichervorgang eines zweiten Prozesses halb lesen und dessen Text
+  doppelt oder als `system` eintragen.
 - _Ehrliche Meldung._ „Wird wiederholt" steht nur im Protokoll, wenn wirklich ein weiterer
   Speichervorgang geplant ist. Sonst gilt der Eintrag als verloren und wird gemeldet.
+- _Nur melden, was fehlt._ Ein Speichervorgang ohne Änderung, ohne Autoren und ohne ausstehenden
+  Eintrag meldet keinen verlorenen Eintrag, auch wenn der Verlaufsstand gerade nicht lesbar war.
+  Speichert der Port selbst erneut (`settleEditorChanges`), gilt ein vorübergehender Fehler als
+  wiederholt. Ein gespeicherter Zustand, der sich nicht dekodieren lässt, wird als solcher
+  protokolliert, nicht als Verlaufsfehler.
+- _Hingenommen:_ Scheitert die gemeinsame Transaktion dauerhaft und danach auch das Speichern
+  allein, gibt es zwei Versuche und zwei Meldungen für denselben Vorfall.
 - _Bewusst so:_ Solange der Eintrag eines Dokuments dauerhaft scheitert, scheitern dort auch
   Body-Commands (MCP, REST) mit 503. Der Port scheitert ohnehin, wenn er seinen eigenen Eintrag
   nicht schreiben kann.
 
-Offen geblieben: Ein verlorener Eintrag in einem Fenster ohne bekannten Autor lässt keinen Autor
-offen; ein Body-Command direkt danach würde diesen Text mitprotokollieren. Kein Test für den Port
-nach einem verlorenen Editor-Eintrag.
+Offen geblieben: Der ausstehende Eintrag steht nur im Arbeitsspeicher des Prozesses. Nach einem
+Neustart holt das Laden den Text nach, dann aber als `system` ohne Autor. Kein Test, der den
+Port selbst nach einem verlorenen Editor-Eintrag durchläuft (getestet ist der Speichervorgang,
+den er dafür auslöst).
 
 **Drei Fehler im heutigen Ablauf** (`storeCollabDocument`, danach `captureEditorUpdate`):
 
