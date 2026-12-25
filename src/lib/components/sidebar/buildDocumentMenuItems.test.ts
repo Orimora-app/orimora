@@ -155,4 +155,39 @@ describe('buildDocumentMenuItems — new sub-document (UX-A)', () => {
 		const items = buildDocumentMenuItems(doc, actions({ canWrite: true }));
 		expect(items.some((i) => i.type === 'item' && i.id === 'new-subdoc')).toBe(false);
 	});
+
+	it('should offer star and pin without write access and name the current state', () => {
+		const onToggleStar = vi.fn();
+		const onTogglePin = vi.fn();
+		const unmarked = buildDocumentMenuItems(
+			doc,
+			actions({
+				canWrite: false,
+				marks: { starred: false, pinned: false, onToggleStar, onTogglePin },
+			})
+		);
+		const marked = buildDocumentMenuItems(
+			doc,
+			actions({
+				canWrite: false,
+				marks: { starred: true, pinned: true, onToggleStar, onTogglePin },
+			})
+		);
+
+		expect(unmarked.map((i) => i.id)).toEqual(['star', 'pin', 'sep-marks', 'open-new-tab']);
+		for (const id of ['star', 'pin']) {
+			const before = unmarked.find((i) => i.id === id);
+			const after = marked.find((i) => i.id === id);
+			if (before?.type !== 'item' || after?.type !== 'item') throw new Error('unreachable');
+			expect(after.label).not.toBe(before.label);
+			before.onSelect();
+		}
+		expect(onToggleStar).toHaveBeenCalledWith('doc-1');
+		expect(onTogglePin).toHaveBeenCalledWith('doc-1');
+	});
+
+	it('should leave star and pin out when the caller passes no marks', () => {
+		const items = buildDocumentMenuItems(doc, actions());
+		expect(items.some((i) => i.id === 'star' || i.id === 'pin')).toBe(false);
+	});
 });

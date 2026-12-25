@@ -18,7 +18,7 @@
 	import SendToModal from './SendToModal.svelte';
 	import DocTreeNode from './DocTreeNode.svelte';
 	import NewDocumentMenu from './NewDocumentMenu.svelte';
-	import type { CollectionItem, DocumentItem, TagItem } from './sidebar-types';
+	import type { CollectionItem, DocumentItem, PinItem, StarItem, TagItem } from './sidebar-types';
 	import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 	import {
 		extractInstruction,
@@ -39,21 +39,6 @@
 		submitNewDocument as createNewDocument,
 		saveDocumentAsTemplate,
 	} from './sidebar-actions';
-
-	type StarItem = {
-		id: string;
-		documentId: string;
-		title: string | null;
-		emoji: string | null;
-		createdAt: Date | string;
-	};
-
-	type PinItem = {
-		pinId: string;
-		id: string;
-		title: string;
-		emoji: string | null;
-	};
 
 	type TemplateItem = {
 		id: string;
@@ -111,9 +96,9 @@
 		return serverPinnedIds.has(docId);
 	}
 
-	async function togglePin(documentId: string, e: MouseEvent): Promise<void> {
-		e.preventDefault();
-		e.stopPropagation();
+	async function togglePin(documentId: string, e?: MouseEvent): Promise<void> {
+		e?.preventDefault();
+		e?.stopPropagation();
 		const currently = isPinned(documentId);
 		const endpoint = currently ? '/api/pins.delete' : '/api/pins.create';
 		pinOverrides.set(documentId, !currently);
@@ -174,9 +159,9 @@
 		return serverStarredIds.has(docId);
 	}
 
-	async function toggleStar(documentId: string, e: MouseEvent): Promise<void> {
-		e.preventDefault();
-		e.stopPropagation();
+	async function toggleStar(documentId: string, e?: MouseEvent): Promise<void> {
+		e?.preventDefault();
+		e?.stopPropagation();
 		const currently = isStarred(documentId);
 		const endpoint = currently ? '/api/stars.delete' : '/api/stars.create';
 
@@ -1274,6 +1259,7 @@
 	}
 
 	.collection-row:hover {
+		--row-bg: var(--color-sidebar-item-hover);
 		background: var(--color-sidebar-item-hover);
 	}
 
@@ -1418,20 +1404,23 @@
 
 	/* ── Row action buttons (hover-reveal) ── */
 
+	/* Out of the row's flow, so the collection name keeps the full width. */
 	.row-actions {
+		position: absolute;
+		inset: 0 0 0 auto;
 		display: flex;
 		align-items: center;
 		gap: 1px;
 		padding-right: 4px;
-		flex-shrink: 0;
+		border-radius: 0 6px 6px 0;
+		background: var(--row-bg, var(--color-sidebar-bg));
+		box-shadow: -8px 0 6px var(--row-bg, var(--color-sidebar-bg));
 		opacity: 0;
 		pointer-events: none;
 		transition: opacity 0.1s;
 	}
 
-	.collection-row:hover .row-actions,
-	.collection-row:focus-within .row-actions,
-	.collection-row:has([data-state='open']) .row-actions {
+	.collection-row:is(:hover, :focus-within, :has([data-state='open'])) .row-actions {
 		opacity: 1;
 		pointer-events: auto;
 	}
