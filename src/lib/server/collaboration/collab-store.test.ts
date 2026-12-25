@@ -5,6 +5,8 @@ import type { Doc as YDoc } from 'yjs';
 import { getEditorSchema } from '#lib/editor-schema.ts';
 import {
 	documents,
+	documentUpdateAuthors,
+	documentUpdates,
 	notifications,
 	pointEvents,
 	users,
@@ -19,7 +21,10 @@ import {
 } from '#lib/server/services/document-history.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
-import { applyContentToYDoc } from './document-body-service';
+import { applyContentToYDoc } from '#lib/server/collaboration/document-body-service.ts';
+import { BodyDbError } from '#lib/server/collaboration/db-error.ts';
+import * as history from '#lib/server/services/document-history.ts';
+import * as updateLog from '#lib/server/services/document-update-log.ts';
 import * as ypm from 'y-prosemirror';
 import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
 import {
@@ -352,9 +357,10 @@ describe('storeCollabDocument (Integration)', () => {
 
 		const log = await listDocumentUpdates(getDb(), created.id, teamId);
 		expect(log).toHaveLength(2);
-		expect(log[0]!.authorUserId).toBe(coUserId);
+		expect(log[0]?.authorUserId).toBe(coUserId);
 		const latest = await reconstructDocumentAt(getDb(), created.id, teamId);
-		expect(tiptapJsonToPlainText(latest!)).toBe('keep this');
+		expect(latest).not.toBeNull();
+		expect(tiptapJsonToPlainText(latest ?? {})).toBe('keep this');
 	});
 
 	it('should add no entry when the same state is stored again', async () => {
@@ -371,6 +377,35 @@ describe('storeCollabDocument (Integration)', () => {
 		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(1);
 	});
 
+	const authorRowsOf = async (documentId: string) =>
+		getDb()
+			.select({ userId: documentUpdateAuthors.userId })
+			.from(documentUpdateAuthors)
+			.innerJoin(documentUpdates, eq(documentUpdates.id, documentUpdateAuthors.updateId))
+			.where(eq(documentUpdates.documentId, documentId));
+
+	it('should still record the entry when an author of the window has no account any more', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Deleted co-author',
+		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		const document = ydocFrom(simpleDoc('typed by two, one is gone'));
+		// No such user: the entry's author rows would violate their foreign key.
+		const gone = crypto.randomUUID();
+
+		const result = await storeLive(created.id, document, [gone, userId]);
+		document.destroy();
+
+		expect(result?.status).toBe('committed');
+		const log = await listDocumentUpdates(getDb(), created.id, teamId);
+		expect(log).toHaveLength(1);
+		expect(log[0]?.authorUserId).toBe(userId);
+		expect((await authorRowsOf(created.id)).map((a) => a.userId)).toEqual([userId]);
+		expect(capture).not.toHaveBeenCalled();
+	});
+
 	it('should keep the text and report it when the history entry cannot be written', async () => {
 		const created = await createDocument(getDb(), {
 			teamId,
@@ -378,30 +413,114 @@ describe('storeCollabDocument (Integration)', () => {
 			title: 'History fails',
 		});
 		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		const broken = Object.assign(
+			new Error('Failed query: insert into "document_updates" params: typed and kept'),
+			{ code: '23514' }
+		);
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(broken);
 		const document = ydocFrom(simpleDoc('typed and kept'));
-		// An author who is no user: the entry's author rows violate their foreign
-		// key. The body commit is credited to the last author and goes through.
-		const nobody = crypto.randomUUID();
 
-		const result = await storeLive(created.id, document, [nobody, userId]);
+		const result = await storeLive(created.id, document, [userId]);
 
 		expect(result?.status).toBe('committed');
 		expect((await row(created.id)).doc.text).toBe('typed and kept');
 		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(0);
-		expect(capture).toHaveBeenCalledWith(
-			expect.any(Error),
-			expect.objectContaining({ level: 'fatal', transaction: 'collab.editorHistory' })
-		);
-		expect(JSON.stringify(capture.mock.calls)).not.toContain('typed and kept');
+		expect(capture).toHaveBeenCalledTimes(1);
+		const [reported, context] = capture.mock.calls[0] ?? [];
+		expect(context).toMatchObject({ level: 'fatal', transaction: 'collab.editorHistory' });
+		// Redacted: neither the query nor its parameters reach the tracker.
+		expect(reported).toBeInstanceOf(BodyDbError);
+		expect((reported as Error).message).not.toContain('Failed query');
+		expect((reported as Error).message).not.toContain('typed and kept');
 
 		// The next store logs what the failed entry would have held.
 		retype(document, 'typed and kept, then more');
 		await storeLive(created.id, document, [userId]);
 		document.destroy();
-		const log = await listDocumentUpdates(getDb(), created.id, teamId);
-		expect(log).toHaveLength(1);
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(1);
 		const latest = await reconstructDocumentAt(getDb(), created.id, teamId);
-		expect(tiptapJsonToPlainText(latest!)).toBe('typed and kept, then more');
+		expect(latest).not.toBeNull();
+		expect(tiptapJsonToPlainText(latest ?? {})).toBe('typed and kept, then more');
+	});
+
+	it('should store nothing and try again when the history entry fails for a moment', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'History lock timeout',
+			content: simpleDoc('before'),
+		});
+		vi.spyOn(updateLog, 'appendDocumentUpdate').mockRejectedValueOnce(
+			Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+		);
+		forgetAuthors(created.id);
+		await collabAuthorHooks.onChange({
+			documentName: created.id,
+			context: { user: { id: userId } },
+		});
+		const storeDocumentHooks = vi.fn();
+		const document = ydocFrom(simpleDoc('typed during the lock'));
+
+		const result = await storeCollabDocument(getDb(), {
+			documentName: created.id,
+			document,
+			instance: { storeDocumentHooks },
+		});
+		document.destroy();
+
+		// Body and entry are one transaction: neither is stored, both are retried.
+		expect(result).toBeNull();
+		expect(storeDocumentHooks).toHaveBeenCalledTimes(1);
+		expect((await row(created.id)).doc.text).toBe('before');
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(0);
+		expect(takeAuthors(created.id)).toEqual([userId]);
+	});
+
+	it('should keep the text and report it when the history log cannot be read', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Log unreadable',
+		});
+		const capture = vi.spyOn(getErrorTracker(), 'captureException');
+		vi.spyOn(history, 'getLoggedCoverage').mockRejectedValueOnce(
+			Object.assign(new Error('canceling statement due to user request'), { code: '57014' })
+		);
+		const document = ydocFrom(simpleDoc('typed while the log was unreadable'));
+
+		const result = await storeLive(created.id, document, [userId]);
+
+		expect(result?.status).toBe('committed');
+		expect((await row(created.id)).doc.text).toBe('typed while the log was unreadable');
+		// Unknown is not empty: no entry is guessed for this store.
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(0);
+		expect(capture).toHaveBeenCalledWith(
+			expect.any(BodyDbError),
+			expect.objectContaining({ level: 'fatal', transaction: 'collab.editorHistory' })
+		);
+
+		// Once the log is readable again, the next store logs the content.
+		await storeLive(created.id, document, [userId]);
+		document.destroy();
+		expect(await listDocumentUpdates(getDb(), created.id, teamId)).toHaveLength(1);
+	});
+
+	it('should keep the authors when the snapshot itself fails', async () => {
+		const created = await createDocument(getDb(), {
+			teamId,
+			createdById: userId,
+			title: 'Snapshot throws',
+		});
+		vi.spyOn(history, 'getLoggedCoverage').mockResolvedValueOnce({
+			stateVector: Buffer.from([0]),
+			snapshot: Buffer.from([255, 255, 255]), // does not decode: the delta throws
+		});
+		const document = ydocFrom(simpleDoc('typed'));
+
+		await expect(storeLive(created.id, document, [userId])).rejects.toThrow();
+		document.destroy();
+
+		expect(takeAuthors(created.id)).toEqual([userId]);
 	});
 
 	it('should credit the history entry to the window main author', async () => {
@@ -526,9 +645,9 @@ describe('storeCollabDocument (Integration)', () => {
 
 		it('should start counting afresh after a failure that is not retried', async () => {
 			const documentId = await nearlyUsedUp();
-			// Not transient: the commit and its state-only fallback both fail.
+			// Not transient: the store's transaction itself fails, so nothing is stored.
 			const broken = Object.assign(new Error('check'), { code: '23514' });
-			const { outcome } = await storeFailing(documentId, broken, 2);
+			const { outcome } = await storeFailing(documentId, broken);
 			expect(outcome).toMatchObject({ code: '23514' });
 
 			expect((await storeFailing(documentId, lockTimeout())).scheduled).toBe(true);
