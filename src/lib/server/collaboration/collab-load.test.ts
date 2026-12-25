@@ -3,10 +3,12 @@ import { eq } from 'drizzle-orm';
 import { CollabLoadError, loadCollabInitialState } from './collab-load';
 import { createDocument } from '../services/documents';
 import { createCollection } from '../services/collections';
-import { documents, yjsDocuments } from '../db/schema';
+import { documents, documentUpdates, yjsDocuments } from '../db/schema';
 import { COLLAB_LOAD_FAILED_REASON } from '#lib/shared/collab-reasons.ts';
 import { makeTestActor, seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
 import { CollaborativeBodyError, saveDocumentContent } from '../services/legacy-body-write';
+import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
+import { tiptapJsonToPlainText } from '#lib/utils/markdown.ts';
 
 /** Minimal TipTap/ProseMirror doc usable as `documents.content`. */
 function simpleDoc(text: string): Record<string, unknown> {
@@ -44,6 +46,77 @@ describe('loadCollabInitialState — trashed documents are never served (P0-3)',
 
 		const state = await loadCollabInitialState(db, doc.id);
 		expect(state).not.toBeNull();
+	});
+
+	it('should record the existing body as a baseline nobody is credited for', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Baseline',
+			content: simpleDoc('created with content'),
+		});
+
+		await loadCollabInitialState(db, doc.id);
+
+		const log = await listDocumentUpdates(db, doc.id, teamId);
+		expect(log).toHaveLength(1);
+		expect(log[0]!.origin).toBe('system');
+		expect(log[0]!.authorUserId).toBeNull();
+		expect(log[0]!.actorKind).toBeNull();
+		const body = await reconstructDocumentAt(db, doc.id, teamId);
+		expect(tiptapJsonToPlainText(body!)).toContain('created with content');
+	});
+
+	it('should record the baseline once, however often the document loads', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Baseline once',
+			content: simpleDoc('loaded twice'),
+		});
+
+		await loadCollabInitialState(db, doc.id);
+		await loadCollabInitialState(db, doc.id);
+
+		expect(await listDocumentUpdates(db, doc.id, teamId)).toHaveLength(1);
+	});
+
+	it('should give a document that was opened before the baseline existed one on its next load', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Older state',
+			content: simpleDoc('has a state row but no history'),
+		});
+		await loadCollabInitialState(db, doc.id);
+		await db.delete(documentUpdates).where(eq(documentUpdates.documentId, doc.id));
+
+		await loadCollabInitialState(db, doc.id);
+
+		const log = await listDocumentUpdates(db, doc.id, teamId);
+		expect(log).toHaveLength(1);
+		expect(log[0]!.origin).toBe('system');
+	});
+
+	it('should record no baseline for an empty document', async () => {
+		const db = getDb();
+		const doc = await createDocument(db, {
+			teamId,
+			createdById: userId,
+			collectionId,
+			title: 'Empty',
+		});
+
+		await loadCollabInitialState(db, doc.id);
+		await loadCollabInitialState(db, doc.id);
+
+		expect(await listDocumentUpdates(db, doc.id, teamId)).toHaveLength(0);
 	});
 
 	it('returns null for a soft-deleted document even when a cached Yjs state exists', async () => {

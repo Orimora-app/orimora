@@ -4,7 +4,9 @@
  * that acted. Reading, replaying and compacting the log live in
  * `document-history.ts`; this module is the only place that inserts into it.
  */
+import { eq } from 'drizzle-orm';
 import {
+	documentSnapshots,
 	documentUpdates,
 	documentUpdateAuthors,
 	type DocumentUpdateActor,
@@ -95,4 +97,23 @@ export async function appendDocumentUpdate(
 			.values([...authors].map((userId) => ({ updateId: row.id, userId })));
 	}
 	return { ok: true, seq: row.seq };
+}
+
+/**
+ * Whether the log holds anything for the document: an update, or a snapshot
+ * left behind after compaction pruned the updates under it.
+ */
+export async function hasDocumentHistory(db: DbOrTx, documentId: string): Promise<boolean> {
+	const [update] = await db
+		.select({ seq: documentUpdates.seq })
+		.from(documentUpdates)
+		.where(eq(documentUpdates.documentId, documentId))
+		.limit(1);
+	if (update) return true;
+	const [snapshot] = await db
+		.select({ upToSeq: documentSnapshots.upToSeq })
+		.from(documentSnapshots)
+		.where(eq(documentSnapshots.documentId, documentId))
+		.limit(1);
+	return snapshot !== undefined;
 }

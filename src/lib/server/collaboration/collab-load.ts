@@ -8,6 +8,10 @@ import { logger } from '#lib/server/logger.ts';
 import { getErrorTracker } from '#lib/server/observability/error-tracker.ts';
 import { redactDbError } from '#lib/server/collaboration/db-error.ts';
 import { LOCK_TIMEOUT } from '#lib/server/collaboration/body-commit.ts';
+import {
+	appendDocumentUpdate,
+	hasDocumentHistory,
+} from '#lib/server/services/document-update-log.ts';
 
 /**
  * The stored body of a document could not be turned into a Yjs state. Thrown
@@ -65,7 +69,11 @@ export async function loadCollabInitialState(
 		// A trashed document must never be loaded into the editor (P0-3). Checked
 		// before the cache lookup because soft-delete leaves the cached state in place.
 		const [doc] = await tx
-			.select({ content: documents.content, deletedAt: documents.deletedAt })
+			.select({
+				content: documents.content,
+				deletedAt: documents.deletedAt,
+				teamId: documents.teamId,
+			})
 			.from(documents)
 			.where(eq(documents.id, documentId))
 			.for('no key update');
@@ -76,16 +84,66 @@ export async function loadCollabInitialState(
 			.from(yjsDocuments)
 			.where(eq(yjsDocuments.documentId, documentId))
 			.limit(1);
-		if (row?.state) return row.state;
+		if (row?.state) {
+			await recordBaseline(tx, documentId, doc.teamId, row.state);
+			return row.state;
+		}
 
 		const state = doc.content ? await convertOrFail(documentId, doc.content) : EMPTY_YJS_STATE;
 		await storeInitialState(tx, documentId, state);
+		await recordBaseline(tx, documentId, doc.teamId, state);
 		logger.info('Created initial Yjs state from document content', {
 			documentId,
 			stateSize: state.length,
 		});
 		return doc.content ? state : null;
 	});
+}
+
+/**
+ * Gives a document without history its first entry: the body as it stands,
+ * credited to nobody (origin `system`). Every writer logs its change as the
+ * difference to what the log already holds. Without this entry, the first
+ * person to change a document that was created with content (REST, MCP,
+ * import, template) or that predates the log would have the whole body
+ * recorded as their own change.
+ *
+ * Here, because every writer loads the document before it changes it, and
+ * under the row lock the load already holds. An empty body gets no entry:
+ * there is nothing to mis-credit.
+ */
+async function recordBaseline(
+	tx: DbOrTx,
+	documentId: string,
+	teamId: string,
+	state: Buffer
+): Promise<void> {
+	const Y = await import('yjs');
+	if (Y.decodeStateVector(Y.encodeStateVectorFromUpdate(state)).size === 0) return;
+	let result;
+	try {
+		if (await hasDocumentHistory(tx, documentId)) return;
+		result = await appendDocumentUpdate(tx, {
+			documentId,
+			teamId,
+			update: state,
+			authorUserId: null,
+			origin: 'system',
+		});
+	} catch (err) {
+		// Redacted: the insert's parameters are the Yjs state (review 3, finding D).
+		const failure = redactDbError('Recording the history baseline', err);
+		logger.error('Failed to record the history baseline', {
+			documentId,
+			error: failure.message,
+		});
+		throw new InfrastructureError('db', { cause: failure });
+	}
+	if (!result.ok) {
+		// The document still opens; its history starts with the first change and
+		// credits the existing body to whoever makes it.
+		logger.error('History baseline not recorded', { documentId, reason: result.reason });
+	}
 }
 
 /** Encoded state of an empty Y.Doc: what Hocuspocus loads for an empty body. */
