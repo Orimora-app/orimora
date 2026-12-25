@@ -1,5 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, ok } from '#lib/server/api-helpers.ts';
+import { requireUser, ok, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { cancelEmailChange } from '#lib/server/services/email-change.ts';
 import { auditBestEffort } from '#lib/server/services/audit.ts';
 
@@ -15,7 +15,7 @@ export const POST: RequestHandler = async (event) => {
 		action: 'account.email_change_cancelled',
 		resourceType: 'user',
 		resourceId: user.id,
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({ cancelled: true });

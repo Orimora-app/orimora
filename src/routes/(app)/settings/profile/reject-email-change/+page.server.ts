@@ -1,3 +1,4 @@
+import { auditClientAddress } from '#lib/server/api-helpers.ts';
 import type { PageServerLoad } from './$types';
 import { cancelEmailChangeByToken } from '#lib/server/services/email-change.ts';
 import { auditBestEffort } from '#lib/server/services/audit.ts';
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async ({ url, locals, getClientAddress }) =>
 			action: 'account.email_change_cancelled',
 			resourceType: 'user',
 			resourceId: locals.user.id,
-			ipAddress: getClientAddress(),
+			ipAddress: auditClientAddress({ getClientAddress }),
 		});
 	}
 

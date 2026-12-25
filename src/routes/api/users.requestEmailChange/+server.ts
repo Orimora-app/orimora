@@ -1,5 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireUser, parseBody, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import {
 	requestEmailChange,
@@ -85,7 +85,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceType: 'user',
 		resourceId: user.id,
 		metadata: { newEmail: email },
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({ message: 'Confirmation emails sent. Check both your current and new inbox.' });

@@ -1,6 +1,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import {
+	requireCapabilityUser,
+	parseBody,
+	ok,
+	fail,
+	auditClientAddress,
+} from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { revokeInvitation } from '#lib/server/services/invitations.ts';
 import { auditBestEffort } from '#lib/server/services/audit.ts';
@@ -28,7 +34,7 @@ export const POST: RequestHandler = async (event) => {
 		action: 'invitation.revoke',
 		resourceType: 'invitation',
 		resourceId: parsed.data.id,
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({ id: parsed.data.id });

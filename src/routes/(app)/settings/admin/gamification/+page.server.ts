@@ -168,8 +168,7 @@ export const actions: Actions = {
 			actorId: locals.user!.id,
 			action: 'badge.upsert',
 			resourceType: 'badge',
-			resourceId: parsed.data.id,
-			metadata: { name: parsed.data.name },
+			metadata: { badgeId: parsed.data.id, name: parsed.data.name },
 		});
 		return { badgeSuccess: true };
 	},
@@ -198,7 +197,7 @@ export const actions: Actions = {
 			actorId: locals.user!.id,
 			action: 'badge.delete',
 			resourceType: 'badge',
-			resourceId: parsed.data.id,
+			metadata: { badgeId: parsed.data.id },
 		});
 		return { badgeSuccess: true };
 	},
@@ -223,8 +222,7 @@ export const actions: Actions = {
 			actorId: locals.user!.id,
 			action: 'point_rule.upsert',
 			resourceType: 'point_rule',
-			resourceId: parsed.data.action,
-			metadata: { points: parsed.data.points },
+			metadata: { ruleAction: parsed.data.action, points: parsed.data.points },
 		});
 		return { ruleSuccess: true };
 	},
@@ -254,7 +252,7 @@ export const actions: Actions = {
 			actorId: locals.user!.id,
 			action: 'point_rule.delete',
 			resourceType: 'point_rule',
-			resourceId: parsed.data.action,
+			metadata: { ruleAction: parsed.data.action },
 		});
 		return { ruleSuccess: true };
 	},

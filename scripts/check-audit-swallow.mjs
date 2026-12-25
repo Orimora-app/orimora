@@ -9,9 +9,13 @@
  * on the admin audit page. This flags a `logAuditEvent(...)` call that
  *   - is followed by `.catch(`,
  *   - is not awaited or returned (fire-and-forget), or
- *   - is the first statement of a `try` block (its own try/catch).
+ *   - sits in a `try` block whose `catch` does not throw (the failure ends
+ *     there, at best as a log line).
  * A `logAuditEvent` that is awaited and may fail the surrounding operation
  * (inside a transaction, or where the audit row is mandatory) is fine.
+ *
+ * Text-based, no parser: braces in strings or comments between a `try` and the
+ * call can mislead it. Good enough for the shapes this code base uses.
  *
  * BLOCKING: the code base is clean, a new swallowed write fails CI (exit 1).
  */
@@ -21,8 +25,21 @@ import { dirname, join, relative, sep } from 'node:path';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCAN_DIR = 'src';
-/** The helper itself wraps the call in a try. */
-const ALLOWED = new Set(['src/lib/server/services/audit.ts']);
+/**
+ * Files the try rule does not apply to. Their `catch` turns the failure into an
+ * error response instead of throwing: the audit write is mandatory there, and
+ * without it the request fails. The other rules still apply to them.
+ */
+const CATCH_FAILS_THE_REQUEST = new Set([
+	// The helper itself: its catch is the one place that counts the failure.
+	'src/lib/server/services/audit.ts',
+	// No audit row, no backup download.
+	'src/routes/api/admin/backup.download/+server.ts',
+	'src/routes/api/admin/backup.setOffsite/+server.ts',
+	'src/routes/api/admin/backup.setupEncryption/+server.ts',
+	// No audit row, no token: the grant answers with an OAuth error.
+	'src/routes/oauth/token/+server.ts',
+]);
 
 const CALL = 'logAuditEvent(';
 
@@ -71,19 +88,69 @@ function endOfCall(source, from) {
 }
 
 /**
+ * Index right after the brace that closes the block opened at `open`.
+ *
+ * @param {string} source
+ * @param {number} open index of the opening brace
+ * @returns {number}
+ */
+function endOfBlock(source, open) {
+	let depth = 1;
+	let i = open + 1;
+	while (depth > 0 && i < source.length) {
+		if (source[i] === '{') depth++;
+		else if (source[i] === '}') depth--;
+		i++;
+	}
+	return i;
+}
+
+/**
+ * Whether the code at `at` sits in a `try` block whose `catch` never throws.
+ * Walks outwards through every enclosing block.
+ *
+ * @param {string} source
+ * @param {number} at
+ * @returns {boolean}
+ */
+function inTryThatSwallows(source, at) {
+	let depth = 0;
+	for (let i = at - 1; i >= 0; i--) {
+		const ch = source[i];
+		if (ch === '}') depth++;
+		else if (ch === '{') {
+			if (depth > 0) {
+				depth--;
+				continue;
+			}
+			if (!/\btry\s*$/.test(source.slice(0, i))) continue;
+			const afterTry = endOfBlock(source, i);
+			const handler = /^\s*catch\s*(?:\([^)]*\))?\s*\{/.exec(source.slice(afterTry));
+			// `try … finally` without a catch lets the failure through.
+			if (!handler) continue;
+			const open = afterTry + handler[0].length - 1;
+			const body = source.slice(open, endOfBlock(source, open));
+			if (!/\bthrow\b/.test(body)) return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Why the call at `start` swallows its failure, or `null` if it does not.
  *
  * @param {string} source
  * @param {number} start
+ * @param {boolean} checkTry
  * @returns {string | null}
  */
-function swallowReason(source, start) {
+function swallowReason(source, start, checkTry) {
 	const before = source.slice(0, start);
 	const after = source.slice(endOfCall(source, start + CALL.length));
-	if (/^\s*\.catch\(/.test(after)) return 'followed by .catch()';
-	if (/try\s*\{\s*(?:await\s+)?$/.test(before)) return 'wrapped in its own try/catch';
 	if (/\bfunction\s+$/.test(before) || /\bimport\b[^;]*$/.test(before)) return null;
+	if (/^\s*\.catch\(/.test(after)) return 'followed by .catch()';
 	if (!/(?:await|return|=>)\s+$/.test(before)) return 'not awaited';
+	if (checkTry && inTryThatSwallows(source, start)) return 'in a try whose catch does not throw';
 	return null;
 }
 
@@ -99,12 +166,12 @@ export function scanSwallowedAuditWrites({ root, scanDir = SCAN_DIR }) {
 	const violations = [];
 	for (const abs of walkTs(join(root, scanDir), [])) {
 		const rel = toPosix(relative(root, abs));
-		if (ALLOWED.has(rel)) continue;
+		const checkTry = !CATCH_FAILS_THE_REQUEST.has(rel);
 		const source = readFileSync(abs, 'utf8');
 		let at = source.indexOf(CALL);
 		while (at !== -1) {
 			const isWholeName = at === 0 || !/[\w$.]/.test(source.charAt(at - 1));
-			const reason = isWholeName ? swallowReason(source, at) : null;
+			const reason = isWholeName ? swallowReason(source, at, checkTry) : null;
 			if (reason) {
 				const line = source.slice(0, at).split('\n').length;
 				violations.push(`${rel}:${line} (${reason})`);

@@ -1,6 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireAuth, parseBody, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { renamePasskey } from '#lib/server/services/webauthn.ts';
 import { auditBestEffort } from '#lib/server/services/audit.ts';
 
@@ -30,7 +30,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceType: 'passkey',
 		resourceId: parsed.data.id,
 		metadata: { name: parsed.data.name },
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({ renamed: true });

@@ -1,5 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import {
+	requireCapabilityUser,
+	parseBody,
+	ok,
+	fail,
+	auditClientAddress,
+} from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { createGroup, createGroupSchema } from '#lib/server/services/groups.ts';
 import { auditBestEffort } from '#lib/server/services/audit.ts';
@@ -27,7 +33,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceType: 'group',
 		resourceId: group.id,
 		metadata: { name: group.name },
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok(group, 201);

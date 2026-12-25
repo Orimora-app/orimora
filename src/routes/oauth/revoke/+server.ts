@@ -1,7 +1,8 @@
+import { auditClientAddress } from '#lib/server/api-helpers.ts';
 import type { RequestHandler } from '@sveltejs/kit';
 import { isMcpOAuthEnabled } from '#lib/server/config.ts';
 import { logger } from '#lib/server/logger.ts';
-import { logAuditEvent } from '#lib/server/services/audit.ts';
+import { auditBestEffort } from '#lib/server/services/audit.ts';
 import { revokeToken } from '#lib/server/auth/oauth/token.ts';
 
 /**
@@ -32,13 +33,13 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		const revoked = await revokeToken(event.locals.db, token);
 		if (revoked) {
-			await logAuditEvent(event.locals.db, {
+			await auditBestEffort(event.locals.db, {
 				teamId: revoked.teamId,
 				actorId: revoked.userId,
 				action: 'oauth.token_revoked',
 				resourceType: 'oauth_token',
 				metadata: { clientId: revoked.clientId, kind: revoked.kind },
-				ipAddress: event.getClientAddress(),
+				ipAddress: auditClientAddress(event),
 			});
 		}
 	} catch (err) {

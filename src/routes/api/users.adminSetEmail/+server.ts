@@ -1,5 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireUser, parseBody, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import { adminSetUserEmail } from '#lib/server/services/email-change.ts';
 import { renderEmailChangedNotificationEmail } from '#lib/server/email/index.ts';
@@ -48,7 +48,7 @@ export const POST: RequestHandler = async (event) => {
 			newEmail: result.newEmail,
 			recovery: true,
 		},
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	// Notify the PREVIOUS address (security signal, consistent with self-service).

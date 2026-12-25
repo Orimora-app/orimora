@@ -1,5 +1,5 @@
 import type { RequestHandler } from '@sveltejs/kit';
-import { requireUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import { requireUser, parseBody, ok, fail, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { requireStepUp } from '#lib/server/auth/step-up.ts';
 import { transferTeamOwnership } from '#lib/server/services/team-ownership.ts';
 import { auditBestEffort } from '#lib/server/services/audit.ts';
@@ -34,7 +34,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceType: 'team',
 		resourceId: result.teamId,
 		metadata: { previousOwnerId: result.previousOwnerId, newOwnerId: result.newOwnerId },
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({ newOwnerId: result.newOwnerId });

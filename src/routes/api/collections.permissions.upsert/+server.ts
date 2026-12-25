@@ -1,7 +1,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { eq, and } from 'drizzle-orm';
-import { requireCapabilityUser, parseBody, ok, fail } from '#lib/server/api-helpers.ts';
+import {
+	requireCapabilityUser,
+	parseBody,
+	ok,
+	fail,
+	auditClientAddress,
+} from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import { upsertCollectionPermission } from '#lib/server/services/collection-permissions.ts';
 import { findCollection } from '#lib/server/services/collections.ts';
@@ -70,7 +76,7 @@ export const POST: RequestHandler = async (event) => {
 			principalType: parsed.data.userId ? 'user' : 'group',
 			principalId: parsed.data.userId ?? parsed.data.groupId,
 		},
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 
 	return ok({});

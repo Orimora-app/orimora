@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { requireAuth, requireCapabilityUser } from '#lib/server/api-helpers.ts';
+import { requireAuth, requireCapabilityUser, auditClientAddress } from '#lib/server/api-helpers.ts';
 import { can } from '#lib/server/policies/index.ts';
 import {
 	listImageConfigs,
@@ -85,7 +85,7 @@ export const POST: RequestHandler = async (event) => {
 			action: 'image_config.delete',
 			resourceType: 'image_config',
 			resourceId: parsed.data.id,
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 		return Response.json({ ok: true });
 	}
@@ -119,7 +119,7 @@ export const POST: RequestHandler = async (event) => {
 			resourceType: 'image_config',
 			resourceId: id,
 			metadata: { hasApiKeyChanged: !!rest.apiKey, model: rest.model ?? null },
-			ipAddress: event.getClientAddress(),
+			ipAddress: auditClientAddress(event),
 		});
 		return Response.json({ config: updated });
 	}
@@ -138,7 +138,7 @@ export const POST: RequestHandler = async (event) => {
 		resourceType: 'image_config',
 		resourceId: cfg.id,
 		metadata: { provider: cfg.provider, model: cfg.model },
-		ipAddress: event.getClientAddress(),
+		ipAddress: auditClientAddress(event),
 	});
 	return Response.json({ config: cfg });
 };

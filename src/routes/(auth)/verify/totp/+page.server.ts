@@ -1,3 +1,4 @@
+import { auditClientAddress } from '#lib/server/api-helpers.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -68,7 +69,7 @@ export const actions: Actions = {
 					resourceId: user.id,
 					outcome: 'failure',
 					severity: 'warning',
-					ipAddress: getClientAddress(),
+					ipAddress: auditClientAddress({ getClientAddress }),
 				});
 			}
 			return fail(400, { error: 'Invalid code. Try again or use a backup code.' });

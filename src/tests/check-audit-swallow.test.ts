@@ -45,7 +45,48 @@ describe('audit gate scanner: no swallowed audit writes (S0-7)', () => {
 			`try {\n\tawait logAuditEvent(db, params);\n} catch (err) {\n\tlog(err);\n}`
 		);
 
-		expect(scan()).toEqual(['src/routes/a.ts:2 (wrapped in its own try/catch)']);
+		expect(scan()).toEqual(['src/routes/a.ts:2 (in a try whose catch does not throw)']);
+	});
+
+	it('should flag a write deeper in a try whose catch only logs', async () => {
+		await writeFile(
+			join(dir, 'a.ts'),
+			[
+				`try {`,
+				`\tconst revoked = await revoke(db, token);`,
+				`\tif (revoked) {`,
+				`\t\tawait logAuditEvent(db, { teamId: revoked.teamId });`,
+				`\t}`,
+				`} catch (err) {`,
+				`\tlogger.error('failed', { error: err });`,
+				`}`,
+			].join('\n')
+		);
+
+		expect(scan()).toEqual(['src/routes/a.ts:4 (in a try whose catch does not throw)']);
+	});
+
+	it('should accept a write in a try whose catch throws, or that has only a finally', async () => {
+		await writeFile(
+			join(dir, 'a.ts'),
+			[
+				`try {`,
+				`\tawait db.transaction(async (tx) => {`,
+				`\t\tawait logAuditEvent(tx, params);`,
+				`\t});`,
+				`} catch (err) {`,
+				`\tif (isUnique(err)) throw new DomainError('exists');`,
+				`\tthrow err;`,
+				`}`,
+				`try {`,
+				`\tawait logAuditEvent(db, params);`,
+				`} finally {`,
+				`\trelease();`,
+				`}`,
+			].join('\n')
+		);
+
+		expect(scan()).toEqual([]);
 	});
 
 	it('should accept a write that may fail its operation, and the best-effort helper', async () => {

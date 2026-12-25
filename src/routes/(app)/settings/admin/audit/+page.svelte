@@ -76,16 +76,16 @@
 	}
 
 	.audit-warning {
-		margin-block: 0 var(--space-6, 1.5rem);
-		padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
-		border: 1px solid var(--color-warning, #b45309);
-		border-radius: var(--radius-md, 0.375rem);
-		background: color-mix(in srgb, var(--color-warning, #b45309) 10%, transparent);
-		font-size: 0.875rem;
+		margin-block: 0 var(--space-6);
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--color-warning);
+		border-radius: var(--radius-md);
+		background: var(--color-warning-subtle);
+		font-size: var(--text-sm);
 	}
 
 	.audit-warning p {
-		margin-block: var(--space-1, 0.25rem) 0;
+		margin-block: var(--space-1) 0;
 	}
 
 	.audit-empty {
