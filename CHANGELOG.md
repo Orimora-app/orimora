@@ -13,6 +13,25 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.40](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.39...v0.1.0-beta.40) (2026-12-25)
+
+
+### Added
+
+* **gamification:** no points for required reading, one hidden badge instead ([bd3a9f0](https://github.com/Orimora-app/orimora/commit/bd3a9f0850b53f415dc23c43c3f1ae635f134255))
+* **maintenance:** base the Kaizen score on the maintenance state ([e893a56](https://github.com/Orimora-app/orimora/commit/e893a56ae01122138362041bddd4806e86e74b7f))
+* **maintenance:** confirm a document as still correct without changing it ([8df8f04](https://github.com/Orimora-app/orimora/commit/8df8f04ea26b0a632fbeeaf681dddaa6cbdbc0de))
+* **maintenance:** keep a verified date per document and rate its maintenance state ([8299df8](https://github.com/Orimora-app/orimora/commit/8299df8d3ccb53474b390585fb9c317d9409ec4b))
+* **maintenance:** let a team set its maintenance horizon ([8b5d1ac](https://github.com/Orimora-app/orimora/commit/8b5d1ac2bf1a86c93d9d73c4fca16c6450c57bad))
+* **maintenance:** show the maintenance state at the document ([bc40c9e](https://github.com/Orimora-app/orimora/commit/bc40c9e0ab3cb52ee281b41d1caabce3c049f8b4))
+* **maintenance:** show the maintenance values of the team and its collections ([218fba6](https://github.com/Orimora-app/orimora/commit/218fba639f85e566f06f9b370e5aad5903f295c0))
+* **maintenance:** take a collection out of the maintenance rating ([08e7ab9](https://github.com/Orimora-app/orimora/commit/08e7ab90e4d056cc816b402e3e4cd953a5adb6a9))
+
+
+### Fixed
+
+* **sidebar:** give document titles the row's width ([f3458e2](https://github.com/Orimora-app/orimora/commit/f3458e2c5a84c405a21473c4b24b59283405ab11))
+
 ## [0.1.0-beta.39](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.38...v0.1.0-beta.39) (2026-12-25)
 
 
