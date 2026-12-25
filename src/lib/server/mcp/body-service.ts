@@ -14,6 +14,7 @@
  */
 import type { Server } from '@hocuspocus/server';
 import type { DbOrTx } from '#lib/server/db/index.ts';
+import type { DocumentUpdateActor } from '#lib/server/db/schema/index.ts';
 import type { ServiceActor } from '#lib/server/services/access-control.ts';
 import {
 	CollaborativeBodyError,
@@ -94,13 +95,19 @@ const COLLABORATIVE: BodyWriteOutcome = { status: 'collaborative' };
 /**
  * In-process (HTTP-MCP): every change goes through the Body-Command Port, so
  * collaboratively edited docs are written via the CRDT, not overwritten.
- * `opts.server` injects a test-bound collaboration server.
+ * `opts.server` injects a test-bound collaboration server; `opts.credential`
+ * is the API key or OAuth client the request authenticated with.
  */
-export function createInProcessBodyService(db: DbOrTx, opts?: { server?: Server }): McpBodyService {
-	// origin 'mcp' tags every write for the collaborative-history log (Option C).
-	const portOpts: { server?: Server; origin: 'mcp' } = {
+export function createInProcessBodyService(
+	db: DbOrTx,
+	opts?: { server?: Server; credential?: DocumentUpdateActor }
+): McpBodyService {
+	// Origin 'mcp' and the caller's credential tag every write in the
+	// collaborative-history log (Option C).
+	const portOpts: { server?: Server; origin: 'mcp'; credential?: DocumentUpdateActor } = {
 		origin: 'mcp',
 		...(opts?.server ? { server: opts.server } : {}),
+		...(opts?.credential ? { credential: opts.credential } : {}),
 	};
 	return {
 		async replace(actor, id, content) {

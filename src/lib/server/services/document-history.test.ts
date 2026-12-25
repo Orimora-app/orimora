@@ -20,8 +20,8 @@ import {
 	applyContentToYDoc,
 	type DocJson,
 } from '#lib/server/collaboration/document-body-service.ts';
+import { appendDocumentUpdate } from './document-update-log';
 import {
-	appendDocumentUpdate,
 	reconstructDocumentAt,
 	listDocumentUpdates,
 	createDocumentSnapshot,

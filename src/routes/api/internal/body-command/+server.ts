@@ -26,6 +26,7 @@ import { findDocument } from '#lib/server/services/document-queries.ts';
 import { serviceActorForApiKey } from '#lib/server/services/access-control.ts';
 import { loadReach } from '#lib/server/services/api-key-reach.ts';
 import { createInProcessBodyService, type BodyWriteOutcome } from '#lib/server/mcp/body-service.ts';
+import { documentUpdateActorFor } from '#lib/server/services/document-update-log.ts';
 import type { DocJson } from '#lib/server/collaboration/document-body-service.ts';
 import { emitDocumentContentUpdated } from '#lib/server/services/document-events.ts';
 import { dispatchDocumentUpdatedForActor } from '#lib/server/services/notify.ts';
@@ -78,7 +79,9 @@ export const POST: RequestHandler = async (event) => {
 	if (!(await (await loadReach(db, actor, apiKey)).canWriteDocument(existing))) {
 		return jsonError(403, 'API key cannot write to this document');
 	}
-	const bodyService = createInProcessBodyService(db);
+	const bodyService = createInProcessBodyService(db, {
+		credential: documentUpdateActorFor(apiKey),
+	});
 
 	try {
 		let outcome: BodyWriteOutcome;

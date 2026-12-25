@@ -9,9 +9,9 @@
  * from the store-hook delta (the state vectors match → skip). No shared in-memory
  * cursor needed; self-correcting.
  *
- * Attribution is last-writer-per-debounce (the store payload's context). True
- * per-author-burst (subscribing to `doc.on('update', origin)`) is a later
- * refinement; the history itself is complete + correctly replayable either way.
+ * One delta per save window. Its author is the last person who typed in the
+ * window; everyone who typed in it is recorded next to the entry
+ * (`document_update_authors`). The delta itself is not split per author.
  */
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Doc as YDoc } from 'yjs';
@@ -19,24 +19,22 @@ import type { DbOrTx } from '#lib/server/db/index.ts';
 import { documents } from '#lib/server/db/schema/index.ts';
 import { logger } from '#lib/server/logger.ts';
 import {
-	appendDocumentUpdate,
 	getLoggedStateVector,
 	maybeCreateSnapshot,
 } from '#lib/server/services/document-history.ts';
-
-/** The slice of the Hocuspocus connection context we use for attribution. */
-type CaptureContext = { user?: { id?: string | null } } | undefined;
+import { appendDocumentUpdate } from '#lib/server/services/document-update-log.ts';
 
 /**
- * Records the editor's delta since the last logged state, attributed to the
- * storing connection's user. No-op when nothing new has been logged-vs-current
- * (e.g. the store fired only because the Port already persisted the change).
+ * Records the editor's delta since the last logged state. `authors` are the
+ * users who edited in this save window, oldest first; the last one is credited
+ * as the author. No-op when nothing new has been logged-vs-current (e.g. the
+ * store fired only because the Port already persisted the change).
  */
 export async function captureEditorUpdate(
 	db: DbOrTx,
 	documentId: string,
 	doc: YDoc,
-	context: CaptureContext
+	authors: readonly string[]
 ): Promise<void> {
 	// Active documents only — don't log edits to a trashed doc (soft-delete gate).
 	const [row] = await db
@@ -46,7 +44,7 @@ export async function captureEditorUpdate(
 		.limit(1);
 	if (!row) return; // document gone or trashed — nothing to attribute history to
 	const teamId = row.teamId;
-	const authorUserId = context?.user?.id ?? null;
+	const authorUserId = authors.at(-1) ?? null;
 
 	const Y = await import('yjs');
 	const loggedSV = await getLoggedStateVector(db, documentId, teamId);
@@ -63,6 +61,9 @@ export async function captureEditorUpdate(
 		update: delta,
 		authorUserId,
 		origin: 'editor',
+		// The editor only connects with a browser session (`onAuthenticate`).
+		actor: { kind: 'session', ref: null },
+		coAuthorUserIds: authors,
 	});
 	if (!res.ok) {
 		// Error-level (M-4 visibility / T-C-4): a dropped capture means the history

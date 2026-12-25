@@ -127,15 +127,9 @@ export async function storeCollabDocument(
 	}
 
 	// Collaborative history: the editor's delta since the last logged state,
-	// credited to the window's main author. Best effort: the body is stored.
+	// credited to everyone who edited in this window. Best effort: the body is stored.
 	try {
-		const mainAuthor = authors.at(-1);
-		await captureEditorUpdate(
-			db,
-			documentId,
-			document,
-			mainAuthor ? { user: { id: mainAuthor } } : undefined
-		);
+		await captureEditorUpdate(db, documentId, document, authors);
 	} catch (err) {
 		// Redacted: the history insert's parameters are the Yjs update (review 3, D).
 		logger.error('Failed to capture editor update into history log', {

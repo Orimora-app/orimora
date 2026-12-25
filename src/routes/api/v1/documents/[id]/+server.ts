@@ -34,6 +34,7 @@ import {
 	type DocJson,
 } from '#lib/server/collaboration/document-body-service.ts';
 import { hasScope } from '#lib/server/services/api-keys.ts';
+import { documentUpdateActorFor } from '#lib/server/services/document-update-log.ts';
 import { loadReach } from '#lib/server/services/api-key-reach.ts';
 
 const UpdateSchema = z.object({
@@ -151,7 +152,10 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 	if (bodyContent !== undefined) {
 		try {
-			const result = await replaceDocumentBody(db, actor, id, bodyContent);
+			const result = await replaceDocumentBody(db, actor, id, bodyContent, {
+				origin: 'rest',
+				credential: documentUpdateActorFor(apiKey ?? null),
+			});
 			if (!result) return restError('Document not found', 404);
 			// External writes are deliberate; treat every successful body write as a
 			// change for the reader fan-out (the Port has no editor-style no-op gate).

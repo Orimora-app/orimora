@@ -11,7 +11,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as Y from 'yjs';
 import * as ypm from 'y-prosemirror';
-import { seedTestTeam, useTestTransaction } from '../../../tests/helpers/db';
+import { eq } from 'drizzle-orm';
+import { documentUpdateAuthors, documentUpdates, users } from '#lib/server/db/schema/index.ts';
+import { seedTestTeam, takeFirst, useTestTransaction } from '../../../tests/helpers/db';
 import { createCollection } from '../services/collections';
 import { createDocument } from '../services/documents';
 import { listDocumentUpdates, reconstructDocumentAt } from '../services/document-history';
@@ -52,9 +54,9 @@ describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
 		const ydoc = new Y.Doc();
 		edit(ydoc, paragraph('typed in editor'));
 
-		await captureEditorUpdate(db(), documentId, ydoc, { user: { id: ownerId } });
+		await captureEditorUpdate(db(), documentId, ydoc, [ownerId]);
 		// Re-running with no change since the last logged state must not add an entry.
-		await captureEditorUpdate(db(), documentId, ydoc, { user: { id: ownerId } });
+		await captureEditorUpdate(db(), documentId, ydoc, [ownerId]);
 
 		const log = await listDocumentUpdates(db(), documentId, teamId);
 		expect(log).toHaveLength(1);
@@ -64,15 +66,58 @@ describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
 		expect(tiptapJsonToPlainText(state!)).toContain('typed in editor');
 	});
 
+	it('should record everyone who typed in the save window, the last one as author', async () => {
+		const documentId = await freshDoc('Two authors');
+		const second = takeFirst(
+			await db()
+				.insert(users)
+				.values({ email: `second-${Date.now()}@example.com`, name: 'Second', teamId })
+				.returning()
+		);
+		const ydoc = new Y.Doc();
+		edit(ydoc, paragraph('typed by two people'));
+
+		await captureEditorUpdate(db(), documentId, ydoc, [ownerId, second.id]);
+
+		const log = await listDocumentUpdates(db(), documentId, teamId);
+		expect(log).toHaveLength(1);
+		expect(log[0]!.authorUserId).toBe(second.id);
+		expect(log[0]!.actorKind).toBe('session');
+		expect(log[0]!.actorRef).toBeNull();
+		const authors = await db()
+			.select({ userId: documentUpdateAuthors.userId })
+			.from(documentUpdateAuthors)
+			.innerJoin(documentUpdates, eq(documentUpdates.id, documentUpdateAuthors.updateId))
+			.where(eq(documentUpdates.documentId, documentId));
+		expect(authors.map((a) => a.userId).sort()).toEqual([ownerId, second.id].sort());
+	});
+
+	it('should record no author rows for a change nobody is known to have made', async () => {
+		const documentId = await freshDoc('No author');
+		const ydoc = new Y.Doc();
+		edit(ydoc, paragraph('from nowhere'));
+
+		await captureEditorUpdate(db(), documentId, ydoc, []);
+
+		const log = await listDocumentUpdates(db(), documentId, teamId);
+		expect(log[0]!.authorUserId).toBeNull();
+		const authors = await db()
+			.select({ userId: documentUpdateAuthors.userId })
+			.from(documentUpdateAuthors)
+			.innerJoin(documentUpdates, eq(documentUpdates.id, documentUpdateAuthors.updateId))
+			.where(eq(documentUpdates.documentId, documentId));
+		expect(authors).toHaveLength(0);
+	});
+
 	it('appends an incremental delta on a further edit to the same live doc', async () => {
 		const documentId = await freshDoc('Incremental');
 		const ydoc = new Y.Doc();
 		edit(ydoc, paragraph('first'));
-		await captureEditorUpdate(db(), documentId, ydoc, { user: { id: ownerId } });
+		await captureEditorUpdate(db(), documentId, ydoc, [ownerId]);
 
 		// Same live doc, further edit → incremental delta on top of the genesis.
 		edit(ydoc, paragraph('first then second'));
-		await captureEditorUpdate(db(), documentId, ydoc, { user: { id: ownerId } });
+		await captureEditorUpdate(db(), documentId, ydoc, [ownerId]);
 
 		const log = await listDocumentUpdates(db(), documentId, teamId);
 		expect(log).toHaveLength(2);
@@ -88,9 +133,7 @@ describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
 		const ydoc = new Y.Doc();
 		edit(ydoc, paragraph('x'));
 		await expect(
-			captureEditorUpdate(db(), '00000000-0000-0000-0000-000000000000', ydoc, {
-				user: { id: ownerId },
-			})
+			captureEditorUpdate(db(), '00000000-0000-0000-0000-000000000000', ydoc, [ownerId])
 		).resolves.toBeUndefined();
 	});
 });

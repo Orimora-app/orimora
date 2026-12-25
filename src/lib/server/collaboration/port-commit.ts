@@ -11,15 +11,13 @@
 import type { Doc as YDoc } from 'yjs';
 import type * as YProsemirror from 'y-prosemirror';
 import type { DbOrTx } from '#lib/server/db/index.ts';
-import type { DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
+import type { DocumentUpdateActor, DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
 import { config } from '#lib/server/config.ts';
 import { InfrastructureError, ValidationError } from '#lib/server/errors.ts';
 import { logger } from '#lib/server/logger.ts';
 import type { ServiceActor } from '#lib/server/services/access-control.ts';
-import {
-	appendDocumentUpdate,
-	getLoggedStateVector,
-} from '#lib/server/services/document-history.ts';
+import { getLoggedStateVector } from '#lib/server/services/document-history.ts';
+import { appendDocumentUpdate } from '#lib/server/services/document-update-log.ts';
 import type { ProjectedBody } from '#lib/server/collaboration/body-projection.ts';
 import {
 	commitBody,
@@ -84,6 +82,8 @@ export async function applyAndCommit(
 		Y: typeof import('yjs');
 		ypm: typeof YProsemirror;
 		origin: DocumentUpdateOrigin;
+		/** The credential behind the command, for the history log. */
+		credential?: DocumentUpdateActor;
 		/** The history log's state vector, read under the mutex (`settleEditorChanges`). */
 		loggedSV: Uint8Array | null;
 	}
@@ -108,6 +108,7 @@ export async function applyAndCommit(
 			snapshot,
 			historyDelta,
 			origin: ctx.origin,
+			credential: ctx.credential,
 		});
 		if (!committed) {
 			// Trashed between the early check and the row lock: nothing was stored,
@@ -132,15 +133,22 @@ export async function applyAndCommit(
  * the log as read under the mutex: read earlier, a store in between could have
  * logged part of it already and the delta would count it twice.
  */
+/** What one body command stores: the body, and its entry in the history log. */
+interface PortWrite {
+	snapshot: BodySnapshot;
+	historyDelta: Buffer;
+	origin: DocumentUpdateOrigin;
+	credential?: DocumentUpdateActor;
+}
+
 async function commitPortWrite(
 	db: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	write: { snapshot: BodySnapshot; historyDelta: Buffer; origin: DocumentUpdateOrigin }
+	write: PortWrite
 ): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
-	const { snapshot, historyDelta, origin } = write;
 	try {
-		return await commitPortTransaction(db, actor, documentId, snapshot, historyDelta, origin);
+		return await commitPortTransaction(db, actor, documentId, write);
 	} catch (err) {
 		// The history insert's parameters are the Yjs update (review 3, finding D).
 		throw redactDbError('Body command commit', err);
@@ -151,10 +159,9 @@ function commitPortTransaction(
 	db: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	snapshot: BodySnapshot,
-	historyDelta: Buffer,
-	origin: DocumentUpdateOrigin
+	write: PortWrite
 ): Promise<{ projected: ProjectedBody; result: BodyCommitResult; snapshot: BodySnapshot } | null> {
+	const { snapshot } = write;
 	return db.transaction(async (tx) => {
 		const result = await commitBody(tx, {
 			documentId,
@@ -174,7 +181,7 @@ function commitPortTransaction(
 		if (result.status === 'state_only') {
 			throw new InfrastructureError('db', { message: 'Document body could not be stored' });
 		}
-		if (result.changed) await recordPortHistory(tx, actor, documentId, historyDelta, origin);
+		if (result.changed) await recordPortHistory(tx, actor, documentId, write);
 		return { projected: snapshot.projected, result, snapshot };
 	});
 }
@@ -184,15 +191,16 @@ async function recordPortHistory(
 	tx: DbOrTx,
 	actor: ServiceActor,
 	documentId: string,
-	update: Buffer,
-	origin: DocumentUpdateOrigin
+	write: PortWrite
 ): Promise<void> {
+	const { origin } = write;
 	const appendRes = await appendDocumentUpdate(tx, {
 		documentId,
 		teamId: actor.teamId,
-		update,
+		update: write.historyDelta,
 		authorUserId: actor.userId,
 		origin,
+		actor: write.credential,
 	});
 	if (appendRes.ok) return;
 	if (appendRes.reason === 'invalid') {

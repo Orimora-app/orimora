@@ -8,6 +8,7 @@ import {
 	bigint,
 	text,
 	index,
+	primaryKey,
 } from 'drizzle-orm/pg-core';
 import { documents } from './documents';
 import { teams } from './teams';
@@ -56,6 +57,24 @@ export type DocumentUpdateOrigin = (typeof DOCUMENT_UPDATE_ORIGINS)[number];
 export const documentUpdateOriginEnum = pgEnum('document_update_origin', DOCUMENT_UPDATE_ORIGINS);
 
 /**
+ * How the actor of a body change was authenticated. Together with `actor_ref`
+ * it tells two agents of the same user apart: the author is the user, the
+ * actor is the credential that acted for them.
+ */
+export const DOCUMENT_UPDATE_ACTOR_KINDS = ['session', 'api_key', 'oauth'] as const;
+export type DocumentUpdateActorKind = (typeof DOCUMENT_UPDATE_ACTOR_KINDS)[number];
+export const documentUpdateActorKindEnum = pgEnum(
+	'document_update_actor_kind',
+	DOCUMENT_UPDATE_ACTOR_KINDS
+);
+
+/** The credential behind a body change; `ref` is the API key id or OAuth client id. */
+export interface DocumentUpdateActor {
+	kind: DocumentUpdateActorKind;
+	ref: string | null;
+}
+
+/**
  * Append-only log of Yjs updates (deltas) = the collaborative document history
  * (Option C). Each row is one persisted change tagged with author + time +
  * origin; replaying the deltas for a document reconstructs any past state. The
@@ -77,6 +96,13 @@ export const documentUpdates = pgTable(
 		/** Author of the change; `set null` on account deletion (DSGVO). */
 		authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
 		origin: documentUpdateOriginEnum('origin').notNull(),
+		/** How the actor was authenticated; null for rows older than the column and for system writes. */
+		actorKind: documentUpdateActorKindEnum('actor_kind'),
+		/**
+		 * API key id (`api_key`) or OAuth client id (`oauth`); null for a session.
+		 * Deliberately no foreign key: the entry outlives a revoked key or client.
+		 */
+		actorRef: text('actor_ref'),
 		/** The Yjs update (delta), or a merged author-burst. */
 		update: bytea('update').notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -85,6 +111,28 @@ export const documentUpdates = pgTable(
 );
 
 export type DocumentUpdate = typeof documentUpdates.$inferSelect;
+
+/**
+ * Everyone whose changes one history entry holds. The editor stores one delta
+ * per save window, and several people can type in the same window;
+ * `document_updates.author_user_id` names only the last of them. Rows go with
+ * the entry and with the account (DSGVO), so no erasure path is needed.
+ */
+export const documentUpdateAuthors = pgTable(
+	'document_update_authors',
+	{
+		updateId: uuid('update_id')
+			.notNull()
+			.references(() => documentUpdates.id, { onDelete: 'cascade' }),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+	},
+	(t) => [
+		primaryKey({ columns: [t.updateId, t.userId] }),
+		index('document_update_authors_user_idx').on(t.userId),
+	]
+);
 
 /**
  * Periodic full-state snapshot of the history log (Option C, Phase 2). A snapshot

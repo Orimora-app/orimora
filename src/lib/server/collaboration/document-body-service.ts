@@ -27,7 +27,7 @@ import { markdownToTiptapJson } from '#lib/utils/markdown.ts';
 import { assertResourceAccess, type ServiceActor } from '#lib/server/services/access-control.ts';
 import { maybeCreateSnapshot } from '#lib/server/services/document-history.ts';
 import { logger } from '#lib/server/logger.ts';
-import type { DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
+import type { DocumentUpdateActor, DocumentUpdateOrigin } from '#lib/server/db/schema/index.ts';
 import { ValidationError } from '#lib/server/errors.ts';
 import { patchContent } from './document-body-patch';
 import { getCollaborationServer } from './hocuspocus';
@@ -55,6 +55,11 @@ export interface BodyCommandOptions {
 	 * (Option C). External writers pass their surface; defaults to `'rest'`.
 	 */
 	origin?: DocumentUpdateOrigin;
+	/**
+	 * The credential the caller authenticated with (session, API key, OAuth
+	 * client), recorded next to the author in the history log.
+	 */
+	credential?: DocumentUpdateActor;
 }
 
 /** Thrown by {@link insertAfterHeadingContent} when no heading matches. */
@@ -204,7 +209,7 @@ export async function applyBodyCommand(
 				documentId,
 				live,
 				(doc) => applyContentToYDoc(doc, ypm, schema, mutate),
-				{ Y, ypm, origin: opts?.origin ?? 'rest', loggedSV }
+				{ Y, ypm, origin: opts?.origin ?? 'rest', credential: opts?.credential, loggedSV }
 			);
 		});
 

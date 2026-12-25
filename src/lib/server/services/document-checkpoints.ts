@@ -152,6 +152,8 @@ export async function restoreDocumentToSeq(
 	if (target === null) return null; // no such history point
 	return replaceDocumentBody(db, actor, documentId, target as DocJson, {
 		origin: 'restore',
+		// Restore is reachable from the browser only (session routes).
+		credential: { kind: 'session', ref: null },
 		...(opts?.server ? { server: opts.server } : {}),
 	});
 }

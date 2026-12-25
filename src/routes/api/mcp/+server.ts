@@ -29,6 +29,7 @@ import { protectedResourceMetadataUrl } from '#lib/server/auth/oauth/discovery.t
 import { validateOAuthAccessToken } from '#lib/server/auth/oauth/validate-token.ts';
 import { createMcpServer } from '#lib/server/mcp/server.ts';
 import { createInProcessBodyService } from '#lib/server/mcp/body-service.ts';
+import { documentUpdateActorFor } from '#lib/server/services/document-update-log.ts';
 import { addSseHeartbeat } from '#lib/server/mcp/sse-heartbeat.ts';
 import { logger } from '#lib/server/logger.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
@@ -169,7 +170,9 @@ async function handleMcpRequest(request: Request, db: DB): Promise<Response> {
 	// writes go through the in-process Body-Command Port (CRDT-consistent).
 	const buildServer = async (): Promise<McpServer> => {
 		const { server } = await createMcpServer(db, auth, {
-			bodyService: createInProcessBodyService(db),
+			bodyService: createInProcessBodyService(db, {
+				credential: documentUpdateActorFor(auth),
+			}),
 		});
 		return server;
 	};

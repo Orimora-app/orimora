@@ -1,6 +1,6 @@
 import { basename, join } from 'path';
 import { readFile } from 'fs/promises';
-import { eq } from 'drizzle-orm';
+import { eq, inArray, or } from 'drizzle-orm';
 import JSZip from 'jszip';
 import type { DbOrTx } from '#lib/server/db/index.ts';
 import {
@@ -16,6 +16,7 @@ import {
 	userIdentities,
 	notifications,
 	documentUpdates,
+	documentUpdateAuthors,
 	documentCheckpoints,
 } from '#lib/server/db/schema/index.ts';
 import { safeResolveInside } from '#lib/server/utils/path-containment.ts';
@@ -199,7 +200,8 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 	]);
 
 	// T-C-9: the user's authored history bursts + the checkpoints they created.
-	// Metadata only (no raw Yjs binary). Scoped to `authorUserId`/`createdById`.
+	// Metadata only (no raw Yjs binary). Scoped to the user as author or
+	// co-author of an entry, and to `createdById`.
 	const [historyRows, checkpointRows] = await Promise.all([
 		db
 			.select({
@@ -209,7 +211,19 @@ export async function collectUserExport(db: DbOrTx, userId: string): Promise<Use
 				createdAt: documentUpdates.createdAt,
 			})
 			.from(documentUpdates)
-			.where(eq(documentUpdates.authorUserId, userId)),
+			.where(
+				or(
+					eq(documentUpdates.authorUserId, userId),
+					// Entries of a save window the user typed in without being its last author.
+					inArray(
+						documentUpdates.id,
+						db
+							.select({ id: documentUpdateAuthors.updateId })
+							.from(documentUpdateAuthors)
+							.where(eq(documentUpdateAuthors.userId, userId))
+					)
+				)
+			),
 		db
 			.select({
 				documentId: documentCheckpoints.documentId,

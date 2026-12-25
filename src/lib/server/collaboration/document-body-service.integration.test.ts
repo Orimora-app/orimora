@@ -150,14 +150,17 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 			actor,
 			created.id,
 			(current) => appendContent(current, doc(p('added via mcp'))),
-			{ server, origin: 'mcp' }
+			{ server, origin: 'mcp', credential: { kind: 'api_key', ref: 'key-of-agent-a' } }
 		);
 
-		// One attributed history entry for this external write.
+		// One attributed history entry for this external write, with the
+		// credential that made it.
 		const log1 = await listDocumentUpdates(db, created.id, teamId);
 		expect(log1).toHaveLength(1);
 		expect(log1[0]!.origin).toBe('mcp');
 		expect(log1[0]!.authorUserId).toBe(userId);
+		expect(log1[0]!.actorKind).toBe('api_key');
+		expect(log1[0]!.actorRef).toBe('key-of-agent-a');
 
 		// A second write appends an incremental delta on top of the genesis entry.
 		await applyBodyCommand(
@@ -170,6 +173,8 @@ describe('applyBodyCommand (integration, injected tx-bound collab server)', () =
 		const log2 = await listDocumentUpdates(db, created.id, teamId);
 		expect(log2).toHaveLength(2);
 		expect(log2[0]!.origin).toBe('rest'); // newest first
+		// No credential passed: unknown, not guessed.
+		expect(log2[0]!.actorKind).toBeNull();
 
 		// Replaying the full log reconstructs BOTH writes; the first cut only the first.
 		const latest = await reconstructDocumentAt(db, created.id, teamId);
