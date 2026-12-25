@@ -59,7 +59,9 @@ durch den Guard.
   Person unter den **Sitzungs-Autoren** des Commits ist (`changeVerifies` in
   `services/document-maintenance.ts`). Nur der Store-Hook übergibt `sessionAuthorUserIds`; der Port
   (MCP, REST, Wiederherstellen) nie, auch nicht für die zuständige Person. `textChanged` im
-  Ergebnis steuert außerdem die Punkte-Handlung „Wissen gepflegt".
+  Ergebnis steuert außerdem die Punkte-Handlung „Wissen gepflegt". Ändert sich der Text, ohne
+  dass der Commit bestätigt, merkt er den Zeitpunkt in `documents.unverifiedChangeAt`
+  (`markChangedWithoutVerifying`); jede Bestätigung leert ihn.
 - **Prüfbestätigung „Stimmt noch"** (`document-review-service.ts` → `confirmDocumentReview`):
   erst speichern, dann bestätigen. Sie läuft unter `saveMutex`, lässt offene Editor-Änderungen
   über `settleEditorChanges` festschreiben und schreibt dann in einer Transaktion auf der

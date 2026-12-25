@@ -18,6 +18,7 @@
 import { bodyTextChanged } from '#lib/maintenance-state.ts';
 import {
 	changeVerifies,
+	markChangedWithoutVerifying,
 	markVerifiedByChange,
 	responsibleUserIdOf,
 } from '#lib/server/services/document-maintenance.ts';
@@ -212,6 +213,7 @@ async function commitInTransaction(tx: DbOrTx, input: BodyCommitInput): Promise<
 		sessionAuthorUserIds: input.sessionAuthorUserIds ?? [],
 	});
 	if (verifies) await markVerifiedByChange(tx, documentId, teamId, new Date());
+	else if (textChanged) await markChangedWithoutVerifying(tx, documentId, teamId, new Date());
 
 	const before = extractMentionUserIds(current.content);
 	const newMentionUserIds = [...extractMentionUserIds(content)].filter((id) => !before.has(id));

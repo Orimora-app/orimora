@@ -68,6 +68,12 @@ describe('POST /api/documents.review.confirm', () => {
 		const res = await confirm(postEvent({ documentId }, ownerLocals()));
 
 		expect(res.status).toBe(201);
+		const json = await res.json();
+		expect(json.data.maintenance).toMatchObject({
+			changedSinceVerified: false,
+			repeatedConfirmations: false,
+			lastReview: { reviewedAt: json.data.reviewedAt },
+		});
 		const [review] = await reviews();
 		expect(review?.reviewerUserId).toBe(ownerId);
 		const audit = await getDb()

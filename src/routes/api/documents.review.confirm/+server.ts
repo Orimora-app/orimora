@@ -15,6 +15,7 @@ import {
 	logAuditFromEvent,
 } from '#lib/server/api-helpers.ts';
 import { confirmDocumentReview } from '#lib/server/collaboration/document-review-service.ts';
+import { getDocumentMaintenance } from '#lib/server/services/document-maintenance.ts';
 
 const Schema = z.object({ documentId: z.string().uuid() });
 
@@ -49,6 +50,12 @@ export const POST: RequestHandler = async (event) => {
 				reviewedAt: receipt.reviewedAt,
 				atSeq: receipt.atSeq,
 				bodyVersion: receipt.bodyVersion,
+				// The state as it is now, so the page can show it without a reload.
+				maintenance: await getDocumentMaintenance(
+					event.locals.db,
+					receipt.documentId,
+					toServiceActor(event).teamId
+				),
 			},
 			201
 		);

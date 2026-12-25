@@ -390,6 +390,25 @@ describe('storeCollabDocument (Integration)', () => {
 			document.destroy();
 
 			expect(await verifiedAtOf(id)).toEqual(LONG_AGO);
+			expect((await row(id)).doc.unverifiedChangeAt).not.toBeNull();
+		});
+
+		it('should keep the first change by someone else and clear it when the creator edits', async () => {
+			const { id, document } = await agedDocument('Changed, then verified');
+
+			retype(document, 'The limit is 800 euros.');
+			await storeLive(id, document, [coUserId]);
+			const first = (await row(id)).doc.unverifiedChangeAt;
+			retype(document, 'The limit is 900 euros.');
+			await storeLive(id, document, [coUserId]);
+			const second = (await row(id)).doc.unverifiedChangeAt;
+			retype(document, 'The limit is 950 euros.');
+			await storeLive(id, document, [userId]);
+			document.destroy();
+
+			expect(first).not.toBeNull();
+			expect(second).toEqual(first);
+			expect((await row(id)).doc.unverifiedChangeAt).toBeNull();
 		});
 
 		it('should not verify when the creator changes only whitespace', async () => {
@@ -402,6 +421,7 @@ describe('storeCollabDocument (Integration)', () => {
 			expect(result?.changed).toBe(true);
 			expect(result?.textChanged).toBe(false);
 			expect(await verifiedAtOf(id)).toEqual(LONG_AGO);
+			expect((await row(id)).doc.unverifiedChangeAt).toBeNull();
 		});
 
 		it('should not verify when nobody is known to have typed', async () => {

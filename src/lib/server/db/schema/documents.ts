@@ -60,6 +60,11 @@ export const documents = pgTable(
 		 * state derives from it (`#lib/maintenance-state.ts`).
 		 */
 		verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
+		/**
+		 * First text change since `verifiedAt` that did not verify the document;
+		 * `null` when there was none. Same writers as `verifiedAt`.
+		 */
+		unverifiedChangeAt: timestamp('unverified_change_at', { withTimezone: true }),
 	},
 	(t) => [
 		index('documents_team_id_idx').on(t.teamId),

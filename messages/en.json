@@ -2257,5 +2257,21 @@
 	"editor_buffer_conflict_save": "Save as file",
 	"editor_buffer_conflict_discard": "Discard",
 	"ui_offline_buffered": "Offline. Changes are kept on this device and sent once the connection is back.",
-	"logout_unsent_changes_confirm": "This device still holds changes that never reached the server. Logging out deletes them. Log out anyway? To keep them, cancel and open the document again while online."
+	"logout_unsent_changes_confirm": "This device still holds changes that never reached the server. Logging out deletes them. Log out anyway? To keep them, cancel and open the document again while online.",
+	"doc_maintenance_state_current": "Current",
+	"doc_maintenance_state_overdue": "Overdue",
+	"doc_maintenance_state_stale": "Stale",
+	"doc_maintenance_state_unrated": "Not rated",
+	"doc_maintenance_label": "Maintenance state",
+	"doc_maintenance_confirmed_by": "Confirmed {when} by {name}",
+	"doc_maintenance_confirmed": "Confirmed {when}",
+	"doc_maintenance_verified": "Last verified {when}",
+	"doc_maintenance_horizon": "Horizon {days} days",
+	"doc_maintenance_changed_since": "Changed since the last confirmation",
+	"doc_maintenance_repeated": "Confirmed three times in a row without a change",
+	"doc_maintenance_unrated_reason": "This document is not part of the maintenance rating.",
+	"doc_maintenance_confirm": "Still correct",
+	"doc_maintenance_confirm_title": "Confirm that the content is still correct",
+	"doc_maintenance_confirm_done": "Confirmed as still correct",
+	"doc_maintenance_confirm_failed": "The confirmation could not be saved"
 }

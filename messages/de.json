@@ -2257,5 +2257,21 @@
 	"editor_buffer_conflict_save": "Als Datei sichern",
 	"editor_buffer_conflict_discard": "Verwerfen",
 	"ui_offline_buffered": "Offline. Änderungen liegen auf diesem Gerät und werden übertragen, sobald die Verbindung wieder steht.",
-	"logout_unsent_changes_confirm": "Auf diesem Gerät liegen noch Änderungen, die den Server nicht erreicht haben. Beim Abmelden werden sie gelöscht. Trotzdem abmelden? Um sie zu behalten, abbrechen und das Dokument mit Verbindung erneut öffnen."
+	"logout_unsent_changes_confirm": "Auf diesem Gerät liegen noch Änderungen, die den Server nicht erreicht haben. Beim Abmelden werden sie gelöscht. Trotzdem abmelden? Um sie zu behalten, abbrechen und das Dokument mit Verbindung erneut öffnen.",
+	"doc_maintenance_state_current": "Aktuell",
+	"doc_maintenance_state_overdue": "Überfällig",
+	"doc_maintenance_state_stale": "Veraltet",
+	"doc_maintenance_state_unrated": "Nicht bewertet",
+	"doc_maintenance_label": "Pflegezustand",
+	"doc_maintenance_confirmed_by": "Bestätigt {when} von {name}",
+	"doc_maintenance_confirmed": "Bestätigt {when}",
+	"doc_maintenance_verified": "Zuletzt geprüft {when}",
+	"doc_maintenance_horizon": "Horizont {days} Tage",
+	"doc_maintenance_changed_since": "Seit der letzten Bestätigung geändert",
+	"doc_maintenance_repeated": "Dreimal in Folge ohne Änderung bestätigt",
+	"doc_maintenance_unrated_reason": "Dieses Dokument zählt nicht zur Pflegebewertung.",
+	"doc_maintenance_confirm": "Stimmt noch",
+	"doc_maintenance_confirm_title": "Bestätigen, dass der Inhalt noch stimmt",
+	"doc_maintenance_confirm_done": "Als weiterhin richtig bestätigt",
+	"doc_maintenance_confirm_failed": "Die Bestätigung konnte nicht gespeichert werden"
 }
