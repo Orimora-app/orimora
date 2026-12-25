@@ -34,7 +34,7 @@
 		"src/lib/server/services/required-documents.ts": 1052,
 		"src/lib/server/services/tags.ts": 698,
 		"src/lib/server/services/webhooks.ts": 547,
-		"src/routes/(app)/+layout.svelte": 1273,
+		"src/routes/(app)/+layout.svelte": 1222,
 		"src/routes/(app)/doc/[id]/+page.svelte": 1825,
 		"src/routes/(app)/home/+page.svelte": 692,
 		"src/routes/(app)/notifications/+page.svelte": 572,

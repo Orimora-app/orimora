@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { LayoutServerLoad } from './$types';
 import { teams } from '#lib/server/db/schema/index.ts';
 import { countUnread } from '#lib/server/services/notifications.ts';
+import { canViewMaintenanceOverview } from '#lib/server/services/maintenance-overview.ts';
 import { listCollections } from '#lib/server/services/collections.ts';
 import { getUserGroupIds } from '#lib/server/services/groups.ts';
 import {
@@ -260,6 +261,13 @@ export const load: LayoutServerLoad = async ({ locals, url, depends }) => {
 		},
 		/** Serialized capability strings for client-side visibility checks (canClient helper). */
 		capabilities: Array.from(locals.capabilities),
+		/** May open the maintenance overview: sets the rules, or manages a collection. */
+		canViewMaintenance: await canViewMaintenanceOverview(db, {
+			userId,
+			teamId,
+			isSystemAdmin,
+			seesTeam: isSystemAdmin || locals.capabilities.has('settings.maintenance'),
+		}),
 		/** F-03-021: snapshot for sidebar badge + settings/profile display. */
 		storageStatus: {
 			user: {
