@@ -30,7 +30,7 @@ function paragraph(text: string): DocJson {
 	return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] };
 }
 
-describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
+describe('history-capture: the editor delta and its entry (Option C)', () => {
 	const { getDb } = useTestTransaction();
 	let teamId: string;
 	let ownerId: string;
@@ -159,7 +159,8 @@ describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
 		const log = await listDocumentUpdates(db(), documentId, teamId);
 		expect(log).toHaveLength(2);
 		const latest = await reconstructDocumentAt(db(), documentId, teamId);
-		expect(tiptapJsonToPlainText(latest!)).toBe('keep this');
+		expect(latest).not.toBeNull();
+		expect(tiptapJsonToPlainText(latest ?? {})).toBe('keep this');
 	});
 
 	it('should find nothing new in an empty document without history', () => {
@@ -178,6 +179,7 @@ describe('history-capture / captureEditorUpdate (Option C, Phase 1)', () => {
 		await recordEditorHistory(db(), { documentId, teamId, delta, authors: [ownerId] });
 
 		const latest = await reconstructDocumentAt(db(), documentId, teamId);
-		expect(tiptapJsonToPlainText(latest!)).toBe('stored');
+		expect(latest).not.toBeNull();
+		expect(tiptapJsonToPlainText(latest ?? {})).toBe('stored');
 	});
 });

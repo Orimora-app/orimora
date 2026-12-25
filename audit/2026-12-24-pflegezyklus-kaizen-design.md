@@ -132,8 +132,19 @@ Reihenfolge: S0-1, S0-2, S0-3 mit S0-4 (eine Migration), S0-5, S0-6, S0-7.
 ### S0-6 im Einzelnen: Editor-Verlauf im Commit
 
 Status: **Freigegeben am 2026-12-25, umgesetzt.** Berührt den Kernpfad, über den jeder getippte
-Text gespeichert wird. Ohne eigenen Test geblieben: ein vorübergehender Fehler genau im
-Verlaufseintrag (der Fall „vorübergehender Fehler im Commit" ist getestet).
+Text gespeichert wird.
+
+Nachträge aus dem Review von PR #153:
+
+- _Verlauf nicht lesbar._ Lässt sich der Verlaufsstand dauerhaft nicht lesen, wird der Text
+  trotzdem gespeichert, ohne Eintrag, mit Meldung `fatal`. „Unbekannt" ist nicht „leer": Ein als
+  leer angenommener Verlauf würde das ganze Dokument ein zweites Mal eintragen.
+- _Gelöschter Mitautor._ Scheitert der Eintrag, weil ein Autor des Fensters kein Konto mehr hat,
+  wird er einmal mit den noch vorhandenen Autoren wiederholt.
+- _Meldung nach dem Commit._ „Text gespeichert, Verlauf fehlt" wird erst gemeldet, wenn die
+  Transaktion wirklich abgeschlossen ist.
+- _Autoren bei Fehlern im Schnappschuss._ Auch ein Fehler beim Bilden von Schnappschuss oder
+  Delta gibt die Autoren des Fensters zurück (Altbefund).
 
 **Drei Fehler im heutigen Ablauf** (`storeCollabDocument`, danach `captureEditorUpdate`):
 
@@ -177,7 +188,8 @@ eine verbleibende Unschärfe und tritt nur nach einem gemeldeten Fehler auf.
 
 **Schnitt im Code.** `history-capture.ts` bekommt drei Teile: Verlaufsstand lesen (asynchron),
 Delta bilden (synchron, rein, gut testbar), Eintrag schreiben. `captureEditorUpdate` entfällt.
-`getLoggedStateVector` liefert zusätzlich den Snapshot; der Port nutzt weiter nur den Vektor.
+Neu ist `getLoggedCoverage` (Zustandsvektor und Snapshot); der Port nutzt weiter
+`getLoggedStateVector`.
 `commitBody` bleibt unverändert der einzige Schreiber der Projektion.
 
 **Nicht Teil von S0-6:** Jedes Delta enthält die gesamte Löschmenge des Dokuments (Eigenschaft
