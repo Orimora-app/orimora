@@ -509,6 +509,12 @@ lässt sich nach Verantwortlichem filtern, damit Administratoren umverteilen kö
 - **Export:** Der Kopf der Markdown-Dateien erhält `verified` und, wenn gesetzt, `owner`. Die
   Angleichung der beiden Exportwege läuft als eigene kleine Aufgabe.
 
+**Umgesetzt in Stufe 1:** `GET /api/v1/documents/{id}` liefert `verifiedAt` und `health`
+(`state`, `value`), ebenso `get_document` im MCP; die OpenAPI-Beschreibung ist nachgezogen. Der
+Export schreibt `verified` in den Kopf jeder Markdown-Datei; beide Exportwege nutzen dafür jetzt
+denselben Schreiber (`services/export-frontmatter.ts`) und tragen dieselben Felder. Listen,
+Filter nach Zustand, `owner` und `reviewIntervalDays` kommen mit Stufe 2.
+
 ## Oberfläche
 
 - Metazeile des Dokuments: Zustand als Marke mit Begründung, daneben „Stimmt noch".

@@ -123,6 +123,13 @@ describe('MCP: a full-access key of a member without access to a restricted coll
 		expect(await tool('get_document', { id: openDocId })).toContain('Open doc');
 	});
 
+	it('should tell through get_document whether the content was confirmed recently', async () => {
+		const text = await tool('get_document', { id: openDocId });
+
+		expect(text).toContain('verifiedAt');
+		expect(text).toMatch(/health[^}]*state[^}]*current[^}]*value[^}]*100/);
+	});
+
 	it.each([
 		['search_documents by its text', 'search_documents', { query: 'Confidential' }],
 		['search_documents by its title', 'search_documents', { query: 'Secret' }],

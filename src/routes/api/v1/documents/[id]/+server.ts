@@ -15,6 +15,7 @@ import {
 } from '#lib/server/api-helpers.ts';
 import { deleteDocument, renameDocument, updateDocument } from '#lib/server/services/documents.ts';
 import { findDocument } from '#lib/server/services/document-queries.ts';
+import { getDocumentHealth } from '#lib/server/services/document-maintenance.ts';
 import {
 	assertResourceAccess,
 	serviceActorForApiKey,
@@ -75,7 +76,17 @@ export const GET: RequestHandler = async (event) => {
 
 	const tagList =
 		(await listTagNamesByDocument(event.locals.db, user.teamId, [doc.id])).get(doc.id) ?? [];
-	return Response.json({ data: { ...doc, tags: tagList } });
+	// The maintenance state, so a client can tell content that was not confirmed
+	// for a long time from content that was.
+	const rated = await getDocumentHealth(event.locals.db, doc.id, user.teamId, new Date());
+	return Response.json({
+		data: {
+			...doc,
+			tags: tagList,
+			verifiedAt: rated?.verifiedAt ?? null,
+			health: rated?.health ?? null,
+		},
+	});
 };
 
 export const PATCH: RequestHandler = async (event) => {

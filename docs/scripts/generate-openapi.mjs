@@ -101,6 +101,33 @@ const DocumentSchema = registry.register(
 		collaborativeId: z.string().nullable(),
 		createdAt: z.string().datetime(),
 		updatedAt: z.string().datetime(),
+		verifiedAt: z
+			.string()
+			.datetime()
+			.optional()
+			.describe(
+				'When the content was last confirmed as correct, or last changed by the person responsible for it. Returned by GET /documents/{id} only'
+			),
+		health: z
+			.object({
+				state: z
+					.enum(['current', 'overdue', 'stale', 'unrated'])
+					.describe(
+						'current: confirmed within the maintenance horizon; overdue: older than the horizon; stale: older than twice the horizon; unrated: not part of the rating (archived, or in an excluded collection)'
+					),
+				value: z
+					.number()
+					.int()
+					.min(0)
+					.max(100)
+					.nullable()
+					.describe(
+						'100 while current, falling to 0 at twice the horizon; null when unrated'
+					),
+			})
+			.nullable()
+			.optional()
+			.describe('Maintenance state. Returned by GET /documents/{id} only'),
 	})
 );
 

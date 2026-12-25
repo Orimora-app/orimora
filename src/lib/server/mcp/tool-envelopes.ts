@@ -142,3 +142,16 @@ export function bodyVersionConflictEnvelope(expected: number | undefined, actual
 		isError: true as const,
 	};
 }
+
+/** MCP-A: what a Markdown replace of this body would destroy. */
+export function bodyFidelityEnvelope(fidelity: {
+	lossless: boolean;
+	missingTypes: string[];
+	textLoss: boolean;
+}) {
+	return {
+		markdownLossless: fidelity.lossless,
+		unsupportedInMarkdown: fidelity.missingTypes,
+		textWouldBeLost: fidelity.textLoss,
+	};
+}

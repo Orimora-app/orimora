@@ -22,6 +22,7 @@ import {
 	findDocument,
 	countDocuments,
 } from '#lib/server/services/document-queries.ts';
+import { maintenanceEnvelope } from './tools/maintenance-envelope';
 import { moveDocument } from '#lib/server/services/document-tree.ts';
 import { copyDocument } from '#lib/server/services/document-copy.ts';
 import { getDocumentBreadcrumb } from '#lib/server/services/document-breadcrumb.ts';
@@ -63,6 +64,7 @@ import {
 	DOCUMENT_IN_TRASH,
 	bodyErrorEnvelope,
 	bodyVersionConflictEnvelope,
+	bodyFidelityEnvelope,
 } from './tool-envelopes';
 import { registerPatchDocumentTool } from './tools/patch-document';
 import { resolveDocumentBody } from './tool-inputs';
@@ -300,7 +302,7 @@ export async function createMcpServer(
 		{
 			title: 'Get Document',
 			description:
-				'Retrieves a single document by ID. Body is returned as Markdown (no TipTap/ProseMirror JSON). Includes canWrite so the client knows whether update_document is allowed.',
+				'Retrieves a single document by ID. Body is returned as Markdown (no TipTap/ProseMirror JSON). Includes canWrite so the client knows whether update_document is allowed, and verifiedAt/health (current, overdue, stale, unrated) so you can tell whether the content was confirmed recently.',
 			inputSchema: z.object({
 				id: z.string().uuid().describe('Document ID'),
 			}),
@@ -329,11 +331,7 @@ export async function createMcpServer(
 						title: doc.title,
 						emoji: doc.emoji,
 						markdown,
-						bodyFidelity: {
-							markdownLossless: fidelity.lossless,
-							unsupportedInMarkdown: fidelity.missingTypes,
-							textWouldBeLost: fidelity.textLoss,
-						},
+						bodyFidelity: bodyFidelityEnvelope(fidelity),
 						// MCP-C: pass back as expectedBodyVersion to detect concurrent changes.
 						bodyVersion: doc.bodyVersion,
 						collectionId: doc.collectionId,
@@ -344,6 +342,7 @@ export async function createMcpServer(
 						publishedAt: doc.publishedAt?.toISOString() ?? null,
 						createdAt: doc.createdAt.toISOString(),
 						updatedAt: doc.updatedAt.toISOString(),
+						...(await maintenanceEnvelope(db, doc.id, auth.teamId)),
 						revision: doc.revision,
 						breadcrumb: breadcrumb.map((b) => b.title),
 						tags: docTags.map((t) => t.name),

@@ -178,6 +178,43 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the content was last confirmed as correct, or last changed by the person responsible for it. Returned by GET /documents/{id} only"
+          },
+          "health": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "current",
+                  "overdue",
+                  "stale",
+                  "unrated"
+                ],
+                "description": "current: confirmed within the maintenance horizon; overdue: older than the horizon; stale: older than twice the horizon; unrated: not part of the rating (archived, or in an excluded collection)"
+              },
+              "value": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100,
+                "description": "100 while current, falling to 0 at twice the horizon; null when unrated"
+              }
+            },
+            "required": [
+              "state",
+              "value"
+            ],
+            "description": "Maintenance state. Returned by GET /documents/{id} only"
           }
         },
         "required": [
