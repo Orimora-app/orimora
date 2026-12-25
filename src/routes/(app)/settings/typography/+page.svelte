@@ -109,7 +109,7 @@
 
 	<!-- Font presets -->
 	<section>
-		<h2 class="section-title">{m.settings_typography_font_preset()}</h2>
+		<h2 class="section-title caps">{m.settings_typography_font_preset()}</h2>
 		<div class="preset-grid">
 			{#each FONT_PRESETS as preset (preset)}
 				{@const meta = FONT_PRESET_META[preset as FontPreset]}
@@ -133,7 +133,7 @@
 
 	<!-- Reading settings -->
 	<section class="settings-section">
-		<h2 class="section-title">{m.settings_typography_reading()}</h2>
+		<h2 class="section-title caps">{m.settings_typography_reading()}</h2>
 
 		<!-- Font size -->
 		<div class="setting-row">
@@ -303,7 +303,7 @@
 	<!-- Full live preview -->
 	<section class="live-preview">
 		<h2
-			class="section-title"
+			class="section-title caps"
 			style="padding: var(--space-3, 12px) var(--space-4, 16px); margin: 0; border-bottom: 1px solid var(--color-border, #e5e7eb)"
 		>
 			{m.settings_typography_live_preview()}
@@ -383,7 +383,7 @@ console.log(greet('World')); // → Hello, World!</code
 		flex-shrink: 0;
 		padding: 8px 20px;
 		background: var(--color-accent, #6366f1);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		border: none;
 		border-radius: var(--radius-md, 8px);
 		font-size: 0.875rem;

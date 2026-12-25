@@ -94,7 +94,7 @@
 
 	{#if newSecret}
 		<section class="token-box" aria-label={m.send_to_settings_secret_title()}>
-			<h2 class="section-title">{m.send_to_settings_secret_title()}</h2>
+			<h2 class="section-title caps">{m.send_to_settings_secret_title()}</h2>
 			<p class="warn">{m.send_to_settings_secret_warning()}</p>
 			<div class="token-row">
 				<code class="token">{newSecret}</code>
@@ -106,7 +106,7 @@
 	{/if}
 
 	<section class="card">
-		<h2 class="section-title">{m.send_to_settings_new()}</h2>
+		<h2 class="section-title caps">{m.send_to_settings_new()}</h2>
 		<form class="create-form" onsubmit={createEndpoint}>
 			<input
 				class="input"
@@ -136,7 +136,7 @@
 	</section>
 
 	<section class="card">
-		<h2 class="section-title">{m.send_to_settings_endpoints()}</h2>
+		<h2 class="section-title caps">{m.send_to_settings_endpoints()}</h2>
 		{#if data.endpoints.length === 0}
 			<p class="muted">{m.send_to_settings_none()}</p>
 		{:else}
@@ -169,7 +169,7 @@
 	</section>
 
 	<section class="card">
-		<h2 class="section-title">{m.send_to_settings_deliveries()}</h2>
+		<h2 class="section-title caps">{m.send_to_settings_deliveries()}</h2>
 		{#if data.deliveries.length === 0}
 			<p class="muted">{m.send_to_settings_no_deliveries()}</p>
 		{:else}
@@ -270,7 +270,7 @@
 	}
 	.btn--primary {
 		background: var(--color-accent, #0069db);
-		color: #fff;
+		color: var(--color-on-accent, #fff);
 		border-color: transparent;
 	}
 	.btn--danger {

@@ -66,7 +66,7 @@
 	<section class="my-stats" aria-label={m.leaderboard_stats_aria()}>
 		<div class="stats-row">
 			<div class="my-xp-card">
-				<h2 class="section-title">{m.leaderboard_your_progress()}</h2>
+				<h2 class="section-title caps">{m.leaderboard_your_progress()}</h2>
 				<XpBar xp={data.myXp} />
 			</div>
 			{#if data.streak > 0}
@@ -81,7 +81,7 @@
 
 	<!-- Leaderboard table -->
 	<section aria-labelledby="board-heading">
-		<h2 id="board-heading" class="section-title">{m.leaderboard_rankings()}</h2>
+		<h2 id="board-heading" class="section-title caps">{m.leaderboard_rankings()}</h2>
 		{#if data.board.length === 0}
 			<p class="empty-hint">{m.leaderboard_empty()}</p>
 		{:else}
@@ -104,7 +104,7 @@
 
 	<!-- Badge showcase with progress -->
 	<section aria-labelledby="badges-heading">
-		<h2 id="badges-heading" class="section-title">{m.leaderboard_badges_heading()}</h2>
+		<h2 id="badges-heading" class="section-title caps">{m.leaderboard_badges_heading()}</h2>
 		<p class="badges-earned-count">
 			{m.leaderboard_badges_earned({
 				earned: String(data.badgeProgress.filter((b) => b.earned).length),

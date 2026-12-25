@@ -109,6 +109,11 @@
 		font-family: var(--font-ui-heading, var(--font-sans));
 	}
 
+	/* A small caps label that is an h2 by structure only: it stays in the UI font. */
+	h2.caps {
+		font-family: var(--font-sans);
+	}
+
 	p {
 		margin: 0;
 	}

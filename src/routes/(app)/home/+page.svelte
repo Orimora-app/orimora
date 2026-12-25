@@ -236,7 +236,7 @@
 	{#if data.requiredDocs && data.requiredDocs.length > 0}
 		<section class="required-reading" aria-labelledby="reqread-heading">
 			<div class="reqread-head">
-				<h2 id="reqread-heading" class="section-title">{m.req_read_home_title()}</h2>
+				<h2 id="reqread-heading" class="section-title caps">{m.req_read_home_title()}</h2>
 				<a class="reqread-viewall" href="/required-reading">{m.req_read_view_all()}</a>
 			</div>
 			<div class="reqread-grid">
@@ -273,7 +273,7 @@
 
 	{#if data.recentlyViewed.length > 0}
 		<section class="recently-viewed" aria-labelledby="viewed-heading">
-			<h2 id="viewed-heading" class="section-title">{m.home_recently_viewed()}</h2>
+			<h2 id="viewed-heading" class="section-title caps">{m.home_recently_viewed()}</h2>
 			<ul class="viewed-list" role="list">
 				{#each data.recentlyViewed as doc (doc.id)}
 					<li>
@@ -294,7 +294,7 @@
 		<HomeEmpty collectionId={data.firstCollectionId} />
 	{:else}
 		<section aria-labelledby="recent-heading">
-			<h2 id="recent-heading" class="section-title">{m.home_recently_updated()}</h2>
+			<h2 id="recent-heading" class="section-title caps">{m.home_recently_updated()}</h2>
 			<ul class="doc-list" role="list">
 				{#each data.recentDocuments as doc (doc.id)}
 					<li>

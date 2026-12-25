@@ -79,7 +79,7 @@
 >
 	<div class="nested-docs__frame">
 		<header class="nested-docs__header">
-			<h2 class="nested-docs__heading">
+			<h2 class="nested-docs__heading caps">
 				{#snippet iconNested()}
 					<svg
 						width="14"
