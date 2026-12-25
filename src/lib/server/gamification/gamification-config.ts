@@ -115,6 +115,7 @@ export async function seedBadges(db: Db): Promise<void> {
 						conditionType: def.conditionType,
 						conditionEvent: def.conditionEvent,
 						conditionThreshold: def.conditionThreshold,
+						hidden: def.hidden ?? false,
 					},
 				});
 		}

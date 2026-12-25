@@ -13,6 +13,8 @@
  *   2. PRODUCER WITHOUT RULE — every produced action must have a point rule, else it silently
  *      awards 0 points.
  *   3. UNKNOWN CONSTANT — config/producers may only reference registry keys that exist.
+ *   5. COUNT-ONLY — an action in COUNT_ONLY_ACTIONS is recorded with 0 points on purpose
+ *      (decision E7): it needs no point rule (exempt from 2) and must not have one.
  *   4. STALE ALLOW-LIST — once a known-dead action is actually produced, its allow-list entry
  *      must be removed (ratchet: the list can only shrink).
  *
@@ -57,6 +59,12 @@ function collectKeys(text, re) {
 	return keys;
 }
 
+/** Registry KEYs listed in COUNT_ONLY_ACTIONS: recorded, never worth points. */
+function parseCountOnlyKeys() {
+	const block = /COUNT_ONLY_ACTIONS[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/.exec(read(ACTIONS_FILE));
+	return block ? collectKeys(block[1], /GAMIFICATION_ACTIONS\.([A-Z0-9_]+)/g) : new Set();
+}
+
 function listProducerFiles() {
 	// Producers = route handlers + hooks, PLUS the actions module itself: it holds
 	// producer-decision helpers (resolveDocumentUpdateAction) that select an action
@@ -92,6 +100,7 @@ function main() {
 	const ruleVals = valOf(ruleKeys);
 	const configVals = valOf(configKeys);
 	const producedVals = valOf(producedKeys);
+	const countOnlyVals = valOf(parseCountOnlyKeys());
 
 	// 3. Unknown constants (config or producer referencing a non-existent registry key).
 	for (const k of [...configKeys, ...producedKeys]) {
@@ -112,9 +121,18 @@ function main() {
 	// 2. Producer without a point rule → silently awards 0 points.
 	for (const v of producedVals) {
 		if (v === undefined) continue;
-		if (!ruleVals.has(v)) {
+		if (!ruleVals.has(v) && !countOnlyVals.has(v)) {
 			violations.push(
 				`produced action '${v}' has no point rule in ${BADGES_FILE} (awards 0 points)`
+			);
+		}
+	}
+
+	// 5. Count-only actions never earn points: a rule for one would be ignored.
+	for (const v of countOnlyVals) {
+		if (ruleVals.has(v)) {
+			violations.push(
+				`count-only action '${v}' has a point rule in ${BADGES_FILE} — remove the rule`
 			);
 		}
 	}

@@ -8,7 +8,7 @@
 import { eq, and, desc, count, sum, sql, gte, isNull } from 'drizzle-orm';
 import { pointEvents, userBadges, badges, users, teams } from '#lib/server/db/schema/index.ts';
 import { STREAK_BONUS_TIERS } from './badges';
-import type { GamificationAction } from './actions';
+import { COUNT_ONLY_ACTIONS, type GamificationAction } from './actions';
 import { xpToLevel, isStreakMilestone } from '#lib/shared/gamification-levels.ts';
 import { notify } from '#lib/server/services/notify.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -82,10 +82,13 @@ export async function awardPoints(
 		if (!ctx?.gamificationEnabled || ctx.gamificationOptOut) return EMPTY_RESULT;
 
 		// 2. Load point rule (cached, TTL 60s)
-		const rule = await getCachedRule(db, action);
+		//    A count-only action has no rule: it is recorded with 0 points, without
+		//    cooldown, daily limit or streak bonus, so count badges can build on it.
+		const countOnly = COUNT_ONLY_ACTIONS.has(action);
+		const rule = countOnly ? undefined : await getCachedRule(db, action);
 
 		const basePoints = rule?.points ?? 0;
-		if (basePoints === 0) return EMPTY_RESULT;
+		if (basePoints === 0 && !countOnly) return EMPTY_RESULT;
 
 		// G-2: cooldown/daily-limit checks AND all writes (point event + badge rows +
 		// bonus events) run in ONE transaction, serialized per (user, action) by a
@@ -146,7 +149,7 @@ export async function awardPoints(
 
 			// 5. Streak bonus + pre-insert XP snapshot (for precise level-up detection).
 			const streakDaysBefore = await calculateStreak(tx, userId, teamId);
-			const streakBonus = getStreakBonus(streakDaysBefore);
+			const streakBonus = countOnly ? 0 : getStreakBonus(streakDaysBefore);
 			const totalPoints = basePoints + streakBonus;
 			const xpBefore = await getUserXP(tx, userId, teamId);
 

@@ -2277,5 +2277,6 @@
 	"doc_maintenance_confirm": "Still correct",
 	"doc_maintenance_confirm_title": "Confirm that the content is still correct",
 	"doc_maintenance_confirm_done": "Confirmed as still correct",
-	"doc_maintenance_confirm_failed": "The confirmation could not be saved"
+	"doc_maintenance_confirm_failed": "The confirmation could not be saved",
+	"settings_admin_gami_rule_count_only": "This action is recorded without points. A rule for it would have no effect."
 }

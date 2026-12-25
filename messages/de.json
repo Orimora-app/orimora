@@ -2277,5 +2277,6 @@
 	"doc_maintenance_confirm": "Stimmt noch",
 	"doc_maintenance_confirm_title": "Bestätigen, dass der Inhalt noch stimmt",
 	"doc_maintenance_confirm_done": "Als weiterhin richtig bestätigt",
-	"doc_maintenance_confirm_failed": "Die Bestätigung konnte nicht gespeichert werden"
+	"doc_maintenance_confirm_failed": "Die Bestätigung konnte nicht gespeichert werden",
+	"settings_admin_gami_rule_count_only": "Diese Handlung wird ohne Punkte erfasst. Eine Regel dafür hätte keine Wirkung."
 }
