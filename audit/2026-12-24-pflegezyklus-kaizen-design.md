@@ -446,7 +446,12 @@ die Team-Spalten laufen über das Team-Repository.
 - Bestätigen: Schreibrecht am Dokument. Mit Pflegezyklus zusätzlich: zuständig sein
   (Verantwortlicher) oder die Capability `document.review_any`.
 - Verantwortlichen und Intervall am Dokument setzen: Schreibrecht am Dokument.
-- Vorgaben der Sammlung: wie die übrigen Einstellungen der Sammlung.
+- Vorgaben der Sammlung: Capability `settings.maintenance` und Leserecht an genau dieser Sammlung
+  (entschieden 2026-12-25: nicht wie Umbenennen, weil die Ausnahme eine Vorgabe ist und sonst
+  jede Person mit Schreibrecht ihre Sammlung aus der Bewertung nehmen könnte). Umgesetzt für die
+  Ausnahme „ohne Pflege": Eintrag im Menü der Sammlung (Seitenleiste), Route `POST
+/api/collections.maintenance`, Audit-Aktion `collection.maintenance.change` mit altem und neuem
+  Wert (nur bei tatsächlicher Änderung).
 - Schalter und Horizont des Teams: neue Capability `settings.maintenance`. Umgesetzt für den Horizont:
   Seite Einstellungen › Pflege (`/settings/admin/maintenance`), Migration 0113 für die
   Capability-Prüfung der Datenbank, Audit-Aktion `team.maintenance.change` mit altem und neuem

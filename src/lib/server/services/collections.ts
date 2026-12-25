@@ -56,6 +56,7 @@ export async function listCollections(db: Db, teamId: string, opts: ListCollecti
 				createdById: collections.createdById,
 				sortOrder: collections.sortOrder,
 				isRestricted: collections.isRestricted,
+				maintenanceExempt: collections.maintenanceExempt,
 				archivedAt: collections.archivedAt,
 				deletedAt: collections.deletedAt,
 				createdAt: collections.createdAt,
@@ -178,6 +179,41 @@ export async function updateCollection(
 		)
 		.returning();
 	return updated ?? null;
+}
+
+/**
+ * Takes a collection out of the maintenance rating ("no maintenance") or puts
+ * it back. Returns the value before and after so the caller can audit a real
+ * change, or null when the collection is not in this team.
+ */
+export async function setCollectionMaintenanceExempt(
+	db: Db,
+	id: string,
+	teamId: string,
+	exempt: boolean
+): Promise<{ previousExempt: boolean; exempt: boolean } | null> {
+	return db.transaction(async (tx) => {
+		const [current] = await tx
+			.select({ maintenanceExempt: collections.maintenanceExempt })
+			.from(collections)
+			.where(
+				and(
+					eq(collections.id, id),
+					eq(collections.teamId, teamId),
+					isNull(collections.deletedAt)
+				)
+			)
+			.limit(1)
+			.for('update');
+		if (!current) return null;
+		if (current.maintenanceExempt !== exempt) {
+			await tx
+				.update(collections)
+				.set({ maintenanceExempt: exempt, updatedAt: new Date() })
+				.where(and(eq(collections.id, id), eq(collections.teamId, teamId)));
+		}
+		return { previousExempt: current.maintenanceExempt, exempt };
+	});
 }
 
 /**

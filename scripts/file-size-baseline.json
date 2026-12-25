@@ -14,7 +14,7 @@
 		"src/lib/components/sidebar/DocTreeNode.svelte": 921,
 		"src/lib/components/sidebar/FolderShareModal.svelte": 950,
 		"src/lib/components/sidebar/SendToModal.svelte": 545,
-		"src/lib/components/sidebar/Sidebar.svelte": 1598,
+		"src/lib/components/sidebar/Sidebar.svelte": 1586,
 		"src/lib/components/sidebar/SidebarTagsSection.svelte": 501,
 		"src/lib/components/ui/CommandPalette.svelte": 692,
 		"src/lib/components/ui/NotificationBell.svelte": 612,

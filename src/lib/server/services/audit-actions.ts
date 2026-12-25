@@ -28,6 +28,7 @@ export const AUDIT_ACTIONS = {
 	'collection.delete': 'collection',
 	'collection.permission.upsert': 'collection',
 	'collection.permission.remove': 'collection',
+	'collection.maintenance.change': 'collection',
 	'tag.permission.set': 'tag',
 	'tag.permission.remove': 'tag',
 	'comment.create': 'comment',
