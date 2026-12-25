@@ -15,7 +15,7 @@ import { shouldRecordLastUsed } from '../throttle-last-used';
  * collection/document allowlist in phase 1) — they see everything in the team,
  * gated only by scope (mcp:read → read, mcp:write → read+write). `id` is the
  * token row id, used as the rate-limit bucket so devices don't throttle each
- * other.
+ * other; `oauthClientId` names the client for the audit trail.
  */
 export async function validateOAuthAccessToken(
 	db: DbOrTx,
@@ -26,6 +26,7 @@ export async function validateOAuthAccessToken(
 	const [row] = await db
 		.select({
 			id: oauthAccessTokens.id,
+			clientId: oauthAccessTokens.clientId,
 			userId: oauthAccessTokens.userId,
 			teamId: oauthAccessTokens.teamId,
 			scope: oauthAccessTokens.scope,
@@ -59,6 +60,7 @@ export async function validateOAuthAccessToken(
 
 	return {
 		id: row.id,
+		oauthClientId: row.clientId,
 		userId: row.userId,
 		teamId: row.teamId,
 		scopes: oauthScopesToApiScopes(row.scope),

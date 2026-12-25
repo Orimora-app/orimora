@@ -63,8 +63,28 @@ describe('logMcpMutation (F-08-008)', () => {
 		expect(call.metadata).toEqual({
 			collectionId: 'col-1',
 			published: true,
+			authKind: 'api_key',
 			apiKeyId: 'apikey-123',
 			mcpTool: 'create_document',
+			source: 'mcp',
+		});
+	});
+
+	it('should record the OAuth client instead of an API key for an OAuth caller', async () => {
+		await logMcpMutation({
+			db: fakeDb,
+			auth: { ...auth, id: 'token-row-9', oauthClientId: 'client-abc' },
+			tool: 'update_document',
+			action: 'document.update',
+			resourceId: 'doc-1',
+		});
+
+		const call = insertSpy.mock.calls[0]?.[0] as Record<string, unknown>;
+		expect(call.metadata).toEqual({
+			authKind: 'oauth',
+			oauthClientId: 'client-abc',
+			oauthTokenId: 'token-row-9',
+			mcpTool: 'update_document',
 			source: 'mcp',
 		});
 	});
@@ -81,6 +101,7 @@ describe('logMcpMutation (F-08-008)', () => {
 		const call = insertSpy.mock.calls[0]?.[0] as Record<string, unknown>;
 		expect(call.resourceId).toBeUndefined();
 		expect(call.metadata).toEqual({
+			authKind: 'api_key',
 			apiKeyId: 'apikey-123',
 			mcpTool: 'quick_capture',
 			source: 'mcp',

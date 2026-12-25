@@ -179,8 +179,13 @@ export async function setApiKeyRestrictedMode(
 }
 
 export interface ValidatedApiKey {
-	/** The api_keys row ID */
+	/** The api_keys row ID; for an MCP OAuth access token, the token row ID. */
 	id: string;
+	/**
+	 * Set only for an MCP OAuth access token: the client it was issued to. The
+	 * token row ID changes with every refresh, the client does not.
+	 */
+	oauthClientId?: string;
 	userId: string;
 	teamId: string;
 	scopes: readonly ApiKeyScope[];

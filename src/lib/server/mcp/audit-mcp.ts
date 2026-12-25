@@ -10,10 +10,12 @@
  * normalises those writes to one shape so the regular service-layer audit
  * trail is augmented with the MCP-specific bits the operator needs:
  *
- *   - The `apiKeyId` is the most useful identifier for multi-key setups
+ *   - The credential is the most useful identifier for multi-key setups
  *     (tooling teams that issue one key per tool / per integration). The
- *     downstream service-layer audit row only knows the user; we add the
- *     key id in `metadata` so the two trails can be cross-referenced.
+ *     downstream service-layer audit row only knows the user; `metadata`
+ *     names the credential so the two trails can be cross-referenced:
+ *     `authKind: 'api_key'` with `apiKeyId`, or `authKind: 'oauth'` with
+ *     `oauthClientId` (stable) and `oauthTokenId` (changes on every refresh).
  *   - The MCP `tool` name (`create_document`, `quick_capture`, ...) lets
  *     operators scope an investigation to one tool.
  *   - Service-action verbs (`document.create`, `document.update`,
@@ -31,7 +33,7 @@
 
 import type { DbOrTx } from '../db';
 import type { ValidatedApiKey } from '../services/api-keys';
-import { logAuditEvent } from '../services/audit';
+import { credentialAuditMetadata, logAuditEvent } from '../services/audit';
 import { logger } from '../logger';
 
 export type McpToolName =
@@ -76,6 +78,7 @@ export interface LogMcpMutationParams {
 
 export async function logMcpMutation(params: LogMcpMutationParams): Promise<void> {
 	const { db, auth, tool, action, resourceId, metadata } = params;
+	const credential = credentialAuditMetadata(auth);
 	try {
 		await logAuditEvent(db, {
 			teamId: auth.teamId,
@@ -83,14 +86,14 @@ export async function logMcpMutation(params: LogMcpMutationParams): Promise<void
 			action,
 			resourceType: 'document',
 			resourceId,
-			metadata: { ...metadata, apiKeyId: auth.id, mcpTool: tool, source: 'mcp' },
+			metadata: { ...metadata, ...credential, mcpTool: tool, source: 'mcp' },
 		});
 	} catch (err) {
 		logger.warn('MCP audit log write failed', {
 			error: err instanceof Error ? err.message : String(err),
 			tool,
 			action,
-			apiKeyId: auth.id,
+			...credential,
 			teamId: auth.teamId,
 		});
 	}
