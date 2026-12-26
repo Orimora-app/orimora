@@ -13,6 +13,15 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.41](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.40...v0.1.0-beta.41) (2026-12-26)
+
+
+### Added
+
+* **maintenance:** add the maintenance overview to the main navigation ([6e1d851](https://github.com/Orimora-app/orimora/commit/6e1d85113aea71fb899daab5edda62af180f49a3))
+* **maintenance:** report the maintenance state through REST, MCP and export ([8acce4b](https://github.com/Orimora-app/orimora/commit/8acce4b4e0ec96b2805ff1aa83f3c7b36de26d25))
+* **maintenance:** show the maintenance value of each group ([073caaf](https://github.com/Orimora-app/orimora/commit/073caaf15a502791928d81126d950e5b9cb56401))
+
 ## [0.1.0-beta.40](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.39...v0.1.0-beta.40) (2026-12-25)
 
 
