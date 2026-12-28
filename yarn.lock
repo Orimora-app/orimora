@@ -2048,15 +2048,10 @@
   resolved "https://registry.yarnpkg.com/@tiptap/extension-underline/-/extension-underline-3.35.3.tgz#696526d161ac8ac3fb1e702f78d213dbd5f83a33"
   integrity sha512-1lP5TZil1Kbf4PmHYFKgKdCt0HguHUxaDtOot7IFJp5SY1iuyVowuamvx2EwAdSU+QYt3AzW6xK8JmaDFYPCMg==
 
-"@tiptap/extensions@3.35.3":
+"@tiptap/extensions@3.35.3", "@tiptap/extensions@^3.35.3":
   version "3.35.3"
   resolved "https://registry.yarnpkg.com/@tiptap/extensions/-/extensions-3.35.3.tgz#86b40ad97647f11c8e3d3fb2da833230048ca30b"
   integrity sha512-BE1WnssGBAmpRmJjsigauAImV29TQu8Fm9ovZrQv9MFLCg894Tefc7kPanhCvHfKm/gAP1ulHh7erynynCYgsw==
-
-"@tiptap/extensions@^3.35.2":
-  version "3.35.2"
-  resolved "https://registry.yarnpkg.com/@tiptap/extensions/-/extensions-3.35.2.tgz#fe3de89d20b5e6782196f3f837e0880fc4f5ff34"
-  integrity sha512-0xxjrKEPoSA6O7vzeSYQ8Li/+fephjdDDrtU9jj5OglcWx9MSk9fx6YlCeVE993C1Cj0RAtangP/eWrlwyYnRg==
 
 "@tiptap/pm@3.35.3", "@tiptap/pm@^3.35.3":
   version "3.35.3"
