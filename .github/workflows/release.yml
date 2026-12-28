@@ -205,6 +205,36 @@ jobs:
                   scanners: vuln
                   format: table
 
+            # ── Software bill of materials (CycloneDX) ────────────────────
+            # Lists the operating-system packages and npm packages of the
+            # image that was just scanned, one file per architecture. The
+            # `publish` job attaches both files to the GitHub Release.
+            # Without `scanners`, Trivy writes the inventory only and looks
+            # up no vulnerabilities, so this step cannot fail the release on
+            # a finding; the scan above is the gate.
+            - name: Create the SBOM directory
+              run: mkdir -p sbom
+
+            - name: Write the CycloneDX SBOM
+              uses: aquasecurity/trivy-action@v0.36.0
+              with:
+                  image-ref: ${{ steps.lc.outputs.image }}:scan-${{ github.sha }}
+                  format: cyclonedx
+                  output: sbom/orimora-${{ github.ref_name }}-linux-${{ matrix.arch }}.cdx.json
+                  skip-setup-trivy: true
+
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: sbom-${{ matrix.arch }}
+                  path: sbom/*.cdx.json
+                  if-no-files-found: error
+                  retention-days: 1
+
+            # `sbom: true` makes BuildKit attach an SPDX SBOM of the final
+            # stage to the pushed image, next to the provenance attestation
+            # that build-push-action adds on its own. It only works on the
+            # pushing build: the local image store of the scan build above
+            # cannot hold attestations.
             - name: Build and push by digest
               id: push
               uses: docker/build-push-action@v7
@@ -212,6 +242,7 @@ jobs:
                   context: .
                   platforms: ${{ matrix.platform }}
                   labels: ${{ steps.meta.outputs.labels }}
+                  sbom: true
                   outputs: type=image,name=${{ env.REGISTRY }}/${{ steps.lc.outputs.image }},push-by-digest=true,name-canonical=true,push=true
                   cache-from: type=gha,scope=release-${{ matrix.arch }}
 
@@ -238,6 +269,12 @@ jobs:
               with:
                   path: ${{ runner.temp }}/digests
                   pattern: digests-*
+                  merge-multiple: true
+
+            - uses: actions/download-artifact@v8
+              with:
+                  path: sbom
+                  pattern: sbom-*
                   merge-multiple: true
 
             - uses: docker/setup-buildx-action@v4
@@ -291,10 +328,30 @@ jobs:
                   IMAGE: ${{ env.REGISTRY }}/${{ steps.lc.outputs.image }}
                   VERSION: ${{ steps.meta.outputs.version }}
 
+            # `imagetools create` copies the attestation manifests of both
+            # per-architecture indexes into the release manifest. Check it, so
+            # a release never claims an SBOM the image does not carry.
+            - name: Verify both architectures carry an SBOM
+              run: |
+                  set -euo pipefail
+                  for platform in linux/amd64 linux/arm64; do
+                      docker buildx imagetools inspect "${IMAGE}:${VERSION}" \
+                          --format "{{ json (index .SBOM \"${platform}\").SPDX }}" > spdx.json
+                      count=$(jq -e '.packages | length' spdx.json)
+                      echo "${platform}: ${count} packages in the attached SBOM"
+                      test "${count}" -gt 0
+                  done
+              env:
+                  IMAGE: ${{ env.REGISTRY }}/${{ steps.lc.outputs.image }}
+                  VERSION: ${{ steps.meta.outputs.version }}
+
             - name: Create GitHub Release
               uses: softprops/action-gh-release@v3
               with:
                   generate_release_notes: true
+                  files: |
+                      sbom/*.cdx.json
+                  fail_on_unmatched_files: true
                   # Pre-releases (any tag containing `-`) get the GitHub
                   # pre-release flag so they don't show as "Latest" on the
                   # repo home page either. Mirror of the docker `latest`

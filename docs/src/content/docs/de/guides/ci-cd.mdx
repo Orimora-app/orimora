@@ -53,8 +53,23 @@ Pushen eines Tags (siehe Hinweis unter [Release-Prozess](#release-prozess)).
 | Docker-Images bauen      | `linux/amd64` und `linux/arm64`, jeweils auf eigenem Runner                                      |
 | Vulnerability-Scan       | Trivy-Scan jedes Images; schlägt bei HIGH/CRITICAL fehl                                          |
 | Push zu GHCR             | Ein Multi-Arch-Manifest `ghcr.io/orimora-app/orimora:<version>`; geprüft auf beide Architekturen |
+| SBOM                     | CycloneDX-Datei je Architektur am GitHub Release; SPDX-Attestierung am Image                     |
 | Nur stabile Tags         | `:latest`, `:{major}.{minor}` (und ab 1.0 `:{major}`), nie für eine Vorabversion                 |
 | GitHub Release erstellen | Als Vorabversion markiert, wenn der Tag ein `-` enthält                                          |
+
+### Software-Stückliste (SBOM)
+
+Jedes Release nach `v0.1.0-beta.42` liefert eine Software-Stückliste (SBOM) an zwei Stellen:
+
+- **Am GitHub Release:** `orimora-<tag>-linux-amd64.cdx.json` und
+  `orimora-<tag>-linux-arm64.cdx.json` im CycloneDX-Format. Sie führen die Betriebssystem-Pakete
+  und npm-Pakete im Image auf.
+- **Am Image:** eine SPDX-Attestierung neben der Build-Provenance. Auslesen mit:
+
+    ```bash
+    docker buildx imagetools inspect ghcr.io/orimora-app/orimora:<version> \
+      --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
+    ```
 
 ## Release-Prozess
 
