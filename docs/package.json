@@ -13,15 +13,15 @@
 		"astro": "astro"
 	},
 	"dependencies": {
-		"@astrojs/markdown-satteri": "^0.5.0",
-		"@astrojs/starlight": "^0.43.2",
+		"@astrojs/markdown-satteri": "^0.5.1",
+		"@astrojs/starlight": "^0.43.4",
 		"@mermaid-js/layout-elk": "^1.0.2",
 		"astro": "^7.5.2",
 		"astro-mermaid": "^2.2.2",
 		"form-data": "^4.0.6",
 		"mermaid": "^12.4.1",
 		"postcss": "^8.5.10",
-		"starlight-openapi": "^0.27.1"
+		"starlight-openapi": "^0.27.3"
 	},
 	"devDependencies": {
 		"@asteasolutions/zod-to-openapi": "^9.3.0",

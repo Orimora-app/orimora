@@ -207,10 +207,10 @@
     sitemap "^10.0.0"
     zod "^4.6.7"
 
-"@astrojs/starlight@^0.43.2":
-  version "0.43.3"
-  resolved "https://registry.yarnpkg.com/@astrojs/starlight/-/starlight-0.43.3.tgz#87e120b0eac7406a9728cd362aa13a6cd08285ef"
-  integrity sha512-/VsF4gyWoJeoVvjWe40xHrL6b7SOWX72UPbvaVb8jeMso9GVWn9zY2OxjLWZLHr899D2fy+l9szFGsti3mfFvA==
+"@astrojs/starlight@^0.43.4":
+  version "0.43.4"
+  resolved "https://registry.yarnpkg.com/@astrojs/starlight/-/starlight-0.43.4.tgz#919164f8e166c3faf2919e07b15f9272920e4867"
+  integrity sha512-rykVQSfSuXYknY2rMJlNvFBtNEFDU8WJV1eZJC67k7MF3WmyfPc5CIj7GjW6+1J5CKQ3w+vLyStVJgWfor/ECQ==
   dependencies:
     "@astrojs/markdown-satteri" "^0.4.3"
     "@astrojs/mdx" "^8.0.3"
@@ -3930,10 +3930,10 @@ split@^1.0.1:
   dependencies:
     through "2"
 
-starlight-openapi@^0.27.1:
-  version "0.27.2"
-  resolved "https://registry.yarnpkg.com/starlight-openapi/-/starlight-openapi-0.27.2.tgz#ae66fbf45c03c6a9f4e3bb4b8e5f573381668696"
-  integrity sha512-CGf6K8vh2eTxJKaWNKjGNGaI/cc7LMz2vHTU8TvOMHRDL1l2ZdjFuiHwr09hGAtQCl26mCUp/7cIIUoodZ6zvQ==
+starlight-openapi@^0.27.3:
+  version "0.27.3"
+  resolved "https://registry.yarnpkg.com/starlight-openapi/-/starlight-openapi-0.27.3.tgz#348c707863ff9eb5080a302feacb1b6be156ad11"
+  integrity sha512-0l3PmbXB6b6N4dLVAG4YNVwX2XKTlbPVIOR/WWyXrWdhuVY/R3lU/S+e3mROSJ5HFG9Ok6HfXe7DuvVhFtwjzg==
   dependencies:
     "@readme/openapi-parser" "^4.1.2"
     github-slugger "^2.0.0"
