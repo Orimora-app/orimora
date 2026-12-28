@@ -62,7 +62,7 @@ durch den Guard.
   Ergebnis steuert außerdem die Punkte-Handlung „Wissen gepflegt". Ändert sich der Text, ohne
   dass der Commit bestätigt, merkt er den Zeitpunkt in `documents.unverifiedChangeAt`
   (`markChangedWithoutVerifying`); jede Bestätigung leert ihn.
-- **Prüfbestätigung „Stimmt noch"** (`document-review-service.ts` → `confirmDocumentReview`):
+- **Prüfbestätigung „Ist aktuell"** (`document-review-service.ts` → `confirmDocumentReview`):
   erst speichern, dann bestätigen. Sie läuft unter `saveMutex`, lässt offene Editor-Änderungen
   über `settleEditorChanges` festschreiben und schreibt dann in einer Transaktion auf der
   gesperrten `documents`-Zeile den Eintrag in `document_reviews` (Hash, `bodyVersion`, `atSeq`)

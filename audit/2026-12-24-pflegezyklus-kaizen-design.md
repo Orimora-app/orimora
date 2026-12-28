@@ -266,7 +266,9 @@ Editor zählen dieselbe Änderung weiterhin nicht doppelt.
 
 Gilt für jedes Team, unabhängig vom Schalter. Kein neuer Prozess, eine neue Handlung.
 
-### Die eine neue Handlung: „Stimmt noch"
+### Die eine neue Handlung: „Ist aktuell"
+
+Der Knopf hieß bis beta.41 „Stimmt noch" und wurde am 2026-12-26 umbenannt.
 
 Wer ein Dokument bearbeiten darf, kann bestätigen, dass der Inhalt noch stimmt, ohne ihn zu
 ändern. Gespeichert werden Person, Zeitpunkt und Stand.
@@ -307,7 +309,7 @@ unterscheidet (Leerraum zusammengefasst); reine Formatierung zählt nicht.
   Änderung der zuständigen Person über einen API-Schlüssel löst ihn aus. Schreibwege außerhalb
   des Body-Commits (eigenständiger stdio-MCP-Prozess) setzen ihn nicht.
 - Die Anzeige am Dokument (`DocMaintenance.svelte`) sehen alle, die das Dokument lesen dürfen;
-  den Knopf „Stimmt noch" nur, wer es bearbeiten darf. Nach einer Bestätigung heißt es „Bestätigt
+  den Knopf „Ist aktuell" nur, wer es bearbeiten darf. Nach einer Bestätigung heißt es „Bestätigt
   … von …", sonst „Zuletzt geprüft …". Der Hinweis auf drei Bestätigungen in Folge vergleicht
   den Hash der letzten drei Einträge. Nicht bewertete Dokumente zeigen die Marke ohne Knopf.
 
@@ -526,7 +528,7 @@ Filter nach Zustand, `owner` und `reviewIntervalDays` kommen mit Stufe 2.
 
 ## Oberfläche
 
-- Metazeile des Dokuments: Zustand als Marke mit Begründung, daneben „Stimmt noch".
+- Metazeile des Dokuments: Zustand als Marke mit Begründung, daneben „Ist aktuell".
 - Startseite: neue Kaizen-Karte.
 - Mit Pflegezyklus: Felder für Verantwortlichen und Intervall, Seite „Pflege", Einstellungen der
   Sammlung.
