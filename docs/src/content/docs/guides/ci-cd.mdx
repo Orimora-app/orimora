@@ -53,8 +53,23 @@ Triggered by a version tag (`v*`): by release-please after each release, or by p
 | Build Docker images   | `linux/amd64` and `linux/arm64`, each on its own runner                                                |
 | Vulnerability scan    | Trivy scan of each image; fails on HIGH/CRITICAL                                                       |
 | Push to GHCR          | One multi-arch manifest `ghcr.io/orimora-app/orimora:<version>`; checked to contain both architectures |
+| SBOM                  | CycloneDX file per architecture on the GitHub Release; SPDX attestation attached to the image          |
 | Stable tags only      | `:latest`, `:{major}.{minor}` (and `:{major}` from 1.0) — never for a pre-release                      |
 | Create GitHub Release | Marked as pre-release when the tag contains `-`                                                        |
+
+### Software bill of materials
+
+Every release after `v0.1.0-beta.42` ships a software bill of materials (SBOM) in two places:
+
+- **On the GitHub Release:** `orimora-<tag>-linux-amd64.cdx.json` and
+  `orimora-<tag>-linux-arm64.cdx.json` in CycloneDX format. They list the operating-system
+  packages and npm packages inside the image.
+- **On the image:** an SPDX attestation, next to the build provenance. Read it with:
+
+    ```bash
+    docker buildx imagetools inspect ghcr.io/orimora-app/orimora:<version> \
+      --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
+    ```
 
 ## Release Process
 
