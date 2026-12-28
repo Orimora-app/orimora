@@ -19,6 +19,11 @@
  *   - `canUndo` / `canRedo` semantics for `editor.can()` probing (Tiptap
  *     calls the command with a no-op `dispatch`; we only inspect manager
  *     state in that case) so toolbar buttons disable correctly.
+ *   - A stop for Tiptap's own dispatch: the y-prosemirror helper applies the
+ *     undo through the sync plugin, which dispatches on the view at once.
+ *     The transaction Tiptap prepared for the command is then based on a
+ *     state that no longer exists, and dispatching it throws "Applying a
+ *     mismatched transaction". `preventDispatch` tells Tiptap to drop it.
  *   - The same key bindings TipTap's own UndoRedo extension registers
  *     (Mod-z / Shift-Mod-z / Mod-y, plus the Cyrillic-layout `я` variants).
  *
@@ -57,24 +62,30 @@ export const YjsHistory = Extension.create({
 		return {
 			undo:
 				() =>
-				({ state, dispatch }) => {
+				({ state, tr, dispatch }) => {
 					const reg = getYjsHistoryHandlers();
 					if (!reg) return false;
 					const um = readManager(state);
 					if (!um || !um.canUndo()) return false;
 					// `dispatch` is undefined when Tiptap is probing via `editor.can()`.
 					// Only perform the undo when actually committing.
-					if (dispatch) reg.undo(state);
+					if (dispatch) {
+						tr.setMeta('preventDispatch', true);
+						reg.undo(state);
+					}
 					return true;
 				},
 			redo:
 				() =>
-				({ state, dispatch }) => {
+				({ state, tr, dispatch }) => {
 					const reg = getYjsHistoryHandlers();
 					if (!reg) return false;
 					const um = readManager(state);
 					if (!um || !um.canRedo()) return false;
-					if (dispatch) reg.redo(state);
+					if (dispatch) {
+						tr.setMeta('preventDispatch', true);
+						reg.redo(state);
+					}
 					return true;
 				},
 		};

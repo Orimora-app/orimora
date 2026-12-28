@@ -9,6 +9,8 @@
  *     `editor.can()` (dispatch is undefined).
  *   - Return true and DO call the y-prosemirror helper when Tiptap actually
  *     commits the command (dispatch is provided).
+ *   - Mark Tiptap's own transaction as not to be dispatched when they commit,
+ *     because the helper has already moved the editor state on.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { YjsHistory } from './yjs-history';
@@ -23,7 +25,13 @@ interface MockUndoManager {
 	canRedo: ReturnType<typeof vi.fn> | (() => boolean);
 }
 
-type CommandFn = (args: { state: unknown; dispatch?: unknown }) => boolean;
+interface CommandArgs {
+	state: unknown;
+	dispatch?: unknown;
+	tr?: { setMeta: ReturnType<typeof vi.fn> };
+}
+
+type CommandFn = (args: CommandArgs) => boolean;
 
 function buildHandlers(undoManager: MockUndoManager | null) {
 	const undoFn = vi.fn();
@@ -46,12 +54,12 @@ function getCmd(name: 'undo' | 'redo'): CommandFn {
 	return factory();
 }
 
-function callUndoCommand(args: { state: unknown; dispatch?: unknown }): boolean {
-	return getCmd('undo')(args);
+function callUndoCommand(args: CommandArgs): boolean {
+	return getCmd('undo')({ tr: { setMeta: vi.fn() }, ...args });
 }
 
-function callRedoCommand(args: { state: unknown; dispatch?: unknown }): boolean {
-	return getCmd('redo')(args);
+function callRedoCommand(args: CommandArgs): boolean {
+	return getCmd('redo')({ tr: { setMeta: vi.fn() }, ...args });
 }
 
 describe('YjsHistory extension', () => {
@@ -101,6 +109,24 @@ describe('YjsHistory extension', () => {
 		expect(undoFn).toHaveBeenCalledWith({ tag: 's1' });
 		expect(callRedoCommand({ state: { tag: 's2' }, dispatch: fakeDispatch })).toBe(true);
 		expect(redoFn).toHaveBeenCalledWith({ tag: 's2' });
+	});
+
+	it('should keep Tiptap from dispatching its own transaction after a committed undo or redo', () => {
+		buildHandlers({ canUndo: () => true, canRedo: () => true });
+		const undoTr = { setMeta: vi.fn() };
+		const redoTr = { setMeta: vi.fn() };
+		callUndoCommand({ state: {}, dispatch: vi.fn(), tr: undoTr });
+		callRedoCommand({ state: {}, dispatch: vi.fn(), tr: redoTr });
+		expect(undoTr.setMeta).toHaveBeenCalledWith('preventDispatch', true);
+		expect(redoTr.setMeta).toHaveBeenCalledWith('preventDispatch', true);
+	});
+
+	it('should leave the transaction alone when Tiptap only probes via can()', () => {
+		buildHandlers({ canUndo: () => true, canRedo: () => true });
+		const tr = { setMeta: vi.fn() };
+		callUndoCommand({ state: {}, tr });
+		callRedoCommand({ state: {}, tr });
+		expect(tr.setMeta).not.toHaveBeenCalled();
 	});
 
 	it('clearYjsHistoryHandlers() removes the registry binding', () => {
