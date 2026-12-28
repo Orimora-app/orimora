@@ -15,7 +15,7 @@ test.describe('Maintenance state at the document', () => {
 		const maintenance = page.locator('.doc-maintenance');
 		await expect(maintenance.locator('.doc-maintenance__state')).toHaveText(/current/i);
 
-		await maintenance.getByRole('button', { name: /still correct/i }).click();
+		await maintenance.getByRole('button', { name: /still current/i }).click();
 
 		// The reason names who confirmed only after an explicit confirmation.
 		await expect(maintenance).toContainText(/ by /);
@@ -25,7 +25,7 @@ test.describe('Maintenance state at the document', () => {
 	test('should point out three confirmations in a row without a change', async ({ page }) => {
 		await openNewDocument(page);
 		const maintenance = page.locator('.doc-maintenance');
-		const confirm = maintenance.getByRole('button', { name: /still correct/i });
+		const confirm = maintenance.getByRole('button', { name: /still current/i });
 		const repeated = maintenance.getByText(/three times in a row/i);
 
 		await confirm.click();
@@ -44,7 +44,7 @@ test.describe('Maintenance state at the document', () => {
 		await page.setViewportSize(MOBILE_VIEWPORT);
 		const confirm = page
 			.locator('.doc-maintenance')
-			.getByRole('button', { name: /still correct/i });
+			.getByRole('button', { name: /still current/i });
 		await expect(confirm).toBeVisible();
 
 		const box = await confirm.boundingBox();
