@@ -13,6 +13,13 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.42](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.41...v0.1.0-beta.42) (2026-12-28)
+
+
+### Fixed
+
+* **maintenance:** name the confirmation "Still current" ([eaae8b1](https://github.com/Orimora-app/orimora/commit/eaae8b1973cdac3f6940e6f90c133da202ce97fb))
+
 ## [0.1.0-beta.41](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.40...v0.1.0-beta.41) (2026-12-26)
 
 
