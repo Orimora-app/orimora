@@ -13,6 +13,13 @@ once we exit the pre-release window.
 
 ---
 
+## [0.1.0-beta.43](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.42...v0.1.0-beta.43) (2026-12-28)
+
+
+### Fixed
+
+* **editor:** stop undo and redo from dispatching a stale transaction ([0272ee6](https://github.com/Orimora-app/orimora/commit/0272ee620168dcaac9c913280f1db528a4c88e76))
+
 ## [0.1.0-beta.42](https://github.com/Orimora-app/orimora/compare/v0.1.0-beta.41...v0.1.0-beta.42) (2026-12-28)
 
 
