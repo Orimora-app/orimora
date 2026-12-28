@@ -35,6 +35,15 @@
     bind-event-listener "^3.0.0"
     raf-schd "^4.0.3"
 
+"@atlaskit/pragmatic-drag-and-drop@^4.0.2":
+  version "4.0.2"
+  resolved "https://registry.yarnpkg.com/@atlaskit/pragmatic-drag-and-drop/-/pragmatic-drag-and-drop-4.0.2.tgz#fb687c45607fc67c04d4981157fc0fec1a334337"
+  integrity sha512-ssmWpA0s+75v2VeWj0AYrybI+imf6SG0TJYjnV/t852/svtUobUqY+EF7pkTQmbqdnyMqeOvJI/HDDtK2RIOTQ==
+  dependencies:
+    "@babel/runtime" "^7.0.0"
+    bind-event-listener "^3.0.0"
+    raf-schd "^4.0.3"
+
 "@aws-sdk/checksums@^3.1002.9":
   version "3.1002.9"
   resolved "https://registry.yarnpkg.com/@aws-sdk/checksums/-/checksums-3.1002.9.tgz#429a8eaa823daec9ed7916c2fa120400b52f62b5"
